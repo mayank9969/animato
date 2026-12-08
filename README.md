@@ -17,7 +17,7 @@ The English clips now have approximate phone timings aligned against the locked 
 The shot 05, 07 and 11 mouth masks were re-centered and enlarged after inspection showed partial old mouths remaining underneath. Shot 07 now has a distinct closed pose, and all three have rounded poses. The viseme mapping in `src/visemes.js` selects the rounded shape for English R as well as rounded vowels; timing remains approximate and is not a substitute for a fully rigged performance.
 
 ## Download the current storyboard as video
-The **Download EN MP4** button downloads the prepared English voiced storyboard at 720 × 1280 and 30 fps. It does not yet create a Hinglish video. The result is a still-image preview with approximate mouth poses, not a finished animated film.
+The **Download EN MP4** and **Download Hinglish MP4** buttons download separate prepared voiced storyboards at 720 × 1280 and 30 fps. The result is a still-image preview with approximate mouth poses, not a finished animated film.
 
 ## Render from a GitHub clone
 The files required for `production/render_storyboard.py` are tracked: `public/scenes/`, `public/lips/patches/`, `public/audio/`, the timing JSON files in `src/`, and `production/coverage.json`. Large raw AI image edits under `public/lips/` are local-only and excluded from Git; the prebuilt lip patches used by the renderer are included. Rebuilding patches from the original image edits requires those separate local-only originals.
@@ -31,4 +31,7 @@ The output is `deliverables/balcony-storyboard-english.mp4`. The project files a
 
 
 ## Hinglish voice track
-The HI selector now plays 12 natural-language synthetic Hinglish clips with two selected voices; these are not human recordings. The original exact Hinglish text is preserved. The HI timeline is approximately 69.22 seconds, extended to fit the recorded takes without acceleration or overlapping lines. The final Gary and Leo takes were generated as two combined clips and split in silent gaps; `hi-09-11-combined.mp3` and `hi-10-12-combined.mp3` remain as source backups. Mouth movement follows each HI clip’s volume envelope, not phoneme alignment. Pronunciation and expressive delivery have not been human-reviewed. The existing standalone MP4 and MP4 download button are still English only.
+The HI selector now plays 12 natural-language synthetic Hinglish clips with two selected voices; these are not human recordings. The original exact Hinglish text is preserved. The HI timeline is approximately 69.22 seconds, extended to fit the recorded takes without acceleration or overlapping lines. The final Gary and Leo takes were generated as two combined clips and split in silent gaps; `hi-09-11-combined.mp3` and `hi-10-12-combined.mp3` remain as source backups. Mouth movement follows each HI clip’s volume envelope, not phoneme alignment. Pronunciation and expressive delivery have not been human-reviewed. A separate Hinglish MP4 is available from its own button and from the GitHub clone.
+
+
+To recreate the Hinglish MP4 locally from the cloned project, run `python production/render_storyboard.py --language hi`; the file is `deliverables/balcony-storyboard-hinglish.mp4`. The two character voices are synthetic and the pictures are storyboard stills with approximate mouth movement.

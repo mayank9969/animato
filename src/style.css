@@ -2,3 +2,4 @@
 .phone .lip-patch{position:absolute;object-fit:fill;pointer-events:none;z-index:1}
 .phone .scene-frame{position:absolute;inset:0;will-change:transform}.phone .scene-frame>img:not(.lip-patch){width:100%;height:100%;object-fit:cover;display:block}
 .video-export{border:0;cursor:pointer}.export-message{display:flex;align-items:center;gap:14px;color:#d7c6a6;background:#30392f;border:1px solid #4a5948;padding:10px 14px;margin-bottom:16px;border-radius:4px;font-size:11px;line-height:1.4}.export-message.error{background:#42302d;border-color:#775249;color:#f0c6b9}.export-message progress{flex:1;max-width:220px;accent-color:#d8b082}@media(max-width:650px){.board-export{display:none}.header-right{gap:10px}.export-message{align-items:flex-start;flex-direction:column}}
+@media(max-width:750px){.header-right{gap:6px}.header-right .export{padding:8px;font-size:9px}.header-right .avatar{display:none}}

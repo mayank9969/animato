@@ -1,24 +1,29 @@
-"""Render the current English storyboard preview to a standalone MP4.
+"""Render the English or Hinglish storyboard preview to a standalone MP4.
 Streams frames directly to ffmpeg; no frame sequence or image dump is created.
 Requires Pillow and imageio-ffmpeg in the local Python environment.
 """
-import json, math, re, subprocess, sys
+import argparse, json, math, re, subprocess, sys
 from functools import lru_cache
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 import imageio_ffmpeg
 
+parser=argparse.ArgumentParser(description='Render a narrated storyboard preview')
+parser.add_argument('--language',choices=('en','hi'),default='en',help='en: English; hi: Hinglish')
+LANG=parser.parse_args().language
 W,H,FPS=720,1280,30
-DURATION=63.5
-BOUNDARIES=[0,5.2,8.6,14.6,19.6,24.2,32.6,39,44,49.4,54.8,57.2,DURATION]
+EN_BOUNDARIES=[0,5.2,8.6,14.6,19.6,24.2,32.6,39,44,49.4,54.8,57.2,63.5]
 SPEAKERS=['Gary','Leo','Gary','Leo','Gary','Leo','Gary','Leo','Gary','Leo','Gary','Leo']
 ROOT=Path(__file__).resolve().parent.parent
 P=ROOT/'public'
-cues=json.loads((ROOT/'src/timing.json').read_text())['en']
+BOUNDARIES=json.loads((ROOT/'src/hi-boundaries.json').read_text()) if LANG=='hi' else EN_BOUNDARIES
+DURATION=BOUNDARIES[-1]
+cues=json.loads((ROOT/'src/timing.json').read_text())[LANG]
 coverage=json.loads((ROOT/'production/coverage.json').read_text())['intervals']
 patches=json.loads((ROOT/'src/lip-patches.json').read_text())
 phones=json.loads((ROOT/'src/english-phones.json').read_text())
-durations=json.loads((ROOT/'src/audio-durations.json').read_text())
+durations=json.loads((ROOT/'src'/('hi-audio-durations.json' if LANG=='hi' else 'audio-durations.json')).read_text())
+hi_envelopes=json.loads((ROOT/'src/hi-envelopes.json').read_text()) if LANG=='hi' else None
 rounded={'OW','UW','UH','W','AW','R'}
 opened={'AA','AE','AH','AO','AY','EH','ER','EY','IH','IY','OY','F','V','TH','DH','S','Z','SH','ZH','CH','JH','L','Y'}
 def load_font(size):
@@ -32,6 +37,9 @@ textfont=load_font(30);smallfont=load_font(21);pollfont=load_font(29)
 def scene_at(frame):
  t=frame/FPS
  shot=next((i for i in range(12) if BOUNDARIES[i]<=t<BOUNDARIES[i+1]),11)
+ if LANG=='hi':
+  progress=min(1,max(0,(t-BOUNDARIES[shot])/(BOUNDARIES[shot+1]-BOUNDARIES[shot])))
+  t=math.floor((EN_BOUNDARIES[shot]+progress*(EN_BOUNDARIES[shot+1]-EN_BOUNDARIES[shot]))*FPS)/FPS
  cut=next((c for c in coverage if c['start']<=t<c['end']),None)
  return shot,cut['image'] if cut else f'shot{shot+1:02}'
 
@@ -41,10 +49,14 @@ def lip_at(name,frame):
  index=next((i for i,c in enumerate(cues) if c['start']<=t<c['start']+durations[i]),None)
  pose='closed'
  if index is not None and patch['speaker']==cues[index]['speaker']:
-  local=t-cues[index]['start']+1/60
-  phone=next((p['phone'] for p in phones[index] if p['start']<=local<p['end']),None)
-  if phone in rounded:pose='rounded'
-  elif phone in opened:pose='open'
+  local=t-cues[index]['start']
+  if LANG=='hi':
+   sample=max(0,math.floor(local*FPS));vals=hi_envelopes[index]
+   if sample<len(vals) and vals[sample]>.2:pose='open'
+  else:
+   phone=next((p['phone'] for p in phones[index] if p['start']<=local+1/60<p['end']),None)
+   if phone in rounded:pose='rounded'
+   elif phone in opened:pose='open'
  if pose=='rounded' and not patch.get('rounded'):pose='open'
  if (patch['shape']=='closed' and pose=='open') or (patch['shape']=='open' and pose=='closed'):return None
  return name+'-round' if pose=='rounded' else name
@@ -89,20 +101,20 @@ def final_image(name,shot,lip,cue_index):
   draw.text((W/2,first_y-34),c['speaker'].upper(),font=smallfont,fill='#f4c58a',anchor='mm',stroke_width=2,stroke_fill='#131513')
   for i,line in enumerate(lines):draw.text((W/2,first_y+i*38),line,font=textfont,fill='#fff9eb',anchor='mm',stroke_width=3,stroke_fill='#131513')
  if shot==11:
-  for i,label in enumerate(['JUST WALK AWAY','TAX HIM $50']):
+  for i,label in enumerate(['BAS NIKAL JATA','FINE SAHI THA'] if LANG=='hi' else ['JUST WALK AWAY','TAX HIM $50']):
    x=round(W*.09);y=round(H*(.30+i*.055));w=round(W*.82);h=53
    draw.rectangle((x,y,x+w,y+h),fill='#18261e',outline='#cbaa7e',width=2);draw.text((W/2,y+h/2),label,font=pollfont,fill='#fff9eb',anchor='mm')
  return img.tobytes()
 
 def main():
- output=ROOT/'deliverables'/'balcony-storyboard-english.mp4';output.parent.mkdir(exist_ok=True)
+ output=ROOT/'deliverables'/('balcony-storyboard-hinglish.mp4' if LANG=='hi' else 'balcony-storyboard-english.mp4');output.parent.mkdir(exist_ok=True)
  exe=imageio_ffmpeg.get_ffmpeg_exe();cmd=[exe,'-y','-hide_banner','-loglevel','warning','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r',str(FPS),'-i','pipe:0']
- for i in range(12):cmd+=['-i',str(P/'audio'/f'en-{i+1:02}.mp3')]
+ for i in range(12):cmd+=['-i',str(P/'audio'/f'{LANG}-{i+1:02}.mp3')]
  filters=[]
  for i,c in enumerate(cues):filters.append(f'[{i+1}:a]adelay={round(c["start"]*1000)}:all=1[a{i}]')
  filters.append(''.join(f'[a{i}]' for i in range(12))+f'amix=inputs=12:duration=longest:normalize=0,apad,atrim=duration={DURATION}[mix]')
  cmd+=['-filter_complex',';'.join(filters),'-map','0:v:0','-map','[mix]','-c:v','libx264','-preset','veryfast','-crf','23','-pix_fmt','yuv420p','-c:a','aac','-b:a','128k','-movflags','+faststart','-t',str(DURATION),'-threads','2',str(output)]
- print('Encoding English storyboard to',output,flush=True)
+ print(f'Encoding {LANG} storyboard to',output,flush=True)
  proc=subprocess.Popen(cmd,stdin=subprocess.PIPE)
  try:
   for frame in range(round(DURATION*FPS)):
