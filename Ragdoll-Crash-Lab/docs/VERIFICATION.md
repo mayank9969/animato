@@ -57,7 +57,9 @@ The lint step also caught and fixed: a syntax error in a Luau `if`-expression, t
 
 ### 1.3 Place file generation — `python3 tools/make_place.py`
 
-Result: wrote `RagdollCrashLab.rbxlx` (≈174 KB) and re-parsed it with an XML parser:
+Result: wrote `RagdollCrashLab.rbxlx` (≈180 KB) and re-parsed it with an XML parser. The
+generator also now compares every embedded script against its file in `src/` and fails if
+a single byte differs — it reported **16/16 sources identical**:
 1 `DataModel`, 1 `Workspace`, 1 `Lighting`, 1 `ReplicatedStorage` (+1 folder, 7
 ModuleScripts, 8 RemoteEvents), 1 `ServerScriptService` (+1 Script, 5 ModuleScripts),
 1 `StarterPlayer` (+1 StarterPlayerScripts, 1 LocalScript, 2 ModuleScripts). Every script
