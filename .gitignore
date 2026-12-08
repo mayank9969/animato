@@ -1,0 +1,7 @@
+node_modules/
+dist/
+public/oopswick-source.zip
+# Large intermediate image edits; the final composited patches are included.
+/public/lips/*-open.png
+/public/lips/*-round.png
+/public/lips/*-closed-v2.png
