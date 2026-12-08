@@ -5,3 +5,6 @@ public/oopswick-source.zip
 /public/lips/*-open.png
 /public/lips/*-round.png
 /public/lips/*-closed-v2.png
+
+__pycache__/
+*.py[cod]
