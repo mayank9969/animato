@@ -172,6 +172,39 @@ def build():
     return OUT
 
 
+def validate_sources(root):
+    """Every embedded script must be byte-identical to its file in src/."""
+    import os as _os
+    mapping = {}
+    for base in (SHARED, SERVER, CLIENT):
+        for fname in sorted(_os.listdir(base)):
+            if not fname.endswith(".luau"):
+                continue
+            module = fname.split(".")[0]
+            if fname.startswith("init.server."):
+                module = "CrashLabServer"
+            elif fname.startswith("init.client."):
+                module = "CrashLabClient"
+            mapping[module] = _os.path.join(base, fname)
+    checked = 0
+    for item in root.iter("Item"):
+        if item.get("class") not in ("Script", "LocalScript", "ModuleScript"):
+            continue
+        name = item.find("./Properties/string[@name='Name']").text
+        source = item.find("./Properties/ProtectedString[@name='Source']")
+        path = mapping.get(name)
+        if path is None:
+            raise SystemExit("embedded script without a source file: " + name)
+        with open(path, "r", encoding="utf-8") as f:
+            disk = f.read()
+        if source is None or disk != source.text:
+            raise SystemExit("embedded source differs from " + path)
+        checked += 1
+    if checked != len(mapping):
+        raise SystemExit("script count mismatch: %d embedded vs %d sources" % (checked, len(mapping)))
+    return checked
+
+
 def validate(path):
     tree = ET.parse(path)
     root = tree.getroot()
@@ -197,6 +230,9 @@ if __name__ == "__main__":
             raise SystemExit("missing source directory: " + directory)
     out = build()
     classes = validate(out)
+    import xml.etree.ElementTree as _ET
+    embedded = validate_sources(_ET.parse(out).getroot())
+    print("embedded sources verified identical to src/:", embedded)
     size = os.path.getsize(out)
     print("wrote", out, "(%d bytes)" % size)
     for name, count in sorted(classes.items()):
