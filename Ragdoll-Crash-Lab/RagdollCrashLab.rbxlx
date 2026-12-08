@@ -1,0 +1,5762 @@
+<?xml version='1.0' encoding='utf-8'?>
+<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4">
+	<External>null</External>
+	<Meta name="ExplicitAutoJoints">true</Meta>
+	<Item class="DataModel" referent="RBX00000000">
+		<Item class="Workspace" referent="RBX4CA0A75C">
+			<Properties>
+				<string name="Name">Workspace</string>
+				<bool name="FilteringEnabled">true</bool>
+				<float name="Gravity">196.2</float>
+			</Properties>
+		</Item>
+		<Item class="Lighting" referent="RBX6153DEDA">
+			<Properties>
+				<string name="Name">Lighting</string>
+				<float name="Brightness">2.2</float>
+				<float name="ClockTime">14.5</float>
+				<Color3 name="OutdoorAmbient">150 158 170</Color3>
+			</Properties>
+		</Item>
+		<Item class="ReplicatedStorage" referent="RBX2716BF73">
+			<Properties>
+				<string name="Name">ReplicatedStorage</string>
+			</Properties>
+			<Item class="Folder" referent="RBX24B99854">
+				<Properties>
+					<string name="Name">CrashLabShared</string>
+				</Properties>
+				<Item class="ModuleScript" referent="RBX3B2D8DE5">
+					<Properties>
+						<string name="Name">Config</string>
+						<ProtectedString name="Source">--!strict
+--[[
+	RAGDOLL CRASH LAB — Config.luau
+	THE single source of tunable values. Every system (server, client, map builder,
+	scoring, UI) reads gameplay numbers from this module. Nothing else should
+	hard-code a physics, scoring, layout or economy value.
+
+	This module is intentionally free of Roblox datatypes (no Vector3/Color3/CFrame)
+	so it can be unit-tested in plain Luau. Colors are {r, g, b} triples and the
+	builders convert them with Color3.fromRGB.
+
+	All course distances are STUDS FORWARD from that lane's launch origin (lane-local
+	+Z = forward, +X = right, +Y = up). Lane origin is at floor height (y = 0).
+]]
+
+local Config = {}
+
+Config.Version = "1.0.0"
+Config.GameName = "RAGDOLL CRASH LAB"
+
+-- ---------------------------------------------------------------- palette ----
+-- Numeric triples, converted by the builders. Bright cartoon test-yard look.
+Config.Colors = {
+	Blue = { 22, 122, 232 },
+	BlueDark = { 12, 64, 140 },
+	BlueLight = { 96, 186, 255 },
+	Yellow = { 255, 205, 34 },
+	YellowDark = { 196, 148, 8 },
+	Orange = { 255, 118, 26 },
+	Concrete = { 168, 170, 176 },
+	ConcreteDark = { 122, 125, 132 },
+	Asphalt = { 74, 78, 86 },
+	Turf = { 74, 176, 92 },
+	White = { 246, 248, 250 },
+	Black = { 32, 34, 38 },
+	Red = { 226, 62, 62 },
+	Green = { 62, 196, 116 },
+	Purple = { 150, 96, 226 },
+	Bronze = { 198, 122, 62 },
+	Silver = { 196, 204, 214 },
+	Gold = { 245, 190, 40 },
+	Rubber = { 44, 48, 54 },
+	Dummy = { 242, 214, 168 },
+	DummyDark = { 214, 178, 124 },
+	Grease = { 90, 84, 60 },
+}
+
+-- ---------------------------------------------------------------- lanes ------
+Config.Lane = {
+	MaxPlayers = 4,
+	Spacing = 80, -- studs between lane centre lines (lanes are separate copies)
+	Width = 56,
+	HalfWidth = 28,
+	Length = 340, -- one continuous course, launcher deck to backstop
+	FloorThickness = 6,
+	WallHeight = 14,
+	WallThickness = 2,
+	BackstopZ = 338,
+	MaxDebrisPerLane = 36,
+	DebrisLifetime = 9,
+	-- Where the operator avatar stands on the control deck (lane-local).
+	OperatorPad = { x = -11, y = 0.2, z = -6 },
+	OperatorRadius = 42, -- client keeps the aim camera while inside this radius
+}
+
+-- -------------------------------------------------------------- launcher -----
+Config.Launcher = {
+	PivotY = 5.0, -- turntable pivot height above the lane floor
+	BarrelLength = 6.5, -- pivot -&gt; muzzle
+	MuzzleClearance = 7.5, -- spawn the torso this far past the muzzle; all body parts start clear of the barrel
+	BaseSpeed = 150, -- studs/s at upgrade tier 0 (tuned: see docs/TUNING.md)
+	YawMin = -15,
+	YawMax = 15,
+	PitchMin = 10,
+	PitchMax = 60,
+	DefaultYaw = 0,
+	DefaultPitch = 22, -- lands Buster in the first crate stack on a clean default shot
+	YawStep = 1,
+	PitchStep = 1,
+	AimSendInterval = 0.05,
+	FireCooldown = 0.75, -- server-side guard between launches
+	TurntableRadius = 5,
+}
+
+-- -------------------------------------------------------------- physics ------
+Config.Physics = {
+	Gravity = 196.2, -- also applied to Workspace.Gravity by the server
+	Density = 0.55, -- Buster part density (light cartoon toy)
+	BounceBase = 0.26, -- share of downward speed returned upward on a bounce
+	BouncePerTier = 0.11, -- Superball Rubber adds this per tier
+	BounceForwardKeep = 0.985, -- forward speed kept through a bounce
+	BounceMinDownSpeed = 12, -- below this, no cartoon bounce assist
+	BounceMinForwardSpeed = 16,
+	BounceMinUpSpeed = 6,
+	BounceCooldown = 0.35, -- seconds between assists
+	MaxBouncesPerRun = 9, -- bounds "bounce forever"
+	SignBreakSpeed = 34, -- Buster must still be moving this fast to break the final sign
+	SignBreakCooldown = 0.5,
+	Friction = { 0.85, 0.66, 0.48, 0.32 }, -- index = Greased Bearings tier
+	Elasticity = { 0.10, 0.20, 0.30, 0.40 },
+	FrictionWeight = 1,
+	ElasticityWeight = 0.6,
+	LaunchSpin = 2.4, -- random angular kick so the ragdoll tumbles
+	LimbCollisionGroup = "CrashLabBuster",
+	LauncherCollisionGroup = "CrashLabLauncher",
+	PropCollisionGroup = "CrashLabProps",
+}
+
+-- ---------------------------------------------------------- run lifecycle ----
+Config.Run = {
+	SettleSpeed = 2.6, -- max speed of any Buster part to count as still
+	SettleSeconds = 0.9, -- grounded + still for this long ends the run
+	MinRunSeconds = 2.0, -- never finish sooner (brief slow flight is not a finish)
+	MaxRunSeconds = 25, -- bounded timeout
+	PollInterval = 0.1,
+	OutOfBoundsY = -35,
+	ResultCameraHold = 6, -- client keeps the result view this long after Result
+	ResetLockSeconds = 0.4, -- ignore a double-reset within this window
+}
+
+-- -------------------------------------------------------------- scoring ------
+Config.Scoring = {
+	ForwardMultiplier = 2, -- score = floor(distance * 2) + props + landing + sign
+	CratePoints = 50,
+	PinPoints = 100,
+	SignPoints = 1500,
+	CoinsDivisor = 10, -- coins = ceil(score / 10)
+	LandingBonus = {
+		Bronze = 200,
+		Silver = 400,
+		Gold = 800,
+	},
+	DistanceEpsilon = 1e-6, -- float-noise guard before floor() only
+}
+
+-- ------------------------------------------------------------------ rig -----
+-- Buster's blocky proportions and joint pivots, as plain numbers so the headless
+-- tests can verify the articulation. Each joint pivot is expressed relative to the
+-- PARENT part's centre; the child's local pivot is derived at build time.
+Config.Rig = {
+	Parts = {
+		{ name = "Torso", size = { 2.2, 2.4, 1.1 }, offset = { 0, 0, 0 }, color = "Dummy" },
+		{ name = "Head", size = { 1.7, 1.7, 1.7 }, offset = { 0, 2.1, 0 }, color = "Dummy" },
+		{ name = "LeftUpperArm", size = { 0.8, 2.0, 0.8 }, offset = { -1.5, -0.25, 0 }, color = "Dummy" },
+		{ name = "RightUpperArm", size = { 0.8, 2.0, 0.8 }, offset = { 1.5, -0.25, 0 }, color = "Dummy" },
+		{ name = "LeftLowerArm", size = { 0.75, 1.8, 0.75 }, offset = { -1.5, -2.15, 0 }, color = "Dummy" },
+		{ name = "RightLowerArm", size = { 0.75, 1.8, 0.75 }, offset = { 1.5, -2.15, 0 }, color = "Dummy" },
+		{ name = "LeftUpperLeg", size = { 0.95, 2.0, 0.95 }, offset = { -0.6, -2.15, 0 }, color = "DummyDark" },
+		{ name = "RightUpperLeg", size = { 0.95, 2.0, 0.95 }, offset = { 0.6, -2.15, 0 }, color = "DummyDark" },
+		{ name = "LeftLowerLeg", size = { 0.9, 2.0, 0.9 }, offset = { -0.6, -4.15, 0 }, color = "DummyDark" },
+		{ name = "RightLowerLeg", size = { 0.9, 2.0, 0.9 }, offset = { 0.6, -4.15, 0 }, color = "DummyDark" },
+	},
+	-- kind "ball" = BallSocketConstraint (shoulders, hips, neck)
+	-- kind "hinge" = HingeConstraint with limits (elbows, knees)
+	Joints = {
+		{ name = "Neck", part0 = "Torso", part1 = "Head", pivot = { 0, 1.15, 0 }, kind = "ball", limit = 45 },
+		{ name = "LeftShoulder", part0 = "Torso", part1 = "LeftUpperArm", pivot = { -1.1, 0.9, 0 }, kind = "ball", limit = 80 },
+		{ name = "RightShoulder", part0 = "Torso", part1 = "RightUpperArm", pivot = { 1.1, 0.9, 0 }, kind = "ball", limit = 80 },
+		{ name = "LeftElbow", part0 = "LeftUpperArm", part1 = "LeftLowerArm", pivot = { 0, -1.0, 0 }, kind = "hinge", lower = -120, upper = 0 },
+		{ name = "RightElbow", part0 = "RightUpperArm", part1 = "RightLowerArm", pivot = { 0, -1.0, 0 }, kind = "hinge", lower = -120, upper = 0 },
+		{ name = "LeftHip", part0 = "Torso", part1 = "LeftUpperLeg", pivot = { -0.6, -1.15, 0 }, kind = "ball", limit = 70 },
+		{ name = "RightHip", part0 = "Torso", part1 = "RightUpperLeg", pivot = { 0.6, -1.15, 0 }, kind = "ball", limit = 70 },
+		{ name = "LeftKnee", part0 = "LeftUpperLeg", part1 = "LeftLowerLeg", pivot = { 0, -1.0, 0 }, kind = "hinge", lower = -90, upper = 0 },
+		{ name = "RightKnee", part0 = "RightUpperLeg", part1 = "RightLowerLeg", pivot = { 0, -1.0, 0 }, kind = "hinge", lower = -90, upper = 0 },
+	},
+	Boots = {
+		{ name = "LeftBoot", parent = "LeftLowerLeg", offset = { -0.6, -5.35, 0.28 }, size = { 1.05, 0.55, 1.6 } },
+		{ name = "RightBoot", parent = "RightLowerLeg", offset = { 0.6, -5.35, 0.28 }, size = { 1.05, 0.55, 1.6 } },
+	},
+}
+
+-- ---------------------------------------------------------------- layout -----
+-- Everything here is lane-local. Builders convert it into geometry.
+Config.Layout = {
+	Deck = { ZFrom = -14, ZTo = 10, Raise = 1.2 }, -- slightly raised concrete pad
+	LaneMarkers = { 0, 40, 70, 100, 130, 160, 190, 220, 250, 285, 315 },
+	ConeSpacing = 20,
+	ConeStartZ = 24,
+	ConeEndZ = 300,
+
+	Crates = {
+		Size = 5,
+		Gap = 0.15,
+		Stacks = {
+			{ z = 82, x = 0, rows = { 3, 2 } },
+			{ z = 104, x = -9, rows = { 3, 2 } },
+			{ z = 126, x = 9, rows = { 3, 2 } },
+		},
+		Palette = { "Yellow", "Red", "Blue", "Green", "Orange", "Purple" },
+	},
+	Pins = {
+		CenterZ = 196,
+		Rows = { 1, 2, 3, 4 }, -- 10 pins total
+		RowSpacing = 8,
+		PinSpacing = 8,
+		Height = 13,
+		Radius = 2.3,
+		NeckRadius = 1.1,
+		BodyFraction = 0.62, -- lower body height fraction (top is the neck/head)
+	},
+
+	-- Landing pads, measured by their centre. Radius in studs.
+	Pads = {
+		{ name = "Bronze", z = 258, radius = 9, color = "Bronze" },
+		{ name = "Silver", z = 284, radius = 8, color = "Silver" },
+		{ name = "Gold", z = 308, radius = 7, color = "Gold" },
+	},
+	PadHeight = 0.3,
+
+	Sign = {
+		z = 316, -- board centre; front face is ~315.25
+		boardWidth = 40,
+		boardHeight = 14,
+		thickness = 1.5,
+		postHeight = 25,
+		postWidth = 2.2,
+		plankRows = 4,
+		title = "CERTIFIED UNBREAKABLE*",
+		subtitle = "*Under normal conditions.",
+	},
+}
+
+-- -------------------------------------------------------------- upgrades -----
+Config.Upgrades = {
+	order = { "spring", "rubber", "bearing" },
+	spring = {
+		Name = "Heavy Spring",
+		MaxTier = 3,
+		Costs = { 20, 100, 300 },
+		SpeedPerTier = 0.15, -- +15% launch speed per tier (additive)
+		Blurb = "+15% launch speed per tier",
+		Visual = "Bigger air tanks and spring coils on the cannon",
+	},
+	rubber = {
+		Name = "Superball Rubber",
+		MaxTier = 3,
+		Costs = { 70, 175, 400 },
+		BouncePerTier = 0.11, -- added to Config.Physics.BounceBase per tier
+		Blurb = "Bouncier Buster on every impact",
+		Visual = "Coloured rubber bands on Buster's limbs",
+	},
+	bearing = {
+		Name = "Greased Bearings",
+		MaxTier = 3,
+		Costs = { 90, 225, 500 },
+		FrictionPerTier = 0.17, -- sliding friction reduction (bounded below)
+		Blurb = "Less sliding friction after landing",
+		Visual = "Polished hardware and a grease hopper on the deck",
+	},
+}
+
+-- ------------------------------------------------------------------ data -----
+Config.Data = {
+	StoreName = "CrashLab_PlayerData_v1",
+	KeyPrefix = "player_",
+	SchemaVersion = 1,
+	SaveRetries = 3,
+	RetryDelay = 1.5,
+	AutosaveInterval = 120,
+}
+
+-- --------------------------------------------------------------- messages ----
+Config.Messages = {
+	Loaded = "SAFETY THIRD!",
+	Launched = "TRAJECTORY IS MERELY A SUGGESTION.",
+	Missed = "TRY A DIFFERENT ANGLE.",
+	NewBest = "NEW PERSONAL BEST!",
+	TemporarySave = "TEMPORARY SESSION — PROGRESS WON'T SAVE.",
+	YardFull = "YARD BUSY — WAITING FOR A FREE LANE...",
+	SignBroken = "CERTIFIED UNBREAKABLE* ...WAS A LIE.",
+	Hardhat = "GOLDEN HARDHAT UNLOCKED!",
+	CratesBroken = "DON'T WORRY, WE HAVE MORE BUSTERS.",
+	NoCoins = "NOT ENOUGH COINS — KEEP CRASHING.",
+	MaxTier = "ALREADY MAXED OUT.",
+}
+
+-- ------------------------------------------------------------- helpers -------
+-- Colour helper kept here so builders never invent colours.
+function Config.rgb(name: string): { number }
+	local c = Config.Colors[name]
+	if c then
+		return c
+	end
+	return Config.Colors.White
+end
+
+function Config.upgradeCost(key: string, nextTier: number): number?
+	local def = (Config.Upgrades :: any)[key]
+	if not def then
+		return nil
+	end
+	local cost = def.Costs[nextTier]
+	return cost
+end
+
+return Config
+</ProtectedString>
+					</Properties>
+				</Item>
+				<Item class="ModuleScript" referent="RBX764AFD68">
+					<Properties>
+						<string name="Name">Scoring</string>
+						<ProtectedString name="Source">--!strict
+--[[
+	RAGDOLL CRASH LAB — Scoring.luau
+	ONE SOURCE OF TRUTH for every number the player sees.
+
+	Score = floor(distance * 2) + unique direct-hit prop points + one landing bonus
+	Distance = MAXIMUM FORWARD HORIZONTAL distance reached (studs) from the lane's
+	           launch origin. Never total path length, never vertical height.
+	Crate = 50 (once per prop per run), Pin = 100 (once per prop per run)
+	Landing bonus (at most one): Bronze 200, Silver 400, Gold 800
+	Final sign = 1500 (once per run)
+	Coins = ceil(score / 10)
+
+	The server builds the run record with these helpers, the summary UI renders the
+	breakdown with these helpers, and the tests in /tests verify the examples.
+
+	Pure module: no Roblox globals, so it can run in the Luau CLI test harness.
+]]
+
+local Config = require("./Config")
+
+local Scoring = {}
+
+export type RunStats = {
+	distance: number,
+	crates: number,
+	pins: number,
+	sign: boolean,
+	landing: string?, -- "Bronze" | "Silver" | "Gold" | nil
+}
+
+export type Breakdown = {
+	distance: number,
+	baseScore: number,
+	cratePoints: number,
+	pinPoints: number,
+	propPoints: number,
+	landingBonus: number,
+	landingPad: string?,
+	signPoints: number,
+	total: number,
+	coins: number,
+}
+
+local function floorWithGuard(value: number): number
+	-- Guard only against float noise from CFrame/position readback (e.g. 99.99999999),
+	-- never a cosmetic bump: the epsilon is 1e-6 of a stud.
+	return math.floor(value * (1 + 0) + Config.Scoring.DistanceEpsilon)
+end
+
+-- Coins = ceil(score / 10). Integer-safe.
+function Scoring.CoinsFromScore(score: number): number
+	local s = math.max(0, math.floor(score + 0.5))
+	return math.ceil(s / Config.Scoring.CoinsDivisor)
+end
+
+-- Floor of a distance in studs (display helper; uses the same guard as scoring).
+function Scoring.FloorDistance(distance: number): number
+	if distance ~= distance or distance == math.huge or distance == -math.huge then
+		return 0
+	end
+	return floorWithGuard(distance)
+end
+
+-- Landing bonus lookup for a final resting position in lane-local space.
+-- Pads are concentric circles centred on the lane centre line. Nearest pad that
+-- contains the point wins; returns (bonus, padName) or (0, nil).
+function Scoring.LandingBonusAt(localX: number, localZ: number): (number, string?)
+	local bestBonus, bestName, bestDist = 0, nil :: string?, math.huge
+	for _, pad in ipairs(Config.Layout.Pads) do
+		local dx = localX
+		local dz = localZ - pad.z
+		local dist = math.sqrt(dx * dx + dz * dz)
+		if dist &lt;= pad.radius and dist &lt; bestDist then
+			local bonus = (Config.Scoring.LandingBonus :: any)[pad.name]
+			if bonus then
+				bestBonus, bestName, bestDist = bonus, pad.name, dist
+			end
+		end
+	end
+	return bestBonus, bestName
+end
+
+-- Maximum forward horizontal progress over a set of origin points.
+-- origins: array of {x, z}; point: {x, z}. Forward is +Z (lane-local).
+function Scoring.ForwardDistance(origins: { { x: number, z: number } }, point: { x: number, z: number }): number
+	local best = 0
+	for _, origin in ipairs(origins) do
+		local forward = point.z - origin.z
+		if forward &gt; best then
+			best = forward
+		end
+	end
+	return math.max(0, best)
+end
+
+-- Lateral offset from the lane centre line (for pad containment).
+function Scoring.LocalX(point: { x: number }): number
+	return point.x
+end
+
+-- The one and only score computation.
+function Scoring.Breakdown(run: RunStats): Breakdown
+	local distance = math.max(0, run.distance or 0)
+	local crates = math.max(0, math.floor((run.crates or 0) + 0.5))
+	local pins = math.max(0, math.floor((run.pins or 0) + 0.5))
+	local baseScore = floorWithGuard(distance * Config.Scoring.ForwardMultiplier)
+	local cratePoints = crates * Config.Scoring.CratePoints
+	local pinPoints = pins * Config.Scoring.PinPoints
+	local landingBonus = 0
+	local landingPad: string? = nil
+	if run.landing then
+		landingBonus = (Config.Scoring.LandingBonus :: any)[run.landing] or 0
+		if landingBonus &gt; 0 then
+			landingPad = run.landing
+		end
+	end
+	local signPoints = 0
+	if run.sign then
+		signPoints = Config.Scoring.SignPoints
+	end
+	local total = baseScore + cratePoints + pinPoints + landingBonus + signPoints
+	return {
+		distance = distance,
+		baseScore = baseScore,
+		cratePoints = cratePoints,
+		pinPoints = pinPoints,
+		propPoints = cratePoints + pinPoints,
+		landingBonus = landingBonus,
+		landingPad = landingPad,
+		signPoints = signPoints,
+		total = total,
+		coins = Scoring.CoinsFromScore(total),
+	}
+end
+
+-- Ordered rows for summary UI. UI must render these, not recompute.
+function Scoring.BreakdownRows(run: RunStats): { { label: string, value: string, detail: string } }
+	local b = Scoring.Breakdown(run)
+	local rows = {
+		{
+			label = "DISTANCE",
+			value = string.format("%d STUDS", Scoring.FloorDistance(b.distance)),
+			detail = string.format("floor(%d x 2) = %d points", Scoring.FloorDistance(b.distance), b.baseScore),
+		},
+		{
+			label = "TARGET POINTS",
+			value = tostring(b.propPoints),
+			detail = string.format("%d crates x %d + %d pins x %d", run.crates or 0, Config.Scoring.CratePoints, run.pins or 0, Config.Scoring.PinPoints),
+		},
+	}
+	if b.signPoints &gt; 0 then
+		table.insert(rows, {
+			label = "SIGN BROKEN",
+			value = "+" .. tostring(b.signPoints),
+			detail = "CERTIFIED UNBREAKABLE* was not",
+		})
+	end
+	table.insert(rows, {
+		label = "LANDING BONUS",
+		value = if b.landingBonus &gt; 0 then string.format("%s +%d", b.landingPad or "", b.landingBonus) else "NONE",
+		detail = "Bronze 200 / Silver 400 / Gold 800",
+	})
+	table.insert(rows, {
+		label = "RUN SCORE",
+		value = tostring(b.total),
+		detail = string.format("%d + %d + %d + %d = %d", b.baseScore, b.propPoints, b.signPoints, b.landingBonus, b.total),
+	})
+	table.insert(rows, {
+		label = "COINS EARNED",
+		value = "+" .. tostring(b.coins),
+		detail = string.format("ceil(%d / %d) = %d", b.total, Config.Scoring.CoinsDivisor, b.coins),
+	})
+	return rows
+end
+
+-- Server-side shape validation for client-submitted run statistics.
+-- Returns ok, cleaned-run-or-reason. The server still recomputes the score from
+-- these cleaned numbers, so a lying client cannot change the payout formula.
+function Scoring.ValidateRunStats(stats: any): (boolean, any)
+	if type(stats) ~= "table" then
+		return false, "stats must be a table"
+	end
+	local distance = stats.distance
+	if type(distance) ~= "number" or distance ~= distance then
+		return false, "distance invalid"
+	end
+	if distance &lt; 0 or distance &gt; Config.Lane.Length then
+		return false, "distance out of range"
+	end
+	if distance == math.huge or distance == -math.huge then
+		return false, "distance out of range"
+	end
+	local crates = stats.crates
+	if type(crates) ~= "number" or crates &lt; 0 or crates &gt; 15 or crates ~= math.floor(crates) then
+		return false, "crates out of range"
+	end
+	local pins = stats.pins
+	if type(pins) ~= "number" or pins &lt; 0 or pins &gt; 10 or pins ~= math.floor(pins) then
+		return false, "pins out of range"
+	end
+	local sign = stats.sign
+	if type(sign) ~= "boolean" then
+		return false, "sign flag invalid"
+	end
+	local landing = stats.landing
+	if landing ~= nil then
+		if type(landing) ~= "string" then
+			return false, "landing invalid"
+		end
+		if (Config.Scoring.LandingBonus :: any)[landing] == nil then
+			return false, "unknown landing pad"
+		end
+	end
+	return true, {
+		distance = distance,
+		crates = crates,
+		pins = pins,
+		sign = sign,
+		landing = landing,
+	}
+end
+
+-- Personal bests: higher is better for all three tracked stats.
+function Scoring.BetterBest(current: number, candidate: number): boolean
+	return candidate &gt; current
+end
+
+return Scoring
+</ProtectedString>
+					</Properties>
+				</Item>
+				<Item class="ModuleScript" referent="RBX0AEB8077">
+					<Properties>
+						<string name="Name">Tuning</string>
+						<ProtectedString name="Source">--!strict
+--[[
+	RAGDOLL CRASH LAB — Tuning.luau
+	Pure conversion of upgrade tiers into physical values, plus the aim vector.
+	Used by the server (authoritative launch), the client (trajectory preview) and
+	the headless tuning harness (tools/tune.luau), so the preview and the real
+	launch can never drift apart.
+]]
+
+local Config = require("./Config")
+
+local Tuning = {}
+
+export type Vec3 = { x: number, y: number, z: number }
+
+export type SanitizedAim = { yaw: number, pitch: number }
+
+function Tuning.SpringSpeedMultiplier(springTier: number): number
+	local tier = math.clamp(math.floor(springTier + 0.5), 0, Config.Upgrades.spring.MaxTier)
+	return 1 + Config.Upgrades.spring.SpeedPerTier * tier
+end
+
+function Tuning.LaunchSpeed(springTier: number): number
+	return Config.Launcher.BaseSpeed * Tuning.SpringSpeedMultiplier(springTier)
+end
+
+function Tuning.BounceCall(callCount: number): number
+	-- Bounce "call": elasticity of the cartoon bounce assist. Rising tier = bouncier,
+	-- with a hard ceiling so Buster cannot bounce forever.
+	local tier = math.clamp(math.floor(callCount + 0.5), 0, Config.Upgrades.rubber.MaxTier)
+	return math.min(0.86, Config.Physics.BounceBase + Config.Upgrades.rubber.BouncePerTier * tier)
+end
+
+function Tuning.SlideFriction(bearingTier: number): number
+	local tier = math.clamp(math.floor(bearingTier + 0.5), 0, Config.Upgrades.bearing.MaxTier)
+	local list = Config.Physics.Friction
+	return list[math.min(#list, tier + 1)] or list[#list]
+end
+
+function Tuning.Elasticity(rubberTier: number): number
+	local tier = math.clamp(math.floor(rubberTier + 0.5), 0, Config.Upgrades.rubber.MaxTier)
+	local list = Config.Physics.Elasticity
+	return list[math.min(#list, tier + 1)] or list[#list]
+end
+
+function Tuning.ClampYaw(yaw: number): number
+	return math.clamp(yaw, Config.Launcher.YawMin, Config.Launcher.YawMax)
+end
+
+function Tuning.ClampPitch(pitch: number): number
+	return math.clamp(pitch, Config.Launcher.PitchMin, Config.Launcher.PitchMax)
+end
+
+-- Clamp a client-provided aim request into the legal ranges. Returns nil if the
+-- request is not even numeric (the server rejects those).
+function Tuning.SanitizeAim(yaw: any, pitch: any): SanitizedAim?
+	if type(yaw) ~= "number" or type(pitch) ~= "number" then
+		return nil
+	end
+	if yaw ~= yaw or pitch ~= pitch or yaw == math.huge or pitch == math.huge or yaw == -math.huge or pitch == -math.huge then
+		return nil
+	end
+	return { yaw = Tuning.ClampYaw(yaw), pitch = Tuning.ClampPitch(pitch) }
+end
+
+-- Unit aim direction in lane-local space: +Z forward, +X right, +Y up.
+function Tuning.AimDirection(yawDeg: number, pitchDeg: number): Vec3
+	local yaw = math.rad(yawDeg)
+	local pitch = math.rad(pitchDeg)
+	local horizontal = math.cos(pitch)
+	return {
+		x = math.sin(yaw) * horizontal,
+		y = math.sin(pitch),
+		z = math.cos(yaw) * horizontal,
+	}
+end
+
+-- Where the torso centre starts: Config.Launcher.MuzzleClearance studs past the
+-- muzzle, along the aim direction. Every limb is within 2.7 studs of the torso
+-- centre, so the whole of Buster starts outside the barrel.
+function Tuning.MuzzleOffset(pitchDeg: number): Vec3
+	local dir = Tuning.AimDirection(0, pitchDeg)
+	local reach = Config.Launcher.BarrelLength + Config.Launcher.MuzzleClearance
+	return {
+		x = 0,
+		y = Config.Launcher.PivotY + dir.y * reach,
+		z = dir.z * reach,
+	}
+end
+
+-- Torso orientation for the same aim (head-first down the barrel, then flight).
+function Tuning.LaunchOrientation(yawDeg: number, pitchDeg: number): { pitch: number, yaw: number }
+	return { pitch = 90 - pitchDeg, yaw = yawDeg }
+end
+
+-- Full launch state: velocity vector + spawn offset for a given aim and tier set.
+function Tuning.LaunchState(yaw: number, pitch: number, springTier: number): { velocity: Vec3, muzzle: Vec3, speed: number, yaw: number, pitch: number }
+	local speed = Tuning.LaunchSpeed(springTier)
+	local dir = Tuning.AimDirection(yaw, pitch)
+	return {
+		velocity = { x = dir.x * speed, y = dir.y * speed, z = dir.z * speed },
+		muzzle = Tuning.MuzzleOffset(pitch),
+		speed = speed,
+		yaw = yaw,
+		pitch = pitch,
+	}
+end
+
+-- Average distance Buster must travel from launch origin to each zone (tuning aid).
+function Tuning.ZoneSummary(): { { name: string, z: number } }
+	return {
+		{ name = "Control Deck", z = 20 },
+		{ name = "Crate Alley", z = 100 },
+		{ name = "Bowling Yard", z = 190 },
+		{ name = "Bronze Pad", z = Config.Layout.Pads[1].z },
+		{ name = "Silver Pad", z = Config.Layout.Pads[2].z },
+		{ name = "Gold Pad", z = Config.Layout.Pads[3].z },
+		{ name = "Final Sign", z = Config.Layout.Sign.z },
+	}
+end
+
+return Tuning
+</ProtectedString>
+					</Properties>
+				</Item>
+				<Item class="ModuleScript" referent="RBX7D0B3C39">
+					<Properties>
+						<string name="Name">DataState</string>
+						<ProtectedString name="Source">--!strict
+--[[
+	RAGDOLL CRASH LAB — DataState.luau
+	Pure player-progress state machine: sanitising saved tables, wallets, upgrade
+	tiers, personal bests and the cosmetic flag. No Roblox APIs, so the CLI tests can
+	exercise the exact rules the server enforces.
+
+	Rules encoded here:
+	  * Unknown / malformed data is sanitised into a valid state.
+	  * A session that could not load data is marked `temporary` and `loaded=false`.
+	    The server never writes a temporary session back over real progress.
+	  * A purchase must be affordable and below the max tier; it debits atomically.
+	  * Rewards are added by the server exactly once per run id.
+]]
+
+local Config = require("./Config")
+
+local DataState = {}
+
+export type Upgrades = { spring: number, rubber: number, bearing: number }
+
+export type Best = { distance: number, props: number, score: number }
+
+export type State = {
+	schema: number,
+	userKey: string?,
+	coins: number,
+	upgrades: Upgrades,
+	best: Best,
+	goldenHardhat: boolean,
+	signBrokenEver: boolean,
+	loaded: boolean,
+	temporary: boolean,
+	dirty: boolean,
+}
+
+local function clampTier(key: string, value: any): number
+	local def = (Config.Upgrades :: any)[key]
+	local maxTier = if def then def.MaxTier else 0
+	if type(value) ~= "number" or value ~= value then
+		return 0
+	end
+	return math.clamp(math.floor(value + 0.5), 0, maxTier)
+end
+
+local function sanitizeCount(value: any): number
+	if type(value) ~= "number" or value ~= value then
+		return 0
+	end
+	if value == math.huge or value == -math.huge then
+		return 0
+	end
+	if value &lt; 0 then
+		return 0
+	end
+	if value &gt; 1e9 then
+		return 1e9
+	end
+	return math.floor(value + 0.5)
+end
+
+local function sanitizeBest(value: any): Best
+	local best = { distance = 0, props = 0, score = 0 }
+	if type(value) == "table" then
+		best.distance = sanitizeCount(value.distance)
+		best.props = sanitizeCount(value.props)
+		best.score = sanitizeCount(value.score)
+	end
+	return best
+end
+
+function DataState.New(): State
+	return {
+		schema = Config.Data.SchemaVersion,
+		userKey = nil,
+		coins = 0,
+		upgrades = { spring = 0, rubber = 0, bearing = 0 },
+		best = { distance = 0, props = 0, score = 0 },
+		goldenHardhat = false,
+		signBrokenEver = false,
+		loaded = false,
+		temporary = false,
+		dirty = false,
+	}
+end
+
+-- Returns ok, state, temporary
+-- "ok" means the input was usable as saved data (or was nil = brand new player).
+-- A totally unusable payload still returns a playable state but flags temporary so
+-- the server refuses to overwrite whatever is in the datastore.
+function DataState.Sanitize(raw: any): (boolean, State, boolean)
+	local state = DataState.New()
+	if raw == nil then
+		-- Brand new player: legitimately empty progress, safe to save later.
+		state.temporary = false
+		return true, state, false
+	end
+	if type(raw) ~= "table" then
+		state.temporary = true
+		return false, state, true
+	end
+	state.coins = sanitizeCount(raw.coins)
+	if type(raw.upgrades) == "table" then
+		state.upgrades.spring = clampTier("spring", raw.upgrades.spring)
+		state.upgrades.rubber = clampTier("rubber", raw.upgrades.rubber)
+		state.upgrades.bearing = clampTier("bearing", raw.upgrades.bearing)
+	end
+	state.best = sanitizeBest(raw.best)
+	state.goldenHardhat = raw.goldenHardhat == true
+	state.signBrokenEver = raw.signBrokenEver == true
+	state.dirty = false
+	return true, state, false
+end
+
+function DataState.Serialize(state: State): { schema: number, data: any }
+	return {
+		schema = Config.Data.SchemaVersion,
+		data = {
+			coins = state.coins,
+			upgrades = {
+				spring = state.upgrades.spring,
+				rubber = state.upgrades.rubber,
+				bearing = state.upgrades.bearing,
+			},
+			best = {
+				distance = state.best.distance,
+				props = state.best.props,
+				score = state.best.score,
+			},
+			goldenHardhat = state.goldenHardhat,
+			signBrokenEver = state.signBrokenEver,
+		},
+	}
+end
+
+function DataState.Coins(state: State): number
+	return state.coins
+end
+
+function DataState.AddCoins(state: State, amount: number): number
+	local add = math.max(0, math.floor(amount + 0.5))
+	state.coins += add
+	state.dirty = true
+	return add
+end
+
+function DataState.UpgradeTier(state: State, key: string): number
+	local def = (Config.Upgrades :: any)[key]
+	if not def then
+		return 0
+	end
+	return (state.upgrades :: any)[key] or 0
+end
+
+-- Attempt a purchase. Returns { ok, reason, cost, tier }.
+function DataState.TryPurchase(state: State, key: string): { ok: boolean, reason: string?, cost: number?, tier: number? }
+	local def = (Config.Upgrades :: any)[key]
+	if not def then
+		return { ok = false, reason = "unknown upgrade" }
+	end
+	if not state.loaded then
+		return { ok = false, reason = "session not loaded yet" }
+	end
+	local tier = (state.upgrades :: any)[key] or 0
+	if tier &gt;= def.MaxTier then
+		return { ok = false, reason = "max tier", tier = tier }
+	end
+	local nextTier = tier + 1
+	local cost = def.Costs[nextTier]
+	if type(cost) ~= "number" then
+		return { ok = false, reason = "no cost defined", tier = tier }
+	end
+	if state.coins &lt; cost then
+		return { ok = false, reason = "not enough coins", cost = cost, tier = tier }
+	end
+	state.coins -= cost
+	;(state.upgrades :: any)[key] = nextTier
+	state.dirty = true
+	return { ok = true, cost = cost, tier = nextTier }
+end
+
+-- Merge a finished run into personal bests. Returns which records changed.
+function DataState.ApplyBest(state: State, distance: number, props: number, score: number): { distance: boolean, props: boolean, score: boolean }
+	local changed = { distance = false, props = false, score = false }
+	if distance &gt; state.best.distance then
+		state.best.distance = math.floor(distance)
+		changed.distance = true
+	end
+	if props &gt; state.best.props then
+		state.best.props = math.floor(props)
+		changed.props = true
+	end
+	if score &gt; state.best.score then
+		state.best.score = math.floor(score)
+		changed.score = true
+	end
+	if changed.distance or changed.props or changed.score then
+		state.dirty = true
+	end
+	return changed
+end
+
+function DataState.GrantHardhat(state: State): boolean
+	if state.goldenHardhat then
+		return false
+	end
+	state.goldenHardhat = true
+	state.dirty = true
+	return true
+end
+
+-- A temporary session must never be written back over saved progress.
+function DataState.CanSave(state: State): boolean
+	if state.temporary then
+		return false
+	end
+	if not state.loaded then
+		return false
+	end
+	return true
+end
+
+-- Snapshot for the client (never includes anything sensitive; it is all progression).
+function DataState.Public(state: State): any
+	return {
+		coins = state.coins,
+		upgrades = {
+			spring = state.upgrades.spring,
+			rubber = state.upgrades.rubber,
+			bearing = state.upgrades.bearing,
+		},
+		best = {
+			distance = state.best.distance,
+			props = state.best.props,
+			score = state.best.score,
+		},
+		goldenHardhat = state.goldenHardhat,
+		signBrokenEver = state.signBrokenEver,
+		loaded = state.loaded,
+		temporary = state.temporary,
+	}
+end
+
+return DataState
+</ProtectedString>
+					</Properties>
+				</Item>
+				<Item class="ModuleScript" referent="RBX59FF5834">
+					<Properties>
+						<string name="Name">BusterRig</string>
+						<ProtectedString name="Source">--!nonstrict
+--[[
+	RAGDOLL CRASH LAB — BusterRig.luau (shared)
+	Geometry + articulation for Buster. The SERVER calls BusterRig.Build to create the
+	real body that physics simulates. The module is shared so any future caller (a
+	tutorial ghost, a menu dummy) gets exactly the same rig; the `ghost` option builds a
+	non-colliding, translucent copy and is not used by the shipped client, which draws
+	only the trajectory dots next to the server's real Buster.
+
+	Articulation (this is the ragdoll implementation):
+	  loaded  -&gt; every Motor6D Enabled, every BallSocket/Hinge disabled, parts anchored
+	  launched-&gt; every Motor6D disabled, every BallSocket/Hinge enabled, parts free
+
+	There is no Humanoid on purpose: no engine auto-ragdoll or re-posing, only the
+	constraints drive the body.
+]]
+
+local Config = require("./Config")
+
+local BusterRig = {}
+
+-- Geometry and joints all come from Config.Rig so the numeric tuning lives in one
+-- file (and the headless tests can validate the articulation without Roblox).
+local function v3(t): Vector3
+	return Vector3.new(t[1], t[2], t[3])
+end
+
+-- Build the part list with real Vector3/CFrame-independent values.
+BusterRig.Parts = {}
+for _, def in ipairs(Config.Rig.Parts) do
+	table.insert(BusterRig.Parts, {
+		name = def.name,
+		size = v3(def.size),
+		offset = v3(def.offset),
+		color = def.color,
+		material = Enum.Material.Fabric,
+	})
+end
+
+-- Joints carry a "roomy" pivot: the point in the CHILD part's local space that gives
+-- the greatest overlap between the two parts, so a hinged knee or elbow can never
+-- separate the blocks visually when the limit is hit.
+BusterRig.Joints = {}
+BusterRig.PartNames = {}
+for _, def in ipairs(Config.Rig.Parts) do
+	BusterRig.PartNames[def.name] = def
+end
+for _, joint in ipairs(Config.Rig.Joints) do
+	local parentDef = BusterRig.PartNames[joint.part0]
+	local childDef = BusterRig.PartNames[joint.part1]
+	local pivot = v3(joint.pivot)
+	local parentCentre = v3(parentDef.offset)
+	local childCentre = v3(childDef.offset)
+	-- world-local pivot point of this joint
+	local worldPivot = parentCentre + pivot
+	-- child-side attachment: pivot expressed from the child's centre
+	local childPivot = worldPivot - childCentre
+	-- centre of the overlap region between the two boxes at rest
+	local overlapLow = Vector3.new(
+		math.max(parentCentre.X - parentDef.size[1] / 2, childCentre.X - childDef.size[1] / 2),
+		math.max(parentCentre.Y - parentDef.size[2] / 2, childCentre.Y - childDef.size[2] / 2),
+		math.max(parentCentre.Z - parentDef.size[3] / 2, childCentre.Z - childDef.size[3] / 2)
+	)
+	local overlapHigh = Vector3.new(
+		math.min(parentCentre.X + parentDef.size[1] / 2, childCentre.X + childDef.size[1] / 2),
+		math.min(parentCentre.Y + parentDef.size[2] / 2, childCentre.Y + childDef.size[2] / 2),
+		math.min(parentCentre.Z + parentDef.size[3] / 2, childCentre.Z + childDef.size[3] / 2)
+	)
+	local overlap = (overlapLow + overlapHigh) / 2
+	-- Prefer the overlap centre when the boxes actually overlap; otherwise fall back
+	-- to the geometric pivot (no overlap means a visible gap either way).
+	local useOverlap = overlapLow.Y &lt;= overlapHigh.Y and overlapLow.X &lt;= overlapHigh.X
+	local chosen = if useOverlap then overlap - parentCentre else pivot
+
+	table.insert(BusterRig.Joints, {
+		name = joint.name,
+		part0 = joint.part0,
+		part1 = joint.part1,
+		pivot = chosen, -- relative to part0 centre
+		childPivot = if useOverlap then overlap - childCentre else childPivot,
+		kind = joint.kind,
+		axis = joint.axis,
+		limit = joint.limit,
+		lower = joint.lower,
+		upper = joint.upper,
+	})
+end
+
+local function color(name: string): Color3
+	local rgb = Config.rgb(name)
+	return Color3.fromRGB(rgb[1], rgb[2], rgb[3])
+end
+
+local function newPart(props: any): Part
+	local part = Instance.new("Part")
+	part.Name = props.name or "Part"
+	part.Size = props.size
+	part.CFrame = props.cframe
+	part.Anchored = props.anchored
+	part.CanCollide = props.canCollide
+	part.CanQuery = props.canQuery
+	part.CanTouch = false
+	part.Color = color(props.color or "Dummy")
+	part.Material = props.material or Enum.Material.Fabric
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	part.CastShadow = props.castShadow ~= false
+	if props.transparency then
+		part.Transparency = props.transparency
+	end
+	if props.massless then
+		part.Massless = true
+	end
+	if props.physics then
+		part.CustomPhysicalProperties = PhysicalProperties.new(
+			Config.Physics.Density,
+			Config.Physics.Friction[1],
+			Config.Physics.Elasticity[1],
+			Config.Physics.FrictionWeight,
+			Config.Physics.ElasticityWeight
+		)
+	end
+	part.Parent = props.parent
+	return part
+end
+
+function BusterRig.SetRigid(model: Model, rigid: boolean)
+	for _, descendant in ipairs(model:GetDescendants()) do
+		if descendant:IsA("Motor6D") then
+			descendant.Enabled = rigid
+		elseif descendant:IsA("BallSocketConstraint") or descendant:IsA("HingeConstraint") then
+			descendant.Enabled = not rigid
+		end
+	end
+end
+
+-- options: { parent, laneIndex, rubberTier, goldHardhat, ghost, decorOnlyNameplate }
+function BusterRig.Build(rootCFrame: CFrame, options: any)
+	options = options or {}
+	local parent = options.parent
+	local ghost = options.ghost == true
+
+	local model = Instance.new("Model")
+	model.Name = "Buster"
+	if ghost then
+		model.Name = "GhostBuster"
+		model:SetAttribute("Ghost", true)
+	end
+	if parent then
+		model.Parent = parent
+	end
+
+	local root = newPart({
+		parent = model,
+		name = "HumanoidRootPart",
+		size = Vector3.new(1.4, 1.4, 0.8),
+		cframe = rootCFrame,
+		color = "Dummy",
+		transparency = 1,
+		canCollide = false,
+		canQuery = false,
+		anchored = true,
+		castShadow = false,
+		physics = not ghost,
+	})
+	root:SetAttribute("BusterPart", true)
+
+	local parts = {}
+	for _, def in ipairs(BusterRig.Parts) do
+		local part = newPart({
+			parent = model,
+			name = def.name,
+			size = def.size,
+			cframe = rootCFrame * CFrame.new(def.offset),
+			color = def.color,
+			material = def.material,
+			canCollide = not ghost,
+			canQuery = false,
+			anchored = true,
+			castShadow = not ghost,
+			physics = not ghost,
+		})
+		if ghost then
+			part.Transparency = 0.55
+			part.CanCollide = false
+		end
+		part:SetAttribute("BusterPart", true)
+		parts[def.name] = part
+	end
+
+	local function weldTo(parentPart: Part, child: Part, weldName: string)
+		local weld = Instance.new("WeldConstraint")
+		weld.Name = weldName
+		weld.Part0 = parentPart
+		weld.Part1 = child
+		weld.Parent = parentPart
+		return weld
+	end
+
+	-- Face (eyes + smile) welded to the head.
+	local head = parts.Head
+	local function face(name: string, offset: Vector3, size: Vector3, col: string, isBall: boolean)
+		local f = newPart({
+			parent = model,
+			name = name,
+			size = size,
+			cframe = head.CFrame * CFrame.new(offset),
+			color = col,
+			canCollide = false,
+			canQuery = false,
+			anchored = true,
+			massless = true,
+			castShadow = false,
+			transparency = if ghost then 0.55 else 0,
+		})
+		if isBall then
+			f.Shape = Enum.PartType.Ball
+		end
+		f:SetAttribute("Decor", true)
+		weldTo(head, f, "FaceWeld")
+		return f
+	end
+	face("FaceLeftEye", Vector3.new(-0.4, 0.15, 0.86), Vector3.new(0.32, 0.32, 0.12), "Black", true)
+	face("FaceRightEye", Vector3.new(0.4, 0.15, 0.86), Vector3.new(0.32, 0.32, 0.12), "Black", true)
+	face("FaceSmile", Vector3.new(0, -0.45, 0.87), Vector3.new(0.9, 0.16, 0.1), "Black", false)
+
+	-- Boots.
+	for _, side in ipairs({ -1, 1 }) do
+		local bootName = (side &lt; 0 and "Left" or "Right")
+		local boot = newPart({
+			parent = model,
+			name = bootName .. "Boot",
+			size = Vector3.new(1.05, 0.55, 1.6),
+			cframe = rootCFrame * CFrame.new(side * 0.6, -5.35, 0.28),
+			color = "Rubber",
+			canCollide = not ghost,
+			canQuery = false,
+			anchored = true,
+			castShadow = not ghost,
+			physics = not ghost,
+			transparency = if ghost then 0.55 else 0,
+		})
+		boot:SetAttribute("BusterPart", true)
+		weldTo(parts[bootName .. "LowerLeg"], boot, "BootWeld")
+	end
+
+	-- Superball Rubber visual tiers: coloured bands.
+	local rubberTier = options.rubberTier or 0
+	if rubberTier &gt; 0 then
+		local bandColors = { "Orange", "Yellow", "Green" }
+		local bandColor = bandColors[math.clamp(rubberTier, 1, 3)]
+		for _, limbName in ipairs({ "LeftUpperArm", "RightUpperArm", "LeftLowerLeg", "RightLowerLeg" }) do
+			local limb = parts[limbName]
+			local band = newPart({
+				parent = model,
+				name = "RubberBand",
+				size = Vector3.new(limb.Size.X + 0.12, 0.35 * rubberTier, limb.Size.Z + 0.12),
+				cframe = limb.CFrame * CFrame.new(0, 0.25, 0),
+				color = bandColor,
+				material = Enum.Material.Neon,
+				canCollide = false,
+				canQuery = false,
+				anchored = true,
+				massless = true,
+				castShadow = false,
+				transparency = if ghost then 0.55 else 0,
+			})
+			band:SetAttribute("Decor", true)
+			weldTo(limb, band, "BandWeld")
+		end
+	end
+
+	-- Golden Hardhat cosmetic.
+	if options.goldHardhat then
+		local hat = newPart({
+			parent = model,
+			name = "GoldenHardhat",
+			size = Vector3.new(1.95, 0.6, 1.95),
+			cframe = head.CFrame * CFrame.new(0, 0.9, 0),
+			color = "Gold",
+			material = Enum.Material.Neon,
+			canCollide = false,
+			canQuery = false,
+			anchored = true,
+			massless = true,
+			castShadow = false,
+			transparency = if ghost then 0.55 else 0,
+		})
+		hat:SetAttribute("Decor", true)
+		weldTo(head, hat, "HatWeld")
+	end
+
+	-- Joints: Motor6D for the rigid pose + shared attachments + physics constraint.
+	local joints = {}
+	for _, joint in ipairs(BusterRig.Joints) do
+		local part0 = parts[joint.part0]
+		local part1 = parts[joint.part1]
+		local c0 = CFrame.new(joint.pivot)
+		local c1 = CFrame.new(joint.childPivot)
+
+		local motor = Instance.new("Motor6D")
+		motor.Name = joint.name
+		motor.Part0 = part0
+		motor.Part1 = part1
+		motor.C0 = c0
+		motor.C1 = c1
+		motor.Parent = part1
+
+		local att0 = Instance.new("Attachment")
+		att0.Name = joint.name .. "A0"
+		att0.CFrame = c0
+		att0.Parent = part0
+		local att1 = Instance.new("Attachment")
+		att1.Name = joint.name .. "A1"
+		att1.CFrame = c1
+		att1.Parent = part1
+
+		local constraint
+		if joint.kind == "hinge" then
+			local hinge = Instance.new("HingeConstraint")
+			hinge.Name = joint.name .. "Hinge"
+			hinge.Attachment0 = att0
+			hinge.Attachment1 = att1
+			hinge.LimitsEnabled = true
+			hinge.LowerAngle = joint.lower
+			hinge.UpperAngle = joint.upper
+			hinge.Parent = part1
+			att0.Axis = Vector3.new(1, 0, 0)
+			att1.Axis = Vector3.new(1, 0, 0)
+			att1.SecondaryAxis = Vector3.new(0, 1, 0)
+			constraint = hinge
+		else
+			local ball = Instance.new("BallSocketConstraint")
+			ball.Name = joint.name .. "Ball"
+			ball.Attachment0 = att0
+			ball.Attachment1 = att1
+			ball.LimitsEnabled = true
+			ball.UpperAngle = joint.limit
+			ball.TwistLimitsEnabled = true
+			ball.UpperTwist = joint.limit
+			ball.LowerTwist = -joint.limit
+			ball.Parent = part1
+			constraint = ball
+		end
+		table.insert(joints, { name = joint.name, motor = motor, constraint = constraint })
+	end
+
+	BusterRig.SetRigid(model, true)
+	model.PrimaryPart = root
+
+	return { model = model, root = root, parts = parts, joints = joints }
+end
+
+return BusterRig
+</ProtectedString>
+					</Properties>
+				</Item>
+				<Item class="ModuleScript" referent="RBX62A6B5B2">
+					<Properties>
+						<string name="Name">BalconySim</string>
+						<ProtectedString name="Source">--!strict
+--[[
+	RAGDOLL CRASH LAB — BalconySim.luau
+	A small, honest HEADLESS APPROXIMATION of one launch, used only to sanity-check
+	tuning numbers (does the default shot reach crate alley? do upgrades eventually
+	reach the sign?) with the pure Luau CLI.
+
+	It is NOT the game's physics: Roblox solves the real ragdoll with its own
+	integrator, collisions, friction and constraints. This model treats Buster as a
+	single sphere, uses Config's gravity and the same bounce-assist tuning curve, and
+	is therefore accurate to a few studs, not exact. Every result is labelled
+	"approximate" in the tuning report.
+]]
+
+local Config = require("./Config")
+local Tuning = require("./Tuning")
+
+local BalconySim = {}
+
+type Vec3 = { x: number, y: number, z: number }
+
+export type Hit = { id: string, kind: string, points: number }
+
+export type Result = {
+	distance: number,
+	crates: { string },
+	pins: { string },
+	sign: boolean,
+	landing: string?,
+	bounces: number,
+	seconds: number,
+	score: number,
+}
+
+local DUMMY_RADIUS = 2.1
+
+local function buildCrateBoxes(): { { id: string, x: number, yBase: number, z: number, half: number } }
+	local boxes = {}
+	local crates = Config.Layout.Crates
+	local s = crates.Size
+	local half = s / 2
+	local index = 0
+	for _, stack in ipairs(crates.Stacks) do
+		local rowIndex = 0
+		for _, count in ipairs(stack.rows) do
+			for i = 1, count do
+				index += 1
+				local offsetX = (i - (count + 1) / 2) * (s + crates.Gap)
+				boxes[index] = {
+					id = string.format("crate_%02d", index),
+					x = stack.x + offsetX,
+					yBase = rowIndex * (s + crates.Gap) + half,
+					z = stack.z,
+					half = half,
+				}
+			end
+			rowIndex += 1
+		end
+	end
+	return boxes
+end
+
+local CRATE_BOXES = buildCrateBoxes()
+
+local function buildPins(): { { id: string, x: number, z: number, half: number } }
+	local pins = {}
+	local def = Config.Layout.Pins
+	local index = 0
+	for row = 1, #def.Rows do
+		local count = def.Rows[row]
+		local z = def.CenterZ + (row - 1) * def.RowSpacing
+		for i = 1, count do
+			index += 1
+			pins[index] = {
+				id = string.format("pin_%02d", index),
+				x = (i - (count + 1) / 2) * def.PinSpacing,
+				z = z,
+				half = def.Radius + 1.2,
+			}
+		end
+	end
+	return pins
+end
+
+local PINS = buildPins()
+
+-- Simulated trajectory from the launcher muzzle.
+function BalconySim.Simulate(yaw: number, pitch: number, springTier: number, rubberTier: number, bearingTier: number, speedOverride: number?): Result
+	local launch = Tuning.LaunchState(yaw, pitch, springTier)
+	if speedOverride then
+		local scale = speedOverride / launch.speed
+		launch.velocity = { x = launch.velocity.x * scale, y = launch.velocity.y * scale, z = launch.velocity.z * scale }
+		launch.speed = speedOverride
+	end
+	local pos: Vec3 = { x = launch.muzzle.x, y = launch.muzzle.y, z = launch.muzzle.z }
+	local vel = launch.velocity
+	local dt = 1 / 60
+	local g = Config.Physics.Gravity
+	local bounceCall = Tuning.BounceCall(rubberTier)
+	local friction = Tuning.SlideFriction(bearingTier)
+	local bounceCooldown = 0
+
+	local hitCrates: { [string]: boolean } = {}
+	local hitPins: { [string]: boolean } = {}
+	local crateCount, pinCount = 0, 0
+	local sign = false
+	local bounces = 0
+	local maxDistance = 0
+	local t = 0
+	local settledTime = 0
+	local landing: string? = nil
+
+	local currentLanding = function(x: number, z: number): string?
+		local bonus, name = require("./Scoring").LandingBonusAt(x, z)
+		if bonus &gt; 0 then
+			return name
+		end
+		return nil
+	end
+
+	local function registerCrates(x: number, y: number, z: number)
+		for _, box in ipairs(CRATE_BOXES) do
+			if not hitCrates[box.id] then
+				local dx = math.abs(x - box.x)
+				local dz = math.abs(z - box.z)
+				local dy = math.abs(y - box.yBase)
+				if dx &lt;= box.half + DUMMY_RADIUS and dz &lt;= box.half + DUMMY_RADIUS and dy &lt;= box.half + DUMMY_RADIUS then
+					hitCrates[box.id] = true
+					crateCount += 1
+				end
+			end
+		end
+	end
+
+	local function registerPins(x: number, y: number, z: number)
+		if y &gt; Config.Layout.Pins.Height then
+			return
+		end
+		for _, pin in ipairs(PINS) do
+			if not hitPins[pin.id] then
+				local dx = math.abs(x - pin.x)
+				local dz = math.abs(z - pin.z)
+				if dx &lt;= pin.half + DUMMY_RADIUS and dz &lt;= pin.half + DUMMY_RADIUS then
+					hitPins[pin.id] = true
+					pinCount += 1
+				end
+			end
+		end
+	end
+
+	while t &lt; Config.Run.MaxRunSeconds do
+		t += dt
+		vel.y -= g * dt
+		pos.x += vel.x * dt
+		pos.y += vel.y * dt
+		pos.z += vel.z * dt
+
+		-- Lane side walls and backstop (real geometry in the built course).
+		local halfWidth = Config.Lane.HalfWidth - DUMMY_RADIUS
+		if pos.x &gt; halfWidth then
+			pos.x = halfWidth
+			vel.x = -math.abs(vel.x) * 0.35
+		elseif pos.x &lt; -halfWidth then
+			pos.x = -halfWidth
+			vel.x = math.abs(vel.x) * 0.35
+		end
+		local backZ = Config.Lane.BackstopZ - DUMMY_RADIUS - Config.Lane.WallThickness
+		if pos.z &gt; backZ then
+			pos.z = backZ
+			vel.z = -math.abs(vel.z) * 0.3
+		end
+
+		local speed = math.sqrt(vel.x * vel.x + vel.y * vel.y + vel.z * vel.z)
+		if speed &lt; 4 and pos.y &lt; 3 then
+			settledTime += dt
+			if settledTime &gt; 0.5 then
+				break
+			end
+		else
+			settledTime = 0
+		end
+
+		local speedNow = math.sqrt(vel.x * vel.x + vel.y * vel.y + vel.z * vel.z)
+		if pos.z &gt; Config.Layout.Sign.z - Config.Layout.Sign.thickness and speedNow &gt;= Config.Physics.SignBreakSpeed then
+			sign = true
+		end
+
+		registerCrates(pos.x, pos.y, pos.z)
+		registerPins(pos.x, pos.y, pos.z)
+
+		-- Ground contact: cartoon bounce assist, then Coulomb sliding friction.
+		-- Roblox friction decelerates at roughly mu * gravity, which is what the
+		-- server also configures on Buster's parts.
+		if pos.y &lt;= DUMMY_RADIUS and vel.y &lt; 0 then
+			pos.y = DUMMY_RADIUS
+			bounceCooldown -= dt
+			local impact = -vel.y
+			if bounceCooldown &lt;= 0 and impact &gt; Config.Physics.BounceMinDownSpeed and bounces &lt; Config.Physics.MaxBouncesPerRun then
+				bounces += 1
+				bounceCooldown = Config.Physics.BounceCooldown
+				vel.y = impact * bounceCall
+				vel.x *= Config.Physics.BounceForwardKeep
+				vel.z *= Config.Physics.BounceForwardKeep
+			else
+				vel.y = 0
+				local speedXZ = math.sqrt(vel.x * vel.x + vel.z * vel.z)
+				if speedXZ &gt; 0 then
+					local dec = friction * g * dt
+					local newSpeed = math.max(0, speedXZ - dec)
+					local scale = newSpeed / speedXZ
+					vel.x *= scale
+					vel.z *= scale
+				end
+			end
+		end
+
+		local forward = pos.z
+		if forward &gt; maxDistance then
+			maxDistance = forward
+		end
+	end
+
+	landing = currentLanding(pos.x, pos.z)
+	local crates = {}
+	for id in pairs(hitCrates) do
+		table.insert(crates, id)
+	end
+	table.sort(crates)
+	local pins = {}
+	for id in pairs(hitPins) do
+		table.insert(pins, id)
+	end
+	table.sort(pins)
+
+	local Scoring = require("./Scoring")
+	local breakdown = Scoring.Breakdown({
+		distance = maxDistance,
+		crates = crateCount,
+		pins = pinCount,
+		sign = sign,
+		landing = landing,
+	})
+
+	return {
+		distance = maxDistance,
+		crates = crates,
+		pins = pins,
+		sign = sign,
+		landing = landing,
+		bounces = bounces,
+		seconds = t,
+		score = breakdown.total,
+	}
+end
+
+function BalconySim.CrateBoxes()
+	return CRATE_BOXES
+end
+
+function BalconySim.Pins()
+	return PINS
+end
+
+return BalconySim
+</ProtectedString>
+					</Properties>
+				</Item>
+				<Item class="ModuleScript" referent="RBX2EE6D5C7">
+					<Properties>
+						<string name="Name">Preview</string>
+						<ProtectedString name="Source">--!nonstrict
+--[[
+	RAGDOLL CRASH LAB — Preview.luau (shared, pure math)
+	Trajectory preview that matches the initial launch configuration exactly: it uses
+	the same Tuning.LaunchState (aim + Heavy Spring speed), the same gravity and the
+	same spawn offset as the server, integrated at 60 Hz. It predicts the FIRST arc
+	only (no bounces, no ragdoll limb motion), which is what the brief asks for.
+
+	Returned points are lane-local Vector3s; the client converts to world space.
+]]
+
+local Config = require("./Config")
+local Tuning = require("./Tuning")
+
+local Preview = {}
+
+export type Result = {
+	points: { Vector3 },
+	landing: Vector3,
+	ticks: { Vector3 },
+}
+
+local STEP = 1 / 60
+
+function Preview.Compute(yaw: number, pitch: number, springTier: number): Result
+	local launch = Tuning.LaunchState(yaw, pitch, springTier)
+	local position = Vector3.new(launch.muzzle.x, launch.muzzle.y, launch.muzzle.z)
+	local velocity = Vector3.new(launch.velocity.x, launch.velocity.y, launch.velocity.z)
+	local g = Config.Physics.Gravity
+
+	local points = { position }
+	local ticks = {}
+	local nextTickZ = 20
+
+	-- Stop at the first ground contact or the backstop, whichever happens first.
+	for step = 1, 600 do
+		velocity = Vector3.new(velocity.X, velocity.Y - g * STEP, velocity.Z)
+		position += velocity * STEP
+		table.insert(points, position)
+
+		while position.Z &gt;= nextTickZ do
+			table.insert(ticks, position)
+			nextTickZ += 20
+		end
+
+		if position.Y &lt;= 0.8 then
+			position = Vector3.new(position.X, 0.8, position.Z)
+			break
+		end
+		if position.Z &gt;= Config.Lane.BackstopZ - 4 then
+			break
+		end
+		if position.X &gt; Config.Lane.HalfWidth or position.X &lt; -Config.Lane.HalfWidth then
+			break
+		end
+	end
+
+	return {
+		points = points,
+		landing = position,
+		ticks = ticks,
+	}
+end
+
+-- Renders the preview with a bounded pool of small anchored parts. No assets, no
+-- decals, no textures: plain neon spheres, deleted and reused every aim change.
+local DOT_SPACING = 3 -- studs between dots
+local MAX_DOTS = 36
+
+function Preview.Visual(isGhost: boolean): Part
+	local dot = Instance.new("Part")
+	dot.Name = "TrajectoryDot"
+	dot.Shape = Enum.PartType.Ball
+	dot.Size = Vector3.new(0.9, 0.9, 0.9)
+	dot.Material = Enum.Material.Neon
+	dot.Anchored = true
+	dot.CanCollide = false
+	dot.CanQuery = false
+	dot.CanTouch = false
+	dot.CastShadow = false
+	dot.Transparency = if isGhost then 0.35 else 0
+	local rgb = Config.rgb("Yellow")
+	dot.Color = Color3.fromRGB(rgb[1], rgb[2], rgb[3])
+	return dot
+end
+
+function Preview.DotCount(): number
+	return MAX_DOTS
+end
+
+function Preview.DotSpacing(): number
+	return DOT_SPACING
+end
+
+-- Landing marker ring: shows where the first arc comes down, which is the single most
+-- useful aim cue. Two neon rings, no assets.
+function Preview.LandingRing(): Part
+	local ring = Instance.new("Part")
+	ring.Name = "TrajectoryLanding"
+	ring.Shape = Enum.PartType.Cylinder
+	ring.Size = Vector3.new(0.3, 4.5, 4.5)
+	ring.Material = Enum.Material.Neon
+	ring.Anchored = true
+	ring.CanCollide = false
+	ring.CanQuery = false
+	ring.CanTouch = false
+	ring.CastShadow = false
+	ring.Transparency = 0.25
+	local rgb = Config.rgb("Orange")
+	ring.Color = Color3.fromRGB(rgb[1], rgb[2], rgb[3])
+	return ring
+end
+
+return Preview
+</ProtectedString>
+					</Properties>
+				</Item>
+			</Item>
+			<Item class="Folder" referent="RBX47B1484E">
+				<Properties>
+					<string name="Name">CrashLabRemotes</string>
+				</Properties>
+				<Item class="RemoteEvent" referent="RBX7B649AAF">
+					<Properties>
+						<string name="Name">SetAim</string>
+					</Properties>
+				</Item>
+				<Item class="RemoteEvent" referent="RBX68110E15">
+					<Properties>
+						<string name="Name">RequestLaunch</string>
+					</Properties>
+				</Item>
+				<Item class="RemoteEvent" referent="RBX1D5EF053">
+					<Properties>
+						<string name="Name">RequestReset</string>
+					</Properties>
+				</Item>
+				<Item class="RemoteEvent" referent="RBX262C0C08">
+					<Properties>
+						<string name="Name">RequestBuy</string>
+					</Properties>
+				</Item>
+				<Item class="RemoteEvent" referent="RBX6F8ACE31">
+					<Properties>
+						<string name="Name">RequestState</string>
+					</Properties>
+				</Item>
+				<Item class="RemoteEvent" referent="RBX4EDDF155">
+					<Properties>
+						<string name="Name">RunEvent</string>
+					</Properties>
+				</Item>
+				<Item class="RemoteEvent" referent="RBX71F2CBA4">
+					<Properties>
+						<string name="Name">StateEvent</string>
+					</Properties>
+				</Item>
+				<Item class="RemoteEvent" referent="RBX2179F5D7">
+					<Properties>
+						<string name="Name">Notice</string>
+					</Properties>
+				</Item>
+			</Item>
+		</Item>
+		<Item class="ServerScriptService" referent="RBX2D4E0091">
+			<Properties>
+				<string name="Name">ServerScriptService</string>
+			</Properties>
+			<Item class="Script" referent="RBX2772891F">
+				<Properties>
+					<string name="Name">CrashLabServer</string>
+					<ProtectedString name="Source">--!nonstrict
+--[[
+	RAGDOLL CRASH LAB — bootstrap (server)
+	Explorer:  ServerScriptService &gt; CrashLabServer   (LocalScript = false, RunContext = Legacy)
+
+	Responsibilities
+	  1. Build the environment (gravity, collision groups, lighting) and remove the
+	     Studio template Baseplate so players spawn on their own lane's spawn pad.
+	  2. Build ONE lane template, then clone it for each player (max 4 lanes).
+	     Lane N sits at X = N * Config.Lane.Spacing and owns its own props, debris,
+	     Buster and controller, so one player's run can never touch another's.
+	  3. Own the wallet: data loading, runs, rewards and purchases are server-side.
+	  4. Release and destroy a lane when its player leaves.
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Lighting = game:GetService("Lighting")
+
+local Config = require(ReplicatedStorage.CrashLabShared.Config)
+
+local Build = require(script.Build)
+local Course = require(script.Course)
+local Remotes = require(script.Remotes)
+local RunController = require(script.RunController)
+local Store = require(script.Store)
+
+---------------------------------------------------------------------------
+-- environment
+---------------------------------------------------------------------------
+workspace.Gravity = Config.Physics.Gravity
+Lighting.Brightness = 2.2
+Lighting.ClockTime = 14.5
+Lighting.OutdoorAmbient = Color3.fromRGB(150, 158, 170)
+Lighting.FogEnd = 1200
+Lighting.FogStart = 500
+
+Build.SetupCollisionGroups()
+
+for _, name in ipairs({ "Baseplate", "SpawnLocation" }) do
+	local existing = workspace:FindFirstChild(name)
+	if existing then
+		existing:Destroy()
+	end
+end
+
+-- Cheap structural self-check: every scoring prop must carry its id and lane tag,
+-- otherwise hits could never be validated. Warnings only; the game still runs.
+local function auditLane(laneModel: Model, laneIndex: number)
+	local missing, wrongLane = 0, 0
+	for _, descendant in ipairs(laneModel:GetDescendants()) do
+		if descendant:IsA("BasePart") and descendant:GetAttribute("PropKind") then
+			if descendant:GetAttribute("PropId") == nil then
+				missing += 1
+			end
+			if descendant:GetAttribute("LaneIndex") ~= laneIndex then
+				wrongLane += 1
+			end
+		end
+	end
+	if missing &gt; 0 or wrongLane &gt; 0 then
+		warn(string.format("[CrashLab] Lane %d audit: %d props without PropId, %d with wrong LaneIndex", laneIndex, missing, wrongLane))
+	end
+end
+
+local remotes = Remotes.Setup()
+local store = Store.new()
+
+local yard = Instance.new("Model")
+yard.Name = "CrashLabYard"
+yard.Parent = workspace
+
+---------------------------------------------------------------------------
+-- lane template + cloning
+---------------------------------------------------------------------------
+local template = Course.Build(yard, 0, CFrame.new(0, 0, 0))
+template.model.Name = "LaneTemplate"
+for _, descendant in ipairs(template.model:GetDescendants()) do
+	if descendant:IsA("BasePart") then
+		descendant:SetAttribute("LaneIndex", 0)
+	end
+end
+-- Keep the template out of the visible yard but parented (cloning needs a parent
+-- only at clone time, so parking it in a folder is enough).
+local templateHolder = Instance.new("Folder")
+templateHolder.Name = "LaneTemplateHolder"
+templateHolder.Parent = yard
+template.model.Parent = templateHolder
+
+local lanes = {} -- [Player] = lane record
+local controllers = {} -- [Player] = RunController
+
+local function laneIndexTaken(index: number): boolean
+	for _, controller in pairs(controllers) do
+		if controller.laneIndex == index then
+			return true
+		end
+	end
+	return false
+end
+
+local function claimLaneIndex(): number?
+	for index = 1, Config.Lane.MaxPlayers do
+		if not laneIndexTaken(index) then
+			return index
+		end
+	end
+	return nil
+end
+
+local function cloneLane(index: number)
+	local model = template.model:Clone()
+	model.Name = "Lane_" .. index
+	model:SetAttribute("LaneIndex", index)
+	for _, descendant in ipairs(model:GetDescendants()) do
+		if descendant:IsA("BasePart") then
+			descendant:SetAttribute("LaneIndex", index)
+		elseif descendant:IsA("Model") then
+			descendant:SetAttribute("LaneIndex", index)
+		end
+	end
+	model:PivotTo(CFrame.new((index - 1) * Config.Lane.Spacing, 0, 0))
+	model.Parent = yard
+	auditLane(model, index)
+
+	local launcher = model:FindFirstChild("Launcher")
+	local barrel = launcher and launcher:FindFirstChild("Barrel")
+	local origin = model:FindFirstChild("LaneOrigin")
+	local bestBoard = model:FindFirstChild("PersonalBestBoard", true)
+	if bestBoard then
+		bestBoard:SetAttribute("BestBoard", true)
+	end
+
+	return {
+		model = model,
+		origin = origin,
+		basin = model:FindFirstChild("Basin"),
+		props = model:FindFirstChild("Props"),
+		effects = model:FindFirstChild("Effects"),
+		debris = model:FindFirstChild("Debris"),
+		dummies = model:FindFirstChild("Dummies"),
+		spawn = model:FindFirstChild("OperatorSpawn"),
+		launcher = launcher and {
+			model = launcher,
+			barrel = barrel,
+			spring = launcher:FindFirstChild("SpringAssembly"),
+			tank = launcher:FindFirstChild("AirTank"),
+			muzzle = barrel and barrel:FindFirstChild("MuzzleRing"),
+			extras = {
+				SpringTier2 = launcher:FindFirstChild("SpringTier2"),
+				SpringTier3 = launcher:FindFirstChild("SpringTier3"),
+				GreaseHopper = launcher:FindFirstChild("GreaseHopper"),
+			},
+		} or nil,
+		bestBoard = bestBoard,
+		laneIndex = index,
+	}
+end
+
+---------------------------------------------------------------------------
+-- players
+---------------------------------------------------------------------------
+local function sendNotice(player: Player, text: string)
+	if player.Parent then
+		remotes.Notice:FireClient(player, { text = text })
+	end
+end
+
+local function releasePlayer(player: Player)
+	local controller = controllers[player]
+	controllers[player] = nil
+	if controller then
+		pcall(function()
+			controller:Release()
+		end)
+	end
+	local lane = lanes[player]
+	lanes[player] = nil
+	if lane and lane.model then
+		lane.model:Destroy()
+	end
+	pcall(function()
+		store:Release(player)
+	end)
+end
+
+local function setupPlayer(player: Player)
+	local state = store:Load(player)
+	state.loaded = true
+
+	local index = claimLaneIndex()
+	if not index then
+		sendNotice(player, Config.Messages.YardFull)
+		return
+	end
+
+	local lane = cloneLane(index)
+	lanes[player] = lane
+
+	local controller = RunController.new({
+		laneIndex = index,
+		course = lane,
+		remotes = remotes,
+		store = store,
+		onReleased = function()
+			lanes[player] = nil
+		end,
+	})
+	controller:Assign(player, state)
+	controller:Start()
+	controllers[player] = controller
+
+	player:SetAttribute("CrashLabLane", index)
+
+	-- Put the operator avatar at the controls, and back there after every respawn.
+	local function placeCharacter(character: Model)
+		local root = character:FindFirstChild("HumanoidRootPart")
+		local pad = lane.spawn
+		if root and pad then
+			task.wait(0.15)
+			if character.Parent and root.Parent then
+				root.CFrame = pad.CFrame * CFrame.new(0, 3.2, 0)
+			end
+		end
+	end
+	player.CharacterAdded:Connect(function(character)
+		placeCharacter(character)
+	end)
+	if player.Character then
+		task.spawn(placeCharacter, player.Character)
+	end
+	if state.temporary then
+		sendNotice(player, Config.Messages.TemporarySave)
+		warn("[CrashLab] " .. player.Name .. " is in a TEMPORARY session; saving disabled to protect existing data.")
+	end
+end
+
+Players.PlayerAdded:Connect(function(player)
+	task.spawn(function()
+		local ok, err = pcall(setupPlayer, player)
+		if not ok then
+			warn("[CrashLab] Setup failed for " .. player.Name .. ": " .. tostring(err))
+			sendNotice(player, "YARD MALFUNCTION — PLEASE REJOIN.")
+			releasePlayer(player)
+		end
+	end)
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+	releasePlayer(player)
+end)
+
+for _, player in ipairs(Players:GetPlayers()) do
+	task.spawn(function()
+		local ok, err = pcall(setupPlayer, player)
+		if not ok then
+			warn("[CrashLab] Setup failed for " .. player.Name .. ": " .. tostring(err))
+		end
+	end)
+end
+
+game:BindToClose(function()
+	for player, controller in pairs(controllers) do
+		local state = controller.state
+		if state and state.dirty and not state.temporary then
+			pcall(function()
+				store:Save(player, state, true)
+			end)
+		end
+	end
+	task.wait(1)
+end)
+
+-- Autosave dirty sessions once in a while (one write per player, retried inside Store).
+task.spawn(function()
+	while true do
+		task.wait(Config.Data.AutosaveInterval)
+		for player, controller in pairs(controllers) do
+			local state = controller.state
+			if state and state.dirty and not state.temporary then
+				local ok, reason = store:Save(player, state)
+				if not ok and reason then
+					sendNotice(player, "SAVE PENDING — " .. string.upper(reason))
+				end
+			end
+		end
+	end
+end)
+
+-- Client asks for a fresh snapshot (e.g. after rejoining the UI).
+remotes.RequestState.OnServerEvent:Connect(function(player)
+	local controller = controllers[player]
+	if controller then
+		controller:PushState()
+	end
+end)
+
+remotes.SetAim.OnServerEvent:Connect(function(player, yaw, pitch)
+	local controller = controllers[player]
+	if controller then
+		controller:SetAim(player, yaw, pitch)
+	end
+end)
+
+remotes.RequestLaunch.OnServerEvent:Connect(function(player)
+	local controller = controllers[player]
+	if controller then
+		controller:RequestLaunch(player)
+	end
+end)
+
+remotes.RequestReset.OnServerEvent:Connect(function(player)
+	local controller = controllers[player]
+	if controller then
+		controller:RequestReset(player)
+	end
+end)
+
+remotes.RequestBuy.OnServerEvent:Connect(function(player, key)
+	local controller = controllers[player]
+	if controller then
+		controller:RequestBuy(player, key)
+	end
+end)
+</ProtectedString>
+					<bool name="Disabled">false</bool>
+					<token name="RunContext">0</token>
+				</Properties>
+				<Item class="ModuleScript" referent="RBX08D3B55D">
+					<Properties>
+						<string name="Name">Build</string>
+						<ProtectedString name="Source">--!nonstrict
+--[[
+	RAGDOLL CRASH LAB — Build.luau (server)
+	Small helpers for programmatic geometry. Everything in the Crashyard is built
+	from these: no paid assets, no manual map assembly, no meshes or asset IDs.
+]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local PhysicsService = game:GetService("PhysicsService")
+
+local Config = require(ReplicatedStorage.CrashLabShared.Config)
+
+local Build = {}
+
+local COLLISION_GROUPS = {
+	Config.Physics.LimbCollisionGroup,
+	Config.Physics.LauncherCollisionGroup,
+	Config.Physics.PropCollisionGroup,
+}
+
+-- Registered once; failures are tolerated (the muzzle clearance also keeps Buster
+-- away from the barrel geometry).
+function Build.SetupCollisionGroups(): boolean
+	local ok = true
+	for _, name in ipairs(COLLISION_GROUPS) do
+		local success = pcall(function()
+			PhysicsService:RegisterCollisionGroup(name)
+		end)
+		if not success then
+			-- Already registered is fine; report false only for a genuinely missing group.
+			local registered = false
+			for _, group in ipairs(PhysicsService:GetRegisteredCollisionGroups()) do
+				if group.name == name then
+					registered = true
+				end
+			end
+			if not registered then
+				ok = false
+				warn("[CrashLab] Could not register collision group", name)
+			end
+		end
+	end
+	pcall(function()
+		PhysicsService:CollisionGroupSetCollidable(Config.Physics.LimbCollisionGroup, Config.Physics.LauncherCollisionGroup, false)
+		PhysicsService:CollisionGroupSetCollidable(Config.Physics.LimbCollisionGroup, Config.Physics.LimbCollisionGroup, true)
+		PhysicsService:CollisionGroupSetCollidable(Config.Physics.LauncherCollisionGroup, Config.Physics.PropCollisionGroup, false)
+	end)
+	return ok
+end
+
+function Build.Color(name: string): Color3
+	local rgb = Config.rgb(name)
+	return Color3.fromRGB(rgb[1], rgb[2], rgb[3])
+end
+
+export type PartOptions = {
+	parent: Instance?,
+	name: string?,
+	size: Vector3,
+	cframe: CFrame,
+	color: string?,
+	material: any?,
+	shape: any?,
+	anchored: boolean?,
+	canCollide: boolean?,
+	canQuery: boolean?,
+	canTouch: boolean?,
+	transparency: number?,
+	physics: boolean?,
+	collisionGroup: string?,
+	massless: boolean?,
+	castShadow: boolean?,
+}
+
+-- The single part factory used by every builder.
+function Build.Part(options: PartOptions): Part
+	local part = Instance.new("Part")
+	part.Name = options.name or "Part"
+	part.Size = options.size
+	part.CFrame = options.cframe
+	part.Anchored = options.anchored ~= false
+	part.CanCollide = options.canCollide ~= false
+	part.CanQuery = options.canQuery ~= false
+	part.CanTouch = options.canTouch == true
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	part.Material = options.material or Enum.Material.SmoothPlastic
+	part.Color = Build.Color(options.color or "White")
+	part.Transparency = options.transparency or 0
+	part.CastShadow = options.castShadow ~= false
+	if options.shape then
+		part.Shape = options.shape
+	end
+	if options.massless then
+		part.Massless = true
+	end
+	if options.physics then
+		part.CustomPhysicalProperties = PhysicalProperties.new(
+			Config.Physics.Density,
+			Config.Physics.Friction[1],
+			Config.Physics.Elasticity[1],
+			Config.Physics.FrictionWeight,
+			Config.Physics.ElasticityWeight
+		)
+	end
+	if options.collisionGroup then
+		part.CollisionGroup = options.collisionGroup
+	end
+	if options.parent then
+		part.Parent = options.parent
+	end
+	return part
+end
+
+-- A flat decal-free text plate (SurfaceGui + TextLabel). No asset IDs involved.
+function Build.TextSurface(part: Part, text: string, face: any, textColor: string?, bgColor: string?, font: any?): SurfaceGui
+	local surface = Instance.new("SurfaceGui")
+	surface.Name = "Text"
+	surface.Face = face
+	surface.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	surface.PixelsPerStud = 40
+	surface.LightInfluence = 0
+	surface.Adornee = part
+	local label = Instance.new("TextLabel")
+	label.Name = "Label"
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundColor3 = Build.Color(bgColor or "BlueDark")
+	label.BackgroundTransparency = if bgColor then 0 else 1
+	label.BorderSizePixel = 0
+	label.Text = text
+	label.TextColor3 = Build.Color(textColor)
+	label.TextScaled = true
+	label.TextWrapped = true
+	label.Font = font or Enum.Font.FredokaOne
+	label.TextStrokeTransparency = 0.65
+	label.TextStrokeColor3 = Build.Color("Black")
+	label.Parent = surface
+	surface.Parent = part
+	return surface
+end
+
+-- Floating label that always faces the camera (no assets).
+function Build.FloatingLabel(adornee: BasePart, text: string, offsetY: number, colorName: string, textSize: number): BillboardGui
+	local billboard = Instance.new("BillboardGui")
+	billboard.Name = "Float"
+	billboard.Size = UDim2.fromOffset(240, 56)
+	billboard.StudsOffsetWorldSpace = Vector3.new(0, offsetY, 0)
+	billboard.AlwaysOnTop = false
+	billboard.MaxDistance = 420
+	billboard.LightInfluence = 0
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Text = text
+	label.TextColor3 = Build.Color(colorName)
+	label.TextScaled = true
+	label.TextStrokeTransparency = 0.4
+	label.TextStrokeColor3 = Build.Color("Black")
+	label.Font = Enum.Font.FredokaOne
+	label.Parent = billboard
+	billboard.Parent = adornee
+	return billboard
+end
+
+function Build.Weld(part0: BasePart, part1: BasePart): WeldConstraint
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = part0
+	weld.Part1 = part1
+	weld.Parent = part0
+	return weld
+end
+
+-- Cylinder part that stands upright (Roblox cylinders are X-axis aligned).
+function Build.UprightCylinder(options: PartOptions, height: number, diameter: number): Part
+	local opts = table.clone(options)
+	opts.size = Vector3.new(height, diameter, diameter)
+	opts.shape = Enum.PartType.Cylinder
+	opts.cframe = options.cframe * CFrame.Angles(0, 0, math.rad(90))
+	return Build.Part(opts)
+end
+
+-- Attach an attribute-driven prop identity used by the server hit validation.
+function Build.TagProp(part: BasePart, kind: string, id: string, laneIndex: number)
+	part:SetAttribute("PropKind", kind)
+	part:SetAttribute("PropId", id)
+	part:SetAttribute("LaneIndex", laneIndex)
+	part:SetAttribute("Broken", false)
+end
+
+return Build
+</ProtectedString>
+					</Properties>
+				</Item>
+				<Item class="ModuleScript" referent="RBX5B177672">
+					<Properties>
+						<string name="Name">Course</string>
+						<ProtectedString name="Source">--!nonstrict
+--[[
+	RAGDOLL CRASH LAB — Course.luau (server)
+	Builds ONE complete Crashyard lane (all four areas of the single 320-stud course)
+	as a standalone model that the server clones per player.
+
+	Lane-local frame: +Z forward (down the course), +X right, +Y up, origin on the
+	deck floor at the launcher. Lane N is placed at X = N * Config.Lane.Spacing so
+	copies never touch.
+
+	Everything is generated: no meshes, no asset IDs, no paid assets.
+]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.CrashLabShared.Config)
+local Build = require(script.Parent.Build)
+
+local Course = {}
+
+local L = Config.Layout
+
+local function at(x: number, y: number, z: number, rotY: number?): CFrame
+	return CFrame.new(x, y, z) * CFrame.Angles(0, math.rad(rotY or 0), 0)
+end
+
+local function makeFolder(parent: Instance, name: string): Folder
+	local folder = Instance.new("Folder")
+	folder.Name = name
+	folder.Parent = parent
+	return folder
+end
+
+---------------------------------------------------------------------------
+-- Floor, deck, walls, markings
+---------------------------------------------------------------------------
+local function buildGround(model: Model, folder: Folder)
+	local length = Config.Lane.Length
+	local width = Config.Lane.Width
+
+	-- Main concrete/asphalt run, slightly raised above the deck for a level course.
+	Build.Part({
+		parent = folder,
+		name = "CourseFloor",
+		size = Vector3.new(width, Config.Lane.FloorThickness, length),
+		cframe = at(0, -Config.Lane.FloorThickness / 2, length / 2 - 15),
+		color = "Concrete",
+		material = Enum.Material.Concrete,
+		anchored = true,
+	})
+	-- Asphalt strip through crate alley / bowling yard.
+	Build.Part({
+		parent = folder,
+		name = "AsphaltStrip",
+		size = Vector3.new(width - 6, 0.3, 200),
+		cframe = at(0, 0.15, 145),
+		color = "Asphalt",
+		material = Enum.Material.Asphalt,
+		anchored = true,
+		canCollide = false,
+		castShadow = false,
+	})
+	-- Green turf under the bowling yard.
+	Build.Part({
+		parent = folder,
+		name = "Turf",
+		size = Vector3.new(width - 10, 0.32, 76),
+		cframe = at(0, 0.16, 192),
+		color = "Turf",
+		material = Enum.Material.Grass,
+		anchored = true,
+		canCollide = false,
+		castShadow = false,
+	})
+	-- Raised control deck.
+	Build.Part({
+		parent = folder,
+		name = "ControlDeck",
+		size = Vector3.new(width, L.Deck.Raise, L.Deck.ZTo - L.Deck.ZFrom),
+		cframe = at(0, L.Deck.Raise / 2, (L.Deck.ZFrom + L.Deck.ZTo) / 2),
+		color = "ConcreteDark",
+		material = Enum.Material.Concrete,
+		anchored = true,
+	})
+
+	-- Yellow hazard stripes along both edges of the whole course.
+	for _, side in ipairs({ -1, 1 }) do
+		for z = -12, 322, 8 do
+			Build.Part({
+				parent = folder,
+				name = "HazardStripe",
+				size = Vector3.new(1.6, 0.12, 4),
+				cframe = at(side * (width / 2 - 1.6), 0.06, z),
+				color = "Yellow",
+				material = Enum.Material.SmoothPlastic,
+				canCollide = false,
+				canQuery = false,
+				castShadow = false,
+			})
+		end
+		-- Side safety wall (keeps Buster inside his own lane).
+		Build.Part({
+			parent = folder,
+			name = "SideWall",
+			size = Vector3.new(Config.Lane.WallThickness, Config.Lane.WallHeight, Config.Lane.Length),
+			cframe = at(side * (width / 2 + Config.Lane.WallThickness / 2), Config.Lane.WallHeight / 2, Config.Lane.Length / 2 - 15),
+			color = if side &lt; 0 then "BlueDark" else "Blue",
+			material = Enum.Material.SmoothPlastic,
+			anchored = true,
+			transparency = 0.25,
+		})
+	end
+
+	-- Far backstop behind the sign.
+	Build.Part({
+		parent = folder,
+		name = "Backstop",
+		size = Vector3.new(width + 4, 26, 3),
+		cframe = at(0, 13, Config.Lane.BackstopZ),
+		color = "Blue",
+		material = Enum.Material.DiamondPlate,
+		anchored = true,
+	})
+	Build.TextSurface(
+		Build.Part({
+			parent = folder,
+			name = "BackstopSign",
+			size = Vector3.new(width - 8, 10, 0.4),
+			cframe = at(0, 16, Config.Lane.BackstopZ - 1.7) * CFrame.Angles(math.rad(-4), 0, 0),
+			color = "Yellow",
+			canCollide = false,
+			canQuery = false,
+		}),
+		"SAFETY THIRD!",
+		Enum.NormalId.Back,
+		"Black",
+		"Yellow"
+	)
+
+	-- Distance markers every 40 studs (readable from the deck).
+	for _, z in ipairs(L.LaneMarkers) do
+		if z &gt; 0 then
+			local marker = Build.Part({
+				parent = folder,
+				name = "DistanceMarker",
+				size = Vector3.new(2, 0.14, 2),
+				cframe = at(Config.Lane.HalfWidth - 4, 0.08, z),
+				color = "White",
+				material = Enum.Material.Neon,
+				canCollide = false,
+				canQuery = false,
+				castShadow = false,
+			})
+			Build.FloatingLabel(marker, tostring(z), 2.2, "White", 20)
+		end
+	end
+
+	-- Orange traffic cones down both sides.
+	for z = L.ConeStartZ, L.ConeEndZ, L.ConeSpacing do
+		for _, side in ipairs({ -1, 1 }) do
+			local coneBase = Build.Part({
+				parent = folder,
+				name = "Cone",
+				size = Vector3.new(2.6, 0.5, 2.6),
+				cframe = at(side * (width / 2 - 4.4), 0.25, z),
+				color = "Orange",
+				material = Enum.Material.SmoothPlastic,
+				canCollide = false,
+				canQuery = false,
+			})
+			local coneTop = Build.Part({
+				parent = folder,
+				name = "ConeTip",
+				size = Vector3.new(1.4, 2.6, 1.4),
+				cframe = at(side * (width / 2 - 4.4), 1.6, z),
+				color = "Orange",
+				material = Enum.Material.SmoothPlastic,
+				canCollide = false,
+				canQuery = false,
+				castShadow = false,
+			})
+			local stripe = Build.Part({
+				parent = folder,
+				name = "ConeStripe",
+				size = Vector3.new(1.45, 0.45, 1.45),
+				cframe = at(side * (width / 2 - 4.4), 1.35, z),
+				color = "White",
+				material = Enum.Material.SmoothPlastic,
+				canCollide = false,
+				canQuery = false,
+				castShadow = false,
+			})
+			for _, p in ipairs({ coneBase, coneTop, stripe }) do
+				p:SetAttribute("Decor", true)
+			end
+		end
+	end
+
+	-- Area name banners, readable from the launcher.
+	local banners = {
+		{ z = 26, text = "CRATE ALLEY", color = "Red" },
+		{ z = 152, text = "BOWLING YARD", color = "Green" },
+		{ z = 238, text = "BULLSEYE BASIN", color = "Gold" },
+	}
+	for _, banner in ipairs(banners) do
+		for _, side in ipairs({ -1, 1 }) do
+			local post = Build.Part({
+				parent = folder,
+				name = "BannerPost",
+				size = Vector3.new(1, 20, 1),
+				cframe = at(side * (Config.Lane.HalfWidth + 3), 10, banner.z),
+				color = "BlueDark",
+				material = Enum.Material.Metal,
+				canCollide = false,
+			})
+			local board = Build.Part({
+				parent = folder,
+				name = "Banner",
+				size = Vector3.new(16, 5, 0.6),
+				cframe = at(side * (Config.Lane.HalfWidth + 3), 18, banner.z) * CFrame.Angles(0, 0, 0),
+				color = banner.color,
+				canCollide = false,
+				canQuery = false,
+			})
+			Build.TextSurface(board, banner.text, if side &lt; 0 then Enum.NormalId.Right else Enum.NormalId.Left, "White", banner.color)
+			board:SetAttribute("Decor", true)
+			post:SetAttribute("Decor", true)
+		end
+	end
+end
+
+---------------------------------------------------------------------------
+-- Control deck: launcher, operator pad, boards
+---------------------------------------------------------------------------
+-- The launcher is its own model pinned at the turntable pivot, so the client can
+-- swing the whole cannon with one PivotTo (yaw) and pitch the barrel folder.
+local function buildLauncher(lane: Model)
+	local cannon = Instance.new("Model")
+	cannon.Name = "Launcher"
+	cannon:SetAttribute("Decor", true)
+
+	local base = Build.Part({
+		parent = cannon,
+		name = "Turntable",
+		size = Vector3.new(9, 2.2, 9),
+		cframe = at(0, 1.1, 0),
+		color = "Blue",
+		material = Enum.Material.DiamondPlate,
+		anchored = true,
+		collisionGroup = Config.Physics.LauncherCollisionGroup,
+	})
+	Build.Part({
+		parent = cannon,
+		name = "TurntableStripe",
+		size = Vector3.new(9.4, 0.4, 9.4),
+		cframe = at(0, 2.1, 0),
+		color = "Yellow",
+		material = Enum.Material.SmoothPlastic,
+		canCollide = false,
+		collisionGroup = Config.Physics.LauncherCollisionGroup,
+	})
+	-- Operator stool behind the cannon (not collideable, purely a prop).
+	Build.Part({
+		parent = cannon,
+		name = "OperatorStool",
+		size = Vector3.new(3.4, 2.2, 3.4),
+		cframe = at(0, 1.1, -6.5),
+		color = "BlueDark",
+		material = Enum.Material.Metal,
+		anchored = true,
+		collisionGroup = Config.Physics.LauncherCollisionGroup,
+	})
+
+	-- Barrel folder: pivot at the turntable axis, parts run toward +Z.
+	local barrel = Instance.new("Folder")
+	barrel.Name = "Barrel"
+	barrel.Parent = cannon
+	local pivot = at(0, Config.Launcher.PivotY, 0)
+	local length = Config.Launcher.BarrelLength
+	local tube = Build.Part({
+		parent = barrel,
+		name = "PneumaticBarrel",
+		size = Vector3.new(4.6, 4.6, length),
+		cframe = pivot * CFrame.new(0, 0, length / 2),
+		shape = Enum.PartType.Cylinder,
+		color = "Blue",
+		material = Enum.Material.Metal,
+		anchored = true,
+		collisionGroup = Config.Physics.LauncherCollisionGroup,
+	})
+	-- Cylinders are aligned to X; rotate so the tube runs down +Z.
+	tube.CFrame = pivot * CFrame.Angles(0, math.rad(90), 0) * CFrame.new(0, 0, -length / 2)
+
+	local ring = Build.Part({
+		parent = barrel,
+		name = "MuzzleRing",
+		size = Vector3.new(0.9, 5.6, 5.6),
+		cframe = pivot * CFrame.Angles(0, math.rad(90), 0) * CFrame.new(0, 0, -length),
+		shape = Enum.PartType.Cylinder,
+		color = "Yellow",
+		material = Enum.Material.Neon,
+		anchored = true,
+		canCollide = false,
+		collisionGroup = Config.Physics.LauncherCollisionGroup,
+	})
+	Build.Part({
+		parent = barrel,
+		name = "Breech",
+		size = Vector3.new(5.4, 5.4, 2.4),
+		cframe = pivot * CFrame.Angles(0, math.rad(90), 0),
+		shape = Enum.PartType.Cylinder,
+		color = "BlueDark",
+		material = Enum.Material.Metal,
+		anchored = true,
+		collisionGroup = Config.Physics.LauncherCollisionGroup,
+	})
+
+	-- Chunky upgrade/tuning hardware (visible from tier 1 upward).
+	local spring = Build.Part({
+		parent = cannon,
+		name = "SpringAssembly",
+		size = Vector3.new(4, 1.6, 4),
+		cframe = at(0, 2.9, -2.4),
+		color = "Yellow",
+		material = Enum.Material.CorrodedMetal,
+		anchored = true,
+		collisionGroup = Config.Physics.LauncherCollisionGroup,
+	})
+	local tank = Build.Part({
+		parent = cannon,
+		name = "AirTank",
+		size = Vector3.new(2.4, 2.4, 5),
+		cframe = at(-3.4, 4.2, -2) * CFrame.Angles(0, 0, math.rad(90)),
+		shape = Enum.PartType.Cylinder,
+		color = "BlueLight",
+		material = Enum.Material.Metal,
+		anchored = true,
+		collisionGroup = Config.Physics.LauncherCollisionGroup,
+	})
+	-- Under the cradle so a loaded Buster visibly sits on something.
+	Build.Part({
+		parent = cannon,
+		name = "Cradle",
+		size = Vector3.new(5, 0.8, 8),
+		cframe = at(0, 3.2, 2.4) * CFrame.Angles(math.rad(6), 0, 0),
+		color = "Yellow",
+		material = Enum.Material.Metal,
+		anchored = true,
+		canCollide = false,
+		collisionGroup = Config.Physics.LauncherCollisionGroup,
+	})
+
+	-- Upgrade bolt-ons: hidden until the matching tier is bought.
+	local extras = {}
+	local function extra(name: string, size: Vector3, cframe: CFrame, colorName: string, shape: any?)
+		local part = Build.Part({
+			parent = cannon,
+			name = name,
+			size = size,
+			cframe = cframe,
+			color = colorName,
+			material = Enum.Material.Neon,
+			shape = shape,
+			anchored = true,
+			canCollide = false,
+			canQuery = false,
+			collisionGroup = Config.Physics.LauncherCollisionGroup,
+		})
+		part.Transparency = 1
+		part:SetAttribute("UpgradeExtra", true)
+		extras[name] = part
+		return part
+	end
+	extra("SpringTier2", Vector3.new(1.2, 1.2, 5), at(-2.2, Config.Launcher.PivotY - 1.4, -1.8) * CFrame.Angles(0, 0, math.rad(90)), "Orange", Enum.PartType.Cylinder)
+	extra("SpringTier3", Vector3.new(1.2, 1.2, 5), at(2.2, Config.Launcher.PivotY - 1.4, -1.8) * CFrame.Angles(0, 0, math.rad(90)), "Red", Enum.PartType.Cylinder)
+	extra("GreaseHopper", Vector3.new(2.4, 2.8, 2.4), at(4.4, 2.6, 0), "Grease")
+
+	cannon.PrimaryPart = base
+	cannon.Parent = lane
+
+	-- Operator pad marking on the deck.
+	local operatorPad = Build.Part({
+		parent = lane,
+		name = "OperatorPad",
+		size = Vector3.new(9, 0.2, 9),
+		cframe = at(L.OperatorPad.x, L.Deck.Raise + 0.12, L.OperatorPad.z),
+		color = "Yellow",
+		material = Enum.Material.Neon,
+		canCollide = false,
+		canQuery = false,
+		castShadow = false,
+	})
+	Build.FloatingLabel(operatorPad, "OPERATOR", 2.5, "Yellow", 22)
+	operatorPad:SetAttribute("Decor", true)
+
+	return {
+		model = cannon,
+		base = base,
+		barrel = barrel,
+		tube = tube,
+		muzzle = ring,
+		spring = spring,
+		tank = tank,
+		extras = extras,
+		operatorPad = operatorPad,
+	}
+end
+
+local function buildBoards(folder: Folder, laneIndex: number)
+	-- Upgrade board (hologram-style; real shop lives in the screen UI).
+	local board = Build.Part({
+		parent = folder,
+		name = "UpgradeBoard",
+		size = Vector3.new(14, 9, 0.6),
+		cframe = at(-Config.Lane.HalfWidth + 8, 9, 4) * CFrame.Angles(0, math.rad(14), 0),
+		color = "BlueDark",
+		material = Enum.Material.SmoothPlastic,
+		anchored = true,
+	})
+	Build.TextSurface(board, "UPGRADE LAB\nHEAVY SPRING\nSUPERBALL RUBBER\nGREASED BEARINGS\n\nPRESS [E] TO OPEN", Enum.NormalId.Back, "Yellow", "BlueDark")
+
+	-- Personal best board.
+	local bestBoard = Build.Part({
+		parent = folder,
+		name = "PersonalBestBoard",
+		size = Vector3.new(14, 9, 0.6),
+		cframe = at(Config.Lane.HalfWidth - 8, 9, 4) * CFrame.Angles(0, math.rad(-14), 0),
+		color = "Blue",
+		material = Enum.Material.SmoothPlastic,
+		anchored = true,
+	})
+	Build.TextSurface(bestBoard, "PERSONAL BESTS\nDISTANCE: 0\nPROPS: 0\nSCORE: 0", Enum.NormalId.Back, "White", "Blue")
+	-- The server rewrites the label text with the player's live bests.
+	bestBoard:SetAttribute("BestBoard", true)
+
+	-- Small sign beside the launcher.
+	local sign = Build.Part({
+		parent = folder,
+		name = "SafetySign",
+		size = Vector3.new(10, 4, 0.4),
+		cframe = at(0, 14, -8) * CFrame.Angles(math.rad(-6), 0, 0),
+		color = "Yellow",
+		anchored = true,
+		canCollide = false,
+		canQuery = false,
+	})
+	Build.TextSurface(sign, "DON'T WORRY,\nWE HAVE MORE BUSTERS.", Enum.NormalId.Back, "Black", "Yellow")
+	return board, bestBoard
+end
+
+---------------------------------------------------------------------------
+-- Crate Alley (15 scoring crates)
+---------------------------------------------------------------------------
+local function buildCrates(folder: Folder, laneIndex: number)
+	local cratesFolder = makeFolder(folder, "Crates")
+	local def = L.Crates
+	local size = def.Size
+	local index = 0
+	for _, stack in ipairs(def.Stacks) do
+		local rowIndex = 0
+		for _, count in ipairs(stack.rows) do
+			for i = 1, count do
+				index += 1
+				local offsetX = (i - (count + 1) / 2) * (size + def.Gap)
+				local colorName = def.Palette[((index - 1) % #def.Palette) + 1]
+				local crate = Build.Part({
+					parent = cratesFolder,
+					name = string.format("Crate_%02d", index),
+					size = Vector3.new(size, size, size),
+					cframe = at(stack.x + offsetX, rowIndex * (size + def.Gap) + size / 2, stack.z),
+					color = colorName,
+					material = Enum.Material.WoodPlanks,
+					anchored = true,
+					collisionGroup = Config.Physics.PropCollisionGroup,
+				})
+				Build.TagProp(crate, "crate", string.format("crate_%02d", index), laneIndex)
+				crate:SetAttribute("HomeCFrame", crate.CFrame)
+				crate:SetAttribute("Points", Config.Scoring.CratePoints)
+				-- Stencil stripe on the front face so the crates read as targets.
+				local stripe = Build.Part({
+					parent = cratesFolder,
+					name = "CrateStripe",
+					size = Vector3.new(size + 0.1, 0.7, size + 0.1),
+					cframe = crate.CFrame,
+					color = "White",
+					material = Enum.Material.SmoothPlastic,
+					canCollide = false,
+					canQuery = false,
+					massless = true,
+					castShadow = false,
+				})
+				Build.Weld(crate, stripe).Name = "StripeWeld"
+				stripe:SetAttribute("Decor", true)
+			end
+			rowIndex += 1
+		end
+	end
+	return cratesFolder
+end
+
+---------------------------------------------------------------------------
+-- Bowling Yard (10 oversized pins)
+---------------------------------------------------------------------------
+local function buildPins(folder: Folder, laneIndex: number)
+	local pinsFolder = makeFolder(folder, "Pins")
+	local def = L.Pins
+	local index = 0
+	for row = 1, #def.Rows do
+		local count = def.Rows[row]
+		local z = def.CenterZ + (row - 1) * def.RowSpacing
+		for i = 1, count do
+			index += 1
+			local x = (i - (count + 1) / 2) * def.PinSpacing
+			local bodyHeight = def.Height * def.BodyFraction
+			local body = Build.Part({
+				parent = pinsFolder,
+				name = string.format("Pin_%02d", index),
+				size = Vector3.new(def.Radius * 2, bodyHeight, def.Radius * 2),
+				cframe = at(x, bodyHeight / 2, z),
+				color = "White",
+				material = Enum.Material.SmoothPlastic,
+				anchored = true,
+				collisionGroup = Config.Physics.PropCollisionGroup,
+			})
+			Build.TagProp(body, "pin", string.format("pin_%02d", index), laneIndex)
+			body:SetAttribute("HomeCFrame", body.CFrame)
+			body:SetAttribute("Points", Config.Scoring.PinPoints)
+
+			-- Neck / head block on top (welded).
+			local neck = Build.Part({
+				parent = pinsFolder,
+				name = "PinNeck",
+				size = Vector3.new(def.NeckRadius * 2, def.Height - bodyHeight, def.NeckRadius * 2),
+				cframe = at(x, bodyHeight + (def.Height - bodyHeight) / 2, z),
+				color = "Red",
+				material = Enum.Material.SmoothPlastic,
+				canCollide = false,
+				canQuery = false,
+				massless = true,
+			})
+			neck:SetAttribute("Decor", true)
+			Build.Weld(body, neck).Name = "NeckWeld"
+
+			local stripe = Build.Part({
+				parent = pinsFolder,
+				name = "PinStripe",
+				size = Vector3.new(def.Radius * 2 + 0.06, 1.4, def.Radius * 2 + 0.06),
+				cframe = at(x, bodyHeight * 0.62, z),
+				color = "Red",
+				material = Enum.Material.SmoothPlastic,
+				canCollide = false,
+				canQuery = false,
+				massless = true,
+			})
+			stripe:SetAttribute("Decor", true)
+			Build.Weld(body, stripe).Name = "StripeWeld"
+
+			-- Aiming lane line on the turf pointing at each pin.
+			local laneLine = Build.Part({
+				parent = pinsFolder,
+				name = "AimLine",
+				size = Vector3.new(0.5, 0.12, 60),
+				cframe = at(x, 0.36, def.CenterZ - 30),
+				color = "White",
+				material = Enum.Material.Neon,
+				canCollide = false,
+				canQuery = false,
+				castShadow = false,
+			})
+			laneLine:SetAttribute("Decor", true)
+		end
+	end
+	return pinsFolder
+end
+
+---------------------------------------------------------------------------
+-- Bullseye Basin: landing pads + the unbreakable sign
+---------------------------------------------------------------------------
+local function buildBasin(folder: Folder, laneIndex: number)
+	local basinFolder = makeFolder(folder, "Basin")
+	for _, pad in ipairs(L.Pads) do
+		local disc = Build.Part({
+			parent = basinFolder,
+			name = "Pad" .. pad.name,
+			size = Vector3.new(pad.radius * 2, L.PadHeight, pad.radius * 2),
+			cframe = at(0, L.PadHeight / 2, pad.z),
+			shape = Enum.PartType.Cylinder,
+			color = pad.color,
+			material = Enum.Material.Neon,
+			anchored = true,
+			canCollide = false,
+		})
+		disc.CFrame = at(0, L.PadHeight / 2, pad.z) * CFrame.Angles(0, 0, math.rad(90))
+		disc:SetAttribute("PadName", pad.name)
+		disc:SetAttribute("LandingPad", true)
+		-- Concentric ring detail.
+		local ring = Build.Part({
+			parent = basinFolder,
+			name = "PadRing" .. pad.name,
+			size = Vector3.new(pad.radius * 1.1, L.PadHeight + 0.05, pad.radius * 1.1),
+			cframe = disc.CFrame,
+			shape = Enum.PartType.Cylinder,
+			color = "White",
+			material = Enum.Material.Neon,
+			canCollide = false,
+			canQuery = false,
+			castShadow = false,
+		})
+		ring:SetAttribute("PadName", pad.name)
+		ring:SetAttribute("LandingPad", true)
+		local bonus = (Config.Scoring.LandingBonus :: any)[pad.name] or 0
+		Build.FloatingLabel(disc, string.format("%s  +%d", string.upper(pad.name), bonus), 5, pad.color, 26)
+	end
+
+	-- The final target: a big board that shatters into props.
+	local signDef = L.Sign
+	local signFolder = makeFolder(basinFolder, "FinalSign")
+	signFolder:SetAttribute("BreakableSign", true)
+
+	for _, side in ipairs({ -1, 1 }) do
+		Build.Part({
+			parent = signFolder,
+			name = "SignPost",
+			size = Vector3.new(signDef.postWidth, signDef.postHeight, signDef.postWidth),
+			cframe = at(side * (signDef.boardWidth / 2 - 3), signDef.postHeight / 2, signDef.z),
+			color = "BlueDark",
+			material = Enum.Material.Metal,
+			anchored = true,
+		})
+	end
+
+	-- Board split into planks so it can break convincingly (all scoring parts share
+	-- the sign id, the server only pays the bonus once).
+	local plankHeight = signDef.boardHeight / signDef.plankRows
+	local plankWidth = (signDef.boardWidth - 1) / 3
+	local boardY = signDef.postHeight
+	local signIndex = 0
+	for row = 1, signDef.plankRows do
+		for col = 1, 3 do
+			signIndex += 1
+			local plank = Build.Part({
+				parent = signFolder,
+				name = string.format("SignPlank_%02d", signIndex),
+				size = Vector3.new(plankWidth - 0.4, plankHeight - 0.3, signDef.thickness),
+				cframe = at(-signDef.boardWidth / 2 + plankWidth * (col - 0.5) + 0.5, boardY - plankHeight * (row - 1), signDef.z),
+				color = if row &lt;= 1 then "Yellow" else "White",
+				material = Enum.Material.SmoothPlastic,
+				anchored = true,
+				collisionGroup = Config.Physics.PropCollisionGroup,
+			})
+			Build.TagProp(plank, "sign", string.format("sign_%02d", signIndex), laneIndex)
+			plank:SetAttribute("HomeCFrame", plank.CFrame)
+			plank:SetAttribute("Points", Config.Scoring.SignPoints)
+		end
+	end
+
+	-- Face text plate (decor, welded to nothing: it is destroyed with the sign).
+	local face = Build.Part({
+		parent = signFolder,
+		name = "SignFace",
+		size = Vector3.new(signDef.boardWidth, signDef.boardHeight, 0.3),
+		cframe = at(0, boardY - signDef.boardHeight / 2 + plankHeight / 2, signDef.z + signDef.thickness / 2 + 0.2),
+		color = "Yellow",
+		material = Enum.Material.SmoothPlastic,
+		anchored = true,
+		canCollide = false,
+		canQuery = false,
+		transparency = 1,
+	})
+	face:SetAttribute("SignFace", true)
+	local surface = Build.TextSurface(face, signDef.title, Enum.NormalId.Back, "Black", "Yellow")
+	surface.PixelsPerStud = 48
+	local sub = Instance.new("TextLabel")
+	sub.Name = "Sub"
+	sub.Size = UDim2.fromScale(1, 0.2)
+	sub.Position = UDim2.fromScale(0, 0.82)
+	sub.BackgroundTransparency = 1
+	sub.Text = signDef.subtitle
+	sub.TextScaled = true
+	sub.Font = Enum.Font.FredokaOne
+	sub.TextColor3 = Build.Color("Black")
+	sub.Parent = surface
+	face.Transparency = 0
+
+	-- "Break me" hint arrow.
+	local arrow = Build.Part({
+		parent = signFolder,
+		name = "SignArrow",
+		size = Vector3.new(3, 1, 1),
+		cframe = at(0, boardY + 4, signDef.z),
+		color = "Red",
+		material = Enum.Material.Neon,
+		canCollide = false,
+		canQuery = false,
+	})
+	Build.FloatingLabel(arrow, "1500 PTS\nIF YOU CAN", 5, "Red", 30)
+	arrow:SetAttribute("Decor", true)
+
+	return basinFolder
+end
+
+---------------------------------------------------------------------------
+-- Public: build one whole lane
+---------------------------------------------------------------------------
+function Course.Build(parent: Instance, laneIndex: number, laneCFrame: CFrame)
+	local lane = Instance.new("Model")
+	lane.Name = "Lane_" .. laneIndex
+	lane:SetAttribute("LaneIndex", laneIndex)
+	lane:SetAttribute("Owner", "")
+
+	local geometry = makeFolder(lane, "Geometry")
+	local ground = makeFolder(geometry, "Ground")
+	local deck = makeFolder(geometry, "ControlDeck")
+	local crates = buildCrates(geometry, laneIndex)
+	local pins = buildPins(geometry, laneIndex)
+	local basin = buildBasin(geometry, laneIndex)
+
+	buildGround(lane, ground)
+	local launcher = buildLauncher(lane, deck)
+	local upgradeBoard, bestBoard = buildBoards(deck, laneIndex)
+
+	local props = makeFolder(lane, "Props")
+	crates.Parent = props
+	pins.Parent = props
+
+	local effects = makeFolder(lane, "Effects")
+	local debris = makeFolder(lane, "Debris")
+	local dummies = makeFolder(lane, "Dummies")
+
+	-- Operator spawn marker. A real SpawnLocation is deliberately NOT used: several
+	-- enabled SpawnLocations would scatter players across other people's lanes. The
+	-- server teleports each player's character onto this pad instead.
+	local spawn = Build.Part({
+		parent = lane,
+		name = "OperatorSpawn",
+		size = Vector3.new(6, 0.4, 6),
+		cframe = at(L.OperatorPad.x, L.Deck.Raise + 0.6, L.OperatorPad.z),
+		transparency = 1,
+		canCollide = false,
+		canQuery = false,
+		castShadow = false,
+	})
+	spawn:SetAttribute("SpawnPad", true)
+
+	-- Lane origin marker used by scripts (world position of lane-local (0,0,0)).
+	local origin = Build.Part({
+		parent = lane,
+		name = "LaneOrigin",
+		size = Vector3.new(0.2, 0.2, 0.2),
+		cframe = CFrame.new(0, 0, 0),
+		transparency = 1,
+		canCollide = false,
+		canQuery = false,
+		castShadow = false,
+	})
+	origin:SetAttribute("LaneIndex", laneIndex)
+
+	lane.PrimaryPart = origin
+	lane.Parent = parent
+	-- laneCFrame must be the world CFrame of lane-local (0,0,0), and the origin
+	-- part is exactly there, so its world CFrame *is* the lane frame.
+	lane:PivotTo(laneCFrame)
+
+	-- Anything parented after PivotTo is in lane-local space, so the builders above
+	-- run before the pivot. Guard in case a caller re-parents later: nothing else
+	-- is added to the model by the server.
+	lane:SetAttribute("Built", true)
+
+	return {
+		model = lane,
+		geometry = geometry,
+		props = props,
+		crates = crates,
+		pins = pins,
+		basin = basin,
+		launcher = launcher,
+		upgradeBoard = upgradeBoard,
+		bestBoard = bestBoard,
+		effects = effects,
+		debris = debris,
+		dummies = dummies,
+		spawn = spawn,
+		origin = origin,
+		laneIndex = laneIndex,
+	}
+end
+
+-- Lane world frame: lane N sits at X = N * Spacing.
+function Course.LaneCFrame(laneIndex: number): CFrame
+	return CFrame.new((laneIndex - 1) * Config.Lane.Spacing, 0, 0)
+end
+
+return Course
+</ProtectedString>
+					</Properties>
+				</Item>
+				<Item class="ModuleScript" referent="RBX06D54F8A">
+					<Properties>
+						<string name="Name">Remotes</string>
+						<ProtectedString name="Source">--!nonstrict
+--[[
+	RAGDOLL CRASH LAB — Remotes.luau (server)
+	Creates (or reuses) the ReplicatedStorage/CrashLabRemotes folder and returns every
+	RemoteEvent by name. The client script looks for the exact same names.
+
+	Client -&gt; server : SetAim, RequestLaunch, RequestReset, RequestBuy, RequestState
+	Server -&gt; client : RunEvent, StateEvent, Notice
+]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Remotes = {}
+
+local EVENT_NAMES = {
+	"SetAim",
+	"RequestLaunch",
+	"RequestReset",
+	"RequestBuy",
+	"RequestState",
+	"RunEvent",
+	"StateEvent",
+	"Notice",
+	"RequestLane",
+}
+
+function Remotes.Setup(): { [string]: RemoteEvent }
+	local existing = ReplicatedStorage:FindFirstChild("CrashLabRemotes")
+	if existing then
+		if not existing:IsA("Folder") then
+			existing:Destroy()
+			existing = nil
+		end
+	end
+	local folder
+	if existing then
+		folder = existing
+	else
+		folder = Instance.new("Folder")
+		folder.Name = "CrashLabRemotes"
+		folder.Parent = ReplicatedStorage
+	end
+	local events = {}
+	for _, name in ipairs(EVENT_NAMES) do
+		local event = folder:FindFirstChild(name)
+		if not event or not event:IsA("RemoteEvent") then
+			if event then
+				event:Destroy()
+			end
+			event = Instance.new("RemoteEvent")
+			event.Name = name
+			event.Parent = folder
+		end
+		events[name] = event
+	end
+	return events
+end
+
+return Remotes
+</ProtectedString>
+					</Properties>
+				</Item>
+				<Item class="ModuleScript" referent="RBX02EEFFA8">
+					<Properties>
+						<string name="Name">RunController</string>
+						<ProtectedString name="Source">--!nonstrict
+--[[
+	RAGDOLL CRASH LAB — RunController.luau (server)
+	AUTHORITATIVE game logic for ONE player's lane.
+
+	Run lifecycle:  ready -&gt; launched -&gt; settling -&gt; result -&gt; ready
+
+	* The server owns launch velocity, hit validation, distance measurement, settle
+	  detection and the payout. The client only receives events to visualise.
+	* Every run gets a unique runId and a `finished` flag: a run can pay out exactly
+	  once, so stale timers, duplicate settle callbacks and double resets are inert.
+	* Only props whose LaneIndex attribute equals this lane can score for this player.
+	* Distance = maximum forward horizontal progress of the body centre, measured in
+	  lane-local space from the lane's launch origin (never path length).
+]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Config = require(ReplicatedStorage.CrashLabShared.Config)
+local Scoring = require(ReplicatedStorage.CrashLabShared.Scoring)
+local Tuning = require(ReplicatedStorage.CrashLabShared.Tuning)
+local DataState = require(ReplicatedStorage.CrashLabShared.DataState)
+
+local Buster = require(script.Parent.Buster)
+
+local RunController = {}
+RunController.__index = RunController
+
+local DEBRIS_TTL = 7
+
+---------------------------------------------------------------------------
+-- helpers
+---------------------------------------------------------------------------
+local function laneLocal(course: any, worldPosition: Vector3): Vector3
+	return course.origin.CFrame:PointToObjectSpace(worldPosition)
+end
+
+local function radians(degrees: number): number
+	return degrees * math.pi / 180
+end
+
+---------------------------------------------------------------------------
+-- construction
+---------------------------------------------------------------------------
+function RunController.new(options)
+	local self = setmetatable({}, RunController)
+	self.laneIndex = options.laneIndex
+	self.course = options.course
+	self.remotes = options.remotes
+	self.store = options.store
+	self.onReleased = options.onReleased
+
+	self.player = nil
+	self.state = nil
+	self.aim = { yaw = Config.Launcher.DefaultYaw, pitch = Config.Launcher.DefaultPitch }
+	self.status = "ready"
+	self.run = nil
+	self.dummy = nil
+	self.debris = {}
+	self.smashed = {}
+	self.connections = {}
+	self.released = false
+	self.lastResetClock = 0
+	self.lastResetRunId = nil
+	self.fireCooldownUntil = 0
+	self.lastPose = nil
+
+	self:_cacheProps()
+	self:_createCameraMarker()
+	self:_buildCradleBuster()
+	return self
+end
+
+function RunController:_track(connection)
+	table.insert(self.connections, connection)
+end
+
+function RunController:_clearConnections()
+	for _, connection in ipairs(self.connections) do
+		pcall(function()
+			connection:Disconnect()
+		end)
+	end
+	self.connections = {}
+end
+
+-- Small invisible marker on the lane that mirrors Buster's body centre. The client
+-- follows this (a replicated attribute + CFrame) instead of trusting its own copy of
+-- the ragdoll, which keeps the camera smooth and authoritative.
+function RunController:_createCameraMarker()
+	local marker = Instance.new("Part")
+	marker.Name = "BusterMarker"
+	marker.Size = Vector3.new(1, 1, 1)
+	marker.Transparency = 1
+	marker.Anchored = true
+	marker.CanCollide = false
+	marker.CanQuery = false
+	marker.CanTouch = false
+	marker.CastShadow = false
+	marker:SetAttribute("LaneIndex", self.laneIndex)
+	marker:SetAttribute("RunState", "ready")
+	marker:SetAttribute("Distance", 0)
+	marker.CFrame = self.course.origin.CFrame
+	marker.Parent = self.course.model
+	self.cameraMarker = marker
+end
+
+-- Remember every scoring prop's home pose and every pad's world position.
+function RunController:_cacheProps()
+	self.propList = {}
+	self.propHomes = {}
+	for _, descendant in ipairs(self.course.model:GetDescendants()) do
+		if descendant:IsA("BasePart") and descendant:GetAttribute("PropKind") then
+			table.insert(self.propList, descendant)
+			self.propHomes[descendant] = {
+				cframe = descendant.CFrame,
+				parent = descendant.Parent,
+				kind = descendant:GetAttribute("PropKind"),
+			}
+		end
+	end
+	self.pads = {}
+	for _, pad in ipairs(Config.Layout.Pads) do
+		local localPoint = Vector3.new(0, 0, pad.z)
+		local world = self.course.origin.CFrame:PointToWorldSpace(localPoint)
+		self.pads[pad.name] = { position = world, radius = pad.radius }
+	end
+end
+
+-- Where a loaded Buster sits: torso centre exactly at the muzzle + clearance, head
+-- pointing down the barrel line, and pulled 1.6 studs back along the body axis so the
+-- whole body is behind the muzzle, never inside the barrel.
+function RunController:_cradleCFrame(): CFrame
+	return self:_launchPose(1.6)
+end
+
+-- Lane-local spawn pose for a launch. `pullBack` moves the body centre back along its
+-- own axis (towards the operator).
+function RunController:_launchPose(pullBack: number): CFrame
+	local origin = self.course.origin.CFrame
+	local muzzle = Tuning.MuzzleOffset(self.aim.pitch)
+	return origin
+		* CFrame.Angles(0, radians(self.aim.yaw), 0)
+		* CFrame.new(muzzle.x, muzzle.y, muzzle.z)
+		* CFrame.Angles(radians(90 - self.aim.pitch), 0, 0)
+		* CFrame.new(0, 0, -pullBack)
+end
+
+function RunController:_buildCradleBuster()
+	if self.dummy then
+		Buster.Destroy(self.dummy)
+		self.dummy = nil
+	end
+	if not self.course or not self.course.dummies then
+		return
+	end
+	local rubberTier = if self.state then DataState.UpgradeTier(self.state, "rubber") else 0
+	local hat = if self.state then self.state.goldenHardhat == true else false
+	self.dummy = Buster.Build(self.course.dummies, self:_cradleCFrame(), self.laneIndex, rubberTier, hat)
+end
+
+function RunController:Assign(player: Player, state: any)
+	self.player = player
+	self.state = state
+	self.laneAssignTime = os.clock()
+	self:_refreshVisuals()
+	self:_buildCradleBuster()
+	self:PushState()
+	self:Notice(Config.Messages.Loaded)
+end
+
+function RunController:Release()
+	if self.released then
+		return
+	end
+	self.released = true
+	self:_clearConnections()
+	if self.run and not self.run.finished then
+		self.run.finished = true
+		self.run.reason = "left"
+	end
+	self.run = nil
+	if self.dummy then
+		Buster.Destroy(self.dummy)
+		self.dummy = nil
+	end
+	self:_clearDebris()
+	if self.cameraMarker then
+		self.cameraMarker:Destroy()
+		self.cameraMarker = nil
+	end
+	self.player = nil
+	self.state = nil
+end
+
+---------------------------------------------------------------------------
+-- client -&gt; server entry points (all ownership-checked)
+---------------------------------------------------------------------------
+function RunController:Notice(text: string)
+	if self.player and not self.released then
+		self.remotes.Notice:FireClient(self.player, { text = text })
+	end
+end
+
+function RunController:PushState()
+	if not self.player or not self.state or self.released then
+		return
+	end
+	local payload = DataState.Public(self.state)
+	payload.laneIndex = self.laneIndex
+	payload.laneNumber = self.laneIndex
+	payload.status = self.status
+	payload.aim = { yaw = self.aim.yaw, pitch = self.aim.pitch }
+	payload.launchSpeed = Tuning.LaunchSpeed(DataState.UpgradeTier(self.state, "spring"))
+	payload.upgradeCaps = {
+		spring = Config.Upgrades.spring.MaxTier,
+		rubber = Config.Upgrades.rubber.MaxTier,
+		bearing = Config.Upgrades.bearing.MaxTier,
+	}
+	self.remotes.StateEvent:FireClient(self.player, payload)
+	return payload
+end
+
+function RunController:SetAim(player: Player, yaw: any, pitch: any)
+	if player ~= self.player or self.released then
+		return
+	end
+	if self.status ~= "ready" then
+		return
+	end
+	local clean = Tuning.SanitizeAim(yaw, pitch)
+	if not clean then
+		return -- malformed aim: silently ignored, server keeps its last legal aim
+	end
+	self.aim.yaw = clean.yaw
+	self.aim.pitch = clean.pitch
+	if self.dummy then
+		Buster.Pose(self.dummy, self:_cradleCFrame())
+		end
+end
+
+function RunController:RequestLaunch(player: Player)
+	if player ~= self.player or self.released or not self.state then
+		return
+	end
+	if self.status ~= "ready" then
+		return
+	end
+	local now = os.clock()
+	if now &lt; self.fireCooldownUntil then
+		return
+	end
+	self.fireCooldownUntil = now + Config.Launcher.FireCooldown
+
+	if not self.dummy or not self.dummy.model.Parent then
+		self:_buildCradleBuster()
+	end
+
+	local springTier = DataState.UpgradeTier(self.state, "spring")
+	local launch = Tuning.LaunchState(self.aim.yaw, self.aim.pitch, springTier)
+	local origin = self.course.origin.CFrame
+
+	-- Torso centre spawns at the muzzle + clearance (7.5 studs past the muzzle ring),
+	-- pulled back 1.6 studs along the body axis: every body part starts outside the
+	-- barrel, well before any velocity is applied.
+	self.dummy.model:PivotTo(self:_launchPose(1.6))
+	Buster.ApplySurfaceTuning(
+		self.dummy,
+		Tuning.SlideFriction(DataState.UpgradeTier(self.state, "bearing")),
+		Tuning.Elasticity(DataState.UpgradeTier(self.state, "rubber"))
+	)
+
+	local velocityWorld = origin:VectorToWorldSpace(Vector3.new(launch.velocity.x, launch.velocity.y, launch.velocity.z))
+	Buster.Launch(self.dummy, velocityWorld, Config.Physics.LaunchSpin)
+
+	local runId = string.format("%d-%d-%d", self.laneIndex, os.time(), math.floor(os.clock() * 1000) % 1000000)
+	self.status = "launched"
+	if self.cameraMarker and self.cameraMarker.Parent then
+		self.cameraMarker:SetAttribute("RunState", "flying")
+		self.cameraMarker:SetAttribute("Distance", 0)
+	end
+	self.run = {
+		id = runId,
+		startClock = os.clock(),
+		origin = origin,
+		maxDistance = 0,
+		crates = {},
+		crateCount = 0,
+		pins = {},
+		pinCount = 0,
+		signTouched = false,
+		signBroken = false,
+		landing = nil,
+		stillTime = 0,
+		finished = false,
+		reason = nil,
+		impactCooldown = 0,
+	}
+
+	self.remotes.RunEvent:FireClient(self.player, {
+		kind = "Launched",
+		runId = runId,
+		laneIndex = self.laneIndex,
+		speed = launch.speed,
+		yaw = self.aim.yaw,
+		pitch = self.aim.pitch,
+		maxSeconds = Config.Run.MaxRunSeconds,
+	})
+	self:PushState()
+end
+
+function RunController:RequestBuy(player: Player, key: any)
+	if player ~= self.player or not self.state or self.released then
+		return
+	end
+	if type(key) ~= "string" then
+		return
+	end
+	local result = DataState.TryPurchase(self.state, key)
+	if not result.ok then
+		local messages = {
+			["max tier"] = Config.Messages.MaxTier,
+			["not enough coins"] = Config.Messages.NoCoins,
+		}
+		self:Notice(messages[result.reason] or "PURCHASE REFUSED.")
+		self:PushState()
+		return
+	end
+	self:_refreshVisuals()
+	if self.status == "ready" then
+		-- Only reload the cradle dummy; a live ragdoll is never replaced mid-flight.
+		self:_buildCradleBuster()
+	end
+	self:PushState()
+	if self.store then
+		local state = self.state
+		task.spawn(function()
+			local ok, reason = self.store:Save(player, state)
+			if not ok and reason and player.Parent then
+				self.remotes.Notice:FireClient(player, { text = "SAVE PENDING — " .. string.upper(reason) })
+			end
+		end)
+	end
+end
+
+function RunController:RequestReset(player: Player)
+	if player ~= self.player or self.released then
+		return
+	end
+	self:ResetLane("manual")
+end
+
+---------------------------------------------------------------------------
+-- run lifecycle
+---------------------------------------------------------------------------
+local function near(a: Vector3, b: Vector3, threshold: number): boolean
+	return (a - b).Magnitude &lt;= threshold
+end
+
+function RunController:_validateHits()
+	local run = self.run
+	local dummy = self.dummy
+	if not run or run.finished or not dummy or not dummy.model.Parent then
+		return
+	end
+	local bodyParts = {}
+	for _, child in ipairs(dummy.model:GetChildren()) do
+		if child:IsA("BasePart") and child:GetAttribute("Decor") ~= true then
+			table.insert(bodyParts, child)
+		end
+	end
+
+	for _, prop in ipairs(self.propList) do
+		if prop.Parent and prop:GetAttribute("LaneIndex") == self.laneIndex and prop:GetAttribute("Busted") ~= true then
+			local kind = prop:GetAttribute("PropKind")
+			local propId = prop:GetAttribute("PropId")
+			local threshold = (prop.Size.Magnitude / 2) + 2.6
+			local touched = false
+			for _, bodyPart in ipairs(bodyParts) do
+				if near(bodyPart.Position, prop.Position, threshold + bodyPart.Size.Magnitude / 2) then
+					touched = true
+					break
+				end
+			end
+			if touched then
+				if kind == "crate" and not run.crates[propId] then
+					run.crates[propId] = true
+					run.crateCount += 1
+					self:_smashCrate(prop)
+					self:_impact(kind, propId, Config.Scoring.CratePoints, prop.Position)
+				elseif kind == "pin" and not run.pins[propId] then
+					run.pins[propId] = true
+					run.pinCount += 1
+					self:_knockPin(prop)
+					self:_impact(kind, propId, Config.Scoring.PinPoints, prop.Position)
+				elseif kind == "sign" and not run.signBroken then
+					run.signTouched = true
+					if Buster.MaxSpeed(dummy) &gt;= Config.Physics.SignBreakSpeed then
+						self:_breakSign(prop)
+					end
+				end
+			end
+		end
+	end
+end
+
+function RunController:_impact(kind: string, id: string, points: number, position: Vector3)
+	if not self.player or self.released then
+		return
+	end
+	self.remotes.RunEvent:FireClient(self.player, {
+		kind = "Impact",
+		runId = self.run and self.run.id,
+		propKind = kind,
+		propId = id,
+		points = points,
+		position = position,
+	})
+end
+
+-- One authoritative simulation step (called from Heartbeat).
+function RunController:_step(dt: number)
+	local run = self.run
+	if not run or run.finished then
+		return
+	end
+	local dummy = self.dummy
+	if not dummy or not dummy.model.Parent then
+		self:_finishRun("dummy missing")
+		return
+	end
+
+	-- 1. Distance: maximum forward horizontal progress, lane-local.
+	local centre = Buster.Centre(dummy)
+	local localCentre = laneLocal(self.course, centre)
+	if localCentre.Z &gt; run.maxDistance then
+		run.maxDistance = localCentre.Z
+	end
+
+	-- 2. Hits (server-validated, once per prop id).
+	self:_validateHits()
+
+	-- Camera / progress mirror for the client.
+	if self.cameraMarker and self.cameraMarker.Parent then
+		self.cameraMarker.CFrame = CFrame.new(centre)
+		self.cameraMarker:SetAttribute("Distance", math.floor(run.maxDistance))
+		self.cameraMarker:SetAttribute("RunState", "flying")
+	end
+
+	-- 3. Grounded and still?
+	local speed = Buster.MaxSpeed(dummy)
+	local grounded = false
+	local rayParams = RaycastParams.new()
+	rayParams.FilterType = Enum.RaycastFilterType.Exclude
+	rayParams.FilterDescendantsInstances = { dummy.model, self.course.effects }
+	for _, child in ipairs(dummy.model:GetChildren()) do
+		if child:IsA("BasePart") and child.CanCollide then
+			local hit = workspace:Raycast(child.Position, Vector3.new(0, -3.6, 0), rayParams)
+			if hit then
+				grounded = true
+				break
+			end
+		end
+	end
+	local elapsed = os.clock() - run.startClock
+	local settledCandidate = grounded and speed &lt; Config.Run.SettleSpeed and elapsed &gt; Config.Run.MinRunSeconds
+	if settledCandidate then
+		run.stillTime += dt
+	else
+		run.stillTime = 0
+	end
+
+	-- 4. Out of bounds.
+	if centre.Y &lt; Config.Run.OutOfBoundsY then
+		self:_finishRun("out of bounds")
+		return
+	end
+
+	-- 5. Finish: short settled interval, or the bounded timeout. Slow flight does
+	--    not finish the run because it is neither grounded nor within MinRunSeconds.
+	if run.stillTime &gt;= Config.Run.SettleSeconds then
+		self:_finishRun("settled")
+		return
+	end
+	if elapsed &gt;= Config.Run.MaxRunSeconds then
+		self:_finishRun("timeout")
+	end
+end
+
+function RunController:_finishRun(reason: string)
+	local run = self.run
+	if not run or run.finished then
+		return
+	end
+	run.finished = true
+	run.reason = reason
+	if self.dummy and self.dummy.model.Parent then
+		Buster.Freeze(self.dummy)
+	end
+	self:_resolveRun()
+end
+
+-- Pays the run exactly once, then shows the result until reset/auto-reset.
+function RunController:_resolveRun()
+	local run = self.run
+	if not run or run.rewardsGranted then
+		return
+	end
+	run.rewardsGranted = true
+
+	if self.dummy and self.dummy.model.Parent then
+		local localCentre = laneLocal(self.course, Buster.Centre(self.dummy))
+		local bonus, padName = Scoring.LandingBonusAt(localCentre.X, localCentre.Z)
+		if bonus &gt; 0 then
+			run.landing = padName
+		end
+	end
+
+	local rawStats = {
+		distance = run.maxDistance,
+		crates = run.crateCount,
+		pins = run.pinCount,
+		sign = run.signBroken,
+		landing = run.landing,
+	}
+	local valid, stats = Scoring.ValidateRunStats(rawStats)
+	if not valid then
+		warn("[CrashLab] Rejected invalid run stats (" .. tostring(stats) .. "); scoring zero.")
+		stats = { distance = 0, crates = 0, pins = 0, sign = false, landing = nil }
+	end
+
+	local breakdown = Scoring.Breakdown(stats)
+	local payload = {
+		kind = "Result",
+		runId = run.id,
+		breakdown = breakdown,
+		stats = stats,
+		reason = run.reason,
+		newBest = { distance = false, props = false, score = false },
+		hardhatGranted = false,
+		coinsTotal = 0,
+	}
+
+	if self.player and self.state then
+		local state = self.state
+		DataState.AddCoins(state, breakdown.coins)
+		payload.newBest = DataState.ApplyBest(state, stats.distance, stats.crates + stats.pins, breakdown.total)
+		if stats.sign and not state.signBrokenEver then
+			state.signBrokenEver = true
+			state.dirty = true
+			if DataState.GrantHardhat(state) then
+				payload.hardhatGranted = true
+			end
+		end
+		payload.coinsTotal = state.coins
+
+		if self.store then
+			local player = self.player
+			task.spawn(function()
+				local ok, reason = self.store:Save(player, state)
+				if not ok and reason and player.Parent then
+					self.remotes.Notice:FireClient(player, { text = "SAVE PENDING — " .. string.upper(reason) })
+				end
+			end)
+		end
+	else
+		-- Player left mid-run: the lane is being released, nothing to pay.
+		return
+	end
+
+	self.status = "result"
+	if self.cameraMarker and self.cameraMarker.Parent then
+		self.cameraMarker:SetAttribute("RunState", "result")
+	end
+	self.remotes.RunEvent:FireClient(self.player, payload)
+	self:PushState()
+	if payload.hardhatGranted then
+		self:Notice(Config.Messages.Hardhat)
+	elseif stats.sign then
+		self:Notice(Config.Messages.SignBroken)
+	end
+
+	-- Bounded result screen: physics is frozen, then the lane resets itself.
+	local expectedRunId = run.id
+	task.delay(Config.Run.ResultCameraHold, function()
+		if self.released then
+			return
+		end
+		if self.run and self.run.id == expectedRunId and self.status == "result" then
+			self:ResetLane("auto")
+		end
+	end)
+end
+
+function RunController:ResetLane(reason: string)
+	if self.released then
+		return
+	end
+	local oldRunId = if self.run then self.run.id else nil
+	local now = os.clock()
+	if oldRunId ~= nil and oldRunId == self.lastResetRunId and (now - self.lastResetClock) &lt; 0.25 then
+		return -- duplicate reset request from the same run
+	end
+	self.lastResetClock = now
+	self.lastResetRunId = oldRunId
+
+	-- Resolve a run that is still live (e.g. reset pressed mid-flight) exactly once.
+	if self.run and not self.run.finished then
+		self.run.finished = true
+		self.run.reason = "reset"
+		self:_resolveRun()
+	end
+
+	self.run = nil
+	self.status = "ready"
+	if self.cameraMarker and self.cameraMarker.Parent then
+		self.cameraMarker:SetAttribute("RunState", "ready")
+		self.cameraMarker:SetAttribute("Distance", 0)
+		self.cameraMarker.CFrame = self.course.origin.CFrame
+	end
+	self:_restoreProps()
+	self:_clearDebris()
+	if self.dummy then
+		Buster.Destroy(self.dummy)
+		self.dummy = nil
+	end
+	self:_buildCradleBuster()
+
+	if self.player then
+		self.remotes.RunEvent:FireClient(self.player, { kind = "Reset", laneIndex = self.laneIndex, reason = reason })
+		self:PushState()
+	end
+end
+
+---------------------------------------------------------------------------
+-- props: smash, knock, break, restore
+---------------------------------------------------------------------------
+function RunController:_addDebris(part: BasePart)
+	self.debris[part] = true
+	local count = 0
+	for _ in pairs(self.debris) do
+		count += 1
+	end
+	if count &gt; Config.Lane.MaxDebrisPerLane then
+		for candidate in pairs(self.debris) do
+			if candidate ~= part then
+				self.debris[candidate] = nil
+				if candidate.Parent then
+					candidate:Destroy()
+				end
+				break
+			end
+		end
+	end
+	task.delay(DEBRIS_TTL, function()
+		self.debris[part] = nil
+		-- Only destroy a part that is STILL debris: a lane reset may already have
+		-- restored it to the course, and destroying it then would permanently remove
+		-- a scoring prop.
+		if part.Parent and part:GetAttribute("Busted") == true then
+			part:Destroy()
+		end
+	end)
+end
+
+function RunController:_smashCrate(prop: BasePart)
+	local home = self.propHomes[prop]
+	self.smashed[prop] = home
+	prop.Parent = self.course.debris
+	prop.Anchored = false
+	prop.CanCollide = true
+	prop.CanQuery = false
+	prop:SetAttribute("Busted", true)
+	prop.AssemblyLinearVelocity = Vector3.new((math.random() - 0.5) * 54, math.random() * 30 + 12, (math.random() - 0.5) * 54)
+	prop.AssemblyAngularVelocity = Vector3.new(math.random() * 14, math.random() * 14, math.random() * 14)
+	self:_addDebris(prop)
+	self:_spawnStars(prop.Position, "Yellow", 6)
+end
+
+function RunController:_knockPin(prop: BasePart)
+	local home = self.propHomes[prop]
+	self.smashed[prop] = home
+	prop.Anchored = false
+	prop.CanCollide = true
+	prop.AssemblyLinearVelocity = Vector3.new((math.random() - 0.5) * 26, math.random() * 18 + 6, math.random() * 44 + 14)
+	prop.AssemblyAngularVelocity = Vector3.new(math.random() * 16, math.random() * 10, math.random() * 16)
+	self:_spawnStars(prop.Position + Vector3.new(0, 5, 0), "White", 6)
+end
+
+function RunController:_breakSign(prop: BasePart)
+	local run = self.run
+	if not run then
+		return
+	end
+	run.signBroken = true
+	local signFolder = self.course.basin:FindFirstChild("FinalSign")
+	local anchorPos = prop.Position
+	local face = nil
+	if signFolder then
+		for _, child in ipairs(signFolder:GetChildren()) do
+			if child:IsA("BasePart") then
+				if child:GetAttribute("PropKind") == "sign" then
+					self.smashed[child] = { cframe = self.propHomes[child].cframe, parent = signFolder, kind = "sign" }
+					child.Parent = self.course.debris
+					child.Anchored = false
+					child.CanQuery = false
+					child.CanCollide = true
+					child:SetAttribute("Busted", true)
+					local push = child.Position - anchorPos
+					if push.Magnitude &lt; 1 then
+						push = Vector3.new((math.random() - 0.5), 0.4, 1)
+					end
+					child.AssemblyLinearVelocity = push.Unit * (26 + math.random() * 22) + Vector3.new(0, 18 + math.random() * 12, 0)
+					child.AssemblyAngularVelocity = Vector3.new(math.random() * 18, math.random() * 14, math.random() * 18)
+					self:_addDebris(child)
+				elseif child:GetAttribute("SignFace") then
+					face = child
+				end
+			end
+		end
+	end
+	if face then
+		self.smashed[face] = { cframe = face.CFrame, parent = signFolder, kind = "face" }
+		face.Anchored = false
+		face.CanQuery = false
+		face.Transparency = 1
+		-- A SurfaceGui renders even when its part is fully transparent, so disable it
+		-- explicitly or the unbroken text would float in mid-air.
+		local surface = face:FindFirstChildOfClass("SurfaceGui")
+		if surface then
+			surface.Enabled = false
+		end
+	end
+	self:_spawnStars(anchorPos, "Gold", 10)
+	self:_impact("sign", "sign", Config.Scoring.SignPoints, anchorPos)
+end
+
+function RunController:_restoreProps()
+	for prop, home in pairs(self.smashed) do
+		-- Restoring means the part is a live prop again, so drop the debris handle
+		-- first: any pending debris timer or later cleanup must not delete it.
+		self.debris[prop] = nil
+		if prop.Parent and home then
+			prop.Anchored = true
+			prop.CanCollide = true
+			prop.CanQuery = true
+			prop:SetAttribute("Busted", false)
+			if home.kind == "face" then
+				prop.Transparency = 0
+				local surface = prop:FindFirstChildOfClass("SurfaceGui")
+				if surface then
+					surface.Enabled = true
+				end
+			else
+				prop.Parent = home.parent or self.course.props
+				prop.CFrame = home.cframe
+				prop.AssemblyLinearVelocity = Vector3.zero
+				prop.AssemblyAngularVelocity = Vector3.zero
+			end
+		end
+	end
+	self.smashed = {}
+	-- Anything that drifted without scoring (knocked pins, sign planks that fell).
+	for prop, home in pairs(self.propHomes) do
+		if prop.Parent then
+			local distance = (prop.Position - home.cframe.Position).Magnitude
+			if distance &gt; 0.5 or prop.Anchored == false then
+				prop.Anchored = true
+				prop.CFrame = home.cframe
+				prop.AssemblyLinearVelocity = Vector3.zero
+				prop.AssemblyAngularVelocity = Vector3.zero
+				prop.CanCollide = true
+				prop.CanQuery = true
+			end
+			if prop.Parent ~= home.parent and home.parent then
+				prop.Parent = home.parent
+			end
+		end
+	end
+end
+
+function RunController:_clearDebris()
+	for part in pairs(self.debris) do
+		-- Never touch a restored prop: only delete what is still marked as debris.
+		if part.Parent and part:GetAttribute("Busted") == true then
+			part:Destroy()
+		end
+	end
+	self.debris = {}
+	for _, child in ipairs(self.course.debris:GetChildren()) do
+		child:Destroy()
+	end
+	for _, child in ipairs(self.course.effects:GetChildren()) do
+		child:Destroy()
+	end
+end
+
+---------------------------------------------------------------------------
+-- presentation (bounded effects, no asset IDs)
+---------------------------------------------------------------------------
+function RunController:_spawnStars(position: Vector3, colorName: string, count: number)
+	local folder = self.course.effects
+	while #folder:GetChildren() &gt; 30 do
+		local oldest = folder:GetChildren()[1]
+		if oldest then
+			oldest:Destroy()
+		else
+			break
+		end
+	end
+	local rgb = Config.rgb(colorName)
+	local color = Color3.fromRGB(rgb[1], rgb[2], rgb[3])
+	for i = 1, count do
+		local star = Instance.new("Part")
+		star.Name = "ComicStar"
+		star.Shape = Enum.PartType.Ball
+		star.Size = Vector3.new(1.1, 1.1, 1.1)
+		star.Color = color
+		star.Material = Enum.Material.Neon
+		star.Anchored = true
+		star.CanCollide = false
+		star.CanQuery = false
+		star.CastShadow = false
+		star.Position = position
+		star.Parent = folder
+		local angle = (i / count) * math.pi * 2
+		local offset = Vector3.new(math.cos(angle) * 4, 1.5 + math.random() * 2, math.sin(angle) * 4)
+		task.spawn(function()
+			local t = 0
+			while t &lt; 0.3 and star.Parent do
+				star.Position = position + offset * (t / 0.3) + Vector3.new(0, math.sin(t * 20) * 0.5, 0)
+				t += 0.03
+				task.wait(0.03)
+			end
+			local fade = 0
+			while fade &lt; 0.5 and star.Parent do
+				star.Transparency = fade / 0.5
+				fade += 0.05
+				task.wait(0.05)
+			end
+			if star.Parent then
+				star:Destroy()
+			end
+		end)
+	end
+end
+
+function RunController:_refreshVisuals()
+	if not self.state or not self.course then
+		return
+	end
+	local launcher = self.course.launcher
+	local springTier = DataState.UpgradeTier(self.state, "spring")
+	local bearingTier = DataState.UpgradeTier(self.state, "bearing")
+	local rubberTier = DataState.UpgradeTier(self.state, "rubber")
+	if launcher and launcher.extras then
+		launcher.extras.SpringTier2.Transparency = if springTier &gt;= 2 then 0 else 1
+		launcher.extras.SpringTier3.Transparency = if springTier &gt;= 3 then 0 else 1
+		launcher.extras.GreaseHopper.Transparency = if bearingTier &gt;= 1 then 0 else 1
+		if springTier &gt;= 1 then
+			launcher.spring.Material = Enum.Material.Neon
+			local rgb = Config.rgb("Orange")
+			launcher.spring.Color = Color3.fromRGB(rgb[1], rgb[2], rgb[3])
+		end
+		if rubberTier &gt; 0 and launcher.tank then
+			local bandColors = { "Orange", "Yellow", "Green" }
+			local band = bandColors[math.clamp(rubberTier, 1, 3)]
+			local rgb = Config.rgb(band)
+			launcher.tank.Color = Color3.fromRGB(rgb[1], rgb[2], rgb[3])
+		end
+	end
+	local board = self.course.bestBoard
+	if board then
+		local surface = board:FindFirstChildOfClass("SurfaceGui")
+		local label = surface and surface:FindFirstChild("Label")
+		if label then
+			label.Text = string.format(
+				"PERSONAL BESTS\nDISTANCE: %d STUDS\nPROPS: %d\nSCORE: %d",
+				self.state.best.distance,
+				self.state.best.props,
+				self.state.best.score
+			)
+		end
+	end
+end
+
+function RunController:Start()
+	self:_track(RunService.Heartbeat:Connect(function(dt)
+		if self.released then
+			return
+		end
+		if self.run and not self.run.finished then
+			pcall(function()
+				self:_step(dt)
+			end)
+		end
+	end))
+end
+
+return RunController
+</ProtectedString>
+					</Properties>
+				</Item>
+				<Item class="ModuleScript" referent="RBX3A208781">
+					<Properties>
+						<string name="Name">Store</string>
+						<ProtectedString name="Source">--!nonstrict
+--[[
+	RAGDOLL CRASH LAB — Store.luau (server)
+	DataStore wrapper around the pure DataState rules.
+
+	Failure policy (never destroys saved progress):
+	  * Load fails    -&gt; the session is marked `temporary`; the player can still play,
+	                     but nothing is ever written. A clear notice is sent to the client.
+	  * Save fails    -&gt; retried a few times; if it still fails the player is told and
+	                     the state stays in memory for a later retry. Saved data is only
+	                     overwritten by a successful write of real loaded progress.
+	  * Studio / no API access -&gt; a single loud warning and temporary sessions.
+]]
+
+local DataStoreService = game:GetService("DataStoreService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.CrashLabShared.Config)
+local DataState = require(ReplicatedStorage.CrashLabShared.DataState)
+
+local Store = {}
+Store.__index = Store
+
+local function newId(): string
+	return tostring(os.time()) .. "-" .. string.format("%d", math.floor(math.random() * 1e6))
+end
+
+function Store.new()
+	local self = setmetatable({}, Store)
+	self.store = nil
+	self.available = false
+	self.status = "starting"
+	self.reason = ""
+	self.sessions = {}
+	self.saveQueue = {}
+	self.saving = false
+	pcall(function()
+		self.store = DataStoreService:GetDataStore(Config.Data.StoreName)
+	end)
+	if self.store == nil then
+		self.available = false
+		self.status = "unavailable"
+		self.reason = "DataStoreService did not provide a store"
+		warn("[CrashLab] DataStore unavailable — every session will be TEMPORARY.")
+	else
+		self.available = true
+		self.status = "ready"
+		-- A cheap reachability check; failing here means temporary sessions only.
+		local ok = pcall(function()
+			self.store:GetAsync("__probe__")
+		end)
+		if not ok then
+			self.status = "degraded"
+			self.reason = "DataStore probe failed (Studio without API access?)"
+			warn("[CrashLab] DataStore probe failed — sessions fall back to TEMPORARY if loads fail.")
+		end
+	end
+	return self
+end
+
+function Store:keyFor(userId: number): string
+	return Config.Data.KeyPrefix .. tostring(userId)
+end
+
+-- Returns state (always playable). state.temporary is true when loading failed.
+function Store:Load(player: Player)
+	local state = DataState.New()
+	state.userKey = self:keyFor(player.UserId)
+
+	local result = nil
+	local ok, err
+	if self.available then
+		for attempt = 1, 3 do
+			ok, err = pcall(function()
+				return self.store:GetAsync(state.userKey)
+			end)
+			if ok then
+				break
+			end
+			warn(string.format("[CrashLab] Load attempt %d failed for %s: %s", attempt, player.Name, tostring(err)))
+			task.wait(Config.Data.RetryDelay)
+		end
+	end
+
+	if ok and self.available then
+		result = err -- GetAsync result on success
+	elseif not self.available then
+		ok = false
+		err = self.reason
+	end
+
+	if ok then
+		local raw = result
+		if raw == nil then
+			-- Brand new player: legitimate empty progress, safe to save.
+			_, state = DataState.Sanitize(nil)
+			state.loaded = true
+			state.temporary = false
+		else
+			local usable, sanitized, temporary = DataState.Sanitize(raw)
+			state = sanitized
+			state.loaded = true
+			state.temporary = temporary
+			if not usable then
+				warn("[CrashLab] Saved data for " .. player.Name .. " was unreadable — session is TEMPORARY, saved data left untouched.")
+			end
+		end
+		state.sessionId = newId()
+	else
+		-- NEVER overwrite saved progress with defaults.
+		state = DataState.New()
+		state.userKey = self:keyFor(player.UserId)
+		state.loaded = true
+		state.temporary = true
+		state.sessionId = newId()
+		warn("[CrashLab] Could not load data for " .. player.Name .. " — TEMPORARY session, saving disabled. (" .. tostring(err) .. ")")
+	end
+	self.sessions[player.UserId] = state
+	return state
+end
+
+function Store:Get(player: Player)
+	return self.sessions[player.UserId]
+end
+
+-- Saves one player's state if allowed. Returns ok, reason.
+function Store:Save(player: Player, state: any, isFinal: boolean?): (boolean, string?)
+	state = state or self.sessions[player.UserId]
+	if not state then
+		return false, "no session"
+	end
+	if state.temporary then
+		return false, "temporary session (load failed) — saved data protected"
+	end
+	if not DataState.CanSave(state) then
+		return false, "session cannot save"
+	end
+	if not self.available then
+		return false, "datastore unavailable"
+	end
+
+	local payload = DataState.Serialize(state)
+	local attempts = if isFinal then 3 else 2
+	local ok, err = false, nil
+	for attempt = 1, attempts do
+		ok, err = pcall(function()
+			self.store:SetAsync(state.userKey, payload.data)
+		end)
+		if ok then
+			break
+		end
+		warn(string.format("[CrashLab] Save attempt %d/%d failed for %s: %s", attempt, attempts, player.Name, tostring(err)))
+		if attempt &lt; attempts then
+			task.wait(Config.Data.RetryDelay * attempt)
+		end
+	end
+	if ok then
+		state.dirty = false
+		return true, nil
+	end
+	return false, "save failed: " .. tostring(err)
+end
+
+function Store:Release(player: Player)
+	local state = self.sessions[player.UserId]
+	if not state then
+		return
+	end
+	if state.dirty and not state.temporary then
+		local ok, reason = self:Save(player, state, true)
+		if not ok and reason then
+			-- Surface this; the player may be gone but the log records it.
+			warn("[CrashLab] Final save for " .. player.Name .. " failed: " .. reason)
+		end
+	end
+	self.sessions[player.UserId] = nil
+end
+
+function Store:Status(): (string, string, boolean)
+	return self.status, self.reason, self.available
+end
+
+return Store
+</ProtectedString>
+					</Properties>
+				</Item>
+			</Item>
+		</Item>
+		<Item class="StarterPlayer" referent="RBX36D1AA41">
+			<Properties>
+				<string name="Name">StarterPlayer</string>
+				<float name="CameraMaxZoomDistance">60</float>
+				<float name="CameraMinZoomDistance">4</float>
+			</Properties>
+			<Item class="StarterPlayerScripts" referent="RBX00971990">
+				<Properties>
+					<string name="Name">StarterPlayerScripts</string>
+				</Properties>
+				<Item class="LocalScript" referent="RBX30763B1C">
+					<Properties>
+						<string name="Name">CrashLabClient</string>
+						<ProtectedString name="Source">--!nonstrict
+--[[
+	RAGDOLL CRASH LAB — client controller
+	Explorer:  StarterPlayer &gt; StarterPlayerScripts &gt; CrashLabClient (LocalScript)
+
+	Owns: aim input (mouse/touch/keyboard), the trajectory preview, the follow camera,
+	the HUD, the upgrade shop, personal bests and the run summary.
+	It never computes a score: the server sends the single breakdown the HUD renders.
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+
+local Config = require(ReplicatedStorage.CrashLabShared.Config)
+local Tuning = require(ReplicatedStorage.CrashLabShared.Tuning)
+local Preview = require(ReplicatedStorage.CrashLabShared.Preview)
+
+local UiKit = require(script.UiKit)
+local CameraRig = require(script.CameraRig)
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+local remotes = ReplicatedStorage:WaitForChild("CrashLabRemotes")
+local SetAim = remotes:WaitForChild("SetAim")
+local RequestLaunch = remotes:WaitForChild("RequestLaunch")
+local RequestReset = remotes:WaitForChild("RequestReset")
+local RequestBuy = remotes:WaitForChild("RequestBuy")
+local RequestState = remotes:WaitForChild("RequestState")
+local RunEvent = remotes:WaitForChild("RunEvent")
+local StateEvent = remotes:WaitForChild("StateEvent")
+local NoticeEvent = remotes:WaitForChild("Notice")
+
+---------------------------------------------------------------------------
+-- state
+---------------------------------------------------------------------------
+local state = {
+	coins = 0,
+	upgrades = { spring = 0, rubber = 0, bearing = 0 },
+	best = { distance = 0, props = 0, score = 0 },
+	goldenHardhat = false,
+	temporary = false,
+	loaded = false,
+	laneIndex = nil,
+	status = "ready",
+	launchSpeed = Config.Launcher.BaseSpeed,
+}
+
+local aim = { yaw = Config.Launcher.DefaultYaw, pitch = Config.Launcher.DefaultPitch }
+-- The visible Buster in the cradle is the server's replicated dummy; the client only
+-- draws the trajectory. That way the operator can never see two Busters.
+local laneOrigin: CFrame? = nil
+local marker: BasePart? = nil
+-- "default" = operator at the controls with the normal Roblox camera and the
+-- trajectory preview; "flight" = follow Buster; "result" = hold the impact view;
+-- "menu" = free walk around the yard (aim buttons hidden).
+local mode = "default"
+local lastAimSent = 0
+local pendingAimSend = false
+local heldKeys = {} -- button.name -&gt; {yaw, pitch}
+
+local cameraRig = CameraRig.new()
+cameraRig:Start()
+
+---------------------------------------------------------------------------
+-- lane lookup
+---------------------------------------------------------------------------
+local function findLane(laneIndex: number)
+	local yard = workspace:FindFirstChild("CrashLabYard")
+	if not yard then
+		return nil, nil
+	end
+	local lane = yard:FindFirstChild("Lane_" .. laneIndex)
+	if not lane then
+		return nil, nil
+	end
+	local origin = lane:FindFirstChild("LaneOrigin")
+	return lane, origin
+end
+
+local function ensureLane()
+	local laneIndex = state.laneIndex or (player:GetAttribute("CrashLabLane") :: number?)
+	if not laneIndex then
+		return false
+	end
+	local lane, origin = findLane(laneIndex)
+	if not lane or not origin then
+		return false
+	end
+	laneOrigin = origin.CFrame
+	marker = lane:FindFirstChild("BusterMarker") :: BasePart?
+	cameraRig:AttachLane(laneIndex, origin.CFrame, marker)
+	return true
+end
+
+---------------------------------------------------------------------------
+-- camera
+---------------------------------------------------------------------------
+---------------------------------------------------------------------------
+-- trajectory preview
+---------------------------------------------------------------------------
+local previewFolder = Instance.new("Folder")
+previewFolder.Name = "CrashLabTrajectory"
+previewFolder.Parent = workspace
+
+local previewDots = {}
+local lastPreviewClock = 0
+local landingRing = Preview.LandingRing()
+landingRing.Parent = previewFolder
+
+local function refreshPreview()
+	if not laneOrigin then
+		return
+	end
+	local now = os.clock()
+	if now - lastPreviewClock &lt; 0.05 then
+		return
+	end
+	if mode == "flight" or mode == "result" then
+		for _, dot in ipairs(previewDots) do
+			dot.Visible = false
+		end
+		landingRing.Visible = false
+		return
+	end
+	lastPreviewClock = now
+
+	local result = Preview.Compute(aim.yaw, aim.pitch, state.upgrades.spring)
+	local origin = laneOrigin
+	local step = Preview.DotSpacing()
+	local points = result.points
+	local index = 1
+	local dotIndex = 1
+	local lastPosition = points[1]
+	local distanceAccumulated = 0
+	local visible = mode == "default" or mode == "menu"
+
+	while dotIndex &lt;= Preview.DotCount() and index &lt;= #points do
+		local point = points[index]
+		distanceAccumulated += (point - lastPosition).Magnitude
+		lastPosition = point
+		if distanceAccumulated &gt;= step then
+			distanceAccumulated = 0
+			local dot = previewDots[dotIndex]
+			if not dot then
+				dot = Preview.Visual(true)
+				dot.Parent = previewFolder
+				previewDots[dotIndex] = dot
+			end
+			dot.CFrame = origin:PointToWorldSpace(point)
+			dot.Transparency = if dotIndex &gt; 30 then 0.55 else 0.2
+			dot.Visible = visible
+			dotIndex += 1
+		end
+		index += 1
+	end
+	for i = dotIndex, #previewDots do
+		previewDots[i].Visible = false
+	end
+	-- Landing ring on the predicted first-contact point.
+	local landing = origin:PointToWorldSpace(result.landing)
+	landingRing.CFrame = CFrame.new(Vector3.new(landing.X, 1.2, landing.Z)) * CFrame.Angles(0, 0, math.rad(90))
+	landingRing.Visible = visible
+end
+
+---------------------------------------------------------------------------
+-- UI
+---------------------------------------------------------------------------
+local gui = Instance.new("ScreenGui")
+gui.Name = "CrashLabHud"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.Parent = playerGui
+
+local hudScales = {}
+local function makeScalable(frame: GuiObject)
+	local scale = Instance.new("UIScale")
+	scale.Parent = frame
+	table.insert(hudScales, scale)
+	return scale
+end
+
+local function gradientBackground(frame: Frame)
+	local gradient = Instance.new("UIGradient")
+	gradient.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, UiKit.color("Blue")),
+		ColorSequenceKeypoint.new(1, UiKit.color("BlueDark")),
+	})
+	gradient.Rotation = 90
+	gradient.Parent = frame
+end
+
+-- HUD top bar: coins, live run, personal bests.
+local topBar = Instance.new("Frame")
+topBar.Name = "TopBar"
+topBar.BackgroundColor3 = UiKit.color("BlueDark")
+topBar.BackgroundTransparency = 0.15
+topBar.BorderSizePixel = 0
+topBar.Position = UDim2.fromOffset(12, 12)
+topBar.Size = UDim2.new(1, -24, 0, 74)
+topBar.Parent = gui
+UiKit.corner(topBar, 16)
+UiKit.stroke(topBar, "Yellow", 3)
+makeScalable(topBar)
+
+local coinLabel = UiKit.label(topBar, {
+	name = "Coins",
+	text = "COINS 0",
+	color = "Yellow",
+	position = UDim2.fromOffset(18, 8),
+	sizePx = { 240, 34 },
+	size = 28,
+	align = Enum.TextXAlignment.Left,
+})
+coinLabel.TextScaled = false
+
+local laneLabel = UiKit.label(topBar, {
+	name = "Lane",
+	text = "LANE 1",
+	color = "White",
+	position = UDim2.fromOffset(18, 42),
+	sizePx = { 240, 24 },
+	size = 18,
+	align = Enum.TextXAlignment.Left,
+})
+
+local liveLabel = UiKit.label(topBar, {
+	name = "Live",
+	text = "READY",
+	color = "White",
+	position = UDim2.fromScale(0.5, 0.5),
+	anchorPoint = { 0.5, 0.5 },
+	anchorSize = { 0.5, 1 },
+	size = 24,
+})
+
+local bestLabel = UiKit.label(topBar, {
+	name = "Bests",
+	text = "BEST: 0 STUDS / 0 PROPS / 0 PTS",
+	color = "BlueLight",
+	position = UDim2.new(1, -18, 0, 8),
+	anchorPoint = { 1, 0 },
+	sizePx = { 520, 26 },
+	size = 20,
+	align = Enum.TextXAlignment.Right,
+})
+
+local saveLabel = UiKit.label(topBar, {
+	name = "Save",
+	text = "",
+	color = "Orange",
+	position = UDim2.new(1, -18, 0, 38),
+	anchorPoint = { 1, 0 },
+	sizePx = { 520, 22 },
+	size = 18,
+	align = Enum.TextXAlignment.Right,
+})
+
+-- Notice toast (centre-top, fades).
+local toast = UiKit.label(gui, {
+	name = "Toast",
+	text = "",
+	bg = "Yellow",
+	color = "Black",
+	position = UDim2.fromScale(0.5, 0.14),
+	anchorPoint = { 0.5, 0.5 },
+	sizePx = { 760, 62 },
+	size = 26,
+	rounding = 14,
+})
+toast.Visible = false
+toast.ZIndex = 60
+toast.Rotation = -1.5
+
+-- Impact popup (score feedback near the centre).
+local popup = UiKit.label(gui, {
+	name = "Popup",
+	text = "",
+	color = "Yellow",
+	position = UDim2.fromScale(0.5, 0.34),
+	anchorPoint = { 0.5, 0.5 },
+	sizePx = { 620, 64 },
+	size = 40,
+})
+popup.Visible = false
+popup.ZIndex = 61
+
+-- Bottom-left aim panel: compact 2×2 grid of large touch buttons (held or tapped).
+local controls = Instance.new("Frame")
+controls.Name = "AimPanel"
+controls.BackgroundColor3 = UiKit.color("BlueDark")
+controls.BackgroundTransparency = 0.25
+controls.BorderSizePixel = 0
+controls.Position = UDim2.new(0, 14, 1, -14)
+controls.AnchorPoint = Vector2.new(0, 1)
+controls.Size = UDim2.fromOffset(184, 292)
+controls.Parent = gui
+UiKit.corner(controls, 18)
+UiKit.stroke(controls, "Yellow", 3)
+makeScalable(controls)
+
+local aimTitle = UiKit.label(controls, {
+	name = "AimTitle",
+	text = "AIM",
+	color = "Yellow",
+	position = UDim2.fromOffset(8, 6),
+	sizePx = { 168, 22 },
+	size = 18,
+	align = Enum.TextXAlignment.Center,
+})
+aimTitle.TextScaled = false
+local yawReadout = UiKit.label(controls, {
+	name = "YawReadout",
+	text = "YAW 0°\nPITCH 22°",
+	color = "White",
+	position = UDim2.fromOffset(8, 28),
+	sizePx = { 168, 44 },
+	size = 17,
+	align = Enum.TextXAlignment.Center,
+})
+
+local aimBtnPitchUp = UiKit.button(controls, {
+	name = "PitchUp",
+	text = "PITCH\n▲",
+	color = "Blue",
+	sizePx = { 86, 86 },
+	position = UDim2.fromOffset(4, 78),
+	size = 20,
+	rounding = 12,
+})
+local aimBtnPitchDown = UiKit.button(controls, {
+	name = "PitchDown",
+	text = "PITCH\n▼",
+	color = "Blue",
+	sizePx = { 86, 86 },
+	position = UDim2.fromOffset(94, 78),
+	size = 20,
+	rounding = 12,
+})
+local aimBtnYawLeft = UiKit.button(controls, {
+	name = "YawLeft",
+	text = "◀\nYAW",
+	color = "Blue",
+	sizePx = { 86, 86 },
+	position = UDim2.fromOffset(4, 170),
+	size = 22,
+	rounding = 12,
+})
+local aimBtnYawRight = UiKit.button(controls, {
+	name = "YawRight",
+	text = "YAW\n▶",
+	color = "Blue",
+	sizePx = { 86, 86 },
+	position = UDim2.fromOffset(94, 170),
+	size = 22,
+	rounding = 12,
+})
+
+local hintLabel = UiKit.label(gui, {
+	name = "Hint",
+	text = "DRAG TO AIM  •  DESKTOP: MOUSE LOOK, A/D YAW, W/S PITCH, SPACE LAUNCH, R RESET, E UPGRADES",
+	color = "White",
+	position = UDim2.new(0.5, 0, 1, -12),
+	anchorPoint = { 0.5, 1 },
+	sizePx = { 900, 26 },
+	size = 18,
+})
+hintLabel.TextStrokeTransparency = 0.4
+hintLabel.TextStrokeColor3 = UiKit.color("Black")
+makeScalable(hintLabel)
+
+-- Bottom-right action panel: the big LAUNCH button plus reset and shop.
+local actions = Instance.new("Frame")
+actions.Name = "Actions"
+actions.BackgroundTransparency = 1
+actions.Position = UDim2.new(1, -14, 1, -14)
+actions.AnchorPoint = Vector2.new(1, 1)
+actions.Size = UDim2.fromOffset(392, 300)
+actions.Parent = gui
+makeScalable(actions)
+
+local launchButton = UiKit.button(actions, {
+	name = "Launch",
+	text = "LAUNCH",
+	color = "Green",
+	position = UDim2.fromOffset(0, 0),
+	sizePx = { 392, 140 },
+	size = 54,
+	stroke = "Black",
+	rounding = 22,
+})
+gradientBackground(launchButton)
+
+local resetButton = UiKit.button(actions, {
+	name = "Reset",
+	text = "RESET",
+	color = "Orange",
+	position = UDim2.fromOffset(0, 152),
+	sizePx = { 186, 92 },
+	size = 28,
+})
+
+local shopButton = UiKit.button(actions, {
+	name = "Shop",
+	text = "UPGRADES",
+	color = "Blue",
+	position = UDim2.fromOffset(206, 152),
+	sizePx = { 186, 92 },
+	size = 26,
+})
+
+local walkButton = UiKit.button(actions, {
+	name = "Walk",
+	text = "WALK AROUND",
+	color = "BlueDark",
+	position = UDim2.fromOffset(0, 254),
+	sizePx = { 392, 46 },
+	size = 18,
+})
+
+
+-- ----------------------------------------------------------------- shop ----
+local shopPanel = UiKit.panel(gui, {
+	name = "Shop",
+	title = "UPGRADE LAB",
+	position = UDim2.fromScale(0.5, 0.5),
+	sizePx = { 900, 520 },
+	visible = false,
+	zIndex = 40,
+})
+local shopBody = UiKit.scrollBody(shopPanel, 74)
+local shopRows = {}
+local upgradeKeys = { "spring", "rubber", "bearing" }
+for order, key in ipairs(upgradeKeys) do
+	local def = (Config.Upgrades :: any)[key]
+	shopRows[key] = UiKit.shopRow(shopBody, key, def, order)
+	shopRows[key].buy.MouseButton1Click:Connect(function()
+		RequestBuy:FireServer(key)
+	end)
+end
+local shopBestsButton = UiKit.button(shopPanel, {
+	name = "OpenBests",
+	text = "PERSONAL BESTS",
+	color = "BlueLight",
+	position = UDim2.new(1, -70, 0, 4),
+	anchorPoint = { 1, 0 },
+	sizePx = { 200, 48 },
+	size = 18,
+	zIndex = 26,
+})
+shopBestsButton.MouseButton1Click:Connect(function()
+	local panel = gui:FindFirstChild("Bests")
+	if panel then
+		panel.Visible = true
+	end
+end)
+if shopPanel:FindFirstChild("Close") then
+	shopPanel.Close.MouseButton1Click:Connect(function()
+		shopPanel.Visible = false
+	end)
+end
+
+-- ----------------------------------------------------------------- bests ---
+local bestPanel = UiKit.panel(gui, {
+	name = "Bests",
+	title = "PERSONAL BESTS",
+	position = UDim2.fromScale(0.5, 0.5),
+	sizePx = { 620, 360 },
+	visible = false,
+	zIndex = 40,
+})
+local bestBody = UiKit.scrollBody(bestPanel, 74)
+local bestText = UiKit.label(bestBody, {
+	name = "BestsText",
+	text = "",
+	color = "White",
+	position = UDim2.fromOffset(0, 0),
+	sizePx = { 560, 220 },
+	size = 24,
+	align = Enum.TextXAlignment.Left,
+	wrapped = true,
+})
+bestText.Size = UDim2.new(1, -10, 0, 220)
+if bestPanel:FindFirstChild("Close") then
+	bestPanel.Close.MouseButton1Click:Connect(function()
+		bestPanel.Visible = false
+	end)
+end
+
+-- --------------------------------------------------------------- summary ---
+local summaryPanel = UiKit.panel(gui, {
+	name = "Summary",
+	title = "RUN RESULT",
+	position = UDim2.fromScale(0.5, 0.42),
+	sizePx = { 720, 430 },
+	visible = false,
+	zIndex = 45,
+})
+local summaryBody = Instance.new("Frame")
+summaryBody.Name = "Body"
+summaryBody.BackgroundTransparency = 1
+summaryBody.Position = UDim2.fromOffset(14, 72)
+summaryBody.Size = UDim2.new(1, -28, 1, -150)
+summaryBody.Parent = summaryPanel
+local summaryLayout = Instance.new("UIListLayout")
+summaryLayout.Padding = UDim.new(0, 6)
+summaryLayout.Parent = summaryBody
+local summaryRows = {}
+for i = 1, 6 do
+	local row = Instance.new("Frame")
+	row.BackgroundColor3 = UiKit.color("Blue", 0.35)
+	row.BackgroundTransparency = 0.25
+	row.BorderSizePixel = 0
+	row.Size = UDim2.new(1, 0, 0, 40)
+	row.LayoutOrder = i
+	row.Visible = false
+	UiKit.corner(row, 8)
+	row.Parent = summaryBody
+	local label = UiKit.label(row, {
+		name = "Line",
+		text = "",
+		color = "White",
+		position = UDim2.fromOffset(10, 0),
+		sizePx = { 640, 40 },
+		size = 20,
+		align = Enum.TextXAlignment.Left,
+	})
+	summaryRows[i] = { frame = row, label = label }
+end
+local summaryHighlight = UiKit.label(summaryPanel, {
+	name = "Highlight",
+	text = "",
+	color = "Gold",
+	position = UDim2.new(0.5, 0, 1, -104),
+	anchorPoint = { 0.5, 0 },
+	sizePx = { 660, 38 },
+	size = 26,
+})
+local summaryLaunch = UiKit.button(summaryPanel, {
+	name = "Again",
+	text = "LAUNCH AGAIN",
+	color = "Green",
+	position = UDim2.new(0.5, 0, 1, -18),
+	anchorPoint = { 0.5, 1 },
+	sizePx = { 360, 62 },
+	size = 26,
+})
+
+---------------------------------------------------------------------------
+-- responsive HUD scale (touch phones included)
+---------------------------------------------------------------------------
+local function updateHudScale()
+	local camera = workspace.CurrentCamera
+	local viewport = if camera then camera.ViewportSize else Vector2.new(1280, 720)
+	-- The aim panel (184) and the action panel (392) must both fit side by side with
+	-- margins, and the LAUNCH button should stay at least ~80 px tall on a phone.
+	local scale = math.clamp(math.min(viewport.X / 1024, viewport.Y / 820), 0.6, 1.1)
+	for _, uiScale in ipairs(hudScales) do
+		uiScale.Scale = scale
+	end
+	bestLabel.Visible = viewport.X &gt; 980
+	laneLabel.Visible = viewport.X &gt; 640
+	hintLabel.Visible = viewport.X &gt; 980
+end
+updateHudScale()
+task.spawn(function()
+	local camera = workspace.CurrentCamera
+	if camera then
+		camera:GetPropertyChangedSignal("ViewportSize"):Connect(updateHudScale)
+	end
+	workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
+		updateHudScale()
+		local current = workspace.CurrentCamera
+		if current then
+			current:GetPropertyChangedSignal("ViewportSize"):Connect(updateHudScale)
+		end
+	end)
+end)
+
+---------------------------------------------------------------------------
+-- UI refresh helpers
+---------------------------------------------------------------------------
+local function fmt(n: number): string
+	return string.format("%d", math.floor(n + 0.5))
+end
+
+local function refreshHud()
+	coinLabel.Text = "COINS " .. fmt(state.coins)
+	laneLabel.Text = "LANE " .. tostring(state.laneIndex or "?") .. " OF " .. tostring(Config.Lane.MaxPlayers)
+	bestLabel.Text = string.format("BEST: %s STUDS / %s PROPS / %s PTS", fmt(state.best.distance), fmt(state.best.props), fmt(state.best.score))
+	saveLabel.Text = if state.temporary then "TEMPORARY SESSION — SAVES DISABLED" else (if state.goldenHardhat then "GOLDEN HARDHAT: UNLOCKED" else "")
+	saveLabel.TextColor3 = if state.temporary then UiKit.color("Orange") else UiKit.color("Gold")
+	yawReadout.Text = string.format("YAW %d°\nPITCH %d°", math.floor(aim.yaw + 0.5), math.floor(aim.pitch + 0.5))
+	bestText.Text = string.format(
+		"MAX FORWARD DISTANCE\n%d STUDS\n\nUNIQUE PROPS HIT IN A RUN\n%d\n\nBEST RUN SCORE\n%d POINTS\n\nGOLDEN HARDHAT\n%s",
+		fmt(state.best.distance),
+		fmt(state.best.props),
+		fmt(state.best.score),
+		if state.goldenHardhat then "UNLOCKED" else "BREAK THE FINAL SIGN TO UNLOCK"
+	)
+	-- Shop rows
+	for _, key in ipairs(upgradeKeys) do
+		local def = (Config.Upgrades :: any)[key]
+		local row = shopRows[key]
+		local tier = (state.upgrades :: any)[key] or 0
+		row.tier.Text = string.format("TIER %d / %d", tier, def.MaxTier)
+		if tier &gt;= def.MaxTier then
+			row.buy.Text = "MAXED"
+			row.buy.BackgroundColor3 = UiKit.color("BlueDark")
+			row.buy.Active = false
+		else
+			local cost = def.Costs[tier + 1]
+			row.buy.Text = string.format("BUY\n%d COINS", cost)
+			local affordable = state.coins &gt;= cost
+			row.buy.BackgroundColor3 = if affordable then UiKit.color("Green") else UiKit.color("BlueDark")
+			row.buy.Active = affordable
+		end
+	end
+end
+
+local function showToast(text: string)
+	toast.Text = text
+	toast.Visible = true
+	task.spawn(function()
+		local shown = os.clock()
+		while toast.Visible and os.clock() - shown &lt; 2.6 do
+			task.wait(0.1)
+		end
+		if os.clock() - shown &gt;= 2.6 then
+			toast.Visible = false
+		end
+	end)
+end
+
+local function showPopup(text: string, colorName: string)
+	popup.Text = text
+	popup.TextColor3 = UiKit.color(colorName)
+	popup.Visible = true
+	popup.Position = UDim2.fromScale(0.5, 0.34)
+	task.spawn(function()
+		local start = os.clock()
+		while popup.Visible and os.clock() - start &lt; 1.1 do
+			local t = (os.clock() - start) / 1.1
+			popup.Position = UDim2.fromScale(0.5, 0.34 - 0.06 * t)
+			popup.TextTransparency = math.max(0, t * 1.4 - 0.35)
+			task.wait(0.03)
+		end
+		popup.Visible = false
+		popup.TextTransparency = 0
+	end)
+end
+
+local function showSummary(payload)
+	summaryPanel.Visible = true
+	local breakdown = payload.breakdown
+	local rows = {
+		string.format("DISTANCE      %d STUDS  →  %d POINTS", math.floor(breakdown.distance), breakdown.baseScore),
+		string.format("TARGETS       %d CRATES × %d + %d PINS × %d  =  %d",
+			payload.stats.crates, Config.Scoring.CratePoints, payload.stats.pins, Config.Scoring.PinPoints, breakdown.propPoints),
+		string.format("LANDING PAD   %s", if breakdown.landingBonus &gt; 0 then string.format("%s  +%d", breakdown.landingPad or "", breakdown.landingBonus) else "NONE"),
+		string.format("RUN SCORE     %d", breakdown.total),
+		string.format("COINS         +%d   (ceil(%d / %d))", breakdown.coins, breakdown.total, Config.Scoring.CoinsDivisor),
+	}
+	if breakdown.signPoints &gt; 0 then
+		rows[4] = string.format("SIGN BROKEN   +%d      TOTAL %d", breakdown.signPoints, breakdown.total)
+	end
+	for i, row in ipairs(summaryRows) do
+		if rows[i] then
+			row.label.Text = rows[i]
+			row.frame.Visible = true
+		else
+			row.frame.Visible = false
+		end
+	end
+	local flags = {}
+	if payload.newBest and payload.newBest.distance then
+		table.insert(flags, "NEW DISTANCE BEST")
+	end
+	if payload.newBest and payload.newBest.props then
+		table.insert(flags, "NEW PROP BEST")
+	end
+	if payload.newBest and payload.newBest.score then
+		table.insert(flags, "NEW SCORE BEST")
+	end
+	if payload.hardhatGranted then
+		table.insert(flags, "GOLDEN HARDHAT UNLOCKED")
+	end
+	summaryHighlight.Text = table.concat(flags, "  •  ")
+	summaryLaunch.Text = "LAUNCH AGAIN"
+end
+
+---------------------------------------------------------------------------
+-- aim
+---------------------------------------------------------------------------
+local function setAim(yaw: number, pitch: number, sendNow: boolean?)
+	if mode == "flight" or mode == "result" then
+		return -- the shot is in the air; aim is locked until the lane resets
+	end
+	aim.yaw = Tuning.ClampYaw(yaw)
+	aim.pitch = Tuning.ClampPitch(pitch)
+	cameraRig:SetAim(aim.yaw, aim.pitch)
+	refreshHud()
+	refreshPreview()
+	local now = os.clock()
+	if sendNow or (now - lastAimSent) &gt; Config.Launcher.AimSendInterval then
+		if now - lastAimSent &gt; Config.Launcher.AimSendInterval then
+			SetAim:FireServer(aim.yaw, aim.pitch)
+			lastAimSent = now
+		else
+			pendingAimSend = true
+		end
+	end
+end
+
+local function setMode(newMode: string, holdHumanoid: boolean?)
+	mode = newMode
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if newMode == "menu" then
+		cameraRig:SetMode("menu")
+		if humanoid then
+			humanoid.WalkSpeed = 16
+			humanoid.JumpHeight = 7.2
+			humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
+		end
+		walkButton.Text = "BACK TO CONTROLS"
+		controls.Visible = false
+	else
+		cameraRig:SetMode(if newMode == "flight" then "flight" elseif newMode == "result" then "result" else "default")
+		if humanoid then
+			humanoid.WalkSpeed = 0
+			humanoid.JumpHeight = 0
+			humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
+		end
+		walkButton.Text = "WALK AROUND"
+		controls.Visible = true
+	end
+	refreshPreview()
+end
+
+summaryLaunch.MouseButton1Click:Connect(function()
+	summaryPanel.Visible = false
+	RequestReset:FireServer()
+	setMode("default")
+end)
+
+---------------------------------------------------------------------------
+-- server events
+---------------------------------------------------------------------------
+StateEvent.OnClientEvent:Connect(function(payload)
+	if type(payload) ~= "table" then
+		return
+	end
+	state.coins = payload.coins or state.coins
+	state.upgrades = payload.upgrades or state.upgrades
+	state.best = payload.best or state.best
+	state.goldenHardhat = payload.goldenHardhat == true
+	state.temporary = payload.temporary == true
+	state.loaded = payload.loaded == true
+	state.laneIndex = payload.laneIndex or state.laneIndex
+	state.status = payload.status or state.status
+	state.launchSpeed = payload.launchSpeed or state.launchSpeed
+	if type(payload.aim) == "table" and type(payload.aim.yaw) == "number" and type(payload.aim.pitch) == "number" then
+		-- The server clamps and owns the aim; adopt it so the local dots and the real
+		-- shot can never drift apart (e.g. after a rejected aim request).
+		aim.yaw = payload.aim.yaw
+		aim.pitch = payload.aim.pitch
+		cameraRig:SetAim(aim.yaw, aim.pitch)
+	end
+	player:SetAttribute("CrashLabLane", state.laneIndex)
+	ensureLane()
+	refreshHud()
+	refreshPreview()
+end)
+
+RunEvent.OnClientEvent:Connect(function(payload)
+	if type(payload) ~= "table" then
+		return
+	end
+	local kind = payload.kind
+	if kind == "Launched" then
+		summaryPanel.Visible = false
+		setMode("flight")
+		liveLabel.Text = string.format("IN FLIGHT — %.0f STUDS/S", payload.speed or state.launchSpeed)
+		liveLabel.TextColor3 = UiKit.color("Orange")
+		for _, dot in ipairs(previewDots) do
+			dot.Visible = false
+		end
+		landingRing.Visible = false
+	elseif kind == "Impact" then
+		local labels = {
+			crate = "CRATE +" .. tostring(payload.points),
+			pin = "PIN +" .. tostring(payload.points),
+			sign = "CERTIFIED UNBREAKABLE* BROKEN +" .. tostring(payload.points),
+		}
+		showPopup(labels[payload.propKind] or ("+" .. tostring(payload.points)), if payload.propKind == "pin" then "White" else "Yellow")
+	elseif kind == "Result" then
+		setMode("result")
+		liveLabel.Text = string.format("RUN SCORE %d  •  +%d COINS", payload.breakdown.total, payload.breakdown.coins)
+		liveLabel.TextColor3 = UiKit.color("Yellow")
+		showSummary(payload)
+		refreshHud()
+	elseif kind == "Reset" then
+		summaryPanel.Visible = false
+		setMode("default")
+		liveLabel.Text = "READY — DRAG TO AIM"
+		liveLabel.TextColor3 = UiKit.color("White")
+		ensureLane()
+		refreshHud()
+		refreshPreview()
+	end
+end)
+
+NoticeEvent.OnClientEvent:Connect(function(payload)
+	if type(payload) == "table" and type(payload.text) == "string" then
+		showToast(payload.text)
+	end
+end)
+
+---------------------------------------------------------------------------
+-- input
+---------------------------------------------------------------------------
+local function isMenuMode(): boolean
+	return mode == "menu"
+end
+
+-- Drag to aim anywhere that is not a button.
+local dragging = false
+local dragStart = nil
+local dragMoved = false
+
+UserInputService.InputBegan:Connect(function(input, processed)
+	if processed or isMenuMode() or mode ~= "default" then
+		return
+	end
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = true
+		dragStart = input.Position
+		dragMoved = false
+	end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+	if not dragging or isMenuMode() then
+		return
+	end
+	if input.UserInputType ~= Enum.UserInputType.MouseMovement and input.UserInputType ~= Enum.UserInputType.Touch then
+		return
+	end
+	local delta = input.Position - dragStart
+	dragStart = input.Position
+	dragMoved = dragMoved or (delta.Magnitude &gt; 3)
+	-- Drag right = aim right, drag up = raise pitch.
+	setAim(aim.yaw + delta.X * 0.06, aim.pitch - delta.Y * 0.08, false)
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		if dragging then
+			dragging = false
+			if dragMoved then
+				SetAim:FireServer(aim.yaw, aim.pitch)
+			end
+		end
+	end
+end)
+
+-- Hold-to-adjust buttons.
+local function bindHold(button: TextButton, yawDelta: number, pitchDelta: number)
+	button.InputBegan:Connect(function(input)
+		if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then
+			return
+		end
+		heldKeys[button] = { yaw = yawDelta, pitch = pitchDelta }
+	end)
+	button.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			heldKeys[button] = nil
+			SetAim:FireServer(aim.yaw, aim.pitch)
+		end
+	end)
+end
+
+bindHold(aimBtnYawLeft, -Config.Launcher.YawStep, 0)
+bindHold(aimBtnYawRight, Config.Launcher.YawStep, 0)
+bindHold(aimBtnPitchUp, 0, Config.Launcher.PitchStep)
+bindHold(aimBtnPitchDown, 0, -Config.Launcher.PitchStep)
+
+-- Simple click nudge as well, so a quick tap always registers one step.
+aimBtnYawLeft.MouseButton1Click:Connect(function()
+	if not heldKeys[aimBtnYawLeft] then
+		setAim(aim.yaw - Config.Launcher.YawStep, aim.pitch, true)
+	end
+end)
+aimBtnYawRight.MouseButton1Click:Connect(function()
+	if not heldKeys[aimBtnYawRight] then
+		setAim(aim.yaw + Config.Launcher.YawStep, aim.pitch, true)
+	end
+end)
+aimBtnPitchUp.MouseButton1Click:Connect(function()
+	if not heldKeys[aimBtnPitchUp] then
+		setAim(aim.yaw, aim.pitch + Config.Launcher.PitchStep, true)
+	end
+end)
+aimBtnPitchDown.MouseButton1Click:Connect(function()
+	if not heldKeys[aimBtnPitchDown] then
+		setAim(aim.yaw, aim.pitch - Config.Launcher.PitchStep, true)
+	end
+end)
+
+launchButton.MouseButton1Click:Connect(function()
+	RequestLaunch:FireServer()
+	task.delay(0.4, function()
+		-- Optimistic flight framing; the server's "Launched" event confirms it and
+		-- a "Reset" event always brings the camera back.
+		if mode ~= "menu" then
+			setMode("flight")
+		end
+	end)
+end)
+
+resetButton.MouseButton1Click:Connect(function()
+	-- Always returns to the operator camera, even if the server request is refused.
+	summaryPanel.Visible = false
+	RequestReset:FireServer()
+	setMode("default")
+end)
+
+shopButton.MouseButton1Click:Connect(function()
+	shopPanel.Visible = not shopPanel.Visible
+	bestPanel.Visible = false
+end)
+
+walkButton.MouseButton1Click:Connect(function()
+	if isMenuMode() then
+		setMode(if state.status == "result" then "result" else "default")
+	else
+		shopPanel.Visible = false
+		bestPanel.Visible = false
+		setMode("menu")
+	end
+end)
+
+UserInputService.InputBegan:Connect(function(input, processed)
+	if processed then
+		return
+	end
+	if input.KeyCode == Enum.KeyCode.E then
+		shopPanel.Visible = not shopPanel.Visible
+	elseif input.KeyCode == Enum.KeyCode.Space then
+		if not isMenuMode() then
+			RequestLaunch:FireServer()
+		end
+	elseif input.KeyCode == Enum.KeyCode.R then
+		summaryPanel.Visible = false
+		RequestReset:FireServer()
+		setMode("default")
+	elseif input.KeyCode == Enum.KeyCode.B then
+		bestPanel.Visible = not bestPanel.Visible
+		shopPanel.Visible = false
+	elseif input.KeyCode == Enum.KeyCode.Q then
+		if isMenuMode() then
+			setMode("default")
+		else
+			setMode("menu")
+		end
+	end
+end)
+
+-- Arrow keys / WASD-style aim while at the controls.
+RunService.RenderStepped:Connect(function(dt)
+	if isMenuMode() or mode ~= "default" then
+		return
+	end
+	local yawDelta, pitchDelta = 0, 0
+	for button, delta in pairs(heldKeys) do
+		if button and button.Parent then
+			yawDelta += delta.yaw * dt * 14
+			pitchDelta += delta.pitch * dt * 14
+		end
+	end
+	if UserInputService:IsKeyDown(Enum.KeyCode.Left) or UserInputService:IsKeyDown(Enum.KeyCode.A) then
+		yawDelta -= dt * 14
+	end
+	if UserInputService:IsKeyDown(Enum.KeyCode.Right) or UserInputService:IsKeyDown(Enum.KeyCode.D) then
+		yawDelta += dt * 14
+	end
+	if UserInputService:IsKeyDown(Enum.KeyCode.Up) or UserInputService:IsKeyDown(Enum.KeyCode.W) then
+		pitchDelta += dt * 14
+	end
+	if UserInputService:IsKeyDown(Enum.KeyCode.Down) or UserInputService:IsKeyDown(Enum.KeyCode.S) then
+		pitchDelta -= dt * 14
+	end
+	if math.abs(yawDelta) &gt; 0.001 or math.abs(pitchDelta) &gt; 0.001 then
+		setAim(aim.yaw + yawDelta, aim.pitch + pitchDelta, false)
+	end
+	if pendingAimSend and os.clock() - lastAimSent &gt; Config.Launcher.AimSendInterval then
+		pendingAimSend = false
+		lastAimSent = os.clock()
+		SetAim:FireServer(aim.yaw, aim.pitch)
+	end
+
+	-- Live distance readout from the server marker.
+	if marker and marker.Parent then
+		local distance = marker:GetAttribute("Distance")
+		local runState = marker:GetAttribute("RunState")
+		if runState == "flying" and type(distance) == "number" then
+			liveLabel.Text = string.format("IN FLIGHT — %d STUDS", distance)
+			cameraRig:SetFocusPosition(marker.Position)
+		elseif runState == "result" then
+			cameraRig:SetFocusPosition(marker.Position)
+		end
+	end
+end)
+
+---------------------------------------------------------------------------
+-- lifecycle
+---------------------------------------------------------------------------
+local function onCharacter(character)
+	local humanoid = character:WaitForChild("Humanoid", 5)
+	if not humanoid then
+		return
+	end
+	if isMenuMode() then
+		return
+	end
+	humanoid.WalkSpeed = 0
+	humanoid.JumpHeight = 0
+	humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
+end
+
+player.CharacterAdded:Connect(onCharacter)
+if player.Character then
+	task.spawn(onCharacter, player.Character)
+end
+
+-- Lane attribute can arrive slightly after the script starts.
+player:GetAttributeChangedSignal("CrashLabLane"):Connect(function()
+	ensureLane()
+	refreshHud()
+	refreshPreview()
+end)
+
+cameraRig:SetAim(aim.yaw, aim.pitch)
+refreshHud()
+setMode("default")
+RequestState:FireServer()
+
+-- Keep the preview and lane handles fresh (the server builds lanes asynchronously).
+task.spawn(function()
+	while true do
+		task.wait(1)
+		if not laneOrigin then
+			ensureLane()
+			if laneOrigin then
+				refreshHud()
+				refreshPreview()
+			end
+		end
+	end
+end)
+
+task.spawn(function()
+	while true do
+		task.wait(0.5)
+		if state.temporary then
+			saveLabel.Text = "TEMPORARY SESSION — SAVES DISABLED"
+		end
+	end
+end)
+</ProtectedString>
+						<bool name="Disabled">false</bool>
+					</Properties>
+					<Item class="ModuleScript" referent="RBX6F5DDA2F">
+						<Properties>
+							<string name="Name">CameraRig</string>
+							<ProtectedString name="Source">--!nonstrict
+--[[
+	RAGDOLL CRASH LAB — CameraRig.luau (client)
+	Three camera modes, all smoothed, none of them tangled in ragdoll rotation:
+
+	  default: a STUDIO DEFAULT PLAYER CAMERA while the operator stands at the controls
+	           (third/first person, mouse or touch) so aiming matches normal Roblox
+	           expectations; the trajectory preview and the cannon do the guiding.
+	           The HUD aim buttons and drag also steer the cannon.
+	  flight : follows Buster's body centre (a replicated marker, not a limb), from a
+	           fixed offset that only drifts for height, with a stable horizon. It does
+	           NOT inherit Buster's tumble.
+	  result : eases out to a higher 3/4 view so the impact site stays visible.
+	  menu   : when the operator walks away from the deck, a normal follow camera is
+	           restored so they can walk around the yard.
+]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Config = require(ReplicatedStorage.CrashLabShared.Config)
+
+local CameraRig = {}
+CameraRig.__index = CameraRig
+
+local function ease(current: Vector3, target: Vector3, alpha: number): Vector3
+	return current:Lerp(target, math.clamp(alpha, 0, 1))
+end
+
+function CameraRig.new()
+	local self = setmetatable({}, CameraRig)
+	self.camera = workspace.CurrentCamera
+	self.mode = "menu"
+	self.inMenu = true -- unused placeholder kept for API clarity
+	self.laneCFrame = CFrame.new()
+	self.laneIndex = 1
+	self.focus = Vector3.new()
+	self.aimYaw = Config.Launcher.DefaultYaw
+	self.aimPitch = Config.Launcher.DefaultPitch
+	self.currentPosition = nil
+	self.currentLook = nil
+	self.connection = nil
+	self.marker = nil
+	self.lastRunState = "ready"
+	self.resultHoldUntil = 0
+	return self
+end
+
+function CameraRig:AttachLane(laneIndex: number, laneCFrame: CFrame, marker: BasePart?)
+	self.laneIndex = laneIndex
+	self.laneCFrame = laneCFrame
+	self.marker = marker
+end
+
+function CameraRig:SetMarker(marker: BasePart?)
+	self.marker = marker
+end
+
+-- Called by the client controller each time the aim changes.
+function CameraRig:SetAim(yaw: number, pitch: number)
+	self.aimYaw = yaw
+	self.aimPitch = pitch
+end
+
+function CameraRig:SetMenu(isMenu: boolean)
+	self.inMenu = isMenu
+end
+
+-- "ready" | "flying" | "result" | "menu"
+function CameraRig:SetMode(mode: string)
+	if mode == self.mode then
+		return
+	end
+	self.mode = mode
+	if mode == "default" then
+		self.camera.CameraType = Enum.CameraType.Custom
+		self.currentPosition = nil
+		self.currentLook = nil
+	else
+		self.camera.CameraType = Enum.CameraType.Scriptable
+		self.camera.CameraSubject = nil
+	end
+end
+
+-- Aim camera target: behind and above the operator, looking forward down the lane.
+-- The aim direction only nudges the look target slightly, which keeps the horizon
+-- level and still shows which way the cannon points.
+function CameraRig:_aimTargets(): (Vector3, Vector3)
+	local localPos = Vector3.new(0, 24, -22)
+	local position = (self.laneCFrame * CFrame.new(localPos)).Position
+	local yaw = math.rad(self.aimYaw)
+	local pitchOffset = (self.aimPitch - 22) * 0.35
+	local forward = Vector3.new(math.sin(yaw) * 90, 6 + pitchOffset, math.cos(yaw) * 90)
+	local look = (self.laneCFrame * CFrame.new(0, 7, 70)).Position + forward
+	return position, look
+end
+
+function CameraRig:_flightTargets(): (Vector3, Vector3)
+	local focus
+	if self.marker and self.marker.Parent then
+		focus = self.marker.Position
+	else
+		focus = self.focus
+	end
+	-- Keep a stable behind-and-above framing: offset is fixed relative to the lane,
+	-- never relative to Buster's spin.
+	local offset = Vector3.new(0, 17, -26)
+	local lookOffset = Vector3.new(0, -1, 12)
+	local look = focus + lookOffset
+	local position = focus + offset
+	-- Clamp the camera above the floor and inside the course width.
+	local localPos = self.laneCFrame:PointToObjectSpace(position)
+	localPos = Vector3.new(math.clamp(localPos.X, -Config.Lane.HalfWidth + 3, Config.Lane.HalfWidth - 3), math.max(localPos.Y, 6), math.clamp(localPos.Z, -6, Config.Lane.BackstopZ - 4))
+	position = self.laneCFrame:PointToWorldSpace(localPos)
+	return position, look
+end
+
+function CameraRig:_resultTargets(): (Vector3, Vector3)
+	local focus = self.focus
+	local position = focus + Vector3.new(6, 26, -32)
+	local look = focus + Vector3.new(0, 0, 4)
+	return position, look
+end
+
+function CameraRig:SetFocusPosition(position: Vector3)
+	self.focus = position
+end
+
+function CameraRig:Start()
+	self.connection = RunService.RenderStepped:Connect(function(dt)
+		if self.mode == "default" then
+			return -- let the engine drive the normal player camera
+		end
+		local targetPos, targetLook
+		if self.mode == "flight" then
+			targetPos, targetLook = self:_flightTargets()
+		else
+			targetPos, targetLook = self:_resultTargets()
+		end
+
+		if self.currentPosition == nil then
+			self.currentPosition = targetPos
+			self.currentLook = targetLook
+		else
+			local speed = if self.mode == "flight" then 9 else 5
+			local alpha = 1 - math.exp(-speed * dt)
+			self.currentPosition = ease(self.currentPosition, targetPos, alpha)
+			self.currentLook = ease(self.currentLook or targetLook, targetLook, 1 - math.exp(-7 * dt))
+		end
+
+		local camera = workspace.CurrentCamera
+		if camera and camera ~= self.camera then
+			self.camera = camera
+		end
+		camera.CFrame = CFrame.lookAt(self.currentPosition, self.currentLook)
+		-- Keep the field of view steady on touch devices.
+		camera.FieldOfView = 68
+	end)
+
+	workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
+		self.camera = workspace.CurrentCamera
+	end)
+end
+
+function CameraRig:Stop()
+	if self.connection then
+		self.connection:Disconnect()
+		self.connection = nil
+	end
+end
+
+return CameraRig
+</ProtectedString>
+						</Properties>
+					</Item>
+					<Item class="ModuleScript" referent="RBX4442C1F8">
+						<Properties>
+							<string name="Name">UiKit</string>
+							<ProtectedString name="Source">--!nonstrict
+--[[
+	RAGDOLL CRASH LAB — UiKit.luau (client)
+	Small ScreenGui helpers: big touch-friendly buttons, panels, labels, and the
+	shop/personal-best/summary panels. Everything is built in code (no images).
+]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.CrashLabShared.Config)
+
+local UiKit = {}
+
+local function color(name: string, alpha: number?): Color3
+	local rgb = Config.rgb(name)
+	local c = Color3.fromRGB(rgb[1], rgb[2], rgb[3])
+	if alpha then
+		return c:Lerp(Color3.new(0, 0, 0), alpha)
+	end
+	return c
+end
+UiKit.color = color
+
+function UiKit.corner(parent: Instance, radius: number): UICorner
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, radius)
+	corner.Parent = parent
+	return corner
+end
+
+function UiKit.stroke(parent: Instance, colorName: string, thickness: number?): UIStroke
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = color(colorName)
+	stroke.Thickness = thickness or 2
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Parent = parent
+	return stroke
+end
+
+function UiKit.padding(parent: Instance, amount: number): UIPadding
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop = UDim.new(0, amount)
+	pad.PaddingBottom = UDim.new(0, amount)
+	pad.PaddingLeft = UDim.new(0, amount)
+	pad.PaddingRight = UDim.new(0, amount)
+	pad.Parent = parent
+	return pad
+end
+
+function UiKit.label(parent: Instance, props: any): TextLabel
+	local label = Instance.new("TextLabel")
+	label.Name = props.name or "Label"
+	label.BackgroundColor3 = if props.bg then color(props.bg) else Color3.new(0, 0, 0)
+	label.BackgroundTransparency = if props.bg then 0 else 1
+	label.BorderSizePixel = 0
+	label.Text = props.text or ""
+	label.TextColor3 = color(props.color or "White")
+	label.TextScaled = props.scaled == true
+	label.TextSize = props.size or 18
+	label.TextWrapped = props.wrapped == true
+	label.Font = props.font or Enum.Font.FredokaOne
+	label.TextXAlignment = props.align or Enum.TextXAlignment.Center
+	label.TextYAlignment = Enum.TextYAlignment.Center
+	if props.position then
+		label.Position = props.position
+	end
+	if props.sizePx then
+		label.Size = UDim2.fromOffset(props.sizePx[1], props.sizePx[2])
+	elseif props.anchorSize then
+		label.Size = UDim2.fromScale(props.anchorSize[1], props.anchorSize[2])
+	end
+	if props.anchorPoint then
+		label.AnchorPoint = Vector2.new(props.anchorPoint[1], props.anchorPoint[2])
+	end
+	if props.bg then
+		UiKit.corner(label, props.rounding or 10)
+		if props.stroke then
+			UiKit.stroke(label, props.stroke, 2)
+		end
+	end
+	label.Parent = parent
+	return label
+end
+
+-- A chunky, readable, touch-friendly button.
+function UiKit.button(parent: Instance, props: any): TextButton
+	local button = Instance.new("TextButton")
+	button.Name = props.name or "Button"
+	button.AutoButtonColor = true
+	button.BackgroundColor3 = color(props.color or "Blue")
+	button.BorderSizePixel = 0
+	button.Text = props.text or ""
+	button.TextColor3 = color(props.textColor or "White")
+	button.Font = props.font or Enum.Font.FredokaOne
+	button.TextScaled = props.scaled == true
+	button.TextSize = props.size or 22
+	button.Position = props.position or UDim2.fromOffset(0, 0)
+	button.Size = props.sizePx and UDim2.fromOffset(props.sizePx[1], props.sizePx[2]) or (props.anchorSize and UDim2.fromScale(props.anchorSize[1], props.anchorSize[2]) or UDim2.fromOffset(120, 48))
+	button.AnchorPoint = props.anchorPoint and Vector2.new(props.anchorPoint[1], props.anchorPoint[2]) or Vector2.new(0, 0)
+	button.ZIndex = props.zIndex or 5
+	UiKit.corner(button, props.rounding or 14)
+	UiKit.stroke(button, props.stroke or "BlueDark", 3)
+	if props.visible ~= nil then
+		button.Visible = props.visible
+	end
+	button.Parent = parent
+	return button
+end
+
+-- Blueprint-style panel: dark rounded card with a title bar.
+function UiKit.panel(parent: Instance, props: any): (Frame, TextLabel)
+	local frame = Instance.new("Frame")
+	frame.Name = props.name or "Panel"
+	frame.BackgroundColor3 = color("BlueDark", 0.25)
+	frame.BackgroundTransparency = 0.06
+	frame.BorderSizePixel = 0
+	frame.Position = props.position or UDim2.fromScale(0.5, 0.5)
+	frame.AnchorPoint = props.anchorPoint and Vector2.new(props.anchorPoint[1], props.anchorPoint[2]) or Vector2.new(0.5, 0.5)
+	frame.Size = props.sizePx and UDim2.fromOffset(props.sizePx[1], props.sizePx[2]) or UDim2.fromScale(0.4, 0.6)
+	frame.Visible = props.visible == true
+	frame.ZIndex = props.zIndex or 20
+	UiKit.corner(frame, 18)
+	UiKit.stroke(frame, "Yellow", 3)
+	frame.Parent = parent
+
+	local title = UiKit.label(frame, {
+		name = "Title",
+		text = props.title or "",
+		bg = "Yellow",
+		color = "Black",
+		position = UDim2.fromOffset(0, 0),
+		sizePx = nil,
+		anchorSize = { 1, 0 },
+		scaled = false,
+		size = 26,
+		rounding = 14,
+	})
+	title.Size = UDim2.new(1, 0, 0, 56)
+	title.ZIndex = 21
+
+	local close = UiKit.button(frame, {
+		name = "Close",
+		text = "X",
+		color = "Red",
+		sizePx = { 48, 48 },
+		position = UDim2.new(1, -10, 0, 4),
+		anchorPoint = { 1, 0 },
+		zIndex = 25,
+		rounding = 12,
+	})
+	close.TextSize = 26
+
+	return frame, title
+end
+
+-- Scrollable list body inside a panel.
+function UiKit.scrollBody(parent: Instance, topOffset: number): (ScrollingFrame, UIListLayout)
+	local scroll = Instance.new("ScrollingFrame")
+	scroll.Name = "Body"
+	scroll.BackgroundTransparency = 1
+	scroll.BorderSizePixel = 0
+	scroll.Position = UDim2.fromOffset(12, topOffset)
+	scroll.Size = UDim2.new(1, -24, 1, -topOffset - 12)
+	scroll.CanvasSize = UDim2.fromOffset(0, 0)
+	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	scroll.ScrollBarThickness = 8
+	scroll.ScrollBarImageColor3 = color("Yellow")
+	scroll.ZIndex = 22
+	scroll.Parent = parent
+
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0, 10)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = scroll
+	return scroll, layout
+end
+
+-- Rows for the shop. Returns per-upgrade row controls so text can be refreshed.
+function UiKit.shopRow(parent: Instance, key: string, def: any, order: number)
+	local row = Instance.new("Frame")
+	row.Name = "Row_" .. key
+	row.BackgroundColor3 = color("Blue", 0.2)
+	row.BackgroundTransparency = 0.15
+	row.BorderSizePixel = 0
+	row.Size = UDim2.new(1, -10, 0, 116)
+	row.LayoutOrder = order
+	row.ZIndex = 23
+	UiKit.corner(row, 12)
+	UiKit.stroke(row, "BlueLight", 2)
+	row.Parent = parent
+
+	local title = UiKit.label(row, {
+		name = "Name",
+		text = def.Name,
+		color = "Yellow",
+		position = UDim2.fromOffset(14, 6),
+		sizePx = { 300, 30 },
+		size = 26,
+		align = Enum.TextXAlignment.Left,
+	})
+	title.ZIndex = 24
+
+	local blurb = UiKit.label(row, {
+		name = "Blurb",
+		text = def.Blurb,
+		color = "White",
+		position = UDim2.fromOffset(14, 34),
+		sizePx = { 380, 22 },
+		size = 18,
+		align = Enum.TextXAlignment.Left,
+	})
+	blurb.ZIndex = 24
+
+	local tier = UiKit.label(row, {
+		name = "Tier",
+		text = "TIER 0 / " .. tostring(def.MaxTier),
+		color = "BlueLight",
+		position = UDim2.fromOffset(14, 60),
+		sizePx = { 300, 24 },
+		size = 20,
+		align = Enum.TextXAlignment.Left,
+	})
+	tier.ZIndex = 24
+
+	local visual = UiKit.label(row, {
+		name = "Visual",
+		text = def.Visual,
+		color = "White",
+		position = UDim2.fromOffset(14, 84),
+		sizePx = { 430, 22 },
+		size = 15,
+		align = Enum.TextXAlignment.Left,
+	})
+	visual.TextTransparency = 0.25
+	visual.ZIndex = 24
+
+	local buy = UiKit.button(row, {
+		name = "Buy",
+		text = "BUY",
+		color = "Green",
+		position = UDim2.new(1, -16, 0.5, 0),
+		anchorPoint = { 1, 0.5 },
+		sizePx = { 168, 68 },
+		size = 24,
+		zIndex = 25,
+	})
+
+	return { row = row, title = title, blurb = blurb, tier = tier, buy = buy }
+end
+
+return UiKit
+</ProtectedString>
+						</Properties>
+					</Item>
+				</Item>
+			</Item>
+		</Item>
+	</Item>
+</roblox>
