@@ -73,6 +73,38 @@ if not okBuild then
 end
 
 -------------------------------------------------------------------------------------------------
+-- 2b. The launcher trigger hierarchy.
+--
+-- This is the regression that made "Use Launcher" dead in Studio: the client looked for
+-- ControlDeck as a DIRECT CHILD of the lane, but CourseBuilder puts it inside Static. The test
+-- therefore asserts the shape the CLIENT depends on, resolved from the lane folder the same way
+-- init.client.lua now does it (lane -> Static -> ControlDeck -> LauncherZone). If the builder ever
+-- relocates the deck, this fails here instead of silently breaking the interaction in game.
+-------------------------------------------------------------------------------------------------
+local laneStatic = lane.folder:FindFirstChild("Static")
+truthy("lane has a Static folder", laneStatic ~= nil)
+
+local deck = laneStatic and laneStatic:FindFirstChild("ControlDeck")
+truthy("Static has a ControlDeck", deck ~= nil)
+
+local zone = deck and deck:FindFirstChild("LauncherZone")
+truthy("ControlDeck has a LauncherZone", zone ~= nil)
+
+if zone then
+	truthy("LauncherZone is a BasePart", zone:IsA("BasePart"))
+	-- The client's proximity maths uses CFrame, Size and Parent; assert all three are real.
+	truthy("LauncherZone has a usable CFrame", type(zone.CFrame) == "table" or type(zone.CFrame) == "userdata")
+	truthy("LauncherZone has a size", zone.Size ~= nil)
+	-- It must be a trigger, not a wall: an invisible collidable box in the walking area would be a
+	-- different bug (the player would be blocked on the deck).
+	check("LauncherZone does not collide", zone.CanCollide, false)
+	truthy("LauncherZone is non-interactive visually", zone.Transparency == 1)
+end
+
+-- The bug in one assertion: ControlDeck is NOT a child of the lane folder directly.
+check("ControlDeck is not a direct child of the lane (the old lookup)", lane.folder:FindFirstChild("ControlDeck"), nil)
+
+-------------------------------------------------------------------------------------------------
 -- 3. The acceptance criteria: spawn, launcher, barrel and the course all exist.
 -------------------------------------------------------------------------------------------------
 local found = {}

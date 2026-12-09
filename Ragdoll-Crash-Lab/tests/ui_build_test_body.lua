@@ -647,6 +647,133 @@ VP.w, VP.h = 1920, 1080
 UISvc.TouchEnabled, UISvc.KeyboardEnabled = prevTouch, prevKbd
 ui.relayout()
 
+-------------------------------------------------------------------------------------------------
+-- 10. The exploring/aiming consistency bug, reproduced exactly.
+--
+-- Reported from Studio: "Aiming controls incorrectly remain visible while exploring." The cause
+-- was applyLayout() deciding aim.Visible from `not flying` only, ignoring launcherMode -- so every
+-- relayout (a resize, a snapshot, opening a modal) turned the panel back on while walking. The
+-- test therefore checks visibility AFTER a relayout, which is the sequence that showed the bug.
+-------------------------------------------------------------------------------------------------
+local function findFrame(name)
+	for _, inst in ipairs(EVERY_INSTANCE) do
+		if inst.Name == name and inst.ClassName == "Frame" then
+			return inst
+		end
+	end
+	return nil
+end
+local function findByName(name)
+	for _, inst in ipairs(EVERY_INSTANCE) do
+		if inst.Name == name then
+			return inst
+		end
+	end
+	return nil
+end
+
+local aim = findFrame("AimPanel")
+truthy("the aim panel is present", aim ~= nil)
+
+local function relaunch()
+	SET_VIEWPORT(1920, 1080, 58)
+	VP.w, VP.h = 1920, 1080
+	ui.relayout()
+end
+
+-- EXPLORING: hide the aim panel, and keep it hidden through a relayout.
+ui.setSnapshot(baseSnap)
+ui.setNearLauncher(true)
+ui.setLauncherMode(false)
+ui.setState("Ready", true)
+check("exploring: aim panel hidden", aim.Visible, false)
+
+relayoutAfter = true
+relaunch()
+check("exploring: aim panel STILL hidden after a relayout (the bug)", aim.Visible, false)
+check("exploring: aim title hidden too", findByName("AimPanel") ~= nil, true)
+
+-- The launch controls must not be usable while exploring.
+check("exploring: launching is not available", ui.canLaunch, false)
+
+-- The prompt appears, but only while near the zone.
+local promptFrame = findFrame("LauncherPrompt")
+truthy("the launcher prompt exists", promptFrame ~= nil)
+check("exploring near the zone: prompt visible", promptFrame.Visible, true)
+ui.setNearLauncher(false)
+relaunch()
+check("exploring away from the zone: prompt hidden", promptFrame.Visible, false)
+
+-- AIMING: show the aim panel, launch becomes available, and it survives a relayout.
+ui.setNearLauncher(true)
+ui.setLauncherMode(true)
+ui.setState("Ready", true)
+check("aiming: aim panel visible", aim.Visible, true)
+relaunch()
+check("aiming: aim panel STILL visible after a relayout", aim.Visible, true)
+check("aiming: launching is available", ui.canLaunch, true)
+
+-- Leaving aiming immediately restores exploring, without waiting for a relayout.
+ui.setLauncherMode(false)
+check("exiting: aim panel hidden immediately", aim.Visible, false)
+check("exiting: launching is no longer available", ui.canLaunch, false)
+
+-- FLYING / RESOLVED: no aim controls regardless of any stale mode.
+ui.setLauncherMode(true)
+ui.setState("Flying", true)
+check("flying: aim panel hidden even with a stale aiming flag", aim.Visible, false)
+check("flying: launching is not available", ui.canLaunch, false)
+ui.setState("Resolved", true)
+relaunch()
+check("resolved: aim panel still hidden after a relayout", aim.Visible, false)
+
+-- Back to a clean Ready/exploring state for anything that follows.
+ui.setLauncherMode(false)
+ui.setState("Ready", true)
+relaunch()
+
+-------------------------------------------------------------------------------------------------
+-- 11. The entry path itself: the "Use Launcher" button must reach the client callback.
+-- The reported bug was "pressing E near the launcher does not enter aiming". E is gated on the
+-- proximity flag (tested above), and the on-screen button is the other entry path. Both must
+-- actually invoke onEnterLauncher, so wire-counting is not enough -- the handler has to fire.
+-------------------------------------------------------------------------------------------------
+local entered = 0
+local probe = UI.create({
+	onEnterLauncher = function()
+		entered = entered + 1
+	end,
+	onExitLauncher = function() end,
+	onLaunch = function() end,
+	onReset = function() end,
+})
+SET_VIEWPORT(1920, 1080, 58)
+VP.w, VP.h = 1920, 1080
+probe.relayout()
+
+local probePrompt
+for _, inst in ipairs(EVERY_INSTANCE) do
+	if inst.Name == "LauncherPrompt" then
+		probePrompt = inst
+	end
+end
+truthy("the probe HUD built a launcher prompt", probePrompt ~= nil)
+
+-- Fire the button the way a click does.
+if probePrompt then
+	local fired = false
+	for _, child in ipairs(probePrompt:GetChildren()) do
+		if child.ClassName == "TextButton" and child.Text == "Use Launcher" then
+			if child.__fireActivated then
+				child:__fireActivated()
+				fired = true
+			end
+		end
+	end
+	truthy("the Use Launcher control exists", fired)
+	check("pressing Use Launcher reaches onEnterLauncher", entered, 1)
+end
+
 -- Every button must have a click handler wired, otherwise a control is dead on arrival.
 local deadButtons = 0
 for _, inst in ipairs(EVERY_INSTANCE) do

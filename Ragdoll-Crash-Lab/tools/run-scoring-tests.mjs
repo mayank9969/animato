@@ -218,6 +218,13 @@ console.log("\n== LAYOUT (responsive HUD maths) ==");
   if (res.status !== 0) process.exit(res.status);
 }
 
+console.log("\n== LAUNCHER ZONE (hierarchy, proximity, binding lifecycle) ==");
+{
+  const res = runSuite("launcherzone", [], "tests/launcher_zone_test_body.lua");
+  failures += res.failed;
+  if (res.status !== 0) process.exit(res.status);
+}
+
 console.log("\n== POWER (operator setting layered on the spring upgrade) ==");
 {
   const res = runSuite(
@@ -264,13 +271,18 @@ console.log("\n== HUD CONSTRUCTION (the real UI.create + applyLayout) ==");
     "  o.TweenSize = noop",
     "  o.TweenPosition = noop",
     "  -- every signal object: Connect returns a connection, and we RECORD that a handler was added",
+    "  -- Keep the handler so a test can FIRE it. Merely recording that a connection exists",
+    "  -- cannot show that pressing the button reaches the client callback, which is exactly the",
+    "  -- class of bug ('the control exists but does nothing') this suite is meant to catch.",
     "  local function signal(store, name)",
     "    return { Connect = function(_, fn)",
     "      store[name] = true",
+    "      if name == 'activated' then o.__onActivated = fn end",
     "      if o.ClassName == 'TextButton' then o.HasActivatedHandler = true end",
     "      return { Disconnect = noop }",
     "    end }",
     "  end",
+    "  o.__fireActivated = function(self) if self.__onActivated then self.__onActivated() end end",
     "  o.Activated = signal({}, 'activated')",
     "  o.MouseButton1Click = signal({}, 'click')",
     "  o.InputBegan = signal({}, 'input')",
@@ -504,7 +516,18 @@ console.log("\n== COURSE BUILD (real CourseBuilder.buildStatic + strict CFrame m
     "    return nil",
     "  end",
     "  o.FindFirstChildWhichIsA = o.FindFirstChildOfClass",
-    "  o.IsA = function(self, c) return self.ClassName == c end",
+    "  -- Roblox's IsA includes superclasses: a Part IS a BasePart. The bare equality version",
+    "  -- reported false for BasePart and made a correct CourseBuilder look broken.",
+    "  o.IsA = function(self, c)",
+    "    if self.ClassName == c then return true end",
+    "    local PARENT = { Part = 'BasePart', MeshPart = 'BasePart', SpawnLocation = 'BasePart',",
+    "      TrussPart = 'BasePart', WedgePart = 'BasePart', CornerWedgePart = 'BasePart',",
+    "      BasePart = 'PVInstance', Model = 'PVInstance', Folder = 'Instance', Part2 = 'Instance' }",
+    "    local chain, node = {}, self.ClassName",
+    "    while node do node = PARENT[node]; if node then chain[#chain+1] = node end end",
+    "    for _, anc in ipairs(chain) do if anc == c then return true end end",
+    "    return false",
+    "  end",
     "  o.SetAttribute = noop",
     "  o.GetAttribute = function() return nil end",
     "  o.GetPivot = function() return o.__cf end",

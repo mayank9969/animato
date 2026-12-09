@@ -72,9 +72,13 @@ local function quantize(v)
 end
 
 local function findLaneFolder()
+	-- A cached folder is only valid while it is still parented. When a lane is destroyed and rebuilt
+	-- the old reference lingers, and trusting it would keep every downstream lookup (including the
+	-- launcher zone) pointed at a dead model.
 	if S.laneFolder and S.laneFolder.Parent then
 		return S.laneFolder
 	end
+	S.laneFolder = nil
 	local root = workspace:FindFirstChild("CrashLabLanes")
 	local index = (S.snap and S.snap.lane) or player:GetAttribute("LaneIndex")
 	if root and index then
@@ -694,37 +698,118 @@ end)
 -------------------------------------------------------------------------------------------------
 -- The server builds an invisible trigger volume over the deck. Standing in it (or very near it) is
 -- what makes the prompt appear, so the player is never invited to press a key that does nothing.
-local zoneConn, zonePart = nil, nil
-local function watchZone()
+local zoneConn, zonePart, zoneWarned, zoneDestroyConn = nil, nil, false, nil
+--- Pure proximity test: is this character inside (or just at the edge of) the trigger volume?
+--- Extracted from the Heartbeat callback so it can be tested directly rather than only inferred
+--- from a running game. A nil root or part is NOT near -- that is the "no character / zone
+--- destroyed" case and it must read as false, not error.
+local NEAR_PAD_XZ = 2
+local NEAR_PAD_Y = 6
+local function isInsideZone(zone, root)
+	if not (zone and zone.Parent and zone:IsA("BasePart")) then
+		return false
+	end
+	if not (root and root:IsA("BasePart")) then
+		return false
+	end
+	local rel = zone.CFrame:PointToObjectSpace(root.Position)
+	return math.abs(rel.X) <= zone.Size.X / 2 + NEAR_PAD_XZ
+		and math.abs(rel.Z) <= zone.Size.Z / 2 + NEAR_PAD_XZ
+		and math.abs(rel.Y) <= zone.Size.Y / 2 + NEAR_PAD_Y
+end
+
+-- Resolve the real trigger volume. The hierarchy is
+--   Workspace.CrashLabLanes.Lane1.Static.ControlDeck.LauncherZone
+-- and the previous version looked for ControlDeck as a direct child of the lane, which never
+-- matched -- so the prompt could never appear and E could never enter aiming. `Static` is the
+-- folder CourseBuilder.buildStatic creates, so it has to be resolved first.
+local function findZone()
 	local lane = findLaneFolder()
-	local deck = lane and lane:FindFirstChild("ControlDeck")
+	if not lane then
+		return nil
+	end
+	local static = lane:FindFirstChild("Static")
+	local deck = static and static:FindFirstChild("ControlDeck")
 	local zone = deck and deck:FindFirstChild("LauncherZone")
-	if zone == zonePart then
+	if zone and zone:IsA("BasePart") then
+		return zone
+	end
+	return nil
+end
+
+local function clearZoneState()
+	S.nearLauncher = false
+	S.offDeckSince = nil
+	ui.setNearLauncher(false)
+end
+
+local function watchZone()
+	local zone = findZone()
+	-- A nil-vs-nil comparison used to look like "unchanged" and returned early, so the very first
+	-- call (before the lane replicated) skipped setup and never retried constructively. Only treat
+	-- it as unchanged when there is a real part to compare, AND that part is still alive.
+	local unchanged = (zone ~= nil) and (zone == zonePart) and zone.Parent ~= nil
+	if unchanged then
 		return
 	end
+	-- Tear down the old binding FIRST, so a replaced or destroyed zone can never leave a stale
+	-- Heartbeat running against a dead instance.
 	if zoneConn then
 		zoneConn:Disconnect()
 		zoneConn = nil
 	end
+	-- the previous zone's Destroying listener must go too, or every replacement leaks one
+	if zoneDestroyConn then
+		zoneDestroyConn:Disconnect()
+		zoneDestroyConn = nil
+	end
 	zonePart = zone
-	if not (zone and zone:IsA("BasePart")) then
-		S.nearLauncher = false
-		ui.setNearLauncher(false)
+	if not zone then
+		clearZoneState()
+		-- Say so once, not every retry: a missing zone means the launcher interaction silently
+		-- cannot work, and that is worth seeing in Output rather than debugging a dead E key.
+		if not zoneWarned then
+			zoneWarned = true
+			local lane = findLaneFolder()
+			if lane then
+				warn("[CrashLab] LauncherZone not found under " .. lane:GetFullName() .. ".Static.ControlDeck -- Use Launcher will be unavailable until it exists")
+			end
+		end
 		return
 	end
+	zoneWarned = false
+	-- The zone can be destroyed or replaced; drop the binding rather than polling a dead reference.
+	zoneDestroyConn = zone.Destroying:Connect(function()
+		if zoneConn then
+			zoneConn:Disconnect()
+			zoneConn = nil
+		end
+		if zonePart == zone then
+			zonePart = nil
+		end
+		clearZoneState()
+	end)
 	local function refresh()
+		-- If this part has been removed, this binding is obsolete: clean up and let the retry loop
+		-- rebind to whatever replaced it.
+		if zone.Parent == nil then
+			if zoneConn then
+				zoneConn:Disconnect()
+				zoneConn = nil
+			end
+			if zonePart == zone then
+				zonePart = nil
+			end
+			if zoneDestroyConn then
+				zoneDestroyConn:Disconnect()
+				zoneDestroyConn = nil
+			end
+			clearZoneState()
+			return
+		end
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
-		if not (root and root:IsA("BasePart")) then
-			S.nearLauncher = false
-		else
-			-- Local-space test against the trigger volume, padded slightly so the prompt does not
-			-- flicker as the player walks along its edge.
-			local rel = zone.CFrame:PointToObjectSpace(root.Position)
-			S.nearLauncher = math.abs(rel.X) <= zone.Size.X / 2 + 2
-				and math.abs(rel.Z) <= zone.Size.Z / 2 + 2
-				and math.abs(rel.Y) <= zone.Size.Y / 2 + 6
-		end
+		S.nearLauncher = isInsideZone(zone, root)
 		ui.setNearLauncher(S.nearLauncher)
 		-- Free movement while aiming means the player can walk off the deck. The framed camera is
 		-- pinned to the launcher, so once they are clear of it we drop back to walking rather than
@@ -743,15 +828,27 @@ local function watchZone()
 	zoneConn = RunService.Heartbeat:Connect(refresh)
 	refresh()
 end
+-- Bind immediately if the lane already exists, then keep watching. The lane is streamed in after
+-- the client starts and is destroyed and rebuilt when a player is re-laned, so this cannot be a
+-- one-shot: it retries until the zone exists AND keeps checking afterwards so a replaced zone is
+-- picked up. The interval backs off while there is nothing to bind, so an idle client on a dead
+-- lane is not spinning every frame.
 watchZone()
--- The lane is streamed in after the client starts; re-check occasionally until it is there.
 task.spawn(function()
-	for _ = 1, 60 do
-		if zonePart then
-			return
+	local interval = 0.25
+	while player.Parent do
+		local zone = findZone()
+		local needRebind = (zone ~= nil and zone ~= zonePart) or (zone == nil and zonePart ~= nil)
+		if needRebind then
+			watchZone()
+			interval = 0.25
+		elseif zone == nil then
+			-- nothing to bind yet: slow down, but never stop looking
+			interval = math.min(interval * 1.5, 2)
+		else
+			interval = 0.5
 		end
-		task.wait(0.5)
-		watchZone()
+		task.wait(interval)
 	end
 end)
 

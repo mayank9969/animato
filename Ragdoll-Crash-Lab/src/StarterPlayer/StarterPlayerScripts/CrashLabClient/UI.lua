@@ -1227,15 +1227,16 @@ function UI.create(cb)
 			exploringBanner.TextXAlignment = Enum.TextXAlignment.Center
 		end
 
-		-- hint (never on touch)
+		-- hint (never on touch). Only while aiming: this is the Q/E Z/X [ ] cheat-sheet and it has
+		-- no meaning while walking around.
 		place(hint, rect.hint)
 		hintLabel.TextSize = rect.font(13)
-		hint.Visible = (not isTouch) and (not compact) and (ui.state == "Ready")
+		hint.Visible = (not isTouch) and (not compact) and (ui.state == "Ready") and ui.launcherMode == true
 
 		-- compact aim toggle
 		place(aimToggle, rect.aimToggle)
 		aimToggle.TextSize = rect.font(16)
-		aimToggle.Visible = compact and ui.state == "Ready"
+		aimToggle.Visible = compact and (ui.state == "Ready") and ui.launcherMode == true
 
 		-- toast + banner
 		local toastW = math.min(pxOf(520), rect.usableW)
@@ -1249,15 +1250,23 @@ function UI.create(cb)
 		bannerFrame.Position = UDim2.fromOffset(math.floor(vp.X / 2), -pxOf(48))
 		bannerLabel.TextSize = rect.font(15)
 
-		-- state-driven visibility for the aim panel / toggle
-		local flying = (ui.state == "Flying" or ui.state == "Resolved")
+		-- State-driven visibility for the aim panel / toggle.
+		--
+		-- This MUST agree with ui.setState(). It previously only asked "are we flying?", so every
+		-- relayout (a resize, a snapshot, opening a modal) made the aim panel visible again while
+		-- the player was walking around -- the reported bug where the aiming controls stayed on
+		-- screen during exploration. launcherMode is the source of truth, exactly as in setState.
+		local showAim = ui.aimVisible(ui.state)
 		if compact then
-			aim.Visible = (not flying) and aimOpen
-			aimToggle.Visible = (not flying) and (ui.state == "Ready")
+			aim.Visible = showAim and aimOpen
+			aimToggle.Visible = showAim
 		else
-			aim.Visible = not flying
+			aim.Visible = showAim
 			aimToggle.Visible = false
 		end
+		-- Everything in the aim panel is meaningless while exploring, so keep it in lockstep with
+		-- the panel itself rather than relying on the parent alone.
+		aimTitle.Visible = aim.Visible
 	end
 
 	-------------------------------------------------------------------------------------------------
@@ -1348,6 +1357,17 @@ function UI.create(cb)
 		return ui.state == "Ready" and not ui.launcherMode
 	end
 
+	--- Single source of truth for "are the aim controls supposed to be on screen?".
+	--- Both setState() and applyLayout() call this, so a relayout can never disagree with the
+	--- state machine and expose the aim panel while the player is walking around.
+	function ui.aimVisible(state)
+		local st = state or ui.state
+		if st ~= "Ready" then
+			return false
+		end
+		return ui.launcherMode == true
+	end
+
 	function ui.setState(state, ready)
 		ui.state = state
 		ui.ready = (ready == true)
@@ -1371,13 +1391,13 @@ function UI.create(cb)
 		ui.canLaunch = canLaunch
 
 		local flying = (state == "Flying" or state == "Resolved")
-		local aiming = (state == "Ready") and ui.launcherMode
+		local showAim = ui.aimVisible(state)
 		if compact then
-			aim.Visible = aiming and (not flying) and aimOpen
+			aim.Visible = showAim and aimOpen
 		else
-			aim.Visible = aiming and not flying
+			aim.Visible = showAim
 		end
-		aimToggle.Visible = compact and aiming and (not flying)
+		aimToggle.Visible = compact and showAim
 		actions.Visible = (not flying) and (state ~= "Resolved")
 		-- While exploring the action cluster is only useful for the shop, so keep the big
 		-- launch/reset pair out of the way and let the launcher prompt do the talking.

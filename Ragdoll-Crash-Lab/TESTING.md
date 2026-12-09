@@ -21,6 +21,13 @@ no second payout, Try Again reset the course and kept the coins, Heavy Spring to
 showed tier 1, run 2 = 131.7 studs / 263 pts / 27 coins, a mid-flight reset returned to Ready, and
 repeated resets awarded nothing. **Those numbers are the baseline this pass must not change.**
 
+**Studio session at 4cfdc9e (real play, reported by the owner):** walking and jumping work; the shop
+cards fit inside the modal and its X is visible; Direction, Angle and Power are all visible; no
+startup crashes. **Two failures:** pressing E near the launcher did not enter aiming (and Launch
+stayed unavailable), and the aiming controls stayed on screen while exploring. Both are fixed in
+this pass and both are now covered by tests that reproduce the exact symptom. Movement, shop layout,
+physics, scoring, upgrades and manual retry were confirmed working and were not touched.
+
 The movement / shop-layout / angle-button / truncation pass has **NOT been played in Studio yet.**
 Everything ticked as automated below is headless; the items in sections 1-2c and 6-6c are what still
 needs eyes on it. Do not mark them done from the test output alone.
@@ -121,6 +128,36 @@ camera is now owned by an explicit state:
 - [ ] Die while aiming: same result - you come back walking, not frozen.
 - [ ] Reset Run while aiming and while flying: both return to a usable state with the camera restored.
 - [ ] Check Output for new red errors during all of the above.
+
+## 2a-ii. Launcher entry and exploring/aiming visibility (FIXED in this pass - test FIRST)
+
+Two things were wrong and both are now covered by tests that fail if the fix is reverted.
+
+**Why E did nothing.** The client looked for the trigger at `lane.ControlDeck`, but CourseBuilder
+creates it at `lane.Static.ControlDeck`. The lookup never matched, so the proximity flag was
+permanently false, the "Use Launcher" prompt never appeared, and the E key was gated shut.
+Compounding it, the retry loop treated "nil == nil" as "unchanged" and returned early, so the very
+first check (before the lane replicated) skipped setup. Fixed: resolve `Static` first, re-resolve on
+a real part rather than nil, retry with backoff while the zone is absent, disconnect and rebind when
+the zone is destroyed or replaced, and clear proximity state when there is no valid zone.
+
+**Why the aim controls leaked.** `applyLayout()` decided `aim.Visible` from "are we flying?" only,
+ignoring `launcherMode`. So every relayout -- a resize, a snapshot, opening a modal -- turned the
+panel back on while walking. Fixed: both `setState()` and `applyLayout()` now call one shared
+predicate, `ui.aimVisible(state)`, so a layout refresh can never disagree with the state machine.
+
+Verify with the REAL player-facing path (do not call remotes or set launcherMode by hand):
+- [ ] Fresh Play. Walk and jump normally.
+- [ ] Walk up to the launcher. **"Use Launcher" appears** and disappears as you step away.
+- [ ] While walking, the **aim panel is NOT on screen** -- and it stays hidden after resizing the
+      window, opening/closing the shop, and letting a run resolve.
+- [ ] Press **E** near the launcher: you enter aiming. (Also test the on-screen Use Launcher button.)
+- [ ] Aiming shows Direction, Angle, Power, Launch and Exit Launcher. Launch is enabled.
+- [ ] Adjust all three axes, launch, complete a run.
+- [ ] Exit Launcher restores walking immediately, and the aim panel hides at once.
+- [ ] Re-enter using the on-screen button (not E).
+- [ ] Walk off the deck while aiming: after ~1.2 s it exits to walking on its own.
+- [ ] Check Output: there must be **no** "[CrashLab] LauncherZone not found" warning.
 
 ## 2b. Aiming framing (unchanged behaviour, re-check it)
 - [ ] Entering the launcher gives an elevated three-quarter view **behind** the launcher: barrel,
@@ -290,7 +327,7 @@ Silence is always the fallback — a missing id never falls back to a guessed as
 | Check | Result |
 |---|---|
 | `luau-analyze --mode=nonstrict` on all 21 Lua files | 0 syntax errors |
-| Full suite (Luau runtime, stubs) | **469 assertions pass, 0 fail** (`node tools/run-scoring-tests.mjs`) - up from 373 before this pass |
+| Full suite (Luau runtime, stubs) | **558 assertions pass, 0 fail** (`node tools/run-scoring-tests.mjs`) - 373 before the polish pass, 469, 504, now 558 |
 | **HUD CONSTRUCTION** - runs the REAL `UI.create` and the REAL `applyLayout` against a stub instance tree, then resizes the viewport 7 times in an awkward order | HUD builds, every text element has a size >= the 13 px floor at every size, panels stay on screen, live score/distance render, `showResult` renders all 6 result reasons from real `Scoring.compute` payloads, every button has a click handler. **Reintroducing the original `px` bug reproduces "attempt to call a nil value" exactly** |
 | **COURSE BUILD** - runs the REAL `CourseBuilder.buildStatic` with a strict CFrame/Vector3 library that rejects the same wrong types Roblox does | buildStatic completes; **20/20 assertions**; floor, walls, EndWall, launcher, barrel + muzzle, ControlSpawn and zone boards all created; every zone board sits outside the road, above the wall, facing the player (LookVector.Z > 0.99), with a usable CFrame. **Reintroducing the original `lookAt` bug reproduces "invalid argument #1 to 'lookAt' (Vector3 expected, got CFrame)" exactly** |
 | **PAYOUT through the real monitor loop** - `RunController.step` -> `updateRun` -> `resolve` with a real wallet | a settled 199-stud + 3-pin run pays exactly 70 coins and increments `runs`; **40 s of further stepping on the open result card pays 0 more**; a zero-distance run pays the formula with no phantom bonus; reset from Resolved pays 0 |
@@ -305,6 +342,10 @@ Silence is always the fallback — a missing id never falls back to a guessed as
 | **Aim-button parenting and placement** (real `UI.create` + `applyLayout`) | all four -/+ buttons are parented into an aim row (not the panel), the two rows sit inside the panel, the rendered button measures 38 px desktop / **42 px touch**. **Re-parenting the buttons to the panel - the original bug - fails 3 checks** |
 | **Shop modal containment** (real `UI.create` at 1920x1080) | every child of Shop and Info resolves inside the modal's own rect, and the X close button is inside the modal and on screen. **Restoring the `m.x` double-offset - the original bug - fails with the three cards landing at x=1191 in a modal that ends at x=1331** |
 | **Touch tap targets** (`computeLayout` with touch+no-keyboard, then rendered geometry) | 42 px aim buttons and a 40 px Launch button at 390x844 and 320x568, measured after a real relayout. **Restoring the scaled floors fails 4 assertions** |
+| **Launcher trigger hierarchy** (against the REAL `CourseBuilder.buildStatic`) | resolves lane -> Static -> ControlDeck -> LauncherZone, asserts the part is a BasePart, non-colliding, invisible, and that `lane:FindFirstChild("ControlDeck")` is nil - i.e. the old lookup is asserted to be wrong. **Moving the deck back to the lane root fails 3 assertions** |
+| **Proximity + binding lifecycle** (26 assertions) | standing on the deck is near, far/high is not, no character is not, a destroyed zone is not; nil-vs-nil is NOT "unchanged" (the original bug); a zone appearing late binds exactly once; replacing a zone rebinds and drops the old connection; losing the zone leaves no dangling binding |
+| **Exploring/aiming visibility** (real `UI.create`, checked AFTER a relayout) | exploring hides the aim panel and it STAYS hidden through a relayout; aiming shows it and it survives a relayout; exiting hides it immediately; Flying/Resolved hide it even with a stale aiming flag. **Restoring the "not flying" logic reproduces the exact Studio symptom ("aim panel STILL hidden after a relayout" fails)** |
+| **The "Use Launcher" button actually fires** | the button's real Activated handler is invoked and `onEnterLauncher` is observed to run, so "the control exists but does nothing" cannot pass |
 | **Power maths** (19 assertions against the real `LaunchMath` + `Scoring`) | default power is EXACTLY x1.0 so the pre-power speed is unchanged at every tier; the range is symmetric, monotonic and clamped; NaN/infinity fall back to the default; `sanitizePower` rejects non-numbers. **Making the default non-neutral (x1.05) fails 8+ assertions**, so the "defaults are untouched" guarantee is enforced, not just claimed |
 | **Power does not touch scoring** | `Scoring.compute` takes no power argument, and the reference run still scores 698 pts / 70 coins. Power is a reach control only |
 | **Power reach spread** (ballistics, same maths as the game) | at pitch 25 tier 0: power 0 lands at 61.1 studs, power 50 at 77.1, power 100 at 95.5 - a ~34 stud spread, so power is a real control and not a no-op |
@@ -321,7 +362,8 @@ Silence is always the fallback — a missing id never falls back to a guessed as
 | **Sound actually audible in-game** | **NOT VERIFIED - needs upload + a Studio playtest** |
 | Animatic (HyperFrames) render | `hyperframes check` passes; 528 frames @24fps encoded to MP4 |
 | 3D models (Sculta) | 7 models, every part watertight; `.glb` orientation + scale re-verified against `DummyBuilder.lua` |
-| **Movement / camera state flow played in Studio** | **NOT VERIFIED** - analysed and regression-tested headlessly; nobody has walked around in this build |
+| **Launcher entry re-tested in Studio after the fix** | **NOT VERIFIED YET** - the path is now proven headlessly (hierarchy, proximity, binding lifecycle, button handler), but the fixed place has not been played. Walking/jumping/shop/power visibility WERE confirmed working in the 4cfdc9e session and were not modified |
+| **Movement / camera state flow played in Studio** | **NOT VERIFIED** for this pass (walking and jumping were confirmed at 4cfdc9e) |
 | **Drag-to-aim felt right on a real pointer / touchscreen** | **NOT VERIFIED** - the gesture maths and quantisation are tested, but drag sensitivity is a feel judgement that needs a real screen |
 | **Power feels useful rather than punishing** | **NOT VERIFIED** - the ±18% spread is measured, not played |
 | **Shop layout / aim buttons / truncation seen on a real display** | **NOT VERIFIED** - geometry is measured headlessly at six viewports, but this is not the same as looking at it |
