@@ -131,10 +131,13 @@ Config.Course = {
 		{ from = 240, to = 335, color = Color3.fromRGB(226, 208, 150), material = Enum.Material.Concrete },
 	},
 	-- Crate Alley: 3 stacks x 5 crates = 15 scoring crates
+	-- Three stacks, one per reward tier (Stage 3). Distances are the "reach" of each stack and map
+	-- 1:1 onto Config.Scoring.crateTiers, so a tier's points and its position can never disagree.
+	-- The three are spread across the existing length of the yard rather than moved to a new map.
 	crateStacks = {
-		{ d = 72, x = 0 },
-		{ d = 100, x = -14 },
-		{ d = 126, x = 14 },
+		{ d = 72, x = 0, tier = 1 },   -- Near
+		{ d = 126, x = -14, tier = 2 }, -- Mid
+		{ d = 168, x = 14, tier = 3 },  -- Far
 	},
 	-- Bowling Yard: 4-3-2-1 triangle = 10 pins
 	pins = { frontD = 172, rowSpacing = 9, lateralSpacing = 7, rows = 4 },
@@ -185,7 +188,18 @@ Config.Props = {
 ---------------------------------------------------------------------
 Config.Scoring = {
 	distanceMultiplier = 2, -- floor(distance * 2)
-	crate = 50,
+	-- Crate value is NOT uniform any more (Stage 3): a crate's points depend on the tier of the
+	-- stack it belongs to, so distance from the launcher pays more. `tiers` is ordered near -> far
+	-- and each entry carries its own points. Config.crate tier assignment lives in
+	-- CourseBuilder, which stamps the value onto the prop model as an attribute; the server reads
+	-- it back from there, so a client can never supply a reward value.
+	crate = 50, -- legacy/compat only: distance-only clients and old saved runs. Scoring never uses it
+	crateTiers = {
+		{ id = "Near", distance = 72, points = 50, color = "Red", label = "50" },
+		{ id = "Mid", distance = 126, points = 75, color = "Orange", label = "75" },
+		{ id = "Far", distance = 168, points = 100, color = "Purple", label = "100" },
+	},
+	crateTierMax = 3,
 	pin = 100,
 	landing = { Bronze = 200, Silver = 400, Gold = 800 },
 	sign = 1500,
@@ -450,8 +464,15 @@ return Remotes
 ]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX3"><Properties><string name="Name">Scoring</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Scoring.lua  (ModuleScript, ReplicatedStorage/CrashLab/Scoring)
 -- The single source of truth for score and coins.
---   Score = floor(distance * 2) + crates*50 + pins*100 + landingBonus + signBonus
+--
+--   Score = floor(distance * 2) + cratePoints + pins*100 + landingBonus + signBonus
 --   Coins = ceil(score / 10)
+--
+-- cratePoints is a SUM OF PER-CRATE VALUES, never crates*constant. Since Stage 3 a crate's value
+-- depends on which stack it belongs to (near 50 / mid 75 / far 100), so three near crates and
+-- three far crates are worth very different amounts. The server stamps each crate's value onto its
+-- model as an attribute and reads it back on impact, so the value is never supplied by a client.
+--
 -- Server uses it to pay out; client uses it for live score, results and examples.
 
 local Config = require(script.Parent.Config)
@@ -466,8 +487,61 @@ local function count(n, max)
 	return math.clamp(math.floor(n), 0, max)
 end
 
+--- The value of one crate of a given tier id. Falls back to `Config.Scoring.crate` for a crate with
+--- no tier (an older saved replay, or a prop that was never stamped), so nothing can score nothing.
+function Scoring.crateValue(tierId)
+	local tiers = Config.Scoring.crateTiers
+	if tierId and tiers then
+		for _, t in ipairs(tiers) do
+			if t.id == tierId then
+				return t.points
+			end
+		end
+	end
+	return Config.Scoring.crate
+end
+
+--- Total points for a set of crates.
+---
+--- `crates` accepted forms, in order of preference:
+---   * a LIST of { tier } entries (or of tier id strings) — summed per crate, exact
+---   * a plain count (number) — NOT multiplied by one universal value; each slot is assumed to be
+---     the lowest tier, which is the conservative reading and can never overpay
+---
+--- The list form is what the server uses. The number form exists so an older client that only sends
+--- a count still produces a sane, non-inflated breakdown.
+function Scoring.cratePoints(crates)
+	local S = Config.Scoring
+	if type(crates) == "table" then
+		local total, n = 0, 0
+		for _, c in ipairs(crates) do
+			if n >= 15 then
+				break
+			end
+			local tierId = type(c) == "table" and c.tier or c
+			total = total + Scoring.crateValue(tierId)
+			n = n + 1
+		end
+		return total, n
+	end
+	-- Conservative count-only path: charge the LOWEST tier for every crate.
+	local n = count(crates, 15)
+	local lowest = math.huge
+	for _, t in ipairs(S.crateTiers or {}) do
+		if t.points < lowest then
+			lowest = t.points
+		end
+	end
+	if lowest == math.huge then
+		lowest = S.crate
+	end
+	return n * lowest, n
+end
+
 -- distance: max forward horizontal studs from the launch origin
--- landing: nil | "Bronze" | "Silver" | "Gold"
+-- crates:   a list of { tier = "Near"|"Mid"|"Far" } (preferred) or a plain count
+-- pins:     count
+-- landing:  nil | "Bronze" | "Silver" | "Gold"
 function Scoring.compute(distance, crates, pins, landing, signBroken)
 	local S = Config.Scoring
 	distance = tonumber(distance) or 0
@@ -480,9 +554,8 @@ function Scoring.compute(distance, crates, pins, landing, signBroken)
 	local r = {}
 	r.distance = distance
 	r.distancePoints = math.floor(distance * S.distanceMultiplier + 1e-6)
-	r.crates = count(crates, 15)
+	r.cratePoints, r.crates = Scoring.cratePoints(crates)
 	r.pins = count(pins, 10)
-	r.cratePoints = r.crates * S.crate
 	r.pinPoints = r.pins * S.pin
 	r.landing = S.landing[landing] and landing or nil
 	r.landingBonus = r.landing and S.landing[r.landing] or 0
@@ -495,11 +568,30 @@ function Scoring.compute(distance, crates, pins, landing, signBroken)
 end
 
 -- The two worked examples from the design brief (used by the in-game help panel).
+-- Each stays a single-tier case so the arithmetic is checkable by hand:
+--   100 studs + 3 NEAR crates  = 200 + 150 = 350
+--   180 studs + 8 pins         = 360 + 800 = 1160
 function Scoring.examples()
 	return {
-		{ text = "100 studs + 3 crates", result = Scoring.compute(100, 3, 0, nil, false) },
+		{ text = "100 studs + 3 near crates", result = Scoring.compute(100, { { tier = "Near" }, { tier = "Near" }, { tier = "Near" } }, 0, nil, false) },
 		{ text = "180 studs + 8 pins", result = Scoring.compute(180, 0, 8, nil, false) },
 	}
+end
+
+-- A mixed-tier worked example for the help panel, showing that the sum is per-crate.
+--   150 studs + 3 near + 3 mid + 3 far = 300 + (150 + 225 + 300) = 975
+function Scoring.tierExample()
+	local crateList = {}
+	for _ = 1, 3 do
+		crateList[#crateList + 1] = { tier = "Near" }
+	end
+	for _ = 1, 3 do
+		crateList[#crateList + 1] = { tier = "Mid" }
+	end
+	for _ = 1, 3 do
+		crateList[#crateList + 1] = { tier = "Far" }
+	end
+	return { text = "150 studs + 3 near + 3 mid + 3 far", result = Scoring.compute(150, crateList, 0, nil, false) }
 end
 
 return Scoring
@@ -1279,18 +1371,26 @@ end
 -- Breakable props (rebuilt each reset). Everything starts anchored so the lane is perfectly still
 -- until a launch; crates and pins are released at launch, the sign stays put until it is broken.
 ---------------------------------------------------------------------
-local CRATE_COLORS = { C.Red, C.Green, C.Purple, C.Orange, C.Teal }
 
 function CourseBuilder.buildProps(lane)
 	local P = Config.Props
 	local folder = lane.propsFolder
 	lane.props = {}
 
-	-- 15 crates in three pyramid stacks (3 + 2 each)
+	-- 15 crates in three pyramid stacks (3 + 2 each), one stack per REWARD TIER (Stage 3).
+	--
+	-- The tier is resolved here, server-side, from the stack's position on the course, and its
+	-- value is stamped onto the model as an attribute. RunController reads that attribute back on
+	-- impact, so the reward for a crate is decided by where the crate IS, not by anything a client
+	-- sends. A mistyped stack falls back to the nearest tier rather than to a free crate.
 	local size = P.crateSize
 	local layout = { { -1, 0 }, { 0, 0 }, { 1, 0 }, { -0.5, 1 }, { 0.5, 1 } }
+	local tiers = Config.Scoring.crateTiers
 	local n = 0
 	for si, stack in ipairs(Config.Course.crateStacks) do
+		local tierIndex = math.clamp(stack.tier or si, 1, #tiers)
+		local tier = tiers[tierIndex]
+		local tierColor = C[tier.color] or C.Red
 		for _, slot in ipairs(layout) do
 			n = n + 1
 			local id = string.format("Crate_%d_%d", si, n)
@@ -1299,22 +1399,63 @@ function CourseBuilder.buildProps(lane)
 			local cf = at(lane, x, y, stack.d)
 			local model = Instance.new("Model")
 			model.Name = id
+			-- COLOUR IS THE TIER. A near crate is red, a mid crate orange, a far crate purple, so
+			-- the value is readable across the yard before impact, with the band count as a second
+			-- cue for anyone who cannot rely on colour alone.
 			local body = Build.part(
 				model,
 				"Body",
 				Vector3.new(size, size, size),
 				cf,
-				CRATE_COLORS[(n % #CRATE_COLORS) + 1],
+				tierColor,
 				Enum.Material.SmoothPlastic,
 				{ CustomPhysicalProperties = physProps(P.crate) }
 			)
 			local band = Build.part(model, "Band", Vector3.new(size + 0.1, size * 0.22, size + 0.1), cf, C.Yellow, Enum.Material.SmoothPlastic, { CanCollide = false, Massless = true })
 			Build.weld(body, band)
+			-- one yellow stripe per tier: 1 = near, 2 = mid, 3 = far
+			for k = 2, tierIndex do
+				local stripe = Build.part(
+					model,
+					"Stripe" .. k,
+					Vector3.new(size + 0.12, size * 0.12, size + 0.12),
+					cf * CFrame.new(0, (k - 2) * size * 0.34 - size * 0.24, 0),
+					C.White,
+					Enum.Material.SmoothPlastic,
+					{ CanCollide = false, Massless = true }
+				)
+				Build.weld(body, stripe)
+			end
 			model.PrimaryPart = body
 			model:SetAttribute("PropId", id)
+			-- The authoritative reward, plus the readable tier for the client's impact feedback.
+			model:SetAttribute("Tier", tier.id)
+			model:SetAttribute("Points", tier.points)
 			model.Parent = folder
-			lane.props[#lane.props + 1] = { id = id, kind = "Crate", model = model, minSpeed = P.crateMinHitSpeed, scored = false }
+			lane.props[#lane.props + 1] = {
+				id = id,
+				kind = "Crate",
+				model = model,
+				minSpeed = P.crateMinHitSpeed,
+				tier = tier.id,
+				points = tier.points,
+				scored = false,
+			}
 		end
+	end
+
+	-- One floating value label per stack, so the payout is visible BEFORE impact.
+	for si, stack in ipairs(Config.Course.crateStacks) do
+		local tierIndex = math.clamp(stack.tier or si, 1, #tiers)
+		local tier = tiers[tierIndex]
+		Build.floatingLabel(
+			folder,
+			"TierLabel" .. si,
+			at(lane, stack.x, size * 2.6 + 2, stack.d).Position,
+			Vector2.new(7, 2.2),
+			tier.label .. " PTS",
+			C[tier.color] or C.White
+		)
 	end
 
 	-- 10 oversized pins (4-3-2-1)
@@ -2441,8 +2582,8 @@ end
 ---------------------------------------------------------------------
 -- Prop hits
 ---------------------------------------------------------------------
-local function fireHit(lane, kind, pos, points, text)
-	PlayerState.event(lane.player, { t = "hit", kind = kind, pos = pos, points = points, text = text })
+local function fireHit(lane, kind, pos, points, text, tier)
+	PlayerState.event(lane.player, { t = "hit", kind = kind, pos = pos, points = points, text = text, tier = tier })
 end
 
 local function breakCrate(lane, entry)
@@ -2514,8 +2655,14 @@ local function onTouched(lane, entry, other)
 	local S = Config.Scoring
 	local pos = other.Position
 	if entry.kind == "Crate" then
+		-- The value comes from the CRATE, never from a constant and never from the client. It was
+		-- stamped by CourseBuilder from the stack's tier, so a far crate is worth more than a near
+		-- one and three far crates are not three times the near value.
 		run.crates = run.crates + 1
-		fireHit(lane, "Crate", pos, S.crate, pick(Config.Text.crate))
+		local points = entry.points or Scoring.crateValue(entry.tier)
+		run.crateList[#run.crateList + 1] = { tier = entry.tier }
+		run.cratePoints = run.cratePoints + points
+		fireHit(lane, "Crate", pos, points, pick(Config.Text.crate), entry.tier)
 		Build.puff(lane, pos, C.White, 2, 10) -- immediate readable "pop" at the contact point
 		task.defer(breakCrate, lane, entry)
 	elseif entry.kind == "Pin" then
@@ -2610,7 +2757,7 @@ local function resolve(lane, reason)
 	if (reason == "settled" or reason == "timeout") and run.torso and run.torso.Parent and isGrounded(lane, run) then
 		landing = landingPad(lane, run)
 	end
-	local result = Scoring.compute(run.maxDist, run.crates, run.pins, landing, run.signBroken)
+	local result = Scoring.compute(run.maxDist, run.crateList, run.pins, landing, run.signBroken)
 
 	local profile = DataService.get(lane.player)
 	local newBest = { distance = false, props = false, score = false }
@@ -2721,12 +2868,13 @@ local function updateRun(lane, dt)
 	run.progressTimer = run.progressTimer + step
 	if run.progressTimer >= R.progressInterval then
 		run.progressTimer = 0
-		local live = Scoring.compute(run.maxDist, run.crates, run.pins, nil, run.signBroken)
+		local live = Scoring.compute(run.maxDist, run.crateList, run.pins, nil, run.signBroken)
 		PlayerState.event(lane.player, {
 			t = "progress",
 			distance = live.distance,
 			score = live.total,
 			crates = live.crates,
+			cratePoints = live.cratePoints,
 			pins = live.pins,
 			sign = live.signBroken,
 		})
@@ -2862,6 +3010,8 @@ function RunController.launch(player, yaw, pitch, power)
 		mainParts = mainParts,
 		maxDist = 0,
 		crates = 0,
+		cratePoints = 0,
+		crateList = {}, -- one entry per crate actually hit, so Scoring sums real values
 		pins = 0,
 		signBroken = false,
 		resolved = false,
@@ -3491,7 +3641,19 @@ remotes.RunEvent.OnClientEvent:Connect(function(ev)
 		ui.setLiveRun(ev.distance, ev.score)
 	elseif ev.t == "hit" then
 		local color = (ev.kind == "Sign") and Color3.fromRGB(255, 90, 60) or Color3.fromRGB(255, 220, 40)
+		if ev.tier == "Far" then
+			color = Color3.fromRGB(215, 150, 255)
+		elseif ev.tier == "Mid" then
+			color = Color3.fromRGB(255, 165, 60)
+		elseif ev.tier == "Near" then
+			color = Color3.fromRGB(255, 120, 110)
+		end
 		local tag = (ev.kind == "Sign") and "SIGN" or string.upper(ev.kind or "")
+		-- Name the tier alongside the value, so a 100-point far crate is visibly different from a
+		-- 50-point near one at the moment of impact and not only in the results total.
+		if ev.kind == "Crate" and ev.tier then
+			tag = string.upper(ev.tier) .. " " .. tag
+		end
 		Effects.popup(ev.pos, "+" .. ev.points .. " " .. tag, color)
 		-- Every confirmed impact gets its own material sound at the contact point. Sfx bounds the
 		-- rate itself (12 live sounds, 45 ms per-cue gap), so a frame with several hits cannot
@@ -7095,13 +7257,26 @@ function UI.create(cb)
 	local helpTitle = label(info, "HOW SCORING WORKS", 14, MUTED, TEXT_FONT, Enum.TextXAlignment.Left)
 	local helpLabel = label(info, "", 14, Color3.fromRGB(220, 230, 255), TEXT_FONT, Enum.TextXAlignment.Left)
 	local ex = Scoring.examples()
-	helpLabel.Text = table.concat({
+	local tierEx = Scoring.tierExample and Scoring.tierExample() or nil
+	local tierLine = "Crates pay by distance:"
+	for _, t in ipairs(Config.Scoring.crateTiers or {}) do
+		tierLine = tierLine .. string.format("  %s %d", t.id, t.points)
+	end
+	local helpLines = {
 		"Score = floor(distance x 2) + props + landing + sign",
-		string.format("Crate %d  |  Pin %d  |  Sign %s", Config.Scoring.crate, Config.Scoring.pin, commas(Config.Scoring.sign)),
+		-- A flat "Crate 50" line would now be WRONG: the value depends on the stack. State the
+		-- per-tier rates and show a mixed example so the sum-of-values rule is visible in-game.
+		tierLine,
+		string.format("Pin %d  |  Sign %s", Config.Scoring.pin, commas(Config.Scoring.sign)),
 		string.format("Landing: Bronze %d, Silver %d, Gold %d (one only)", Config.Scoring.landing.Bronze, Config.Scoring.landing.Silver, Config.Scoring.landing.Gold),
 		"Each prop scores once per run. Coins = ceil(score / 10)",
 		string.format("Example: %s = %s pts = %d coins", ex[1].text, commas(ex[1].result.total), ex[1].result.coins),
 		string.format("Example: %s = %s pts = %d coins", ex[2].text, commas(ex[2].result.total), ex[2].result.coins),
+	}
+	if tierEx then
+		helpLines[#helpLines + 1] = string.format("Mixed: %s = %s pts", tierEx.text, commas(tierEx.result.total))
+	end
+	local tail = {
 		"Break the final sign to unlock the Golden Hardhat.",
 		"",
 		"CONTROLS",
@@ -7109,7 +7284,11 @@ function UI.create(cb)
 		"While aiming: drag to aim, or use the - / + buttons.",
 		"Q/E = direction, Z/X = angle, [ and ] = power.",
 		"F or Enter = launch. Esc = leave the launcher.",
-	}, "\n")
+	}
+	for _, line in ipairs(tail) do
+		helpLines[#helpLines + 1] = line
+	end
+	helpLabel.Text = table.concat(helpLines, "\n")
 	local reducedBtn = button(info, "REDUCED MOTION: OFF", GREY, 15)
 	local reduced = false
 	reducedBtn.Activated:Connect(function()
@@ -8278,7 +8457,10 @@ function UI.create(cb)
 		resultTitle.Text = RESULT_TITLES[payload.reason] or "RUN COMPLETE"
 		local names = {
 			string.format("Distance %.1f", r.distance),
-			string.format("Crates x%d", r.crates),
+			-- The crate line shows the COUNT and the summed VALUE, because with tiers the two are
+			-- no longer proportional: 3 far crates and 3 near crates read the same "x3" but pay
+			-- 300 vs 150. Showing only the count would be actively misleading.
+			r.crates > 0 and string.format("Crates x%d (mixed tiers)", r.crates) or "Crates x0",
 			string.format("Pins x%d", r.pins),
 			"Landing " .. (r.landing or "-"),
 			r.signBroken and "SIGN BROKEN" or "Sign intact",

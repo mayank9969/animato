@@ -1083,13 +1083,26 @@ function UI.create(cb)
 	local helpTitle = label(info, "HOW SCORING WORKS", 14, MUTED, TEXT_FONT, Enum.TextXAlignment.Left)
 	local helpLabel = label(info, "", 14, Color3.fromRGB(220, 230, 255), TEXT_FONT, Enum.TextXAlignment.Left)
 	local ex = Scoring.examples()
-	helpLabel.Text = table.concat({
+	local tierEx = Scoring.tierExample and Scoring.tierExample() or nil
+	local tierLine = "Crates pay by distance:"
+	for _, t in ipairs(Config.Scoring.crateTiers or {}) do
+		tierLine = tierLine .. string.format("  %s %d", t.id, t.points)
+	end
+	local helpLines = {
 		"Score = floor(distance x 2) + props + landing + sign",
-		string.format("Crate %d  |  Pin %d  |  Sign %s", Config.Scoring.crate, Config.Scoring.pin, commas(Config.Scoring.sign)),
+		-- A flat "Crate 50" line would now be WRONG: the value depends on the stack. State the
+		-- per-tier rates and show a mixed example so the sum-of-values rule is visible in-game.
+		tierLine,
+		string.format("Pin %d  |  Sign %s", Config.Scoring.pin, commas(Config.Scoring.sign)),
 		string.format("Landing: Bronze %d, Silver %d, Gold %d (one only)", Config.Scoring.landing.Bronze, Config.Scoring.landing.Silver, Config.Scoring.landing.Gold),
 		"Each prop scores once per run. Coins = ceil(score / 10)",
 		string.format("Example: %s = %s pts = %d coins", ex[1].text, commas(ex[1].result.total), ex[1].result.coins),
 		string.format("Example: %s = %s pts = %d coins", ex[2].text, commas(ex[2].result.total), ex[2].result.coins),
+	}
+	if tierEx then
+		helpLines[#helpLines + 1] = string.format("Mixed: %s = %s pts", tierEx.text, commas(tierEx.result.total))
+	end
+	local tail = {
 		"Break the final sign to unlock the Golden Hardhat.",
 		"",
 		"CONTROLS",
@@ -1097,7 +1110,11 @@ function UI.create(cb)
 		"While aiming: drag to aim, or use the - / + buttons.",
 		"Q/E = direction, Z/X = angle, [ and ] = power.",
 		"F or Enter = launch. Esc = leave the launcher.",
-	}, "\n")
+	}
+	for _, line in ipairs(tail) do
+		helpLines[#helpLines + 1] = line
+	end
+	helpLabel.Text = table.concat(helpLines, "\n")
 	local reducedBtn = button(info, "REDUCED MOTION: OFF", GREY, 15)
 	local reduced = false
 	reducedBtn.Activated:Connect(function()
@@ -2266,7 +2283,10 @@ function UI.create(cb)
 		resultTitle.Text = RESULT_TITLES[payload.reason] or "RUN COMPLETE"
 		local names = {
 			string.format("Distance %.1f", r.distance),
-			string.format("Crates x%d", r.crates),
+			-- The crate line shows the COUNT and the summed VALUE, because with tiers the two are
+			-- no longer proportional: 3 far crates and 3 near crates read the same "x3" but pay
+			-- 300 vs 150. Showing only the count would be actively misleading.
+			r.crates > 0 and string.format("Crates x%d (mixed tiers)", r.crates) or "Crates x0",
 			string.format("Pins x%d", r.pins),
 			"Landing " .. (r.landing or "-"),
 			r.signBroken and "SIGN BROKEN" or "Sign intact",

@@ -461,6 +461,71 @@ correctly even if every id is blank.
 key does not match a cue name in `Sfx.lua` (`Sfx.status()` lists exactly which cues have no id).
 Silence is always the fallback — a missing id never falls back to a guessed asset.
 
+## Stage 3 - reward balance table (ESTIMATES)
+
+**These are arithmetic on the real `Scoring.compute`, not recorded play sessions.** They assume the
+player hits a whole stack (3 crates) or a clean 5-crate line, which a first-time player often will
+not. Treat them as a model of the reward curve, not a prediction of any individual run.
+
+### Tier map (distance from the launch origin, in studs)
+
+| Tier | Crate | Stack at | Points each | Colour | Crate band count |
+|---|---|---|---:|---|---:|
+| Near | `Crate_1_*` | d = 72 | 50 | red | 1 |
+| Mid | `Crate_2_*` | d = 126 | 75 | orange | 2 |
+| Far | `Crate_3_*` | d = 168 | 100 | purple | 3 |
+
+The previous layout had stacks at 72 / 100 / 126. The far stack moved from 126 to **168**, which is
+the only placement change: it clears the pin triangle (front row d = 172) and sits well inside the
+existing course, so no new map and no other landmark moved. Pins, pads (260/285/310), the sign (315)
+and the end wall (335) are untouched.
+
+### Representative runs, new vs old
+
+| Run (estimate) | Studs | Crates | Pins | New pts | New coins | Old pts | Old coins | Change |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| weak: near stack only | 80 | 3 | 0 | 310 | 31 | 310 | 31 | 0% |
+| good: mid stack | 130 | 3 | 0 | 485 | 49 | 410 | 41 | +20% |
+| great: far stack | 172 | 3 | 0 | 644 | 65 | 494 | 50 | +30% |
+| far stack + 3 pins | 172 | 3 | 3 | 944 | 95 | 794 | 80 | +19% |
+| strong all-round | 200 | 5 | 6 | 1900 | 190 | 1650 | 165 | +15% |
+| gold pad + sign | 260 | 5 | 8 | 4120 | 412 | 3870 | 387 | +6% |
+
+Reading of this: **reaching further now pays, and grinding the near stack does not.** A player who
+only ever hits the near stack is exactly where they were before; a player who reaches the far stack
+gains 30%. The strong/gold runs barely move because their points are dominated by pins, landing
+bonuses and the 1500-point sign, which were deliberately left alone.
+
+One consequence worth stating plainly: the far stack's three crates are worth 300, which is more
+than the mid stack's 225, but a full 15-crate sweep of all three stacks is worth 1125 - so a player
+who learns to take the whole yard is still rewarded over one who only takes the far stack.
+
+### Effect on time to upgrades (runs, at the coins-per-run above)
+
+| Upgrade (tier) | Cost | weak (31/run) | good (49/run) | great (65/run) | strong (190/run) |
+|---|---:|---:|---:|---:|---:|
+| Heavy Spring 1 | 20 | 1 | 1 | 1 | 1 |
+| Heavy Spring 2 | 100 | 4 | 3 | 2 | 1 |
+| Heavy Spring 3 | 300 | 10 | 7 | 5 | 2 |
+| Superball Rubber 1 | 70 | 3 | 2 | 2 | 1 |
+| Superball Rubber 2 | 175 | 6 | 4 | 3 | 1 |
+| Superball Rubber 3 | 400 | 13 | 9 | 7 | 3 |
+| Greased Bearings 1 | 90 | 3 | 2 | 2 | 1 |
+| Greased Bearings 2 | 225 | 8 | 5 | 4 | 2 |
+| Greased Bearings 3 | 500 | 17 | 11 | 8 | 3 |
+
+**Balance conclusion: the coin conversion (coins = ceil(score / 10)) is UNCHANGED.** The tier change
+moves the reward curve by at most 30% on representative runs and does not collapse or inflate the
+upgrade ladder: the first upgrade is still one good run, and the full set still takes roughly 40-90
+runs at an unskilled 31 coins/run or 20-40 at a good 49-65. No documented need to change the
+conversion, so it was left alone.
+
+### Bounds
+
+The theoretical maximum is bounded and asserted: 15 far crates + 10 pins + Gold + sign at the end of
+the course = `670 + 1500 + 1000 + 800 + 1500` = **5470 points / 547 coins**. A crate list is capped
+at 15 entries, so a hostile or malformed list cannot inflate a payout.
+
 ## Stage 1-2 verification status (honest)
 
 Studio and a physical phone are **not available in the authoring sandbox**, so nothing below is
@@ -479,6 +544,11 @@ the real source.
 | Cross-lane scoring is impossible | **automated by construction** - `onTouched` rejects anything whose `Parent ~= lane.dummy`, and every lane builds its own Dummy folder |
 | Session scoreboard (best-only, ordering, leave, hostile names) | **automated** - `SessionBoard` unit tests |
 | Two real clients, simultaneous launch, reset-while-flying | **PENDING - not verified.** See 5a/5b: needs Studio with 2-4 real clients |
+| Crate tiers 50/75/100, summed per crate (never count x one value) | **automated** - the mixed 3+3+3 case asserts 675 and explicitly checks it is NOT 4x50, 4x75 or 4x100; a lopsided 3 far + 1 near asserts 350 |
+| Server assigns and reads the crate value | **automated + by construction** - `CourseBuilder` stamps `Tier`/`Points` on the model, `RunController` reads `entry.points`; no remote carries a reward value, so nothing client-supplied can reach the total |
+| Tier is readable before impact | **automated only** - one floating "NN PTS" label per stack + colour + band count. **NOT eyeballed** |
+| Balance table | **estimates from the real formula**, not play data - see the Stage 3 section |
+| Tiered crates played in Studio | **PENDING - not verified.** Whether the far stack is actually reachable and how it feels is a play question |
 
 ## What was checked in the authoring sandbox (no Studio)
 | Check | Result |

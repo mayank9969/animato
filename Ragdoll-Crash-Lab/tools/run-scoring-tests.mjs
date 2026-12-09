@@ -104,6 +104,7 @@ console.log("== SCORING ==");
     "scoring",
     [
       ["Scoring", shared + "Scoring.lua"],
+      ["Config", shared + "Config.lua"],
     ],
     "tests/scoring_test_body.lua"
   );
@@ -626,7 +627,7 @@ console.log("\n== COURSE BUILD (real CourseBuilder.buildStatic + strict CFrame m
     "PhysicalProperties = { new = function() return {} end }",
     "Vector2 = { new = function(x, y) return { X = x, Y = y } end }",
     "UDim = { new = function(a, b) return { Scale = a, Offset = b } end }",
-    "UDim2 = { fromOffset = function(x,y) return { X = { Offset = x }, Y = { Offset = y } } end, fromScale = function(x,y) return { X = { Scale = x }, Y = { Scale = y } } end }",
+    "UDim2 = { fromOffset = function(x,y) return { X = { Offset = x }, Y = { Offset = y } } end, fromScale = function(x,y) return { X = { Scale = x }, Y = { Scale = y } } end, new = function(xs, xo, ys, yo) return { X = { Scale = xs, Offset = xo }, Y = { Scale = ys, Offset = yo } } end }",
     "typeof = function(v) local m = getmetatable(v) if m == V3 then return 'Vector3' end if m and m.__t == 'CFrame' then return 'CFrame' end return type(v) end",
     "task = { delay = function() end, defer = function(_, f) if f then f() end end, spawn = function() end }",
     "warn = function() end",

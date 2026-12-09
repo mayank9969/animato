@@ -74,8 +74,8 @@ end
 ---------------------------------------------------------------------
 -- Prop hits
 ---------------------------------------------------------------------
-local function fireHit(lane, kind, pos, points, text)
-	PlayerState.event(lane.player, { t = "hit", kind = kind, pos = pos, points = points, text = text })
+local function fireHit(lane, kind, pos, points, text, tier)
+	PlayerState.event(lane.player, { t = "hit", kind = kind, pos = pos, points = points, text = text, tier = tier })
 end
 
 local function breakCrate(lane, entry)
@@ -147,8 +147,14 @@ local function onTouched(lane, entry, other)
 	local S = Config.Scoring
 	local pos = other.Position
 	if entry.kind == "Crate" then
+		-- The value comes from the CRATE, never from a constant and never from the client. It was
+		-- stamped by CourseBuilder from the stack's tier, so a far crate is worth more than a near
+		-- one and three far crates are not three times the near value.
 		run.crates = run.crates + 1
-		fireHit(lane, "Crate", pos, S.crate, pick(Config.Text.crate))
+		local points = entry.points or Scoring.crateValue(entry.tier)
+		run.crateList[#run.crateList + 1] = { tier = entry.tier }
+		run.cratePoints = run.cratePoints + points
+		fireHit(lane, "Crate", pos, points, pick(Config.Text.crate), entry.tier)
 		Build.puff(lane, pos, C.White, 2, 10) -- immediate readable "pop" at the contact point
 		task.defer(breakCrate, lane, entry)
 	elseif entry.kind == "Pin" then
@@ -243,7 +249,7 @@ local function resolve(lane, reason)
 	if (reason == "settled" or reason == "timeout") and run.torso and run.torso.Parent and isGrounded(lane, run) then
 		landing = landingPad(lane, run)
 	end
-	local result = Scoring.compute(run.maxDist, run.crates, run.pins, landing, run.signBroken)
+	local result = Scoring.compute(run.maxDist, run.crateList, run.pins, landing, run.signBroken)
 
 	local profile = DataService.get(lane.player)
 	local newBest = { distance = false, props = false, score = false }
@@ -354,12 +360,13 @@ local function updateRun(lane, dt)
 	run.progressTimer = run.progressTimer + step
 	if run.progressTimer >= R.progressInterval then
 		run.progressTimer = 0
-		local live = Scoring.compute(run.maxDist, run.crates, run.pins, nil, run.signBroken)
+		local live = Scoring.compute(run.maxDist, run.crateList, run.pins, nil, run.signBroken)
 		PlayerState.event(lane.player, {
 			t = "progress",
 			distance = live.distance,
 			score = live.total,
 			crates = live.crates,
+			cratePoints = live.cratePoints,
 			pins = live.pins,
 			sign = live.signBroken,
 		})
@@ -495,6 +502,8 @@ function RunController.launch(player, yaw, pitch, power)
 		mainParts = mainParts,
 		maxDist = 0,
 		crates = 0,
+		cratePoints = 0,
+		crateList = {}, -- one entry per crate actually hit, so Scoring sums real values
 		pins = 0,
 		signBroken = false,
 		resolved = false,

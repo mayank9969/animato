@@ -402,18 +402,26 @@ end
 -- Breakable props (rebuilt each reset). Everything starts anchored so the lane is perfectly still
 -- until a launch; crates and pins are released at launch, the sign stays put until it is broken.
 ---------------------------------------------------------------------
-local CRATE_COLORS = { C.Red, C.Green, C.Purple, C.Orange, C.Teal }
 
 function CourseBuilder.buildProps(lane)
 	local P = Config.Props
 	local folder = lane.propsFolder
 	lane.props = {}
 
-	-- 15 crates in three pyramid stacks (3 + 2 each)
+	-- 15 crates in three pyramid stacks (3 + 2 each), one stack per REWARD TIER (Stage 3).
+	--
+	-- The tier is resolved here, server-side, from the stack's position on the course, and its
+	-- value is stamped onto the model as an attribute. RunController reads that attribute back on
+	-- impact, so the reward for a crate is decided by where the crate IS, not by anything a client
+	-- sends. A mistyped stack falls back to the nearest tier rather than to a free crate.
 	local size = P.crateSize
 	local layout = { { -1, 0 }, { 0, 0 }, { 1, 0 }, { -0.5, 1 }, { 0.5, 1 } }
+	local tiers = Config.Scoring.crateTiers
 	local n = 0
 	for si, stack in ipairs(Config.Course.crateStacks) do
+		local tierIndex = math.clamp(stack.tier or si, 1, #tiers)
+		local tier = tiers[tierIndex]
+		local tierColor = C[tier.color] or C.Red
 		for _, slot in ipairs(layout) do
 			n = n + 1
 			local id = string.format("Crate_%d_%d", si, n)
@@ -422,22 +430,63 @@ function CourseBuilder.buildProps(lane)
 			local cf = at(lane, x, y, stack.d)
 			local model = Instance.new("Model")
 			model.Name = id
+			-- COLOUR IS THE TIER. A near crate is red, a mid crate orange, a far crate purple, so
+			-- the value is readable across the yard before impact, with the band count as a second
+			-- cue for anyone who cannot rely on colour alone.
 			local body = Build.part(
 				model,
 				"Body",
 				Vector3.new(size, size, size),
 				cf,
-				CRATE_COLORS[(n % #CRATE_COLORS) + 1],
+				tierColor,
 				Enum.Material.SmoothPlastic,
 				{ CustomPhysicalProperties = physProps(P.crate) }
 			)
 			local band = Build.part(model, "Band", Vector3.new(size + 0.1, size * 0.22, size + 0.1), cf, C.Yellow, Enum.Material.SmoothPlastic, { CanCollide = false, Massless = true })
 			Build.weld(body, band)
+			-- one yellow stripe per tier: 1 = near, 2 = mid, 3 = far
+			for k = 2, tierIndex do
+				local stripe = Build.part(
+					model,
+					"Stripe" .. k,
+					Vector3.new(size + 0.12, size * 0.12, size + 0.12),
+					cf * CFrame.new(0, (k - 2) * size * 0.34 - size * 0.24, 0),
+					C.White,
+					Enum.Material.SmoothPlastic,
+					{ CanCollide = false, Massless = true }
+				)
+				Build.weld(body, stripe)
+			end
 			model.PrimaryPart = body
 			model:SetAttribute("PropId", id)
+			-- The authoritative reward, plus the readable tier for the client's impact feedback.
+			model:SetAttribute("Tier", tier.id)
+			model:SetAttribute("Points", tier.points)
 			model.Parent = folder
-			lane.props[#lane.props + 1] = { id = id, kind = "Crate", model = model, minSpeed = P.crateMinHitSpeed, scored = false }
+			lane.props[#lane.props + 1] = {
+				id = id,
+				kind = "Crate",
+				model = model,
+				minSpeed = P.crateMinHitSpeed,
+				tier = tier.id,
+				points = tier.points,
+				scored = false,
+			}
 		end
+	end
+
+	-- One floating value label per stack, so the payout is visible BEFORE impact.
+	for si, stack in ipairs(Config.Course.crateStacks) do
+		local tierIndex = math.clamp(stack.tier or si, 1, #tiers)
+		local tier = tiers[tierIndex]
+		Build.floatingLabel(
+			folder,
+			"TierLabel" .. si,
+			at(lane, stack.x, size * 2.6 + 2, stack.d).Position,
+			Vector2.new(7, 2.2),
+			tier.label .. " PTS",
+			C[tier.color] or C.White
+		)
 	end
 
 	-- 10 oversized pins (4-3-2-1)

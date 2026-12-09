@@ -131,10 +131,13 @@ Config.Course = {
 		{ from = 240, to = 335, color = Color3.fromRGB(226, 208, 150), material = Enum.Material.Concrete },
 	},
 	-- Crate Alley: 3 stacks x 5 crates = 15 scoring crates
+	-- Three stacks, one per reward tier (Stage 3). Distances are the "reach" of each stack and map
+	-- 1:1 onto Config.Scoring.crateTiers, so a tier's points and its position can never disagree.
+	-- The three are spread across the existing length of the yard rather than moved to a new map.
 	crateStacks = {
-		{ d = 72, x = 0 },
-		{ d = 100, x = -14 },
-		{ d = 126, x = 14 },
+		{ d = 72, x = 0, tier = 1 },   -- Near
+		{ d = 126, x = -14, tier = 2 }, -- Mid
+		{ d = 168, x = 14, tier = 3 },  -- Far
 	},
 	-- Bowling Yard: 4-3-2-1 triangle = 10 pins
 	pins = { frontD = 172, rowSpacing = 9, lateralSpacing = 7, rows = 4 },
@@ -185,7 +188,18 @@ Config.Props = {
 ---------------------------------------------------------------------
 Config.Scoring = {
 	distanceMultiplier = 2, -- floor(distance * 2)
-	crate = 50,
+	-- Crate value is NOT uniform any more (Stage 3): a crate's points depend on the tier of the
+	-- stack it belongs to, so distance from the launcher pays more. `tiers` is ordered near -> far
+	-- and each entry carries its own points. Config.crate tier assignment lives in
+	-- CourseBuilder, which stamps the value onto the prop model as an attribute; the server reads
+	-- it back from there, so a client can never supply a reward value.
+	crate = 50, -- legacy/compat only: distance-only clients and old saved runs. Scoring never uses it
+	crateTiers = {
+		{ id = "Near", distance = 72, points = 50, color = "Red", label = "50" },
+		{ id = "Mid", distance = 126, points = 75, color = "Orange", label = "75" },
+		{ id = "Far", distance = 168, points = 100, color = "Purple", label = "100" },
+	},
+	crateTierMax = 3,
 	pin = 100,
 	landing = { Bronze = 200, Silver = 400, Gold = 800 },
 	sign = 1500,

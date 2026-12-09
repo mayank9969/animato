@@ -430,7 +430,19 @@ remotes.RunEvent.OnClientEvent:Connect(function(ev)
 		ui.setLiveRun(ev.distance, ev.score)
 	elseif ev.t == "hit" then
 		local color = (ev.kind == "Sign") and Color3.fromRGB(255, 90, 60) or Color3.fromRGB(255, 220, 40)
+		if ev.tier == "Far" then
+			color = Color3.fromRGB(215, 150, 255)
+		elseif ev.tier == "Mid" then
+			color = Color3.fromRGB(255, 165, 60)
+		elseif ev.tier == "Near" then
+			color = Color3.fromRGB(255, 120, 110)
+		end
 		local tag = (ev.kind == "Sign") and "SIGN" or string.upper(ev.kind or "")
+		-- Name the tier alongside the value, so a 100-point far crate is visibly different from a
+		-- 50-point near one at the moment of impact and not only in the results total.
+		if ev.kind == "Crate" and ev.tier then
+			tag = string.upper(ev.tier) .. " " .. tag
+		end
 		Effects.popup(ev.pos, "+" .. ev.points .. " " .. tag, color)
 		-- Every confirmed impact gets its own material sound at the contact point. Sfx bounds the
 		-- rate itself (12 live sounds, 45 ms per-cue gap), so a frame with several hits cannot
