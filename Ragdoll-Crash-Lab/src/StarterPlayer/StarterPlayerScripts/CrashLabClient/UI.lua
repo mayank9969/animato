@@ -165,8 +165,11 @@ function UI.computeLayout(W, H, insetL, insetT)
 	-- ---- stats card: top centre, capped so it never collides with the menu row ----
 	local statsW = math.min(pxOf(430), math.floor(rect.usableW * (compact and 1.0 or 0.52)))
 	local statsH = pxOf(56)
-	local menuW = compact and math.min(pxOf(300), rect.usableW) or pxOf(300)
-	local menuH = compact and pxOf(46) or pxOf(52)
+	local menuW = compact and rect.usableW or math.min(pxOf(420), rect.usableW)
+	local twoRowMenu = compact and (menuW < pxOf(360))
+	local rowMenuH = compact and pxOf(44) or pxOf(52)
+	local menuH = twoRowMenu and (rowMenuH * 2 + 6) or rowMenuH
+	rect.menuTwoRow = twoRowMenu
 
 	if compact then
 		-- phone / short window: stats on row 1, menu on row 2, both full usable width
@@ -1779,18 +1782,36 @@ function UI.create(cb)
 	local function layoutMenu(rect)
 		local r = rect.menu
 		place(menu, r)
-		local half = math.floor((r.w - px(6)) / 2)
+		local gap = px(6)
 		shopBtn.AnchorPoint = Vector2.new(0, 0)
-		shopBtn.Position = UDim2.fromOffset(0, 0)
-		shopBtn.Size = UDim2.fromOffset(half, r.h)
-		-- rect.font() carries the legibility floor; the old math.max(12, ...) / math.max(11, ...)
-		-- bypassed it, so on a 390-wide phone the two menu buttons dropped to 12 and 11 px.
-		shopBtn.TextSize = math.min(rect.font(18), math.max(rect.font(12), math.floor(r.h * 0.38)))
+		progressionBtn.AnchorPoint = Vector2.new(0, 0)
 		infoBtn.AnchorPoint = Vector2.new(0, 0)
-		infoBtn.Position = UDim2.fromOffset(half + px(6), 0)
-		infoBtn.Size = UDim2.fromOffset(r.w - half - px(6), r.h)
-		infoBtn.TextSize = math.min(rect.font(16), math.max(rect.font(12), math.floor(r.h * 0.34)))
-		shopBadge.Position = UDim2.fromOffset(half - 20, 2)
+		if rect.menuTwoRow then
+			local half = math.floor((r.w - gap) / 2)
+			local rowH = math.floor((r.h - gap) / 2)
+			shopBtn.Position = UDim2.fromOffset(0, 0)
+			shopBtn.Size = UDim2.fromOffset(half, rowH)
+			progressionBtn.Position = UDim2.fromOffset(half + gap, 0)
+			progressionBtn.Size = UDim2.fromOffset(r.w - half - gap, rowH)
+			infoBtn.Position = UDim2.fromOffset(0, rowH + gap)
+			infoBtn.Size = UDim2.fromOffset(r.w, r.h - rowH - gap)
+			shopBtn.TextSize = math.min(rect.font(15), math.max(rect.font(11), math.floor(rowH * 0.34)))
+			progressionBtn.TextSize = math.min(rect.font(15), math.max(rect.font(11), math.floor(rowH * 0.34)))
+			infoBtn.TextSize = math.min(rect.font(14), math.max(rect.font(11), math.floor(rowH * 0.32)))
+			shopBadge.Position = UDim2.fromOffset(half - 20, 2)
+		else
+			local third = math.floor((r.w - gap * 2) / 3)
+			shopBtn.Position = UDim2.fromOffset(0, 0)
+			shopBtn.Size = UDim2.fromOffset(third, r.h)
+			progressionBtn.Position = UDim2.fromOffset(third + gap, 0)
+			progressionBtn.Size = UDim2.fromOffset(third, r.h)
+			infoBtn.Position = UDim2.fromOffset((third + gap) * 2, 0)
+			infoBtn.Size = UDim2.fromOffset(r.w - (third + gap) * 2, r.h)
+			shopBtn.TextSize = math.min(rect.font(15), math.max(rect.font(11), math.floor(r.h * 0.32)))
+			progressionBtn.TextSize = math.min(rect.font(15), math.max(rect.font(11), math.floor(r.h * 0.32)))
+			infoBtn.TextSize = math.min(rect.font(14), math.max(rect.font(11), math.floor(r.h * 0.30)))
+			shopBadge.Position = UDim2.fromOffset(third - 20, 2)
+		end
 	end
 
 	-- The relayout, exposed under two names: ui.applyLayout for code that wants a fresh layout, and
@@ -2465,9 +2486,18 @@ function UI.create(cb)
 	end)
 
 	shopBtn.Activated:Connect(function()
-		if shop.Visible then
+		if shop.Visible and not showingProgression then
 			setModal(nil)
 		else
+			setShopTab(false)
+			setModal("shop")
+		end
+	end)
+	progressionBtn.Activated:Connect(function()
+		if shop.Visible and showingProgression then
+			setModal(nil)
+		else
+			setShopTab(true)
 			setModal("shop")
 		end
 	end)
