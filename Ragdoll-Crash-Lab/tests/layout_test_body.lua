@@ -107,6 +107,43 @@ for _, vp in ipairs(VIEWPORTS) do
 	check(tag .. "shop rows stay tappable", L.shopRow.h >= 40, true)
 end
 
+-------------------------------------------------------------------------------------------------
+-- Left-edge status stack: every item must own a distinct slot.
+--
+-- The reported bug: the exploring instruction, the "Not saving" badge and the temporary-session
+-- explanation were all positioned at the same x/y, so they drew over one another (and over the top
+-- bar). Each now has its own vertical slot: status -> exploring -> objective -> tutorial.
+-------------------------------------------------------------------------------------------------
+for _, vp in ipairs({ { "1920x1080", 1920, 1080, 58 }, { "1366x768", 1366, 768, 36 },
+	{ "1024x768", 1024, 768, 36 }, { "390x844", 390, 844, 44 } }) do
+	local tag, w, h, inset = vp[1], vp[2], vp[3], vp[4]
+	local L = UI.computeLayout(w, h, 0, inset)
+	local function bottom(r)
+		return r.y + r.h
+	end
+
+	-- 1. status (notice/badge) does not overlap the exploring instruction
+	check(tag .. ": status slot ends before exploring starts", bottom(L.status) <= L.exploring.y, true)
+	-- 2. exploring does not overlap the objective
+	check(tag .. ": exploring ends before objective starts", bottom(L.exploring) <= L.goal.y, true)
+	-- 3. objective does not overlap the tutorial step
+	check(tag .. ": objective ends before tutorial starts", bottom(L.goal) <= L.guide.y, true)
+	-- 4. the whole stack stays clear of Roblox's top bar (usableY0 is below it)
+	check(tag .. ": status stack starts below the top bar", L.status.y >= L.usableY0, true)
+	-- 5. nothing is left with zero height (that would silently hide an item)
+	check(tag .. ": every stack slot has height", L.status.h > 0 and L.exploring.h > 0
+		and L.goal.h > 0 and L.guide.h > 0, true)
+	-- 6. all four items share the same left edge, so the stack reads as a column
+	check(tag .. ": stack items share a left edge", L.status.x == L.exploring.x and L.exploring.x == L.goal.x, true)
+	-- 7. the stack never runs into the bottom of the screen
+	check(tag .. ": stack stays on screen", L.statusStackBottom <= L.usableY1, true)
+	-- 8. the badge sits INSIDE the status slot, so collapsing the explanation does not shift it
+	check(tag .. ": the badge fits inside the status slot",
+		L.saveBadge.y >= L.status.y and bottom(L.saveBadge) <= bottom(L.status) + 1, true)
+	-- 9. the aim panel clears the stack it must not cover
+	check(tag .. ": aim panel clears the status stack", L.aim.y >= L.aimClearY - 1, true)
+end
+
 -- Short landscape (844x390) must fall back to the two-up arrangement rather than squeezing the
 -- three stacked rows until the buttons are unusable. This case has no vertical room for three rows
 -- plus the header, objective strip and action cluster.

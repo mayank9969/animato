@@ -3813,15 +3813,37 @@ local WALL_HEIGHT = 14
 -------------------------------------------------------------------------------------------------
 -- Tuning
 -------------------------------------------------------------------------------------------------
--- Ready view: behind and above the launcher, offset to the RIGHT because the player's avatar
--- spawns on the LEFT of the deck (spawnX = -13) and must not sit on top of the action.
-local READY_RIGHT = 26
-local READY_UP = 17
-local READY_BEHIND = 31
-local READY_LOOK_AHEAD = 46 -- aim this far down the course
-local READY_LOOK_UP = 6
+-- Ready view.
+--
+-- The frame is built from an orbit around a FOCUS point rather than from raw stud offsets against
+-- the deck. Two reasons, both learned the hard way:
+--
+--   1. The old offsets were laid out in "laneAxes().forward" space, and that vector is NOT the
+--      direction of travel: the lane CFrame is unrotated (LaneService builds it with
+--      CFrame.new(x, y, z)), so LookVector is -Z, and forward = -LookVector points UP-COURSE.
+--      Subtracting it put the eye DOWNRANGE, in front of the cannon, which is why aiming showed
+--      the road and targets but never the launcher or loaded Buster.
+--   2. Fixed stud offsets cannot satisfy a 16:9 desktop and a 0.46 phone at once. Roblox fixes the
+--      VERTICAL FOV, so a tall viewport has a very narrow horizontal field and the cannon falls off
+--      the side. The distance is instead solved each frame for the current viewport (see readyFit).
+--
+-- Azimuth/elevation are measured in the lane frame: +Z is UP-COURSE (behind the launcher) and +X is
+-- to the RIGHT, away from the avatar's spawn (spawnX = -13) so the player never blocks the action.
+local READY_AZIMUTH = 26 -- degrees right of the course axis
+local READY_ELEVATION = 21 -- degrees above the horizon
 local READY_FOV = 62
 local READY_RESPONSE = 5
+
+-- The point the camera orbits and looks at: just above the breech, biased downrange so the barrel,
+-- the loaded Buster and the first crate group share the frame.
+local READY_FOCUS_D = 20 -- studs downrange of the deck pivot
+local READY_FOCUS_Y = 8
+
+-- Everything that must stay on screen. Verified against Config.Launcher (pivot height 7, barrel
+-- length 10, Buster clearance 5.6) at the pitch extremes, so the shot survives any legal aim.
+local READY_MARGIN = 0.88 -- keep the silhouette inside this much of the frame
+local READY_FIT_MIN = 30 -- never closer than this
+local READY_FIT_MAX = 90 -- never further than this
 
 -- Follow view.
 local OFFSET_FAR = Vector3.new(0, 9, 20) -- BEHIND (+Z in this offset's frame) and above
@@ -3880,7 +3902,20 @@ local function setControlsEnabled(enabled)
 	end
 end
 
--- Unit vectors of the lane: `right` is +X, `forward` is the direction of travel (-Z).
+-- Unit vectors of the lane: `right` is +X and `forward` is UP-COURSE (+Z).
+--
+-- READ THIS BEFORE USING `forward`. Lane CFrames are created unrotated (LaneService:
+-- CFrame.new(x, y, z)), so LookVector is -Z and DOWNRANGE (towards the crates) is -Z. `forward` is
+-- therefore -LookVector = +Z, which points AWAY from the crates, i.e. back up the course.
+--
+-- The follow camera is written against that convention and is correct: it computes
+-- aheadDir = -forward when Buster is travelling downrange, then places the eye at
+-- position - aheadDir * offset.Z, which is genuinely behind him.
+--
+-- The ready camera previously assumed `forward` meant "direction of travel" and computed
+-- eye = deck - forward * BEHIND, which put the camera DOWNRANGE, in front of the cannon. That is the
+-- bug where aiming showed the road and targets but never the launcher or the loaded Buster. It no
+-- longer derives anything from this vector; it orbits in explicit lane-local space instead.
 local function laneAxes()
 	if not originCF then
 		return Vector3.new(1, 0, 0), Vector3.new(0, 0, -1)
@@ -3942,12 +3977,105 @@ end
 -------------------------------------------------------------------------------------------------
 -- Ready view
 -------------------------------------------------------------------------------------------------
+-- The subject that must be framed while aiming, in LANE-LOCAL space (downrange is -Z).
+-- Mirrors Config.Launcher: pivot height 7, barrel 10, Buster clearance 5.6. Pitch sweeps the whole
+-- legal 10..60 range so the shot does not depend on where the player happens to leave the barrel.
+local READY_PIVOT_H = 7
+local READY_BARREL = 10
+local READY_BUSTER_CLEARANCE = 5.6
+local READY_CRATE_D = 72
+
+local function readySubjectPoints()
+	local points = {
+		Vector3.new(0, READY_PIVOT_H, 0), -- breech
+		Vector3.new(0, 0, 0), -- launcher base / deck pivot
+		Vector3.new(0, 3, -READY_CRATE_D), -- first crate group, low
+		Vector3.new(0, 9, -READY_CRATE_D), -- first crate group, high
+	}
+	for _, pitch in ipairs({ 10, 25, 40, 60 }) do
+		local r = math.rad(pitch)
+		local sin, cos = math.sin(r), math.cos(r)
+		points[#points + 1] = Vector3.new(0, READY_PIVOT_H + sin * READY_BARREL, -cos * READY_BARREL) -- muzzle
+		points[#points + 1] = Vector3.new(
+			0,
+			READY_PIVOT_H + sin * (READY_BARREL + READY_BUSTER_CLEARANCE),
+			-cos * (READY_BARREL + READY_BUSTER_CLEARANCE)
+		) -- loaded Buster
+	end
+	return points
+end
+
+-- Orbit direction in the LANE frame: +Z is up-course, +X is right. Rotated into world space by
+-- originCF so this keeps working if lanes are ever turned.
+local function readyOrbitDir()
+	local az, el = math.rad(READY_AZIMUTH), math.rad(READY_ELEVATION)
+	local lane = Vector3.new(math.sin(az) * math.cos(el), math.sin(el), math.cos(az) * math.cos(el))
+	return originCF:VectorToWorldSpace(lane)
+end
+
+local function readyFocus()
+	return originCF:PointToWorldSpace(Vector3.new(0, READY_FOCUS_Y, -READY_FOCUS_D))
+end
+
+-- Solve, per frame, how far back the camera must sit for the whole subject to fit this viewport.
+-- Roblox keeps a fixed VERTICAL fov, so the horizontal half-angle is atan(tan(fovY/2) * aspect).
+-- Vertical and horizontal margins are checked from the focus point as a cone; the cheapest exact
+-- criterion is simply to project the subject points, which is what this does. Monotonic in distance,
+-- so a bisection converges in a handful of iterations.
+local function readyFit(dir, focus, fov, viewport)
+	local aspect = viewport.X / math.max(viewport.Y, 1)
+	local halfY = math.tan(math.rad(fov) / 2)
+	local halfX = halfY * aspect
+	local points = readySubjectPoints()
+	local function fits(distance)
+		local eye = focus + dir * distance
+		for _, p in ipairs(points) do
+			local world = originCF:PointToWorldSpace(p)
+			local v = world - eye
+			local depth = -v:Dot(dir) -- dir points from focus TOWARDS the eye, so this is positive
+			if depth <= 1 then
+				return false
+			end
+			-- Camera basis. `dir` points from the focus back towards the eye, which is exactly the
+			-- CFrame "back" (-LookVector) column, so Right = up x back and Up = back x Right.
+			local back = dir
+			local rightVec = Vector3.new(0, 1, 0):Cross(back)
+			if rightVec.Magnitude < 1e-4 then
+				return false
+			end
+			rightVec = rightVec.Unit
+			local upVec = back:Cross(rightVec)
+			local px = math.abs(v:Dot(rightVec)) / depth / halfX
+			local py = math.abs(v:Dot(upVec)) / depth / halfY
+			if px > READY_MARGIN or py > READY_MARGIN then
+				return false
+			end
+		end
+		return true
+	end
+	local lo, hi = READY_FIT_MIN, READY_FIT_MAX
+	if not fits(hi) then
+		return hi
+	end
+	for _ = 1, 12 do
+		local mid = (lo + hi) / 2
+		if fits(mid) then
+			hi = mid
+		else
+			lo = mid
+		end
+	end
+	return hi
+end
+
 local function readyPose()
-	local right, forward = laneAxes()
-	local deck = originCF.Position
-	local eye = deck + right * READY_RIGHT + Vector3.new(0, READY_UP, 0) - forward * READY_BEHIND
-	local target = deck - forward * READY_LOOK_AHEAD + Vector3.new(0, READY_LOOK_UP, 0)
-	return eye, target
+	local cam = workspace.CurrentCamera
+	local viewport = cam and cam.ViewportSize or Vector2.new(1920, 1080)
+	local fov = READY_FOV
+	local focus = readyFocus()
+	local dir = readyOrbitDir()
+	local distance = readyFit(dir, focus, fov, viewport)
+	return focus + dir * distance, focus
 end
 
 local function stepReady(dt)
@@ -5309,15 +5437,64 @@ function UI.computeLayout(W, H, insetL, insetT)
 		end
 	end
 
-	-- ---- save notice under the header stack ----
+	-- ---- left-edge status stack ----
+	--
+	-- The reported bug: the exploring instruction, the "Not saving" badge and the temporary-session
+	-- explanation were all positioned at the SAME x/y, so they drew on top of each other. Each item
+	-- now owns a fixed vertical slot, top to bottom, and no slot can overlap another:
+	--
+	--   1. status      - the explanation (when open) OR the compact "Not saving" badge, never both
+	--   2. exploring   - the walk-around instruction
+	--   3. objective   - the "Next: ..." line
+	--   4. tutorial    - the 1/3 2/3 3/3 step, when one applies
+	--
+	-- The status slot is sized for its TALLEST occupant so opening the explanation does not shift
+	-- everything below it; the badge simply centres inside the slot once the notice collapses.
 	local headerBottom = math.max(rect.stats.y + statsH, rect.menu.y + menuH)
-	rect.notice = {
-		x = rect.usableX0,
-		y = headerBottom + 8,
-		w = math.min(pxOf(430), rect.usableW),
-		h = pxOf(42),
+	local statusH = pxOf(42)
+	local exploreH = pxOf(28)
+	local slotX = rect.usableX0
+	local slotW = math.min(pxOf(430), rect.usableW)
+
+	local stackY = headerBottom + 8
+	rect.status = { x = slotX, y = stackY, w = slotW, h = statusH }
+	-- The explanation takes the whole status slot; it and the badge are mutually exclusive.
+	rect.notice = rect.status
+	-- The badge is vertically centred in the same slot, so collapsing the notice does not move it.
+	rect.saveBadge = {
+		x = slotX,
+		y = stackY + math.floor((statusH - pxOf(28)) / 2),
+		w = math.min(pxOf(112), slotW),
+		h = pxOf(28),
 	}
-	rect.saveBadge = { x = rect.usableX0, y = headerBottom + 8, w = pxOf(112), h = pxOf(28) }
+
+	-- Exploring instruction: its own slot directly under the status band.
+	rect.exploring = { x = slotX, y = stackY + statusH + 6, w = slotW, h = exploreH }
+
+	-- Objective + tutorial continue the stack.
+	local goalLineH = fontOf(15) + 4
+	local goalH = goalLineH * 2 + 6
+	local guideH = pxOf(34)
+	local goalW = math.min(math.max(pxOf(320), pxOf(240)), rect.usableW)
+	rect.goal = {
+		x = slotX,
+		y = rect.exploring.y + exploreH + 6,
+		w = goalW,
+		h = goalH,
+	}
+	rect.guide = {
+		x = slotX,
+		y = rect.goal.y + goalH + 4,
+		w = math.min(pxOf(330), rect.usableW),
+		h = guideH,
+	}
+	-- The bottom of the whole stack.
+	rect.statusStackBottom = rect.guide.y + guideH
+	-- The bottom edge the AIM panel actually has to clear. While aiming, the exploring instruction
+	-- is deliberately hidden (it is only meaningful while walking around), so its slot is free and
+	-- the panel may rise past it. Reserving the full stack instead cost the panel ~34 px on a short
+	-- window and pushed its tap targets under the 40 px floor on a 320x568 phone.
+	rect.aimClearY = rect.status.y + statusH + 6 + goalH + 4 + guideH
 
 	-- ---- action cluster: bottom-right, always fully inside the usable rect ----
 	local actionW = compact and math.floor(rect.usableW * 0.52) or pxOf(196)
@@ -5368,17 +5545,17 @@ function UI.computeLayout(W, H, insetL, insetT)
 	-- the panel until its buttons fall under the tap floor. Stack them instead: the cluster keeps
 	-- the bottom-right corner and the panel takes its own band directly above it.
 	local narrow = (rect.usableW < pxOf(560))
-	-- The objective strip sits under the header. A 3-row aim panel is tall enough to reach it on a
-	-- short landscape window, so reserve its space here (the strip's own rect is built further
-	-- down from the same numbers).
-	local goalReserve = (fontOf(15) + 4) * 2 + 6 + 8
+	-- The left-edge status stack sits under the header and a 3-row aim panel is tall enough to reach
+	-- it on a short landscape window, so reserve the stack's real height. This used to reserve only
+	-- the objective strip, which is why the panel could still ride up into the exploring instruction.
+	local goalReserve = math.max(0, rect.aimClearY - rect.status.y) + 8
 	if narrow then
 		aimW = math.max(aimW, pxOf(200))
 	end
 	local aimBottom = narrow and (rect.actions.y - 8) or rect.usableY1
 	-- Leave the objective strip its space. The floor is deliberately low (pxOf(120)) so this can
 	-- only ever trim slack, never the tap targets the panel was sized for.
-	local stripBottom = rect.notice.y + rect.notice.h + 6 + goalReserve
+	local stripBottom = rect.status.y + goalReserve
 	aimH = math.min(aimH, math.max(pxOf(120), aimBottom - math.max(rect.usableY0, stripBottom)))
 	-- Short landscape (844x390) has too little height for three stacked label+controls rows once the
 	-- header, objective strip and action cluster have taken theirs. Rather than shrink the tap
@@ -5477,19 +5654,10 @@ function UI.computeLayout(W, H, insetL, insetT)
 		end
 	end
 
-	-- ---- goal + guide strips: left edge under the header, hidden when compact ----
-	-- Two lines high, not one: the objective wraps instead of being ellipsised, so the strip has to
-	-- be tall enough for the second line or the wrapping just clips. Derived from the text size so
-	-- it tracks the font floor rather than a fixed 28 px that only fitted one line.
-	local goalLineH = fontOf(15) + 4
-	local goalW = math.min(math.max(pxOf(320), pxOf(240)), rect.usableW)
-	rect.goal = {
-		x = rect.usableX0,
-		y = rect.notice.y + rect.notice.h + 6,
-		w = goalW,
-		h = goalLineH * 2 + 6,
-	}
-	rect.guide = { x = rect.usableX0, y = rect.goal.y + rect.goal.h + 4, w = math.min(pxOf(330), rect.usableW), h = pxOf(34) }
+	-- goal + guide strip positions are built above, as part of the left-edge status stack
+	-- (rect.status -> rect.exploring -> rect.goal -> rect.guide). They are deliberately NOT
+	-- recomputed here: the previous duplicate block re-anchored them to rect.notice and re-created
+	-- the overlap this stack exists to prevent.
 
 	-- ---- keyboard hint: bottom centre, above the action row ----
 	rect.hint = {
@@ -5756,12 +5924,14 @@ function UI.create(cb)
 	-- Power/distance: a third axis the operator can set. It changes reach only, never scoring.
 	powerLabel = buildAimRow(3, "POWER / DISTANCE", "power", "50%")
 
-	-- Launch and Exit live in the aim panel as well as the action cluster. On a phone the action
-	-- cluster is in the bottom-right corner, which is exactly where the thumb-stick sits - so a
-	-- touch player aiming with the left thumb needs the two buttons they actually press within the
-	-- same reach. Both call the same callbacks as the cluster copies.
+	-- Launch and Exit used to BOTH live in the aim panel as well as the action cluster, which put two
+	-- "Launch" buttons on screen at once while aiming. Exactly one primary launch control now exists
+	-- per layout (see ui.primaryLaunch): the large right-side "Launch Buster" on a wide window, and
+	-- the compact in-panel button on a phone / small window. The in-panel copy is created here but
+	-- its visibility is driven by that one rule, and it is the SAME single instance -- there is still
+	-- exactly one onLaunch connection per button, so no launch can ever be fired twice.
 	local aimActions = new("Frame", { Name = "AimActions", BackgroundTransparency = 1, Parent = aim })
-	local aimLaunch = button(aimActions, "Launch", GREEN, 17)
+	local aimLaunch = button(aimActions, "Launch Buster", GREEN, 17)
 	local aimExit = button(aimActions, "Exit Launcher", GREY, 13)
 	aimLaunch.Activated:Connect(function()
 		cb.onLaunch()
@@ -6211,8 +6381,16 @@ function UI.create(cb)
 		-- value widths are derived from the half width rather than the full panel width.
 		local halfW = math.floor((inner - px(6)) / 2)
 		local function sizeFor(width)
-			local b = math.min(rect.minTap, math.max(px(24), math.floor(width * 0.22)))
-			local v = math.min(math.floor(width - b * 2 - rowGap * 2), math.max(px(40), math.floor(width * 0.34)))
+			-- Derive the button width from the space actually available instead of taking a fixed 22%
+			-- share. The share under-served narrow half-rows: a 129 px half-row rendered 28 px buttons
+			-- while still leaving ~24 px unused, i.e. it broke the 40 px touch floor on a 320-wide
+			-- phone purely because of the fraction, not because the row was full. Reserve a readable
+			-- minimum for the value box, then give the buttons the remainder up to the tap floor.
+			local gap2 = rowGap * 2
+			local minValue = math.max(px(34), math.floor(width * 0.28))
+			local b = math.min(rect.minTap, math.floor((width - minValue - gap2) / 2))
+			b = math.max(px(24), b)
+			local v = math.min(math.floor(width - b * 2 - gap2), math.max(minValue, math.floor(width * 0.34)))
 			return b, math.max(px(34), v)
 		end
 		local ORDER = { "yaw", "pitch", "power" }
@@ -6226,7 +6404,10 @@ function UI.create(cb)
 				local side = (i == 1) and 0 or (halfW + px(6))
 				x0, w = side, halfW
 			elseif twoUp then
-				x0, w = 0, halfW -- POWER occupies the left half of the second slot
+				-- POWER is ALONE in the second slot, so it may use the full panel width. It used to be
+				-- confined to halfW, which halved its +/- buttons and dropped them under the 40 px touch
+				-- floor on a 320-wide phone (30 px measured) even though the rest of the row was empty.
+				x0, w = 0, inner
 			else
 				x0, w = 0, inner
 			end
@@ -6325,7 +6506,8 @@ function UI.create(cb)
 		layoutInfoModal(rect)
 		layoutResult(rect, rect.result)
 
-		-- save notice / badge
+		-- status slot: the explanation and the badge are the same slot and never show together
+		-- (see ui.updateSaveStatus), so neither can cover the other.
 		place(notice, rect.notice)
 		noticeLabel.TextSize = rect.font(13)
 		noticeClose.AnchorPoint = Vector2.new(1, 0)
@@ -6377,14 +6559,14 @@ function UI.create(cb)
 			promptSub.TextSize = rect.font(12)
 		end
 
-		-- exploring banner: top of the usable area, under the header
+		-- exploring banner: its OWN slot in the left-edge stack, directly below the status band.
+		-- It used to be placed at rect.notice.y, i.e. exactly on top of the "Not saving" badge.
 		do
-			local bw = math.min(px(430), rect.usableW)
 			exploringBanner.AnchorPoint = Vector2.new(0, 0)
-			exploringBanner.Position = UDim2.fromOffset(rect.usableX0, rect.notice.y)
-			exploringBanner.Size = UDim2.fromOffset(bw, px(28))
+			exploringBanner.Position = UDim2.fromOffset(rect.exploring.x, rect.exploring.y)
+			exploringBanner.Size = UDim2.fromOffset(rect.exploring.w, rect.exploring.h)
 			exploringBanner.TextSize = rect.font(13)
-			exploringBanner.TextXAlignment = Enum.TextXAlignment.Center
+			exploringBanner.TextXAlignment = Enum.TextXAlignment.Left
 		end
 
 		-- hint (never on touch). Only while aiming: this is the Q/E Z/X [ ] cheat-sheet and it has
@@ -6427,6 +6609,19 @@ function UI.create(cb)
 		-- Everything in the aim panel is meaningless while exploring, so keep it in lockstep with
 		-- the panel itself rather than relying on the parent alone.
 		aimTitle.Visible = aim.Visible
+		-- Keep the primary-launch rule in lockstep with setState so a resize cannot expose both
+		-- launch controls at once, nor hide the only one that should be there.
+		--
+		-- `compact` is derived HERE, which is why the cluster button has to be resolved here too:
+		-- a layout change that arrives after the last setState would otherwise leave the previous
+		-- layout's primary showing. Both paths now apply the identical rule, so the result does
+		-- not depend on whether the resize or the state change came first.
+		local primary = ui.primaryLaunch(compact)
+		launchBtn.Visible = (ui.state == "Ready") and ui.launcherMode and (primary == "actionCluster")
+		aimLaunch.Visible = showAim and (primary == "aimPanel")
+		aimExit.Visible = showAim
+		-- Same rule the state machine uses, re-applied after every relayout.
+		ui.syncStatusStack()
 	end
 
 	-------------------------------------------------------------------------------------------------
@@ -6528,6 +6723,20 @@ function UI.create(cb)
 		return ui.launcherMode == true
 	end
 
+	--- Which single control is the PRIMARY way to launch, for the current layout.
+	---
+	--- Aiming used to show two: a small "Launch" inside the aim panel and the large "Launch Buster"
+	--- on the right. Both were legal at the same time, so the player had to guess which one mattered.
+	--- There is now exactly one per layout:
+	---   * wide window : the large right-side "Launch Buster" (the obvious, thumb-sized primary)
+	---   * compact     : the in-panel "Launch Buster", because on a phone the action cluster sits
+	---                   under the movement thumb-stick and is a poor primary target
+	--- The loser is made INVISIBLE, so it cannot intercept input. Both buttons keep their single
+	--- existing onLaunch connection -- no new event wiring is added by this rule.
+	function ui.primaryLaunch(compactLayout)
+		return (compactLayout == true) and "aimPanel" or "actionCluster"
+	end
+
 	function ui.setState(state, ready)
 		ui.state = state
 		ui.ready = (ready == true)
@@ -6535,7 +6744,9 @@ function UI.create(cb)
 		launchBtn.BackgroundColor3 = canLaunch and GREEN or GREY
 		-- The result card carries its own Try Again button, so the big launch button is hidden
 		-- while a result is showing rather than offering a second way to do the same thing.
-		launchBtn.Visible = (state == "Ready") or (state == "Loading")
+		-- Final visibility is decided below, together with the one-primary-launch rule; setting it
+		-- here unconditionally used to re-show the cluster button on every state change and defeat
+		-- that rule on compact layouts.
 		resetBtn.Visible = (state ~= "Loading") and (state ~= "Resolved")
 		if not ready or state == "Loading" then
 			launchBtn.Text = "LOADING..."
@@ -6561,13 +6772,20 @@ function UI.create(cb)
 		actions.Visible = (not flying) and (state ~= "Resolved")
 		-- While exploring the action cluster is only useful for the shop, so keep the big
 		-- launch/reset pair out of the way and let the launcher prompt do the talking.
-		launchBtn.Visible = (state == "Ready") and ui.launcherMode
+		-- Exactly one primary launch control per layout (see ui.primaryLaunch). The non-primary copy
+		-- is hidden here AND in applyLayout, from the same rule, so a relayout cannot resurrect it.
+		local primary = ui.primaryLaunch(compact)
+		launchBtn.Visible = (state == "Ready") and ui.launcherMode and (primary == "actionCluster")
+		aimLaunch.Visible = showAim and (primary == "aimPanel")
+		aimExit.Visible = showAim
 		resetBtn.Visible = (state ~= "Loading") and (state ~= "Resolved") and ui.launcherMode
 		shopBtn.Visible = not flying
 		infoBtn.Visible = not flying
-		goal.Visible = (state == "Ready")
 		prompt.Visible = (state == "Ready") and (not ui.launcherMode) and ui.nearLauncher == true
-		exploringBanner.Visible = (state == "Ready") and (not ui.launcherMode) and (not isTouch) and (not compact)
+		-- The objective strip and the exploring instruction are owned solely by syncStatusStack, so
+		-- there is exactly one place that decides whether they show. assign them nowhere else: doing
+		-- so is how the strips and the badge drifted out of sync (and overlapped) in the first place.
+		ui.syncStatusStack()
 		hint.Visible = (not compact) and (not isTouch) and (not flying) and ui.launcherMode
 		if flying then
 			setModal(nil)
@@ -6689,6 +6907,21 @@ function UI.create(cb)
 
 	-- Used by tests / the build to assert the control exists rather than assuming it does.
 	ui.audioControls = { label = audioLabel, button = audioBtn }
+
+	--- Single source of truth for the left-edge status stack.
+	---
+	--- Called from BOTH setState and applyLayout. Visibility here is derived purely from state, so a
+	--- resize (which runs applyLayout without a state change) cannot resurrect a strip that the
+	--- state machine has turned off, and cannot hide one it turned on.
+	function ui.syncStatusStack()
+		local exploring = (ui.state == "Ready") and (not ui.launcherMode)
+		if exploringBanner then
+			exploringBanner.Visible = exploring and (not isTouch) and (not compact)
+		end
+		if goal then
+			goal.Visible = (ui.state == "Ready")
+		end
+	end
 
 	function ui.updateSaveStatus(status)
 		ui.saveStatus = status

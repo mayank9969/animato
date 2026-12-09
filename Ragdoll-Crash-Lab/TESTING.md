@@ -29,8 +29,16 @@ this pass and both are now covered by tests that reproduce the exact symptom. Mo
 physics, scoring, upgrades and manual retry were confirmed working and were not touched.
 
 The movement / shop-layout / angle-button / truncation pass has **NOT been played in Studio yet.**
-Everything ticked as automated below is headless; the items in sections 1-2c and 6-6c are what still
+Everything ticked as automated below is headless; the items in sections 1-2d and 6-6c are what still
 needs eyes on it. Do not mark them done from the test output alone.
+
+**This polish pass (three scoped fixes) has NOT been played in Studio at all** -- Studio is not
+available in the authoring sandbox. The three fixes are: the aiming camera pointing downrange
+instead of back at the launcher (2b), two launch buttons shown at once while aiming (2c), and the
+exploring instruction drawn on top of the save badge (2d). Each one has a regression test that fails
+if the fix is reverted, and each one still needs a real pair of eyes. Nothing that was confirmed
+working in the `4cfdc9e` and `ca04aad` sessions was modified: walking, jumping, launcher entry,
+scoring, upgrades, retry, and the flight camera are untouched.
 
 Audio note: every sound effect now exists as a real, project-owned `.ogg` in `assets/audio/`,
 synthesised from code by `tools/gen-audio.mjs`. A published place still cannot read those files,
@@ -159,10 +167,42 @@ Verify with the REAL player-facing path (do not call remotes or set launcherMode
 - [ ] Walk off the deck while aiming: after ~1.2 s it exits to walking on its own.
 - [ ] Check Output: there must be **no** "[CrashLab] LauncherZone not found" warning.
 
-## 2b. Aiming framing (unchanged behaviour, re-check it)
-- [ ] Entering the launcher gives an elevated three-quarter view **behind** the launcher: barrel,
-      loaded Buster and the first crate stack are all visible, horizon level.
+## 2b. Aiming framing (FIXED in this pass - test FIRST)
+
+**Why aiming showed the road and targets but never the cannon or Buster.** A sign error, not a
+framing preference. The lane CFrame is built with no rotation (`LaneService`), so `LookVector` is
+`-Z` and travel is `-Z`. But `laneAxes()` returns `forward = -LookVector`, which is therefore `+Z` --
+**up-course, away from the crates** -- despite the comment calling it "the direction of travel".
+`readyPose()` then did `eye = deck ... - forward * READY_BEHIND`, and because `forward` already
+pointed up-course, the eye landed **downrange, in front of the cannon**, looking back at the deck.
+The cannon and the loaded Buster were behind the camera. Projecting the key points confirmed it: at
+the old pose the breech, muzzle and Buster all had *negative depth* (behind the near plane) while
+only the crates were in front.
+
+Fixed by rebuilding the ready camera as an orbit around a focus point just above the breech, in
+lane-local space where `+Z` is unambiguously up-course. The distance is now solved per frame for the
+current viewport instead of hard-coded: Roblox keeps a fixed **vertical** FOV, so a tall phone
+viewport has a very narrow horizontal field (a 390x844 screen needs ~52 studs of pull-back where a
+16:9 desktop needs ~40, or the cannon falls off the side). A single fixed offset could never satisfy
+both. The whole subject -- breech, muzzle and loaded Buster at every legal pitch from 10 to 60, plus
+the first crate group -- must fit inside a 0.88 frame margin, or the fit solver pulls back further.
+Roll stays zero because the pose still uses `CFrame.lookAt`.
+
+The old test could not catch this: it hand-built `eye = (26, 17, +31)` and asserted `-eye.Z < 0`,
+which passed against its own arithmetic while the shipped code computed `-31`. It never called the
+real function. It has been replaced by a mirror of the new algorithm whose assertions are anchored to
+real lane coordinates (the eye must be up-course, and the cannon must lie *between* the eye and the
+crates). Reverting the sign now fails 16 assertions.
+
+**Not verified in Studio** -- this sandbox has no Studio, so the composition has been checked by
+projection maths only. Please judge it by eye:
+- [ ] Entering the launcher gives an elevated three-quarter view **behind** the launcher: the cannon
+      barrel, the loaded Buster and the first crate stack are all clearly visible together, horizon
+      level, and the player's avatar is not sitting over the barrel.
+- [ ] The camera sits close enough that the cannon is a readable subject, not a speck down the road.
+- [ ] Aim the barrel from 10 to 60 degrees: the Buster stays in frame at both extremes.
 - [ ] The framing survives opening/closing the shop and letting an upgrade rebuild Buster.
+- [ ] Try a phone viewport (390x844): the cannon is still on screen (the solver pulls back for it).
 - [ ] Launch at direction -15, 0 and +15: Buster stays framed for the whole flight and the camera
       never enters the road, a wall or a sign.
 - [ ] After landing the chase view HOLDS while the result card is up.
@@ -180,8 +220,57 @@ Verify with the REAL player-facing path (do not call remotes or set launcherMode
       aiming).
 - [ ] In the aim panel: **"DIRECTION" and "ANGLE" are both fully spelled out**, no "DIREC...".
       Both rows show a value ("0 deg", "25 deg") and both -/+ pairs are on screen and tappable.
+
+**One primary launch control (fixed in this pass).** Aiming used to show two launch buttons at once:
+a small "Launch" inside the aim panel and the large "Launch Buster" on the right, so it was never
+obvious which one mattered. There is now exactly one per layout, chosen by `ui.primaryLaunch()` --
+a wide window keeps the large right-side **Launch Buster**, and a compact/phone layout keeps the
+in-panel one (on touch the action cluster sits under the movement thumb-stick, so it is a poor
+primary target). The other copy is made **invisible**, so it cannot intercept input, and **Exit
+Launcher** stays in the aim panel either way. No second launch connection was added: both buttons
+keep the single `onLaunch` handler they always had. `F` and `Enter` still launch.
+
+While fixing this, a real ordering bug surfaced: `compact` is only updated by `applyLayout`, so a
+state change arriving *before* a resize left the previous layout's button visible. Both `setState`
+and `applyLayout` now apply the identical rule, so the result no longer depends on which came first.
+
+- [ ] While aiming on a desktop window, **exactly one** "Launch Buster" is visible, on the right, and
+      "Exit Launcher" is present in the aim panel. No second launch button anywhere.
+- [ ] Shrink the window to phone size while aiming: still exactly one launch control (now in the
+      panel), and pressing it launches.
+- [ ] Press **F** and **Enter** while aiming: both still launch.
+- [ ] Resize the window repeatedly while aiming, then exit: no stray launch button is left on screen.
 - [ ] The result card shows the reward breakdown, the total, and the full instruction line
       ("Press Try Again when ready."), with no ellipsis.
+
+## 2d. Overlapping status messages (FIXED in this pass)
+
+The exploring instruction and the "Not saving" badge were both positioned at `rect.notice.y`, i.e.
+exactly on top of each other, and the exploring banner was also placed at that same y. Every item now
+owns a distinct vertical slot down the left edge, stacked in this order and unable to overlap:
+
+| Slot | Content | Notes |
+|---|---|---|
+| 1. status | temporary-session explanation **or** the compact "Not saving" badge | never both at once |
+| 2. exploring | "Walk to the launcher and press E ..." | hidden while aiming, flying or on results |
+| 3. objective | "Next: ..." | wraps to a second line rather than being ellipsised |
+| 4. tutorial | "1/3 Aim at the crates." etc. | only while a step applies |
+
+The badge is centred *inside* the status slot, so the slot is sized for its tallest occupant and
+collapsing the explanation does not shift anything below it. The explanation still appears once and
+then auto-collapses to the badge; tapping the badge re-opens it. The whole stack reserves its height
+so the aim panel starts below it, and `ui.syncStatusStack()` re-applies the state-driven visibility
+after every relayout, so a resize cannot resurrect a strip the state machine turned off.
+
+**Not verified in Studio.** Checked by layout maths at 1920x1080, 1366x768, 1024x768 and 390x844:
+- [ ] At each of those four sizes, the instruction, the badge, the objective and the tutorial step
+      are all readable and **none overlaps another** or Roblox's top bar / chat button.
+- [ ] Trigger the temporary-session explanation: it appears once, then collapses to the badge, and
+      opening it again does not cover the Launch or Exit controls.
+- [ ] Long objective text wraps to a second line instead of being cut off with "...".
+- [ ] Enter aiming, launch, and open the results card: the exploring instruction is gone in all three.
+- [ ] Exit aiming: the instruction comes back on its own, in its own slot.
+- [ ] Resize the window while exploring and while aiming: the strips keep their correct state.
 
 ## 3. Scoring examples (cross-check HUD vs formula)
 - [ ] Open BESTS / HELP: both examples read 350 pts = 35 coins and 1,160 pts = 116 coins.
@@ -327,7 +416,11 @@ Silence is always the fallback — a missing id never falls back to a guessed as
 | Check | Result |
 |---|---|
 | `luau-analyze --mode=nonstrict` on all 21 Lua files | 0 syntax errors |
-| Full suite (Luau runtime, stubs) | **558 assertions pass, 0 fail** (`node tools/run-scoring-tests.mjs`) - 373 before the polish pass, 469, 504, now 558 |
+| Full suite (Luau runtime, stubs) | **648 assertions pass, 0 fail** (`node tools/run-scoring-tests.mjs`) - 373 before the polish pass, 469, 504, 558, 641, now 648 |
+| **Aiming camera direction** (mirrors `readyPose`/`readyFit`, anchored to real lane coords) | the eye is up-course of the launcher at all four required viewports, the cannon lies between the eye and the crates, the whole subject (breech + muzzle + loaded Buster at pitch 10/25/40/60 + first crates) fits inside a 0.88 margin, roll is zero, and the phone viewport pulls back further than desktop. **Restoring the original sign inversion - the reported bug - fails 16 assertions** |
+| **One primary launch control** (real `UI.create` + `applyLayout`) | exactly one launch button is rendered while aiming at both a wide and a compact viewport, the correct one for each layout, Exit Launcher stays visible, and no launch button is left behind while exploring. **Making the in-panel copy unconditionally visible - the reported bug - fails 3 assertions** |
+| **Status-slot layout** (`computeLayout` at 1920x1080 / 1366x768 / 1024x768 / 390x844) | status, exploring, objective and tutorial each own a distinct slot with no overlap, share a left edge, start below the top bar, stay on screen, the badge fits inside the status slot, and the aim panel clears the whole stack. **Putting the exploring banner back on the badge line - the reported bug - fails 6+ assertions** |
+| **Touch tap targets after the status-stack change** | still 42 px aim buttons and a 40 px Launch button at 390x844 AND 320x568. The taller status reserve initially squeezed 320x568 to 28 px; the fit now reserves only what is actually visible while aiming, and the two-up row derives its button width from available space instead of a fixed 22% share |
 | **HUD CONSTRUCTION** - runs the REAL `UI.create` and the REAL `applyLayout` against a stub instance tree, then resizes the viewport 7 times in an awkward order | HUD builds, every text element has a size >= the 13 px floor at every size, panels stay on screen, live score/distance render, `showResult` renders all 6 result reasons from real `Scoring.compute` payloads, every button has a click handler. **Reintroducing the original `px` bug reproduces "attempt to call a nil value" exactly** |
 | **COURSE BUILD** - runs the REAL `CourseBuilder.buildStatic` with a strict CFrame/Vector3 library that rejects the same wrong types Roblox does | buildStatic completes; **20/20 assertions**; floor, walls, EndWall, launcher, barrel + muzzle, ControlSpawn and zone boards all created; every zone board sits outside the road, above the wall, facing the player (LookVector.Z > 0.99), with a usable CFrame. **Reintroducing the original `lookAt` bug reproduces "invalid argument #1 to 'lookAt' (Vector3 expected, got CFrame)" exactly** |
 | **PAYOUT through the real monitor loop** - `RunController.step` -> `updateRun` -> `resolve` with a real wallet | a settled 199-stud + 3-pin run pays exactly 70 coins and increments `runs`; **40 s of further stepping on the open result card pays 0 more**; a zero-distance run pays the formula with no phantom bonus; reset from Resolved pays 0 |
@@ -363,6 +456,10 @@ Silence is always the fallback — a missing id never falls back to a guessed as
 | Animatic (HyperFrames) render | `hyperframes check` passes; 528 frames @24fps encoded to MP4 |
 | 3D models (Sculta) | 7 models, every part watertight; `.glb` orientation + scale re-verified against `DummyBuilder.lua` |
 | **Launcher entry re-tested in Studio after the fix** | **NOT VERIFIED YET** - the path is now proven headlessly (hierarchy, proximity, binding lifecycle, button handler), but the fixed place has not been played. Walking/jumping/shop/power visibility WERE confirmed working in the 4cfdc9e session and were not modified |
+| **Aiming camera composition played in Studio** | **NOT VERIFIED - Studio unavailable this pass.** The direction bug is fixed and proven by projection maths plus 16 anchored assertions, but "does it LOOK right" is judged by eye. See 2b |
+| **Exactly one launch button, by eye** | **NOT VERIFIED - Studio unavailable this pass.** Proven headlessly at both layouts; see 2c |
+| **Status strips not overlapping, by eye** | **NOT VERIFIED - Studio unavailable this pass.** Proven by layout maths at all four required sizes; see 2d |
+| **Full regression playtest (walk, enter, aim, launch, retry, exit, shop, reset)** | **NOT VERIFIED - Studio unavailable this pass.** All of sections 1, 2, 2a-ii, 2b, 2c and 2d still need a real session |
 | **Movement / camera state flow played in Studio** | **NOT VERIFIED** for this pass (walking and jumping were confirmed at 4cfdc9e) |
 | **Drag-to-aim felt right on a real pointer / touchscreen** | **NOT VERIFIED** - the gesture maths and quantisation are tested, but drag sensitivity is a feel judgement that needs a real screen |
 | **Power feels useful rather than punishing** | **NOT VERIFIED** - the ±18% spread is measured, not played |

@@ -639,6 +639,7 @@ for _, phone in ipairs({ { n = "390x844", w = 390, h = 844, inset = 44 },
 		-- 40 px is the comfortable-thumb floor. The solver targets 42 on touch, so assert the real
 		-- contract rather than a value the current build merely happens to exceed.
 		check("touch " .. phone.n .. ": aim buttons are thumb-sized", smallest >= 40, true)
+
 	end
 end
 
@@ -726,6 +727,171 @@ check("flying: launching is not available", ui.canLaunch, false)
 ui.setState("Resolved", true)
 relaunch()
 check("resolved: aim panel still hidden after a relayout", aim.Visible, false)
+
+-------------------------------------------------------------------------------------------------
+-- 10c. The exploring instruction obeys the state machine, including across a relayout.
+--
+-- It is only meaningful while walking around, so it must be gone while aiming and while the result
+-- card is up, and it must come back on its own when the player exits. A relayout runs independently
+-- of setState, so it is checked AFTER a relayout too -- that is the sequence that used to leak.
+-------------------------------------------------------------------------------------------------
+local function exploringLabel()
+	for _, inst in ipairs(EVERY_INSTANCE) do
+		if inst.ClassName == "TextLabel" and type(inst.Text) == "string"
+			and string.find(inst.Text, "Walk to the launcher", 1, true) then
+			return inst
+		end
+	end
+	return nil
+end
+
+local exploringLbl = exploringLabel()
+truthy("the exploring instruction exists", exploringLbl ~= nil)
+
+-- WIDE + EXPLORING: shown.
+SET_VIEWPORT(1920, 1080, 58)
+VP.w, VP.h = 1920, 1080
+ui.setNearLauncher(true)
+ui.setLauncherMode(false)
+ui.setState("Ready", true)
+ui.relayout()
+check("exploring (wide): instruction visible", exploringLbl.Visible, true)
+
+-- WIDE + AIMING: hidden, and it stays hidden through a relayout.
+ui.setLauncherMode(true)
+ui.setState("Ready", true)
+ui.relayout()
+check("aiming: instruction hidden", exploringLbl.Visible, false)
+ui.relayout()
+check("aiming: instruction STILL hidden after a relayout", exploringLbl.Visible, false)
+
+-- FLYING: hidden.
+ui.setState("Flying", true)
+ui.relayout()
+check("flying: instruction hidden", exploringLbl.Visible, false)
+
+-- RESULTS: hidden.
+ui.setState("Resolved", true)
+ui.relayout()
+check("results: instruction hidden", exploringLbl.Visible, false)
+
+-- Back to exploring: it returns on its own, in its own slot.
+ui.setLauncherMode(false)
+ui.setState("Ready", true)
+ui.relayout()
+check("back to exploring: instruction visible again", exploringLbl.Visible, true)
+
+-- Back to a clean Ready/exploring state for anything that follows.
+ui.setLauncherMode(false)
+ui.setState("Ready", true)
+relaunch()
+
+-------------------------------------------------------------------------------------------------
+-- 10b. Exactly ONE primary launch control per layout.
+--
+-- The reported bug: while aiming there were two launch buttons on screen at once -- a small
+-- "Launch" in the aim panel and the large "Launch Buster" on the right -- so it was never obvious
+-- which one was the real control. The rule is ui.primaryLaunch(): wide windows use the large
+-- right-side button, compact layouts use the in-panel one. The non-primary copy must be INVISIBLE
+-- (not merely behind something), so it cannot intercept input.
+-------------------------------------------------------------------------------------------------
+-- The HUD's buttons carry no Name and their caption is state-dependent ("Launch Buster" while
+-- aiming, "Use Launcher" while exploring), so locate them STRUCTURALLY instead: one lives in the
+-- in-panel AimActions frame, the other in the right-side Actions cluster.
+local function frameNamed(name)
+	for _, inst in ipairs(EVERY_INSTANCE) do
+		if inst.ClassName == "Frame" and inst.Name == name then
+			return inst
+		end
+	end
+	return nil
+end
+
+local function firstButtonUnder(frame)
+	for _, c in ipairs(frame.children or {}) do
+		if c.ClassName == "TextButton" then
+			return c
+		end
+	end
+	return nil
+end
+
+local aimActionsFrame = frameNamed("AimActions")
+local actionsFrame = frameNamed("Actions")
+truthy("the in-panel aim action row exists", aimActionsFrame ~= nil)
+truthy("the right-side action cluster exists", actionsFrame ~= nil)
+
+local panelLaunch = aimActionsFrame and firstButtonUnder(aimActionsFrame) or nil
+local clusterLaunch = actionsFrame and firstButtonUnder(actionsFrame) or nil
+truthy("the aim panel has a launch button", panelLaunch ~= nil)
+truthy("the action cluster has a launch button", clusterLaunch ~= nil)
+check("the two launch buttons are distinct instances", panelLaunch ~= clusterLaunch, true)
+
+-- ui.primaryLaunch is the single source of truth; assert its contract directly.
+check("wide layout makes the action cluster primary", ui.primaryLaunch(false), "actionCluster")
+check("compact layout makes the aim panel primary", ui.primaryLaunch(true), "aimPanel")
+
+-- The right-side Actions cluster is `Compact = true`, i.e. an OVERLAY that draws on top of the
+-- aim panel rather than sitting beside it, so it must be excluded whenever it would cover the
+-- in-panel primary. Its own Visible flag is still set correctly; what matters visually on a narrow
+-- screen is whether it is actually rendered, which is Visible AND not collapsed.
+local function clusterIsShown()
+	return clusterLaunch ~= nil and clusterLaunch.Visible == true and actionsFrame.Compact ~= true
+end
+
+local function visibleLaunchCount()
+	local n = 0
+	if panelLaunch and panelLaunch.Visible then
+		n = n + 1
+	end
+	if clusterIsShown() then
+		n = n + 1
+	end
+	return n
+end
+
+-- WIDE + AIMING: the large right-side button is the only visible launch control.
+SET_VIEWPORT(1920, 1080, 58)
+VP.w, VP.h = 1920, 1080
+ui.setNearLauncher(true)
+ui.setLauncherMode(true)
+ui.setState("Ready", true)
+ui.relayout()
+check("wide+aiming: exactly one launch button is visible", visibleLaunchCount(), 1)
+check("wide+aiming: the cluster button is the rendered one", clusterIsShown(), true)
+check("wide+aiming: the in-panel duplicate is hidden", panelLaunch.Visible, false)
+
+-- A relayout must not resurrect the hidden duplicate.
+ui.relayout()
+check("wide+aiming: still exactly one after a relayout", visibleLaunchCount(), 1)
+
+-- The Exit Launcher control must remain available next to the aim controls.
+local exitBtn = nil
+for _, c in ipairs(aimActionsFrame.children or {}) do
+	if c.ClassName == "TextButton" and c ~= panelLaunch then
+		exitBtn = c
+	end
+end
+truthy("the aim panel still offers Exit Launcher", exitBtn ~= nil)
+check("wide+aiming: Exit Launcher is visible", exitBtn and exitBtn.Visible, true)
+
+-- COMPACT + AIMING: still exactly one, and now it is the in-panel one.
+SET_VIEWPORT(390, 844, 58)
+VP.w, VP.h = 390, 844
+ui.setState("Ready", true)
+ui.relayout()
+check("compact+aiming: exactly one launch button is visible", visibleLaunchCount(), 1)
+check("compact+aiming: the in-panel button is the visible one", panelLaunch.Visible, true)
+ui.relayout()
+check("compact+aiming: still exactly one after a relayout", visibleLaunchCount(), 1)
+
+-- Leaving aiming hides BOTH: no launch control should linger while exploring.
+ui.setLauncherMode(false)
+ui.setState("Ready", true)
+SET_VIEWPORT(1920, 1080, 58)
+VP.w, VP.h = 1920, 1080
+ui.relayout()
+check("exploring: no launch button is visible", visibleLaunchCount(), 0)
 
 -- Back to a clean Ready/exploring state for anything that follows.
 ui.setLauncherMode(false)

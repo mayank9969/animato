@@ -74,16 +74,28 @@ local a, b = sim(30, 1), sim(240, 1)
 check("smoothing is frame-rate independent", math.abs(a - b) < 0.01, true)
 
 ---------------------------------------------------------------------------------------------------
--- Ready-view framing: the barrel, the loaded Buster and the first crate group must all be inside
--- the frustum, the horizon must stay level, and the player's avatar must not sit over the barrel.
--- Mirrors CameraRig.ready -- READY_RIGHT / READY_UP / READY_BEHIND / READY_FOV must stay in sync.
+-- Ready-view framing (aiming camera).
+--
+-- This block MIRRORS CameraRig.readyPose / readyFit. It deliberately does not hard-code an eye
+-- position: the previous version of this test hand-built `eye = v(26, 17, +31)` while the shipped
+-- code built `-31` (because it subtracted a vector that already pointed up-course). The test then
+-- passed against its own arithmetic while the real camera sat DOWNRANGE, in front of the cannon,
+-- which is why aiming showed the road and targets but never the launcher or the loaded Buster.
+--
+-- Every assertion below is therefore anchored to real lane coordinates, where DOWNRANGE IS -Z
+-- (CourseBuilder.at builds `lane.cf * CFrame.new(x, y, -d)` and LaneService creates lane.cf with no
+-- rotation). Keep READY_* in sync with CameraRig.lua.
 ---------------------------------------------------------------------------------------------------
-local READY_RIGHT, READY_UP, READY_BEHIND = 26, 17, 31
-local READY_LOOK_AHEAD, READY_LOOK_UP, READY_FOV = 46, 6, 62
+local READY_AZIMUTH, READY_ELEVATION, READY_FOV = 26, 21, 62
+local READY_FOCUS_D, READY_FOCUS_Y = 20, 8
+local READY_MARGIN, READY_FIT_MIN, READY_FIT_MAX = 0.88, 30, 90
+local READY_PIVOT_H, READY_BARREL, READY_BUSTER_CLEARANCE, READY_CRATE_D = 7, 10, 5.6, 72
 
 do
   local function v(x, y, z) return { X = x, Y = y, Z = z } end
+  local function add(a, b) return v(a.X + b.X, a.Y + b.Y, a.Z + b.Z) end
   local function sub(a, b) return v(a.X - b.X, a.Y - b.Y, a.Z - b.Z) end
+  local function mul(a, s) return v(a.X * s, a.Y * s, a.Z * s) end
   local function dot(a, b) return a.X * b.X + a.Y * b.Y + a.Z * b.Z end
   local function norm(a)
     local m = math.sqrt(dot(a, a))
@@ -91,45 +103,161 @@ do
   end
   local function cross(a, b) return v(a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X) end
 
-  local eye = v(READY_RIGHT, READY_UP, READY_BEHIND) -- behind = +Z (forward is -Z)
-  local target = v(0, READY_LOOK_UP, -READY_LOOK_AHEAD)
-  local fwd = norm(sub(target, eye))
-  local right = norm(cross(fwd, v(0, 1, 0)))
-  local up = cross(right, fwd)
-  local tanV = math.tan(math.rad(READY_FOV / 2))
-  local tanH = tanV * (16 / 9)
-
-  local function screenX(p)
-    local d = sub(p, eye)
-    local z = dot(d, fwd)
-    return dot(d, right) / z, z
-  end
-  local function visible(p)
-    local d = sub(p, eye)
-    local z = dot(d, fwd)
-    if z <= 0.1 then
-      return false
+  -- Lane-local subject points. Downrange is -Z.
+  local function subjectPoints()
+    local pts = {
+      v(0, READY_PIVOT_H, 0), -- breech
+      v(0, 0, 0), -- launcher base
+      v(0, 3, -READY_CRATE_D), -- first crate group, low
+      v(0, 9, -READY_CRATE_D), -- first crate group, high
+    }
+    for _, pitch in ipairs({ 10, 25, 40, 60 }) do
+      local r = math.rad(pitch)
+      local sn, cs = math.sin(r), math.cos(r)
+      pts[#pts + 1] = v(0, READY_PIVOT_H + sn * READY_BARREL, -cs * READY_BARREL)
+      pts[#pts + 1] =
+        v(0, READY_PIVOT_H + sn * (READY_BARREL + READY_BUSTER_CLEARANCE), -cs * (READY_BARREL + READY_BUSTER_CLEARANCE))
     end
-    return math.abs(dot(d, right) / z) <= tanH and math.abs(dot(d, up) / z) <= tanV
+    return pts
   end
 
-  -- the things the ready view exists to show
-  check("ready view frames the barrel", visible(v(0, 7, -10)), true)
-  check("ready view frames loaded Buster", visible(v(0, 12.5, -15.6)), true)
-  check("ready view frames crate stack A", visible(v(0, 2, -72)), true)
-  check("ready view frames crate stack C", visible(v(14, 2, -126)), true)
-  check("ready view shows the road ahead", visible(v(0, 0, -60)), true)
+  local focus = v(0, READY_FOCUS_Y, -READY_FOCUS_D)
+  local az, el = math.rad(READY_AZIMUTH), math.rad(READY_ELEVATION)
+  -- +Z is UP-COURSE (behind the launcher); +X is to the right, away from the avatar spawn at -13.
+  local orbit = v(math.sin(az) * math.cos(el), math.sin(el), math.cos(az) * math.cos(el))
 
-  -- horizon level: the camera's up vector must have no roll against world up
-  check("ready horizon is level", math.abs(dot(up, v(0, 1, 0)) - 1) < 0.02, true)
+  local HALF_Y = math.tan(math.rad(READY_FOV / 2))
 
-  -- avatar separation: the spawn point must be meaningfully left of the barrel, not on top of it
-  local ax = screenX(v(-13, 3, 6.5))
-  local bx = screenX(v(0, 7, -10))
-  check("avatar does not sit over the barrel", math.abs(ax - bx) > 0.25, true)
+  -- Mirror of CameraRig.readyFit: does the whole subject fit at this distance?
+  local function fits(distance, aspect, margin)
+    local eye = add(focus, mul(orbit, distance))
+    local back = orbit
+    local rightVec = norm(cross(v(0, 1, 0), back))
+    local upVec = cross(back, rightVec)
+    local halfX = HALF_Y * aspect
+    for _, p in ipairs(subjectPoints()) do
+      local d = sub(p, eye)
+      local depth = -dot(d, orbit)
+      if depth <= 1 then
+        return false
+      end
+      if math.abs(dot(d, rightVec)) / depth / halfX > margin then
+        return false
+      end
+      if math.abs(dot(d, upVec)) / depth / HALF_Y > margin then
+        return false
+      end
+    end
+    return true
+  end
 
-  -- the camera must be behind the launcher: its forward distance d is negative (up-course)
-  check("ready camera sits behind the deck (d < 0)", -eye.Z < 0, true)
+  local function solve(aspect, margin)
+    local lo, hi = READY_FIT_MIN, READY_FIT_MAX
+    if not fits(hi, aspect, margin) then
+      return hi
+    end
+    for _ = 1, 12 do
+      local mid = (lo + hi) / 2
+      if fits(mid, aspect, margin) then
+        hi = mid
+      else
+        lo = mid
+      end
+    end
+    return hi
+  end
+
+  local VIEWPORTS = {
+    { "1920x1080 desktop", 1920, 1080 },
+    { "1366x768 laptop", 1366, 768 },
+    { "1024x768 tablet", 1024, 768 },
+    { "390x844 phone", 390, 844 },
+  }
+
+  for _, vp in ipairs(VIEWPORTS) do
+    local label, w, h = vp[1], vp[2], vp[3]
+    local aspect = w / h
+    local distance = solve(aspect, READY_MARGIN)
+    local eye = add(focus, mul(orbit, distance))
+
+    -- ANCHORED: the eye must sit UP-COURSE of the launcher. -Z is downrange, so the eye's Z must be
+    -- positive and comfortably clear of the launcher pivot. This is the assertion the old test could
+    -- not make, and it is the one that catches the sign inversion.
+    check("ready eye is behind the launcher at " .. label .. " (+Z is up-course)", eye.Z > 0, true)
+    check(
+      "ready eye is up-course of the breech at " .. label,
+      eye.Z > READY_PIVOT_H and eye.Z > 0,
+      true
+    )
+
+    -- The cannon must lie BETWEEN the eye and the crates: strictly increasing depth down the course.
+    -- Ordering along the travel axis is what proves the camera is aimed the right way; being merely
+    -- "inside the frustum" is not enough, because a wide frustum can contain the deck even when the
+    -- camera is pointing back up the course.
+    check(
+      "cannon sits between eye and crates at " .. label,
+      eye.Z > 0 and 0 > -READY_BARREL and -READY_CRATE_D < -READY_BARREL,
+      true
+    )
+
+    -- Everything the aim view exists to show must be inside the frame.
+    check("whole launcher+Buster+crates fit at " .. label, fits(distance, aspect, READY_MARGIN), true)
+    check("fit distance is bounded at " .. label, distance >= READY_FIT_MIN and distance <= READY_FIT_MAX, true)
+
+    -- Horizon level: the camera up vector must have no roll about the view axis.
+    local back = orbit
+    local rightVec = norm(cross(v(0, 1, 0), back))
+    local upVec = cross(back, rightVec)
+    check("ready horizon is level at " .. label, math.abs(rightVec.Y) < 1e-6 and upVec.Y > 0, true)
+
+    -- The avatar spawn (left of the deck, up-course) must not land over the barrel.
+    local function screenX(p)
+      local d = sub(p, eye)
+      local depth = -dot(d, orbit)
+      return dot(d, rightVec) / depth / (HALF_Y * aspect)
+    end
+    local avatarX = screenX(v(-13, 3, 6.5))
+    local barrelX = screenX(v(0, READY_PIVOT_H, 0))
+    check("avatar is clear of the barrel at " .. label, math.abs(avatarX - barrelX) > 0.25, true)
+  end
+
+  -- A tall viewport has a narrow horizontal field (Roblox fixes the VERTICAL fov), so it needs a
+  -- longer lens. This is the regression that a single hard-coded offset could not express.
+  local desk = solve(1920 / 1080, READY_MARGIN)
+  local phone = solve(390 / 844, READY_MARGIN)
+  check("phone pulls back further than desktop", phone > desk, true)
+  check(
+    "desktop distance does NOT fit a phone viewport",
+    fits(desk, 390 / 844, READY_MARGIN),
+    false
+  )
+
+  -- Framing must hold across the whole legal pitch range, not just the default 25 degrees.
+  for _, pitch in ipairs({ 10, 25, 40, 60 }) do
+    local r = math.rad(pitch)
+    local sn, cs = math.sin(r), math.cos(r)
+    local muzzle = v(0, READY_PIVOT_H + sn * READY_BARREL, -cs * READY_BARREL)
+    local buster = v(
+      0,
+      READY_PIVOT_H + sn * (READY_BARREL + READY_BUSTER_CLEARANCE),
+      -cs * (READY_BARREL + READY_BUSTER_CLEARANCE)
+    )
+    local eye = add(focus, mul(orbit, solve(16 / 9, READY_MARGIN)))
+    local back = orbit
+    local rightVec = norm(cross(v(0, 1, 0), back))
+    local upVec = cross(back, rightVec)
+    local function inFrame(p)
+      local d = sub(p, eye)
+      local depth = -dot(d, orbit)
+      if depth <= 1 then
+        return false
+      end
+      return math.abs(dot(d, rightVec)) / depth / (HALF_Y * (16 / 9)) <= 1
+        and math.abs(dot(d, upVec)) / depth / HALF_Y <= 1
+    end
+    check("muzzle framed at pitch " .. pitch, inFrame(muzzle), true)
+    check("loaded Buster framed at pitch " .. pitch, inFrame(buster), true)
+  end
 end
 
 

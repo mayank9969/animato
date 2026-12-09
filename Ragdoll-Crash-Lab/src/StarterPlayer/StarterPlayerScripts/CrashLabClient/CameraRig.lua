@@ -35,15 +35,37 @@ local WALL_HEIGHT = 14
 -------------------------------------------------------------------------------------------------
 -- Tuning
 -------------------------------------------------------------------------------------------------
--- Ready view: behind and above the launcher, offset to the RIGHT because the player's avatar
--- spawns on the LEFT of the deck (spawnX = -13) and must not sit on top of the action.
-local READY_RIGHT = 26
-local READY_UP = 17
-local READY_BEHIND = 31
-local READY_LOOK_AHEAD = 46 -- aim this far down the course
-local READY_LOOK_UP = 6
+-- Ready view.
+--
+-- The frame is built from an orbit around a FOCUS point rather than from raw stud offsets against
+-- the deck. Two reasons, both learned the hard way:
+--
+--   1. The old offsets were laid out in "laneAxes().forward" space, and that vector is NOT the
+--      direction of travel: the lane CFrame is unrotated (LaneService builds it with
+--      CFrame.new(x, y, z)), so LookVector is -Z, and forward = -LookVector points UP-COURSE.
+--      Subtracting it put the eye DOWNRANGE, in front of the cannon, which is why aiming showed
+--      the road and targets but never the launcher or loaded Buster.
+--   2. Fixed stud offsets cannot satisfy a 16:9 desktop and a 0.46 phone at once. Roblox fixes the
+--      VERTICAL FOV, so a tall viewport has a very narrow horizontal field and the cannon falls off
+--      the side. The distance is instead solved each frame for the current viewport (see readyFit).
+--
+-- Azimuth/elevation are measured in the lane frame: +Z is UP-COURSE (behind the launcher) and +X is
+-- to the RIGHT, away from the avatar's spawn (spawnX = -13) so the player never blocks the action.
+local READY_AZIMUTH = 26 -- degrees right of the course axis
+local READY_ELEVATION = 21 -- degrees above the horizon
 local READY_FOV = 62
 local READY_RESPONSE = 5
+
+-- The point the camera orbits and looks at: just above the breech, biased downrange so the barrel,
+-- the loaded Buster and the first crate group share the frame.
+local READY_FOCUS_D = 20 -- studs downrange of the deck pivot
+local READY_FOCUS_Y = 8
+
+-- Everything that must stay on screen. Verified against Config.Launcher (pivot height 7, barrel
+-- length 10, Buster clearance 5.6) at the pitch extremes, so the shot survives any legal aim.
+local READY_MARGIN = 0.88 -- keep the silhouette inside this much of the frame
+local READY_FIT_MIN = 30 -- never closer than this
+local READY_FIT_MAX = 90 -- never further than this
 
 -- Follow view.
 local OFFSET_FAR = Vector3.new(0, 9, 20) -- BEHIND (+Z in this offset's frame) and above
@@ -102,7 +124,20 @@ local function setControlsEnabled(enabled)
 	end
 end
 
--- Unit vectors of the lane: `right` is +X, `forward` is the direction of travel (-Z).
+-- Unit vectors of the lane: `right` is +X and `forward` is UP-COURSE (+Z).
+--
+-- READ THIS BEFORE USING `forward`. Lane CFrames are created unrotated (LaneService:
+-- CFrame.new(x, y, z)), so LookVector is -Z and DOWNRANGE (towards the crates) is -Z. `forward` is
+-- therefore -LookVector = +Z, which points AWAY from the crates, i.e. back up the course.
+--
+-- The follow camera is written against that convention and is correct: it computes
+-- aheadDir = -forward when Buster is travelling downrange, then places the eye at
+-- position - aheadDir * offset.Z, which is genuinely behind him.
+--
+-- The ready camera previously assumed `forward` meant "direction of travel" and computed
+-- eye = deck - forward * BEHIND, which put the camera DOWNRANGE, in front of the cannon. That is the
+-- bug where aiming showed the road and targets but never the launcher or the loaded Buster. It no
+-- longer derives anything from this vector; it orbits in explicit lane-local space instead.
 local function laneAxes()
 	if not originCF then
 		return Vector3.new(1, 0, 0), Vector3.new(0, 0, -1)
@@ -164,12 +199,105 @@ end
 -------------------------------------------------------------------------------------------------
 -- Ready view
 -------------------------------------------------------------------------------------------------
+-- The subject that must be framed while aiming, in LANE-LOCAL space (downrange is -Z).
+-- Mirrors Config.Launcher: pivot height 7, barrel 10, Buster clearance 5.6. Pitch sweeps the whole
+-- legal 10..60 range so the shot does not depend on where the player happens to leave the barrel.
+local READY_PIVOT_H = 7
+local READY_BARREL = 10
+local READY_BUSTER_CLEARANCE = 5.6
+local READY_CRATE_D = 72
+
+local function readySubjectPoints()
+	local points = {
+		Vector3.new(0, READY_PIVOT_H, 0), -- breech
+		Vector3.new(0, 0, 0), -- launcher base / deck pivot
+		Vector3.new(0, 3, -READY_CRATE_D), -- first crate group, low
+		Vector3.new(0, 9, -READY_CRATE_D), -- first crate group, high
+	}
+	for _, pitch in ipairs({ 10, 25, 40, 60 }) do
+		local r = math.rad(pitch)
+		local sin, cos = math.sin(r), math.cos(r)
+		points[#points + 1] = Vector3.new(0, READY_PIVOT_H + sin * READY_BARREL, -cos * READY_BARREL) -- muzzle
+		points[#points + 1] = Vector3.new(
+			0,
+			READY_PIVOT_H + sin * (READY_BARREL + READY_BUSTER_CLEARANCE),
+			-cos * (READY_BARREL + READY_BUSTER_CLEARANCE)
+		) -- loaded Buster
+	end
+	return points
+end
+
+-- Orbit direction in the LANE frame: +Z is up-course, +X is right. Rotated into world space by
+-- originCF so this keeps working if lanes are ever turned.
+local function readyOrbitDir()
+	local az, el = math.rad(READY_AZIMUTH), math.rad(READY_ELEVATION)
+	local lane = Vector3.new(math.sin(az) * math.cos(el), math.sin(el), math.cos(az) * math.cos(el))
+	return originCF:VectorToWorldSpace(lane)
+end
+
+local function readyFocus()
+	return originCF:PointToWorldSpace(Vector3.new(0, READY_FOCUS_Y, -READY_FOCUS_D))
+end
+
+-- Solve, per frame, how far back the camera must sit for the whole subject to fit this viewport.
+-- Roblox keeps a fixed VERTICAL fov, so the horizontal half-angle is atan(tan(fovY/2) * aspect).
+-- Vertical and horizontal margins are checked from the focus point as a cone; the cheapest exact
+-- criterion is simply to project the subject points, which is what this does. Monotonic in distance,
+-- so a bisection converges in a handful of iterations.
+local function readyFit(dir, focus, fov, viewport)
+	local aspect = viewport.X / math.max(viewport.Y, 1)
+	local halfY = math.tan(math.rad(fov) / 2)
+	local halfX = halfY * aspect
+	local points = readySubjectPoints()
+	local function fits(distance)
+		local eye = focus + dir * distance
+		for _, p in ipairs(points) do
+			local world = originCF:PointToWorldSpace(p)
+			local v = world - eye
+			local depth = -v:Dot(dir) -- dir points from focus TOWARDS the eye, so this is positive
+			if depth <= 1 then
+				return false
+			end
+			-- Camera basis. `dir` points from the focus back towards the eye, which is exactly the
+			-- CFrame "back" (-LookVector) column, so Right = up x back and Up = back x Right.
+			local back = dir
+			local rightVec = Vector3.new(0, 1, 0):Cross(back)
+			if rightVec.Magnitude < 1e-4 then
+				return false
+			end
+			rightVec = rightVec.Unit
+			local upVec = back:Cross(rightVec)
+			local px = math.abs(v:Dot(rightVec)) / depth / halfX
+			local py = math.abs(v:Dot(upVec)) / depth / halfY
+			if px > READY_MARGIN or py > READY_MARGIN then
+				return false
+			end
+		end
+		return true
+	end
+	local lo, hi = READY_FIT_MIN, READY_FIT_MAX
+	if not fits(hi) then
+		return hi
+	end
+	for _ = 1, 12 do
+		local mid = (lo + hi) / 2
+		if fits(mid) then
+			hi = mid
+		else
+			lo = mid
+		end
+	end
+	return hi
+end
+
 local function readyPose()
-	local right, forward = laneAxes()
-	local deck = originCF.Position
-	local eye = deck + right * READY_RIGHT + Vector3.new(0, READY_UP, 0) - forward * READY_BEHIND
-	local target = deck - forward * READY_LOOK_AHEAD + Vector3.new(0, READY_LOOK_UP, 0)
-	return eye, target
+	local cam = workspace.CurrentCamera
+	local viewport = cam and cam.ViewportSize or Vector2.new(1920, 1080)
+	local fov = READY_FOV
+	local focus = readyFocus()
+	local dir = readyOrbitDir()
+	local distance = readyFit(dir, focus, fov, viewport)
+	return focus + dir * distance, focus
 end
 
 local function stepReady(dt)
