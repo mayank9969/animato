@@ -203,6 +203,7 @@ console.log("\n== LAYOUT (responsive HUD maths) ==");
     [
       ["LaunchMath", shared + "LaunchMath.lua"],
       ["Scoring", shared + "Scoring.lua"],
+      ["PowerSlider", client + "PowerSlider.lua"],
       ["UI", client + "UI.lua"],
     ],
     "tests/layout_test_body.lua",
@@ -381,6 +382,7 @@ console.log("\n== HUD CONSTRUCTION (the real UI.create + applyLayout) ==");
       // the kind of gap that let the px() bug through in the first place.
       ["LaunchMath", shared + "LaunchMath.lua"],
       ["Scoring", shared + "Scoring.lua"],
+      ["PowerSlider", client + "PowerSlider.lua"],
       ["UI", client + "UI.lua"],
     ],
     "tests/ui_build_test_body.lua",
@@ -667,6 +669,32 @@ console.log("\n== AUDIO (Sfx engine: honesty, bounds, failure isolation) ==");
     [["Sfx", client + "Sfx.lua"]],
     "tests/audio_test_body.lua",
     audioStubs
+  );
+  failures += res.failed;
+  if (res.status !== 0) process.exit(res.status);
+}
+
+console.log("\n== TOUCH INPUT OWNERSHIP ==");
+{
+  // Pure state machine: no Roblox types are touched, so it runs on the bare Luau VM. This is the
+  // suite that pins the "a button press must not also drag the camera / change aim" contract.
+  const res = runSuite(
+    "touch",
+    [["TouchInput", client + "TouchInput.lua"]],
+    "tests/touch_test_body.lua",
+    ""
+  );
+  failures += res.failed;
+  if (res.status !== 0) process.exit(res.status);
+}
+
+console.log("\n== POWER SLIDER MATHS ==");
+{
+  const res = runSuite(
+    "powerslider",
+    [["PowerSlider", client + "PowerSlider.lua"]],
+    "tests/powerslider_test_body.lua",
+    ""
   );
   failures += res.failed;
   if (res.status !== 0) process.exit(res.status);

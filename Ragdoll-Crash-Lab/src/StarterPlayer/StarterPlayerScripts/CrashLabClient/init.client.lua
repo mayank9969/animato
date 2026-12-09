@@ -21,6 +21,8 @@ local Effects = require(script:WaitForChild("Effects"))
 local Announcer = require(script:WaitForChild("Announcer"))
 local Cinematics = require(script:WaitForChild("Cinematics"))
 local Sfx = require(script:WaitForChild("Sfx"))
+local TouchInput = require(script:WaitForChild("TouchInput"))
+local PowerSlider = require(script:WaitForChild("PowerSlider"))
 
 Effects.init()
 Announcer.init(Config.Audio and Config.Audio.sounds or {})
@@ -175,6 +177,11 @@ end
 
 local function applyState(state, yaw, pitch, power)
 	S.state = state
+	-- A gesture belongs to the mode it started in. Launching, resolving, resetting or respawning
+	-- all land here, so clearing owners here is what stops a stale finger steering a dead run.
+	if clearTouchGestures then
+		clearTouchGestures()
+	end
 	ui.setState(state, S.snap ~= nil and S.snap.ready == true)
 	if state == "Ready" then
 		S.hitSinceLaunch = false
@@ -268,6 +275,10 @@ local function leaveLauncher(quiet)
 	S.launcherMode = false
 	S.fy, S.fp, S.fpw = nil, nil, nil
 	ui.hold.yaw, ui.hold.pitch, ui.hold.power = 0, 0, 0
+	-- Exiting aiming must drop the gesture, or the next mode inherits a half-finished drag.
+	if clearTouchGestures then
+		clearTouchGestures()
+	end
 	ui.setLauncherMode(false)
 	CameraRig.explore()
 	if not quiet then
@@ -658,39 +669,159 @@ end
 
 -- Holding a drag with the barrel already at its angle limit converts the leftover vertical drag into
 -- POWER instead, so "drag length" and "drag power" are the same gesture: aim first, then push.
+--
+-- TOUCH OWNERSHIP. The old code began an aim drag from InputChanged for ANY moving touch whenever no
+-- drag was active. InputBegan reports `gameProcessed` (so a press that started on a button was
+-- skipped), but InputChanged does NOT -- so a finger that landed on the Power button and slid drove
+-- the barrel, and a second finger could take over an aim drag mid-gesture. TouchInput.lua owns that
+-- arbitration now: a touch is claimed exactly once, in the region it STARTED in, and only the
+-- claiming touch ever produces a delta.
+local touchArbiter = TouchInput.new()
+local powerSlider = PowerSlider.new(Config.Power.min, Config.Power.max, Config.Power.quantum)
+local powerDrag = { startValue = nil, accumX = 0 }
+local touchAimAccum = { x = 0, y = 0 }
+
+local function touchRegions()
+	-- ui.touchRegions() returns the rects that were ACTUALLY laid out, so hit-testing can never
+	-- drift away from what the player sees.
+	if ui and ui.touchRegions then
+		return ui.touchRegions()
+	end
+	return nil
+end
+
+local function applySliderAt(x)
+	local rect = ui and ui.touchSliderRect
+	if not rect then
+		return
+	end
+	local metrics = ui.powerSliderMetrics
+	local pad = (metrics and metrics.pad) or 0
+	local trackW = (metrics and metrics.trackW) or rect.w
+	local value = powerSlider:valueAtX(x - rect.x - pad, trackW)
+	if value ~= S.power then
+		setAim(S.yaw, S.pitch, value)
+	end
+end
+
+--- Accumulate a touch aim delta and drain it in whole quantum steps, exactly as the mouse path does,
+--- so a finger and a mouse produce identical aim values.
+local function touchAimDelta(dx, dy)
+	touchAimAccum.x = touchAimAccum.x + dx * DRAG_SENS
+	touchAimAccum.y = touchAimAccum.y + dy * DRAG_SENS
+	local q = Config.Aim.quantum
+	local stepX, stepY = 0, 0
+	if math.abs(touchAimAccum.x) >= q then
+		stepX = math.floor(touchAimAccum.x / q) * q
+		touchAimAccum.x = touchAimAccum.x - stepX
+	end
+	if math.abs(touchAimAccum.y) >= q then
+		stepY = math.floor(touchAimAccum.y / q) * q
+		touchAimAccum.y = touchAimAccum.y - stepY
+	end
+	if stepX ~= 0 or stepY ~= 0 then
+		-- dragging right aims right; dragging up raises the barrel
+		setAim(S.yaw + stepX, S.pitch - stepY, S.power)
+	end
+end
+
+--- Clear every active gesture. Called on menu open, exit, respawn and every state change, so a
+--- gesture can never outlive the mode it belonged to.
+function clearTouchGestures()
+	touchArbiter:cancelAll()
+	powerDrag.startValue = nil
+	powerDrag.accumX = 0
+	touchAimAccum.x, touchAimAccum.y = 0, 0
+	dragEnd()
+end
+
 UserInputService.InputChanged:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.MouseMovement then
 		if drag.active then
 			dragMove(input.Position.X, input.Position.Y)
 		end
-	elseif input.UserInputType == Enum.UserInputType.Touch then
-		if drag.active then
-			dragMove(input.Position.X, input.Position.Y)
-		elseif S.state == "Ready" and S.launcherMode then
-			-- begin a touch drag anywhere not consumed by a UI button
-			dragBegin(input.Position.X, input.Position.Y)
+		return
+	end
+	if input.UserInputType ~= Enum.UserInputType.Touch then
+		return
+	end
+	local region, dx, dy = touchArbiter:move(input, input.Position.X, input.Position.Y)
+	if region == TouchInput.AIM then
+		touchAimDelta(dx, dy)
+	elseif region == TouchInput.POWER and powerDrag.startValue then
+		local rect = ui and ui.touchSliderRect
+		if rect then
+			local metrics = ui.powerSliderMetrics
+			local trackW = (metrics and metrics.trackW) or rect.w
+			-- Relative to where the thumb grabbed, so the value never jumps to the finger's
+			-- absolute position on the first move.
+			local value = powerSlider:valueForDrag(powerDrag.startValue, powerDrag.accumX, trackW)
+			powerDrag.accumX = powerDrag.accumX + dx
+			if value ~= S.power then
+				setAim(S.yaw, S.pitch, value)
+			end
 		end
 	end
 end)
 
 UserInputService.InputBegan:Connect(function(input, processed)
+	-- A press Roblox already consumed (a button, the thumbstick, the top bar) must never become an
+	-- aim gesture. That half always worked; the InputChanged handler above is the half that did not.
 	if processed then
-		-- a press on a UI element must not start an aim drag
 		return
 	end
-	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
 		if S.state == "Ready" and S.launcherMode then
 			dragBegin(input.Position.X, input.Position.Y)
 		end
+		return
+	end
+	if input.UserInputType ~= Enum.UserInputType.Touch then
+		return
+	end
+	if not (S.state == "Ready" and S.launcherMode) then
+		return
+	end
+	-- Claim the touch in whatever region it STARTED in. A press on the UI is refused outright, so
+	-- sliding off a button later cannot become an aim drag.
+	local x, y = input.Position.X, input.Position.Y
+	local region = TouchInput.regionAt(touchRegions(), x, y)
+	local granted = touchArbiter:begin(input, x, y, region)
+	if granted == TouchInput.POWER then
+		-- A tap on the track jumps straight to that value; the drag then continues from there.
+		applySliderAt(x)
+		powerDrag.startValue = S.power
+		powerDrag.accumX = 0
 	end
 end)
 
 UserInputService.InputEnded:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.MouseButton1
-		or input.UserInputType == Enum.UserInputType.Touch
 		or input.UserInputType == Enum.UserInputType.MouseMovement then
 		dragEnd()
+		return
 	end
+	if input.UserInputType == Enum.UserInputType.Touch then
+		touchArbiter:endTouch(input)
+		if not touchArbiter:ownsPower() then
+			powerDrag.startValue = nil
+		end
+	end
+end)
+
+-- A lost touchend (a system gesture, the app losing focus) must not leave the barrel owned by a
+-- finger that no longer exists, so both cancellation paths clear every owner.
+UserInputService.TouchEnded:Connect(function(input)
+	touchArbiter:endTouch(input)
+	if not touchArbiter:ownsPower() then
+		powerDrag.startValue = nil
+	end
+end)
+UserInputService.TouchCancelled:Connect(function()
+	clearTouchGestures()
+end)
+UserInputService.WindowFocusReleased:Connect(function()
+	clearTouchGestures()
 end)
 
 -------------------------------------------------------------------------------------------------

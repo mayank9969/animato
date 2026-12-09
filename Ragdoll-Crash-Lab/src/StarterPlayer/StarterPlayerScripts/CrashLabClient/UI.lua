@@ -32,6 +32,9 @@ local CrashLab = ReplicatedStorage:WaitForChild("CrashLab")
 local Config = require(CrashLab:WaitForChild("Config"))
 local Scoring = require(CrashLab:WaitForChild("Scoring"))
 local LaunchMath = require(CrashLab:WaitForChild("LaunchMath"))
+-- Pure slider maths, shared with the input layer so the knob the player sees and the value the
+-- game sends can never disagree.
+local PowerSlider = require(script.Parent.PowerSlider)
 
 local UI = {}
 
@@ -90,6 +93,18 @@ UI.commas = commas
 -- Returns a table of concrete pixel rects for one viewport size + safe inset.
 --   W,H      : viewport in pixels
 --   insetL/T : safe-area insets in pixels (topbar on desktop, notch on phones)
+-- Roblox's on-screen touch controls (thumbstick, jump) occupy the bottom corners. The game never
+-- places its own controls in that band on touch.
+--
+-- The reserve is PROPORTIONAL with an absolute cap, not a fixed 210 px: Roblox scales its controls
+-- with the viewport, and a fixed reserve is larger than a whole landscape phone (390 px tall), which
+-- would push every game control into the top half of the screen.
+local TOUCH_CORNER_RESERVE_MAX = 210
+local TOUCH_CORNER_RESERVE_FRAC = 0.30
+local function touchCornerReserve(H)
+	return math.min(TOUCH_CORNER_RESERVE_MAX, math.floor(H * TOUCH_CORNER_RESERVE_FRAC))
+end
+
 function UI.computeLayout(W, H, insetL, insetT)
 	insetL = insetL or 0
 	insetT = insetT or 0
@@ -149,6 +164,24 @@ function UI.computeLayout(W, H, insetL, insetT)
 		end
 	end
 
+	-- ---- short-window strip economy ----
+	--
+	-- A landscape phone is 390 px tall. Header card, status stack, objective, tutorial, aim panel and
+	-- the reserved thumbstick band together exceed that, and the status stack alone cost ~140 px of
+	-- the ~240 px of usable height. On such a window the two strips that duplicate information already
+	-- on screen give way, so the aiming surfaces get real room instead of a sliver:
+	--
+	--   * the TUTORIAL step repeats the objective's job ("Aim at the crates" vs "Next: ..."), and
+	--   * the save-status notice is a one-time explanation the player can still open from the badge.
+	--
+	-- Neither is removed; they are laid out at zero height and simply do not draw on a short window.
+	-- The save BADGE (28 px) always stays, so "not saving" is never hidden.
+	local shortWindow = (rect.usableH < 520)
+	rect.shortWindow = shortWindow
+	-- ...and "short" drives exactly the same decisions the aiming layout reads, so there is ONE
+	-- definition of a short window rather than two that can disagree.
+	rect.aimTouchHidesPower = shortWindow and (touchOnly == true)
+
 	-- ---- left-edge status stack ----
 	--
 	-- The reported bug: the exploring instruction, the "Not saving" badge and the temporary-session
@@ -165,6 +198,13 @@ function UI.computeLayout(W, H, insetL, insetT)
 	local headerBottom = math.max(rect.stats.y + statsH, rect.menu.y + menuH)
 	local statusH = pxOf(42)
 	local exploreH = pxOf(28)
+	-- On a short window the explanation slot collapses to exactly the badge height, and the tutorial
+	-- row is dropped. Both are re-derived from the same numbers the layout uses, so nothing downstream
+	-- has to know which mode it is in beyond reading these heights.
+	local guideInStack = not shortWindow
+	if shortWindow then
+		statusH = pxOf(28)
+	end
 	local slotX = rect.usableX0
 	local slotW = math.min(pxOf(430), rect.usableW)
 
@@ -198,7 +238,7 @@ function UI.computeLayout(W, H, insetL, insetT)
 		x = slotX,
 		y = rect.goal.y + goalH + 4,
 		w = math.min(pxOf(330), rect.usableW),
-		h = guideH,
+		h = guideInStack and guideH or 0,
 	}
 	-- The bottom of the whole stack.
 	rect.statusStackBottom = rect.guide.y + guideH
@@ -206,7 +246,11 @@ function UI.computeLayout(W, H, insetL, insetT)
 	-- is deliberately hidden (it is only meaningful while walking around), so its slot is free and
 	-- the panel may rise past it. Reserving the full stack instead cost the panel ~34 px on a short
 	-- window and pushed its tap targets under the 40 px floor on a 320x568 phone.
-	rect.aimClearY = rect.status.y + statusH + 6 + goalH + 4 + guideH
+	-- Derived from the rectangles that were actually placed rather than from an arithmetic guess at
+	-- where they landed: the old expression assumed the objective strip began exactly 6 px under the
+	-- status slot, so once the short-window economy changed the slot heights it under-reported the
+	-- stack's real bottom and the aim panel was allowed to ride up over the objective text.
+	rect.aimClearY = math.max(rect.goal.y + rect.goal.h, rect.status.y + statusH) + rect.guide.h
 
 	-- ---- action cluster: bottom-right, always fully inside the usable rect ----
 	local actionW = compact and math.floor(rect.usableW * 0.52) or pxOf(196)
@@ -273,6 +317,29 @@ function UI.computeLayout(W, H, insetL, insetT)
 	-- header, objective strip and action cluster have taken theirs. Rather than shrink the tap
 	-- targets below the floor, put DIRECTION and ANGLE side by side on one row and POWER on the
 	-- next: same controls, two rows instead of three.
+	--
+	-- On a TOUCH device the drag pad needs vertical room of its own in this same window, and there
+	-- is nowhere else for it to go. The panel is therefore allowed to give up its POWER row: on
+	-- touch, power is the labelled slider (a better control for a thumb than a +/- pair), so the
+	-- in-panel row is redundant and the pad is what the player actually needs. Desktop and non-touch
+	-- keep all three rows.
+	-- NOTE: this keys off HEIGHT, not width. A landscape phone is 820 logical px wide, so a width
+	-- test ("usableW < 560") was false there and the pad never got the room it needed.
+	local touchPowerInSlider = (touchOnly == true)
+	-- On touch, a short window cannot host BOTH a usable drag pad and the three axis rows. Power is
+	-- the one axis that has a dedicated slider on touch, so its +/- row is what gives way -- dropping
+	-- the pad instead would leave the player with the very desktop-style interface this stage exists
+	-- to replace.
+	rect.aimTouchHidesPower = rect.aimTouchHidesPower == true
+	if rect.aimTouchHidesPower then
+		aimRowCount = 1
+		rect.aimRowSlots = 1
+		-- ...and give the freed height back. aimH was already capped against the available space
+		-- above, so without this the panel stays as tall as three rows and the pad still has
+		-- nowhere to go -- the row count and the panel height have to shrink together.
+		local compactH = pxOf(18) + rowNeed + rect.actH + pxOf(12)
+		aimH = math.min(aimH, math.max(pxOf(96), compactH))
+	end
 	if aimH < pxOf(18) + rowNeed * aimRowCount + rect.actH + pxOf(12) then
 		rect.aimTwoUp = true
 		-- Two-up halves the width available to each axis, so the panel has to get WIDER to keep the
@@ -282,6 +349,17 @@ function UI.computeLayout(W, H, insetL, insetT)
 		aimW = math.max(aimW, wideTarget)
 		aimW = math.min(aimW, pxOf(520))
 	end
+	-- The cap above was computed against aimClearY BEFORE the strip economy trimmed the stack, so on
+	-- a short window the panel was still sized for the taller stack and rode up into the objective
+	-- strip. Re-clamp against the stack that is actually drawn.
+	-- The floor here is a floor on LEGIBILITY, not a licence to overlap: on the tightest window the
+	-- available height can be smaller than the floor, and in that case the available height wins.
+	-- (A panel that covers the objective strip is a worse bug than a compact panel.)
+	-- NOTE ON THE FLOOR: `max(floor, drawable)` would DEFEAT the clamp whenever the floor is larger
+	-- than the space available, which is exactly the tightest window. The clamp is
+	-- min(aimH, drawable) with a hard sanity floor so the panel never collapses to nothing.
+	local drawable = aimBottom - math.max(rect.usableY0, rect.aimClearY + 8)
+	aimH = math.min(aimH, math.max(pxOf(72), drawable))
 	rect.aimRowSlots = rect.aimTwoUp and 2 or aimRowCount
 	rect.aimNarrow = narrow
 	rect.aimBottom = aimBottom
@@ -300,6 +378,172 @@ function UI.computeLayout(W, H, insetL, insetT)
 	end
 	-- and the aim toggle sits above the aim panel when compact
 	rect.aimToggle = { x = rect.aim.x, y = math.max(rect.usableY0, rect.aim.y - pxOf(44) - 6), w = pxOf(96), h = pxOf(40) }
+
+	-- ---- touch surfaces: drag pad + power slider ----
+	--
+	-- These appear ONLY on touch. They must satisfy three constraints at once, which is why the
+	-- placement is searched rather than hard-coded:
+	--
+	--   1. never under Roblox's own controls -- the thumbstick owns the bottom-left corner and the
+	--      jump button the bottom-right, so nothing of ours may enter that bottom band
+	--   2. never overlapping the aim panel or the action cluster
+	--   3. big enough to actually aim with: a pad below ~72 px tall is worse than no pad, because it
+	--      looks like a control and behaves like a lottery
+	--
+	-- Two placements are tried in order, and the first that fits wins:
+	--   A. the horizontal gap between the aim panel and the action cluster (short landscape)
+	--   B. a column above the aim panel, full width (portrait, where there is vertical room to spare)
+	--
+	-- Sizes use ABSOLUTE logical pixels for the floors, not pxOf()/scale: scaling a 48 px tap target
+	-- by a 0.72 UI scale produces 34 px, which is the exact bug this project already fixed once for
+	-- the +/- buttons. Above the floor, the scaled design size is used.
+	rect.touchPad = nil
+	rect.touchSlider = nil
+	do
+		local gap = pxOf(8)
+		-- Roblox's own touch controls live in this band; the game keeps out of it entirely.
+		local safeBottom = H - touchCornerReserve(H)
+		local minSliderH = 48 -- absolute px
+		local minPadH = 72 -- absolute px
+		local minPadW = 120 -- absolute px
+		local wantSliderH = math.max(minSliderH, pxOf(56))
+		local needH = minPadH + wantSliderH + gap
+
+		-- The reserved band is full width, but Roblox's own controls only occupy the two BOTTOM
+		-- CORNERS. A control placed horizontally between them cannot collide with the thumbstick or
+		-- the jump button at any height, so reserving the whole band across the whole width threw
+		-- away ~150 px of usable height on a 844x390 landscape phone -- enough to be the difference
+		-- between no pad and a real one. The limit therefore depends on where the rect sits.
+		local cornerW = 200 -- absolute px, the same footprint the layout tests assert against
+		local midFree = (rect.usableW - 2 * cornerW) >= minPadW
+		local function bottomFor(x, w)
+			if midFree and x >= cornerW and x + w <= rect.usableW - cornerW then
+				return rect.usableY1
+			end
+			return safeBottom
+		end
+		-- ...and the widest rect that is still corner-free, for the strategies that can use it.
+		local function midWidth(x)
+			if not midFree then
+				return 0
+			end
+			return math.min(rect.usableX1, rect.usableW - cornerW) - math.max(x, cornerW)
+		end
+
+		local function fits(x, y, w, h)
+			if w < minPadW or h < needH then
+				return false
+			end
+			if x < rect.usableX0 or y < rect.usableY0 then
+				return false
+			end
+			if x + w > rect.usableX1 or y + h > bottomFor(x, w) then
+				return false
+			end
+			-- clear of the aim panel and the action cluster
+			local function hit(a, b)
+				return a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h
+			end
+			if hit({ x = x, y = y, w = w, h = h }, rect.aim) then
+				return false
+			end
+			if hit({ x = x, y = y, w = w, h = h }, rect.actions) then
+				return false
+			end
+			return true
+		end
+
+		local placed = nil
+		-- ORDER MATTERS. A portrait phone has ~380 px of width and almost no horizontal slack, so a
+		-- full-width band is far more usable there than a narrow column, even though the column is
+		-- taller. The band is therefore tried first whenever it is genuinely wide; the right-hand
+		-- column is the fallback for windows that are wide and short.
+		local bandY = math.max(rect.usableY0, rect.aimClearY + gap)
+		local bandH = rect.aim.y - gap - bandY
+		local bandW = rect.usableX1 - rect.usableX0
+		local wideEnough = bandW >= pxOf(300)
+		if wideEnough and bandH >= needH and fits(rect.usableX0, bandY, bandW, bandH) then
+			placed = { x = rect.usableX0, y = bandY, w = bandW, h = math.min(bandH, needH + pxOf(120)) }
+		end
+
+		-- A0. the full-width band ABOVE the aim panel, between the status stack and the panel.
+		-- This is the band the short-window strip economy exists to create, and it is the only place
+		-- with horizontal room on a 390 px-tall window.
+		local topY = math.max(rect.usableY0, rect.aimClearY + gap)
+		local topH = rect.aim.y - gap - topY
+		local topW = rect.usableX1 - rect.usableX0
+		-- Only preferred when it is this or nothing (the short-window case). A generous portrait or
+		-- desktop window gets a bigger pad from one of the strategies below.
+		if topH >= needH and topH < needH + pxOf(120) and fits(rect.usableX0, topY, topW, topH) then
+			placed = { x = rect.usableX0, y = topY, w = topW, h = topH }
+		end
+
+		-- A. the gap between the aim panel and the action CLUSTER, and above the cluster
+		--
+		-- On a short landscape window the action cluster is a small band at the bottom and there is
+		-- a lot of width to its left, below the aim panel too. So the right-hand column runs from
+		-- aimClearY all the way to the safe bottom, and the width is measured to the cluster's LEFT
+		-- edge -- not confined to the horizontal slot between the two panels, which was empty on
+		-- exactly the viewport that needed it. The cluster itself is excluded by the y extent.
+		local gapX = rect.aim.x + rect.aim.w + gap
+		local gapW = math.max(rect.usableX1 - gapX, 0)
+		local gapY = math.max(rect.usableY0, rect.aimClearY + gap)
+		-- Prefer the corner-free width: it may run the full height instead of stopping at the
+		-- reserved band, and that is exactly what a short landscape window needs.
+		local midW = midWidth(gapX)
+		if not placed and midW >= minPadW and fits(gapX, gapY, midW, rect.usableY1 - gapY) then
+			placed = { x = gapX, y = gapY, w = midW, h = math.min(rect.usableY1 - gapY, needH + pxOf(160)) }
+		end
+		local gapH = bottomFor(gapX, gapW) - gapY
+		if not placed and fits(gapX, gapY, gapW, gapH) then
+			placed = { x = gapX, y = gapY, w = gapW, h = gapH }
+		end
+
+		-- B. a column above the aim panel, spanning the full usable width
+		if not placed then
+			local colY = rect.statusStackBottom + gap
+			local colH = rect.aim.y - gap - colY
+			local colW = rect.usableX1 - rect.usableX0
+			-- Prefer a right-biased column: the barrel is drawn centre-left, so the pad sits over the
+			-- emptier side of the screen and does not hide the cannon it is aiming.
+			local colX = rect.usableX0
+			if fits(colX, colY, colW, colH) then
+				placed = { x = colX, y = colY, w = colW, h = math.min(colH, needH + pxOf(120)) }
+				-- centre it in the column so it reads as a deliberate control, not a leftover band
+				placed.y = colY + math.max(0, math.floor((colH - placed.h) / 2))
+			end
+		end
+
+		if placed then
+			local padH = placed.h - wantSliderH - gap
+			rect.touchPad = { x = placed.x, y = placed.y, w = placed.w, h = padH }
+			rect.touchSlider = { x = placed.x, y = placed.y + padH + gap, w = placed.w, h = wantSliderH }
+		else
+			-- A landscape phone at 844x390 has ~36 px spare once the header, status stack, aim panel
+			-- and the reserved thumbstick band have had their share. A 36 px "drag pad" would look
+			-- like a control and behave like a lottery, so it is deliberately NOT drawn. What still
+			-- fits is the labelled Power slider, which is the one touch control that needs a single
+			-- axis, so a short landscape window gets a real slider and keeps the -/+ aim buttons.
+			--
+			-- This is recorded in rect.touchFallback so the HUD and TESTING.md can state it plainly
+			-- rather than claiming every viewport has every control.
+			local slY = safeBottom - wantSliderH
+			local slX = math.max(rect.usableX0, rect.aim.x + rect.aim.w + gap)
+			local slW = rect.usableX1 - slX
+			-- The slider only needs to clear the aim panel and the action cluster horizontally when
+			-- it would otherwise be drawn over them; on a short landscape window it sits in the
+			-- right-hand column, above the cluster, where that is already true.
+			local function hit(a, b)
+				return a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h
+			end
+			local slRect = { x = slX, y = slY, w = slW, h = wantSliderH }
+			if slY >= rect.aimClearY and slW >= minPadW
+				and not hit(slRect, rect.aim) and not hit(slRect, rect.actions) then
+				rect.touchSlider = slRect
+				rect.touchFallback = "slider-only"
+			end
+		end
+	end
 
 	-- ---- result card: never over the centre of the action ----
 	-- The card is sized from its own vertical stack. Fixed 300-330 design-pixel heights did not know
@@ -635,6 +879,42 @@ function UI.create(cb)
 	pitchLabel = buildAimRow(2, "ANGLE", "pitch", "25 deg")
 	-- Power/distance: a third axis the operator can set. It changes reach only, never scoring.
 	powerLabel = buildAimRow(3, "POWER / DISTANCE", "power", "50%")
+
+	-------------------------------------------------------------------------------------------------
+	-- Touch aiming surfaces: a bounded drag pad and a labelled Power slider.
+	--
+	-- These are created for every device but only SHOWN on touch (see applyLayout), because a mouse
+	-- looks at the barrel while a thumb cannot. They are deliberately separate frames rather than
+	-- scaled-down desktop widgets, and each one reports its own on-screen rect through
+	-- ui.touchRegions() so the input layer can arbitrate ownership against the real geometry
+	-- instead of guessing from a constant.
+	-------------------------------------------------------------------------------------------------
+	local touchPad = frame("AimPad", true)
+	touchPad.BackgroundColor3 = Color3.fromRGB(10, 16, 28)
+	touchPad.BackgroundTransparency = 0.35
+	touchPad.Visible = false
+	local touchPadLabel = label(touchPad, "DRAG TO AIM", 13, Color3.fromRGB(150, 180, 220), TEXT_FONT)
+	touchPadLabel.TextWrapped = false
+	touchPadLabel.TextTruncate = Enum.TextTruncate.None
+	local touchPadHint = label(touchPad, "\u{2194} direction   \u{2195} angle", 13, MUTED, TEXT_FONT)
+	touchPadHint.TextWrapped = false
+
+	local powerTrack = frame("PowerTrack", true)
+	powerTrack.BackgroundColor3 = Color3.fromRGB(14, 22, 38)
+	powerTrack.BackgroundTransparency = 0.2
+	powerTrack.Visible = false
+	local powerFill = frame("PowerFill", true)
+	powerFill.Parent = powerTrack
+	powerFill.BackgroundColor3 = GREEN
+	powerFill.BackgroundTransparency = 0.15
+	local powerKnob = frame("PowerKnob", true)
+	powerKnob.Parent = powerTrack
+	powerKnob.BackgroundColor3 = WHITE
+	powerKnob.BackgroundTransparency = 0
+	local powerTitle = label(powerTrack, "POWER", 13, YELLOW, TEXT_FONT, Enum.TextXAlignment.Left)
+	powerTitle.TextWrapped = false
+	local powerValue = label(powerTrack, "50%", 16, WHITE, TITLE_FONT, Enum.TextXAlignment.Right)
+	powerValue.TextWrapped = false
 
 	-- Launch and Exit used to BOTH live in the aim panel as well as the action cluster, which put two
 	-- "Launch" buttons on screen at once while aiming. Exactly one primary launch control now exists
@@ -1155,6 +1435,61 @@ function UI.create(cb)
 		end
 	end
 
+	-- Places the touch drag pad and the Power slider, and publishes their absolute rects so the
+	-- input layer can hit-test against the geometry that was ACTUALLY laid out. Returns nothing;
+	-- ui.touchRegions() is the reader.
+	local function layoutTouchSurfaces(rect)
+		local show = (rect.touchPad ~= nil) and isTouch
+		touchPad.Visible = show and ui.aimVisible(ui.state) and (ui.launcherMode == true)
+		powerTrack.Visible = touchPad.Visible
+		if not show then
+			ui.touchPadRect = nil
+			ui.touchSliderRect = nil
+			return
+		end
+		local p = rect.touchPad
+		place(touchPad, p)
+		touchPadLabel.Position = UDim2.fromOffset(px(10), px(6))
+		touchPadLabel.Size = UDim2.fromOffset(p.w - px(20), px(16))
+		touchPadLabel.TextSize = rect.font(13)
+		touchPadHint.Position = UDim2.fromOffset(px(10), p.h - px(22))
+		touchPadHint.Size = UDim2.fromOffset(p.w - px(20), px(16))
+		touchPadHint.TextSize = rect.font(13)
+
+		local sl = rect.touchSlider
+		place(powerTrack, sl)
+		local innerPad = px(10)
+		local titleW = math.max(px(52), math.floor(sl.w * 0.22))
+		powerTitle.Position = UDim2.fromOffset(innerPad, px(4))
+		powerTitle.Size = UDim2.fromOffset(titleW, px(16))
+		powerTitle.TextSize = rect.font(13)
+		powerValue.Position = UDim2.fromOffset(sl.w - innerPad - titleW, px(4))
+		powerValue.Size = UDim2.fromOffset(titleW, px(16))
+		powerValue.TextSize = rect.font(15)
+
+		-- The track occupies the lower band of the slider frame; the knob is a square sized to hit
+		-- the 48 px floor on touch.
+		local knob = math.max(px(28), math.min(px(40), math.floor(sl.h * 0.44)))
+		local trackY = sl.h - knob - px(6)
+		local trackW = sl.w - innerPad * 2
+		local trackH = math.max(px(6), math.floor(knob * 0.26))
+		powerFill.Position = UDim2.fromOffset(innerPad, trackY + math.floor((knob - trackH) / 2))
+		powerFill.Size = UDim2.fromOffset(trackW, trackH)
+		powerKnob.Size = UDim2.fromOffset(knob, knob)
+		powerKnob.Position = UDim2.fromOffset(innerPad, trackY)
+
+		-- Publish absolute rects. The slider's HIT area is the whole frame (a 48 px tall band), not
+		-- the thin track: a thumb should not have to find a 6 px line.
+		ui.touchPadRect = { name = "aimPad", x = p.x, y = p.y, w = p.w, h = p.h }
+		ui.touchSliderRect = { name = "powerSlider", x = sl.x, y = sl.y, w = sl.w, h = sl.h }
+		-- Geometry the UI needs for drawing the knob consistently with PowerSlider's maths.
+		ui.powerSliderMetrics = { knob = knob, trackW = trackW, pad = innerPad, trackY = trackY }
+		-- Re-apply the current value so the knob is never stale after a resize.
+		if ui.setPowerSlider then
+			ui.setPowerSlider(ui.powerValue or Config.Power.default)
+		end
+	end
+
 	local function layoutActions(rect)
 		local r = rect.actions
 		place(actions, r)
@@ -1213,6 +1548,7 @@ function UI.create(cb)
 		layoutStats(rect)
 		layoutMenu(rect)
 		layoutAim(rect)
+		layoutTouchSurfaces(rect)
 		layoutActions(rect)
 		layoutShopModal(rect)
 		layoutInfoModal(rect)
@@ -1381,6 +1717,48 @@ function UI.create(cb)
 				powerLabel.Text = "--"
 			end
 		end
+		if type(power) == "number" then
+			ui.setPowerSlider(power)
+		end
+	end
+
+	--- The touch surfaces' absolute rects, topmost last (the slider overlaps nothing, but the
+	--- ordering contract is what TouchInput.regionAt relies on). Empty when they are not shown, so
+	--- a desktop client simply has no touch regions to arbitrate.
+	function ui.touchRegions()
+		if not (touchPad.Visible or powerTrack.Visible) then
+			return { __count = 0 }
+		end
+		local out = { __count = 0 }
+		if ui.touchPadRect and touchPad.Visible then
+			out[#out + 1] = ui.touchPadRect
+			out.__count = #out
+		end
+		if ui.touchSliderRect and powerTrack.Visible then
+			out[#out + 1] = ui.touchSliderRect
+			out.__count = #out
+		end
+		return out
+	end
+
+	--- Draw the Power slider for a value. Kept separate from setAim so a resize can repaint the
+	--- knob without going through an aim update.
+	function ui.setPowerSlider(value)
+		ui.powerValue = value
+		if not (powerTrack.Visible and ui.powerSliderMetrics) then
+			if powerValue then
+				powerValue.Text = string.format("%d%%", math.floor((tonumber(value) or 0) + 0.5))
+			end
+			return
+		end
+		local m = ui.powerSliderMetrics
+		local slider = PowerSlider.new(Config.Power.min, Config.Power.max, Config.Power.quantum)
+		local f = slider:fraction(value)
+		if powerValue then
+			powerValue.Text = slider:label(value)
+		end
+		powerKnob.Position = UDim2.fromOffset(m.pad + math.floor(slider:knobX(value, m.trackW, m.knob)), m.trackY)
+		powerFill.Size = UDim2.fromOffset(math.max(0, math.floor(m.trackW * f)), powerFill.Size.Y.Offset)
 	end
 
 	function ui.setRun(distance, score)
