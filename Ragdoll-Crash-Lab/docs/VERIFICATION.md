@@ -128,3 +128,26 @@ backstop). These are the model's numbers, not the engine's.
    server measures Buster's own positions and only counts props it observes him touching
    while the run is live. A player cannot send a score; they can, at most, exploit physics
    (e.g. wall-side shots), which is part of the game.
+
+## 8. Preview diagrams (added for the "show me the preview" request)
+
+`preview/01_crashyard_topdown.png`, `02_trajectory_profile.png` and
+`03_hud_layout.png` are **diagrams generated from the game's own code and maths**,
+not in-engine screenshots:
+
+- `tools/dump_trajectories.luau` runs headlessly in the Luau CLI. It calls
+  `Preview.SimulateArc` (the same integration the client uses for its aim dots),
+  `Scoring.Breakdown` and the `Config` layout tables, and writes one JSON object.
+- `tools/render_preview.py` (matplotlib) draws the props at their configured
+  coordinates and plots the sampled arcs. HUD positions/sizes are transcribed
+  from `CrashLabClient/init.client.luau`.
+
+So the numbers and placements in the images are data-accurate, but lighting,
+materials, camera framing and the look of the Roblox avatar are **not** verified:
+no Roblox Studio exists in this environment. The world behind the HUD panel in
+`03` is a schematic.
+
+Rendering these diagrams also caught a real HUD bug: the desktop hint line was
+positioned at the bottom centre, where it overlapped the AIM and action panels at
+1280×720. It now sits under the top bar and hides below 1100 px width; the AIM
+panel was shortened to 184×268 to match its four buttons.

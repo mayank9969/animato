@@ -100,6 +100,8 @@ LAUNCH button stays large on phones; the aim pad is a 2×2 grid of 86×86 px but
 | `tools/make_place.py` | Regenerates `RagdollCrashLab.rbxlx` from `src/` |
 | `tools/tune.luau` | Prints the tuning sweep used to choose the default shot |
 | `tools/check.sh` | Runs tests + static check + place regeneration in one command |
+| `tools/dump_trajectories.luau` | Headless dump (layout, arcs, scoring) to JSON; feeds the renderer |
+| `tools/render_preview.py` | Renders `preview/*.png` (top-down course, arc profile, HUD layout) from that JSON |
 | `docs/` | Explorer tree, place-file notes, scoring reference, tuning notes, test checklist, verification report |
 
 ---
