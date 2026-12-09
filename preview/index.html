@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Three industries · Reel preview</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f8eae9; color: #17231d; font-family: system-ui, sans-serif; display: flex; justify-content: center; min-height: 100vh; }
+    main { text-align: center; padding: 20px 16px 28px; width: min(100%, 520px); }
+    h1 { font-size: 18px; margin: 0 0 4px; }
+    p { font-size: 13px; color: #607168; margin: 0 0 12px; }
+    video { display: block; height: min(66vh, 640px); max-width: 100%; aspect-ratio: 9/16; border-radius: 14px; background: #12302a; box-shadow: 0 12px 40px #193b3022; margin: 0 auto; }
+    .download { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 48px; padding: 0 22px; margin: 16px auto 0; border-radius: 10px; background: #12302a; color: white; text-decoration: none; font-size: 15px; font-weight: 700; }
+    .download:hover { background: #235448; }
+    .download:focus-visible, .source:focus-visible { outline: 3px solid #ff2e8a; outline-offset: 3px; }
+    .source { display: block; margin-top: 14px; color: #426458; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Three industries · Cinematic 2K</h1>
+    <p>Tap play and turn on sound to hear the voiceover.</p>
+    <video controls playsinline preload="metadata" src="/industries/output/three-industries-cinematic-2k.mp4?v=5"></video>
+    <a class="download" href="/industries/output/three-industries-cinematic-2k.mp4?v=5" download="three-industries-reel-2k.mp4" aria-label="Download the Reel as an MP4 video">↓ <span>Download Reel · MP4</span></a>
+    <a class="source" href="/industries/render.py" download>Download animation source</a>
+  </main>
+</body>
+</html>
