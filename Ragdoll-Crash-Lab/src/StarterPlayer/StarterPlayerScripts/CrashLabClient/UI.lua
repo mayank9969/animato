@@ -171,24 +171,89 @@ function UI.computeLayout(W, H, insetL, insetT)
 	}
 
 	-- ---- aim panel: bottom-left ----
-	local aimW = compact and math.floor(rect.usableW * 0.42) or pxOf(232)
-	aimW = math.max(math.min(aimW, pxOf(252)), pxOf(150))
-	local aimH = pxOf(140)
-	rect.aim = { x = rect.usableX0, y = rect.usableY1 - aimH, w = aimW, h = aimH }
+	-- Layout: title, then per axis a label line and a control line, then a Launch/Exit line.
+	-- The single-line version could not fit "DIRECTION" at a legible size on 1024/1366/390 wide
+	-- screens -- it was being ellipsised to "DIREC...". Stacking gives the label the full panel
+	-- width instead of shrinking the text.
+	--
+	-- The panel is now sized from its CONTENT rather than a fixed 232 design pixels. The fixed
+	-- height was the reason a phone ended up with 20-24 px aim and launch buttons: everything was
+	-- multiplied by a 0.72 scale, which is fine for a label and far too small for a thumb. Touch
+	-- targets get a floor in real pixels, and the panel grows to hold them.
+	-- These are ABSOLUTE pixel floors, deliberately not multiplied by `scale`. Scaling a tap target
+	-- is the bug: at 0.72 scale a 40 px button becomes 29 px, and a 34 px launch button becomes 24.
+	rect.minTap = math.max(pxOf(30), touchOnly and 42 or 30)
+	rect.labelH = pxOf(15)
+	rect.actH = math.max(pxOf(34), touchOnly and 40 or 32)
+	-- one axis row = a label line plus a control line plus a small gap
+	local rowNeed = rect.labelH + rect.minTap + pxOf(5)
+	rect.aimRowH = rowNeed
+	-- title 18 + two rows + action row + 6 top/bottom padding
+	local aimH = pxOf(18) + rowNeed * 2 + rect.actH + pxOf(12)
+	-- Width: [-] value [+] plus the two gap columns, plus 16 px of panel padding. The button size in
+	-- layoutAim is inner*0.22, so the panel must also be wide enough for minTap to survive that
+	-- fraction -- otherwise the tap floor computed here is quietly overruled downstream.
+	local tapFit = math.ceil(rect.minTap / 0.22)
+	local aimNeedW = math.max(
+		pxOf(8) * 2 + rect.minTap * 2 + math.max(pxOf(48), touchOnly and 76 or 0) + pxOf(8),
+		tapFit + pxOf(16)
+	)
+	local aimW = compact and math.max(math.floor(rect.usableW * 0.42), aimNeedW) or math.max(pxOf(232), aimNeedW)
+	aimW = math.min(math.max(aimW, pxOf(150)), pxOf(330))
+	-- Never taller than the space actually available: the panel is pinned to the bottom, so a
+	-- too-tall panel would push its own title off the top of the screen.
+	-- Narrow screens cannot put the aim panel and the action cluster side by side without squeezing
+	-- the panel until its buttons fall under the tap floor. Stack them instead: the cluster keeps
+	-- the bottom-right corner and the panel takes its own band directly above it.
+	local narrow = (rect.usableW < pxOf(560))
+	if narrow then
+		aimW = math.max(aimW, pxOf(200))
+	end
+	local aimBottom = narrow and (rect.actions.y - 8) or rect.usableY1
+	aimH = math.min(aimH, math.max(pxOf(120), aimBottom - rect.usableY0 - pxOf(40)))
+	rect.aimNarrow = narrow
+	rect.aimBottom = aimBottom
+	rect.aim = { x = rect.usableX0, y = aimBottom - aimH, w = aimW, h = aimH }
 
-	-- On a narrow screen the aim panel and action cluster can meet in the middle. If they would,
-	-- the aim panel shrinks so both keep a gap: this is the real fix for overlapping panels.
-	local gap = 8
-	local overlap = (rect.aim.x + rect.aim.w + gap) - rect.actions.x
-	if overlap > 0 then
-		rect.aim.w = math.max(pxOf(120), rect.aim.w - overlap)
+	-- On a wider screen the aim panel and action cluster can still meet in the middle. If they
+	-- would, the aim panel shrinks so both keep a gap: this is the fix for overlapping panels.
+	if not rect.aimNarrow then
+		local gap = 8
+		local overlap = (rect.aim.x + rect.aim.w + gap) - rect.actions.x
+		if overlap > 0 then
+			rect.aim.w = math.max(pxOf(150), rect.aim.w - overlap)
+		end
 	end
 	-- and the aim toggle sits above the aim panel when compact
-	rect.aimToggle = { x = rect.aim.x, y = rect.aim.y - pxOf(48) - 8, w = pxOf(96), h = pxOf(44) }
+	rect.aimToggle = { x = rect.aim.x, y = math.max(rect.usableY0, rect.aim.y - pxOf(44) - 6), w = pxOf(96), h = pxOf(40) }
 
 	-- ---- result card: never over the centre of the action ----
-	local resultW = compact and rect.usableW or pxOf(330)
-	local resultH = pxOf(330)
+	-- The card is sized from its own vertical stack. Fixed 300-330 design-pixel heights did not know
+	-- how tall the wrapped instruction line was, so on a small card the breakdown and the total were
+	-- drawn on top of each other. The same numbers are published here and consumed by layoutResult,
+	-- so there is exactly one place that decides how tall a piece of the card is.
+	local rTitleFont = fontOf(19)
+	local rNamesFont = fontOf(14)
+	local rBadgeFont = fontOf(13)
+	local rExtraFont = fontOf(13)
+	local rHintFont = fontOf(12)
+	rect.resultMetrics = {
+		pad = 10,
+		gap = 4,
+		title = rTitleFont + 10,
+		names = rNamesFont * 6 + 8,
+		total = rTitleFont + 12,
+		badge = rBadgeFont + 9,
+		extra = rExtraFont + 10,
+		hint = (rHintFont + 3) * 2,
+		try = math.max(pxOf(44), rTitleFont + 26),
+	}
+	local rm = rect.resultMetrics
+	local resultNeedH = 6 + rm.title + 6 + rm.names + rm.gap
+		+ rm.total + rm.gap + rm.badge + rm.gap + rm.extra + rm.gap
+		+ rm.hint + rm.gap + rm.try + rm.pad
+	local resultW = compact and rect.usableW or math.max(pxOf(330), pxOf(300))
+	local resultH = math.max(pxOf(300), resultNeedH)
 	rect.result = {
 		x = compact and rect.usableX0 or (rect.usableX1 - resultW),
 		y = rect.usableY0 + (compact and 0 or pxOf(62)),
@@ -199,11 +264,46 @@ function UI.computeLayout(W, H, insetL, insetT)
 		-- compact: start BELOW the header stack so the result card never draws over the stats card
 		-- or the menu row (overlapping panels were one of the reported bugs).
 		rect.result.y = headerBottom + 8
-		rect.result.h = math.max(pxOf(200), math.min(resultH, rect.usableY1 - rect.result.y - pxOf(104)))
+		-- How much room to leave for the bottom action cluster. Normally the card keeps clear of it.
+		-- A short landscape window (844x390) has ~236 px of column and the card needs ~290, so on
+		-- those sizes the card takes the whole column and covers the cluster. That is a deliberate
+		-- trade: the card is the only thing the player needs while a result is up, it carries its
+		-- own Try Again button, and a clipped result is worse than a covered shortcut.
+		local columnH = rect.usableY1 - rect.result.y
+		local reserve = pxOf(104)
+		if columnH - reserve < resultNeedH then
+			-- no room for both: give the card everything, and recover a little by tucking it up
+			-- against the header instead of leaving an 8 px gap it cannot afford.
+			reserve = 0
+			rect.result.y = headerBottom
+			columnH = rect.usableY1 - rect.result.y
+		end
+		rect.result.h = math.max(pxOf(200), math.min(resultH, columnH - reserve))
+		-- A short landscape window has very little vertical room left over. When the card cannot
+		-- hold its stack at full size, drop the two optional lines (the personal-best badge and the
+		-- hint) rather than letting the fixed rows collide. The numbers -- breakdown, total and Try
+		-- Again -- are what the card exists for, and they are never sacrificed.
+		local stackWithoutOptional = resultNeedH - rm.badge - rm.gap - rm.extra - rm.gap - rm.hint - rm.gap
+		if rect.result.h < stackWithoutOptional then
+			rect.resultMetrics.dropOptional = true
+			rect.resultMetrics.dropBadge = true
+		elseif rect.result.h < resultNeedH then
+			rect.resultMetrics.dropBadge = true
+		end
 	end
 
 	-- ---- goal + guide strips: left edge under the header, hidden when compact ----
-	rect.goal = { x = rect.usableX0, y = rect.notice.y + rect.notice.h + 6, w = math.min(pxOf(320), rect.usableW), h = pxOf(28) }
+	-- Two lines high, not one: the objective wraps instead of being ellipsised, so the strip has to
+	-- be tall enough for the second line or the wrapping just clips. Derived from the text size so
+	-- it tracks the font floor rather than a fixed 28 px that only fitted one line.
+	local goalLineH = fontOf(15) + 4
+	local goalW = math.min(math.max(pxOf(320), pxOf(240)), rect.usableW)
+	rect.goal = {
+		x = rect.usableX0,
+		y = rect.notice.y + rect.notice.h + 6,
+		w = goalW,
+		h = goalLineH * 2 + 6,
+	}
 	rect.guide = { x = rect.usableX0, y = rect.goal.y + rect.goal.h + 4, w = math.min(pxOf(330), rect.usableW), h = pxOf(34) }
 
 	-- ---- keyboard hint: bottom centre, above the action row ----
@@ -237,6 +337,18 @@ function UI.computeLayout(W, H, insetL, insetT)
 end
 
 function UI.create(cb)
+	-- Every callback the UI can raise gets a no-op default. A missing handler must never throw from
+	-- inside a button's Activated handler (that is how a "dead button" becomes a broken screen), and
+	-- the tests drive this widget tree with no client attached at all.
+	cb = cb or {}
+	for _, name in ipairs({
+		"onLaunch", "onReset", "onExitLauncher", "onEnterLauncher", "onNudge", "onBuy",
+		"onClick", "onReducedMotion", "onMuteAudio",
+	}) do
+		if cb[name] == nil then
+			cb[name] = function() end
+		end
+	end
 	local player = Players.LocalPlayer
 	local isTouch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 	local gui = new("ScreenGui", {
@@ -395,7 +507,8 @@ function UI.create(cb)
 	local noticeLabel = label(notice, "", 14, AMBER_TEXT, TEXT_FONT, Enum.TextXAlignment.Left)
 	noticeLabel.Position = UDim2.fromOffset(10, 0)
 	noticeLabel.Size = UDim2.new(1, -48, 1, 0)
-	noticeLabel.TextTruncate = Enum.TextTruncate.AtEnd
+	noticeLabel.TextWrapped = true
+	noticeLabel.TextTruncate = Enum.TextTruncate.None
 	local noticeClose = button(notice, CLOSE_GLYPH, GREY, 16)
 	local saveBadge = button(gui, "Not saving", Color3.fromRGB(150, 104, 16), 13)
 	saveBadge.Visible = false
@@ -406,7 +519,10 @@ function UI.create(cb)
 	local goal = frame("Goal", false)
 	local goalLabel = label(goal, "", 15, AMBER_TEXT, TEXT_FONT, Enum.TextXAlignment.Left)
 	goalLabel.Size = UDim2.fromScale(1, 1)
-	goalLabel.TextTruncate = Enum.TextTruncate.AtEnd
+	-- Wrap rather than ellipsis: the next objective is the one line that tells the player what to
+	-- do next, so "Next: hit 5 props in one r..." is worse than two shorter lines.
+	goalLabel.TextWrapped = true
+	goalLabel.TextTruncate = Enum.TextTruncate.None
 
 	local guide = frame("Guide", true)
 	guide.Visible = false
@@ -424,8 +540,12 @@ function UI.create(cb)
 	local aimTitle = label(aim, "AIM", 13, YELLOW, TEXT_FONT, Enum.TextXAlignment.Left)
 	local yawLabel, pitchLabel
 	local aimRows = {}
-	local function holdButton(axis, dir)
-		local b = button(aim, dir < 0 and "-" or "+", BLUE, 22)
+	local function holdButton(parent, axis, dir)
+		-- `parent` is the ROW. These used to be created straight into `aim` while layoutAim
+		-- positioned them at row-relative coordinates, so they landed in the wrong place and the
+		-- ANGLE buttons fell outside the panel entirely (the angle row sits lowest, so its buttons
+		-- were the ones clipped away). Parenting to the row makes the positions mean what they say.
+		local b = button(parent, dir < 0 and "-" or "+", BLUE, 22)
 		b.InputBegan:Connect(function(input)
 			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 				ui.hold[axis] = dir
@@ -438,16 +558,30 @@ function UI.create(cb)
 	local function buildAimRow(index, title, axis, initial)
 		local row = new("Frame", { BackgroundTransparency = 1, Parent = aim })
 		local t = label(row, title, 13, YELLOW, TEXT_FONT, Enum.TextXAlignment.Left)
-		local minus = holdButton(axis, -1)
+		local minus = holdButton(row, axis, -1)
 		local value = label(row, initial, 20, WHITE, TITLE_FONT)
 		value.TextTruncate = Enum.TextTruncate.None
-		local plus = holdButton(axis, 1)
+		local plus = holdButton(row, axis, 1)
 		aimRows[axis] = { row = row, title = t, minus = minus, value = value, plus = plus }
 		return value
 	end
 	-- Renamed from YAW / PITCH to DIRECTION / ANGLE (brief §4).
 	yawLabel = buildAimRow(1, "DIRECTION", "yaw", "0 deg")
 	pitchLabel = buildAimRow(2, "ANGLE", "pitch", "25 deg")
+
+	-- Launch and Exit live in the aim panel as well as the action cluster. On a phone the action
+	-- cluster is in the bottom-right corner, which is exactly where the thumb-stick sits - so a
+	-- touch player aiming with the left thumb needs the two buttons they actually press within the
+	-- same reach. Both call the same callbacks as the cluster copies.
+	local aimActions = new("Frame", { Name = "AimActions", BackgroundTransparency = 1, Parent = aim })
+	local aimLaunch = button(aimActions, "Launch", GREEN, 17)
+	local aimExit = button(aimActions, "Exit Launcher", GREY, 13)
+	aimLaunch.Activated:Connect(function()
+		cb.onLaunch()
+	end)
+	aimExit.Activated:Connect(function()
+		cb.onExitLauncher()
+	end)
 
 	UserInputService.InputEnded:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
@@ -472,6 +606,29 @@ function UI.create(cb)
 	local hint = frame("Hint", false)
 	local hintLabel = label(hint, "Q/E aim  |  Z/X angle  |  F launch  |  R reset", 13, MUTED, TEXT_FONT, Enum.TextXAlignment.Right)
 	hintLabel.Size = UDim2.fromScale(1, 1)
+
+	-------------------------------------------------------------------------------------------------
+	-- launcher prompt (exploring mode)
+	-------------------------------------------------------------------------------------------------
+	-- Shown whenever the player is walking around and standing near the launcher. It is a real
+	-- button, so it works with mouse, touch and gamepad (Activated fires for all three), and it is
+	-- the only thing that enters aiming mode.
+	local prompt = frame("LauncherPrompt", true)
+	prompt.Visible = false
+	prompt.BackgroundColor3 = Color3.fromRGB(24, 32, 54)
+	local promptLabel = label(prompt, "USE LAUNCHER", 18, WHITE, TITLE_FONT)
+	local promptSub = label(prompt, "", 12, Color3.fromRGB(200, 214, 255), TEXT_FONT)
+	local useBtn = button(prompt, "Use Launcher", GREEN, 18)
+	useBtn.Activated:Connect(function()
+		cb.onEnterLauncher()
+	end)
+	local promptKeyHint = label(prompt, "E", 14, YELLOW, TITLE_FONT)
+
+	local exploringBanner = label(gui, "Walk to the launcher and press E  |  Drag to look around", 14, Color3.fromRGB(220, 232, 255), TEXT_FONT)
+	exploringBanner.Visible = false
+	exploringBanner.BackgroundColor3 = Color3.fromRGB(16, 22, 38)
+	exploringBanner.BackgroundTransparency = 0.25
+	corner(8).Parent = exploringBanner
 
 	-------------------------------------------------------------------------------------------------
 	-- compact aim toggle
@@ -583,7 +740,12 @@ function UI.create(cb)
 	corner(6).Parent = bestBadge
 	local resultExtra = label(result, "", 13, YELLOW, TEXT_FONT)
 	corner(6).Parent = resultExtra
-	local resultHint = label(result, "Press Try Again when you are ready.", 12, MUTED, TEXT_FONT)
+	-- Shorter wording, wrapped, and given two lines of height: at 1024 and on phones the full
+	-- sentence needs ~240 px and the card only offers ~210-236, so a single clipped line was
+	-- dropping the second half of the instruction.
+	local resultHint = label(result, "Press Try Again when ready.", 12, MUTED, TEXT_FONT)
+	resultHint.TextWrapped = true
+	resultHint.TextTruncate = Enum.TextTruncate.None
 	local tryAgain = button(result, "Try Again", GREEN, 20)
 	tryAgain.Activated:Connect(function()
 		if ui.resetting then
@@ -635,15 +797,24 @@ function UI.create(cb)
 		shopCoins.Position = UDim2.fromOffset(math.floor(m.w * 0.55), 16)
 		shopCoins.Size = UDim2.fromOffset(m.w - math.floor(m.w * 0.55) - 68, px(24))
 		shopCoins.TextSize = rect.font(17)
-		shopClose.AnchorPoint = Vector2.new(0, 0)
-		place(shopClose, m, m.w - px(52), px(8), px(44), px(36))
+		-- CLOSE BUTTON.
+		-- This used to be `place(shopClose, m, m.w - px(52), ...)`, which resolved to an ABSOLUTE
+		-- position of m.x + m.w - 52. shopClose's parent is `shop`, and `shop` is itself already at
+		-- m.x, so the modal offset was counted twice and the X landed past the right edge of the
+		-- panel - invisible. Positions inside the modal must be PARENT-relative.
+		shopClose.AnchorPoint = Vector2.new(1, 0)
+		shopClose.Position = UDim2.fromOffset(m.w - px(10), px(8))
+		shopClose.Size = UDim2.fromOffset(px(44), px(36))
 		shopClose.TextSize = rect.font(20)
 
 		local R = rect.shopRow
 		for i, id in ipairs(Config.Upgrades.order) do
 			local row = rows[id]
+			-- Same bug: rows are children of `shop`, so their position must be relative to the
+			-- panel, not to the screen. Using m.x here pushed every card right by the modal's own
+			-- x offset - the "cards displaced outside the modal towards the right edge" symptom.
 			local y = R.y0 - m.y + (i - 1) * (R.h + R.gap)
-			place(row.row, { x = m.x + px(10), y = 0, w = R.w, h = R.h }, 0, y)
+			place(row.row, { x = px(10), y = 0, w = R.w, h = R.h }, 0, y)
 			local rw = R.w
 			row.name.Position = UDim2.fromOffset(12, 4)
 			row.name.Size = UDim2.fromOffset(math.floor(rw * 0.55), px(22))
@@ -678,8 +849,10 @@ function UI.create(cb)
 		infoTitle.Position = UDim2.fromOffset(16, 10)
 		infoTitle.Size = UDim2.fromOffset(m.w - 100, px(32))
 		infoTitle.TextSize = rect.font(24)
-		infoClose.AnchorPoint = Vector2.new(0, 0)
-		place(infoClose, m, m.w - px(52), px(8), px(44), px(36))
+		-- Parent-relative, exactly like the shop close button (see the comment there).
+		infoClose.AnchorPoint = Vector2.new(1, 0)
+		infoClose.Position = UDim2.fromOffset(m.w - px(10), px(8))
+		infoClose.Size = UDim2.fromOffset(px(44), px(36))
 		infoClose.TextSize = rect.font(20)
 
 		local y = px(48)
@@ -718,33 +891,93 @@ function UI.create(cb)
 	end
 
 	local function layoutResult(rect, r)
+		-- The card is a single vertical stack, laid out bottom-up from the Try Again button. Every
+		-- element's height is derived from its own font, so a two-line hint pushes the badge and the
+		-- breakdown up instead of drawing over them. The previous version used fixed design-pixel
+		-- offsets (px(194), px(250)...) that did not know how tall the hint actually was, which is
+		-- how the instruction line ended up clipped.
 		place(result, r)
 		local w, h = r.w, r.h
-		resultTitle.Position = UDim2.fromOffset(10, 6)
-		resultTitle.Size = UDim2.fromOffset(w - 20, px(28))
-		resultTitle.TextSize = rect.font(19)
-		resultNames.Position = UDim2.fromOffset(12, px(40))
-		resultNames.Size = UDim2.fromOffset(math.floor(w * 0.55), px(110))
-		resultNames.TextSize = rect.font(14)
-		resultValues.Position = UDim2.fromOffset(math.floor(w * 0.56), px(40))
-		resultValues.Size = UDim2.fromOffset(w - math.floor(w * 0.56) - 12, px(110))
-		resultValues.TextSize = rect.font(14)
-		resultTotal.Position = UDim2.fromOffset(10, px(156))
-		resultTotal.Size = UDim2.fromOffset(w - 20, px(32))
-		resultTotal.TextSize = rect.font(19)
-		bestBadge.Position = UDim2.fromOffset(10, px(194))
-		bestBadge.Size = UDim2.fromOffset(px(110), px(22))
-		bestBadge.TextSize = rect.font(13)
-		resultExtra.Position = UDim2.fromOffset(10, px(222))
-		resultExtra.Size = UDim2.fromOffset(w - 20, px(24))
-		resultExtra.TextSize = rect.font(13)
-		resultHint.Position = UDim2.fromOffset(10, px(250))
-		resultHint.Size = UDim2.fromOffset(w - 20, px(20))
-		resultHint.TextSize = rect.font(12)
+		-- Heights come from computeLayout (rect.resultMetrics) so the card's own height and its
+		-- contents can never disagree. Nothing here invents a size.
+		local m = rect.resultMetrics
+		local pad, gap = m.pad, m.gap
+		local innerW = w - pad * 2
+		local titleFont = rect.font(19)
+		local namesFont = rect.font(14)
+		local totalFont = rect.font(19)
+		local badgeFont = rect.font(13)
+		local extraFont = rect.font(13)
+		local hintFont = rect.font(12)
+		local titleH, namesH, totalH = m.title, m.names, m.total
+		local badgeH, extraH, hintH, tryH = m.badge, m.extra, m.hint, m.try
+
+		-- Optional rows are dropped only when the card is genuinely too short (a landscape phone).
+		-- The breakdown, the total and Try Again always survive.
+		local showBadge = (m.dropBadge ~= true)
+		local showExtra = true
+		local showHint = (m.dropOptional ~= true)
+		bestBadge.Visible = showBadge
+		resultExtra.Visible = showExtra
+		resultHint.Visible = showHint
+
+		-- bottom-up
+		local tryY = h - tryH - pad
+		local hintY = showHint and (tryY - hintH - gap) or tryY
+		local extraY = showExtra and (hintY - extraH - gap) or hintY
+		local badgeY = showBadge and (extraY - badgeH - gap) or extraY
+		local totalY = badgeY - totalH - gap
+		-- the breakdown fills the space between the title and the total
+		local namesY = titleH + 6
+		local namesAllotted = totalY - namesY - gap
+
+		resultTitle.AnchorPoint = Vector2.new(0, 0)
+		resultTitle.Position = UDim2.fromOffset(pad, 6)
+		resultTitle.Size = UDim2.fromOffset(innerW, titleH)
+		resultTitle.TextSize = titleFont
+
+		resultNames.AnchorPoint = Vector2.new(0, 0)
+		resultNames.Position = UDim2.fromOffset(pad + 2, namesY)
+		resultNames.Size = UDim2.fromOffset(math.floor(w * 0.55), math.max(namesH, namesAllotted))
+		resultNames.TextSize = namesFont
+		resultNames.TextWrapped = false
+		resultNames.TextTruncate = Enum.TextTruncate.None
+
+		resultValues.AnchorPoint = Vector2.new(0, 0)
+		resultValues.Position = UDim2.fromOffset(math.floor(w * 0.56), namesY)
+		resultValues.Size = UDim2.fromOffset(w - math.floor(w * 0.56) - pad - 2, math.max(namesH, namesAllotted))
+		resultValues.TextSize = namesFont
+		resultValues.TextWrapped = false
+		resultValues.TextTruncate = Enum.TextTruncate.None
+
+		resultTotal.AnchorPoint = Vector2.new(0, 0)
+		resultTotal.Position = UDim2.fromOffset(pad, totalY)
+		resultTotal.Size = UDim2.fromOffset(innerW, totalH)
+		resultTotal.TextSize = totalFont
+		resultTotal.TextWrapped = false
+		resultTotal.TextTruncate = Enum.TextTruncate.None
+
+		bestBadge.AnchorPoint = Vector2.new(0, 0)
+		bestBadge.Position = UDim2.fromOffset(pad, badgeY)
+		bestBadge.Size = UDim2.fromOffset(math.min(px(120), innerW), badgeH)
+		bestBadge.TextSize = badgeFont
+
+		resultExtra.AnchorPoint = Vector2.new(0, 0)
+		resultExtra.Position = UDim2.fromOffset(pad, extraY)
+		resultExtra.Size = UDim2.fromOffset(innerW, extraH)
+		resultExtra.TextSize = extraFont
+		resultExtra.TextWrapped = true
+		resultExtra.TextTruncate = Enum.TextTruncate.None
+
+		resultHint.AnchorPoint = Vector2.new(0, 0)
+		resultHint.Position = UDim2.fromOffset(pad, hintY)
+		resultHint.Size = UDim2.fromOffset(innerW, hintH)
+		resultHint.TextSize = hintFont
+
 		tryAgain.AnchorPoint = Vector2.new(0, 0)
-		tryAgain.Position = UDim2.fromOffset(10, h - px(56))
-		tryAgain.Size = UDim2.fromOffset(w - 20, px(46))
-		tryAgain.TextSize = rect.font(19)
+		tryAgain.Position = UDim2.fromOffset(pad, tryY)
+		tryAgain.Size = UDim2.fromOffset(innerW, tryH)
+		tryAgain.TextSize = math.max(16, rect.font(19))
 	end
 
 	local function layoutAim(rect)
@@ -753,24 +986,58 @@ function UI.create(cb)
 		aimTitle.Position = UDim2.fromOffset(10, 4)
 		aimTitle.Size = UDim2.fromOffset(r.w - 20, px(14))
 		aimTitle.TextSize = rect.font(12)
-		local rowH = math.floor((r.h - px(24)) / 2)
-		local btn = math.min(px(40), math.max(26, math.floor(r.w * 0.16)))
+		local inner = r.w - 16 -- 8 px padding each side
+		-- third row: the Launch / Exit pair, pinned to the bottom of the panel.
+		-- actH comes from computeLayout, which floors it at a tappable size on touch devices.
+		local actH = math.min(rect.actH, math.max(px(24), r.h - px(60)))
+		local actY = r.h - actH - px(6)
+		aimActions.Position = UDim2.fromOffset(8, actY)
+		aimActions.Size = UDim2.fromOffset(inner, actH)
+		local exitW = math.floor(inner * 0.42)
+		aimExit.AnchorPoint = Vector2.new(0, 0)
+		aimExit.Position = UDim2.fromOffset(0, 0)
+		aimExit.Size = UDim2.fromOffset(inner - exitW - px(4), actH)
+		aimExit.TextSize = rect.font(12)
+		aimLaunch.AnchorPoint = Vector2.new(0, 0)
+		aimLaunch.Position = UDim2.fromOffset(inner - exitW, 0)
+		aimLaunch.Size = UDim2.fromOffset(exitW, actH)
+		aimLaunch.TextSize = rect.font(15)
+		-- the two axis rows share what is left above the action row
+		local rowH = math.floor((actY - px(18)) / 2)
+		-- The buttons take the tap floor from computeLayout but never eat the row: if the panel is
+		-- narrow the value box gives way first, down to a size that still shows "60 deg".
+		-- Use the tap floor when the row can host it; only shrink below it on a panel too narrow
+		-- for the floor, where a slightly small button beats an overflowing control line.
+		local btn = math.min(rect.minTap, math.max(px(24), math.floor(inner * 0.3)))
+		local rowGap = px(3)
+		local valueW = math.min(math.floor(inner - btn * 2 - rowGap * 2 - px(2)), math.max(px(46), math.floor(inner * 0.3)))
+		valueW = math.max(px(38), valueW)
+		local labelH = rect.labelH
 		for i, axis in ipairs({ "yaw", "pitch" }) do
 			local row = aimRows[axis]
-			row.row.Position = UDim2.fromOffset(8, px(20) + (i - 1) * rowH)
-			row.row.Size = UDim2.fromOffset(r.w - 16, rowH)
-			row.title.Position = UDim2.fromOffset(0, math.floor(rowH * 0.28))
-			row.title.Size = UDim2.fromOffset(math.floor(r.w * 0.36), px(16))
+			row.row.Position = UDim2.fromOffset(8, px(18) + (i - 1) * rowH)
+			row.row.Size = UDim2.fromOffset(inner, rowH)
+
+			-- line 1: the axis name, full width, never ellipsised
+			row.title.Position = UDim2.fromOffset(0, 0)
+			row.title.Size = UDim2.fromOffset(inner, labelH)
 			row.title.TextSize = rect.font(12)
+			row.title.TextWrapped = false
+			row.title.TextTruncate = Enum.TextTruncate.None
+
+			-- line 2: [-] value [+] laid out left to right with explicit arithmetic, so the three
+			-- parts can never overlap or fall outside the panel.
+			local midY = labelH + math.max(0, math.floor((rowH - labelH - btn) / 2))
 			row.minus.AnchorPoint = Vector2.new(0, 0)
-			row.minus.Position = UDim2.fromOffset(math.floor(r.w * 0.38), math.floor((rowH - btn) / 2))
+			row.minus.Position = UDim2.fromOffset(0, midY)
 			row.minus.Size = UDim2.fromOffset(btn, btn)
 			row.minus.TextSize = rect.font(20)
-			row.value.Position = UDim2.fromOffset(math.floor(r.w * 0.38) + btn + 2, math.floor(rowH * 0.22))
-			row.value.Size = UDim2.fromOffset(math.max(px(44), math.floor(r.w * 0.20)), px(24))
+			row.value.AnchorPoint = Vector2.new(0, 0)
+			row.value.Position = UDim2.fromOffset(btn + rowGap, midY)
+			row.value.Size = UDim2.fromOffset(valueW, btn)
 			row.value.TextSize = rect.font(17)
-			row.plus.AnchorPoint = Vector2.new(1, 0)
-			row.plus.Position = UDim2.fromOffset(r.w - 8, math.floor((rowH - btn) / 2))
+			row.plus.AnchorPoint = Vector2.new(0, 0)
+			row.plus.Position = UDim2.fromOffset(btn + rowGap + valueW + rowGap, midY)
 			row.plus.Size = UDim2.fromOffset(btn, btn)
 			row.plus.TextSize = rect.font(20)
 		end
@@ -859,6 +1126,48 @@ function UI.create(cb)
 		guideClose.Size = UDim2.fromOffset(pxOf(24), pxOf(24))
 		guideClose.TextSize = rect.font(14)
 
+		-- launcher prompt: lower centre, clear of both the aim panel and the action cluster
+		do
+			local pw = math.clamp(math.floor(rect.usableW * 0.40), px(230), px(360))
+			local ph = px(96)
+			local px0 = math.floor((rect.W - pw) / 2)
+			-- keep it between the aim panel and the action cluster where they exist
+			local leftLimit = (ui.launcherMode and rect.usableX0) or (rect.aim.x + (aim.Visible and rect.aim.w or 0) + 8)
+			local rightLimit = rect.usableX1 - rect.actions.w - 8
+			if pw > (rightLimit - leftLimit) then
+				pw = math.max(px(200), rightLimit - leftLimit)
+			end
+			px0 = math.clamp(px0, leftLimit, math.max(leftLimit, rightLimit - pw))
+			local py0 = rect.usableY1 - ph - px(12)
+			prompt.AnchorPoint = Vector2.new(0, 0)
+			prompt.Position = UDim2.fromOffset(px0, py0)
+			prompt.Size = UDim2.fromOffset(pw, ph)
+			promptLabel.Position = UDim2.fromOffset(12, 6)
+			promptLabel.Size = UDim2.fromOffset(pw - 60, px(22))
+			promptLabel.TextSize = rect.font(17)
+			promptKeyHint.AnchorPoint = Vector2.new(1, 0)
+			promptKeyHint.Position = UDim2.fromOffset(pw - 10, px(6))
+			promptKeyHint.Size = UDim2.fromOffset(px(24), px(22))
+			promptKeyHint.TextSize = rect.font(14)
+			useBtn.AnchorPoint = Vector2.new(0, 0)
+			useBtn.Position = UDim2.fromOffset(12, ph - px(40))
+			useBtn.Size = UDim2.fromOffset(pw - 24, px(32))
+			useBtn.TextSize = rect.font(16)
+			promptSub.Position = UDim2.fromOffset(12, px(30))
+			promptSub.Size = UDim2.fromOffset(pw - 24, px(18))
+			promptSub.TextSize = rect.font(12)
+		end
+
+		-- exploring banner: top of the usable area, under the header
+		do
+			local bw = math.min(px(430), rect.usableW)
+			exploringBanner.AnchorPoint = Vector2.new(0, 0)
+			exploringBanner.Position = UDim2.fromOffset(rect.usableX0, rect.notice.y)
+			exploringBanner.Size = UDim2.fromOffset(bw, px(28))
+			exploringBanner.TextSize = rect.font(13)
+			exploringBanner.TextXAlignment = Enum.TextXAlignment.Center
+		end
+
 		-- hint (never on touch)
 		place(hint, rect.hint)
 		hintLabel.TextSize = rect.font(13)
@@ -944,9 +1253,39 @@ function UI.create(cb)
 	end
 
 	-- state: "Loading" | "Ready" | "Flying" | "Resolved"
+	-- launcherMode: false = READY/EXPLORING (normal third-person walking), true = READY/AIMING
+	-- (the elevated launcher view, movement held). Only meaningful while ui.state == "Ready".
+	ui.launcherMode = false
+	ui.nearLauncher = false
+	ui.state = "Loading"
+
+	--- Enter/leave aiming mode. The client owns the camera + controls; the UI only reflects it.
+	--- Re-applies visibility using the state we already know, without needing a new snapshot.
+	function ui.setLauncherMode(on)
+		ui.launcherMode = (on == true)
+		-- Re-run the visibility pass with the readiness the last snapshot reported, so entering or
+		-- leaving aiming never invents a launchable state the server has not confirmed.
+		ui.setState(ui.state, ui.ready == true)
+	end
+
+	--- Near-launcher flag drives the "Use Launcher" prompt while exploring.
+	function ui.setNearLauncher(near)
+		local changed = (ui.nearLauncher ~= (near == true))
+		ui.nearLauncher = (near == true)
+		if changed and ui.state == "Ready" then
+			ui.setState(ui.state, ui.ready == true)
+		end
+	end
+
+	--- True when the player is walking around rather than aiming.
+	function ui.isExploring()
+		return ui.state == "Ready" and not ui.launcherMode
+	end
+
 	function ui.setState(state, ready)
 		ui.state = state
-		local canLaunch = ready and state == "Ready"
+		ui.ready = (ready == true)
+		local canLaunch = ready and state == "Ready" and ui.launcherMode
 		launchBtn.BackgroundColor3 = canLaunch and GREEN or GREY
 		-- The result card carries its own Try Again button, so the big launch button is hidden
 		-- while a result is showing rather than offering a second way to do the same thing.
@@ -956,22 +1295,34 @@ function UI.create(cb)
 			launchBtn.Text = "LOADING..."
 		elseif state == "Flying" then
 			launchBtn.Text = "BUSTER IN FLIGHT"
+		elseif not ui.launcherMode then
+			-- Exploring: the way to fire is to walk over and use the launcher, so the button says so
+			-- instead of pretending to launch from across the deck.
+			launchBtn.Text = "Use Launcher"
 		else
 			launchBtn.Text = "Launch Buster"
 		end
 		ui.canLaunch = canLaunch
 
 		local flying = (state == "Flying" or state == "Resolved")
+		local aiming = (state == "Ready") and ui.launcherMode
 		if compact then
-			aim.Visible = (not flying) and aimOpen
+			aim.Visible = aiming and (not flying) and aimOpen
 		else
-			aim.Visible = not flying
+			aim.Visible = aiming and not flying
 		end
-		aimToggle.Visible = compact and (not flying) and (state == "Ready")
+		aimToggle.Visible = compact and aiming and (not flying)
+		actions.Visible = (not flying) and (state ~= "Resolved")
+		-- While exploring the action cluster is only useful for the shop, so keep the big
+		-- launch/reset pair out of the way and let the launcher prompt do the talking.
+		launchBtn.Visible = (state == "Ready") and ui.launcherMode
+		resetBtn.Visible = (state ~= "Loading") and (state ~= "Resolved") and ui.launcherMode
 		shopBtn.Visible = not flying
 		infoBtn.Visible = not flying
 		goal.Visible = (state == "Ready")
-		hint.Visible = (not compact) and (not isTouch) and (not flying)
+		prompt.Visible = (state == "Ready") and (not ui.launcherMode) and ui.nearLauncher == true
+		exploringBanner.Visible = (state == "Ready") and (not ui.launcherMode) and (not isTouch) and (not compact)
+		hint.Visible = (not compact) and (not isTouch) and (not flying) and ui.launcherMode
 		if flying then
 			setModal(nil)
 		end
@@ -1279,9 +1630,9 @@ function UI.create(cb)
 		resultExtra.Visible = resultExtra.Text ~= ""
 		-- the result stays up until the player presses Try Again (brief §3)
 		if payload.manualResult then
-			resultHint.Text = "Results stay up until you press Try Again."
+			resultHint.Text = "Results stay up until Try Again."
 		else
-			resultHint.Text = "Press Try Again when you are ready."
+			resultHint.Text = "Press Try Again when ready."
 		end
 		result.Visible = true
 		ui.resetting = false

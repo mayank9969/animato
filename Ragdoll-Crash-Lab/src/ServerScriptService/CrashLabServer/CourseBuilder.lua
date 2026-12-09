@@ -121,6 +121,52 @@ local function buildLauncher(root, lane)
 	Build.alongZ(launcher, "GaugeRim", 0.3, 2.3, at(lane, 0, 7.1, -8.5), C.Red, Enum.Material.SmoothPlastic, solid)
 	Build.part(launcher, "Hose", Vector3.new(0.9, 0.9, 5), at(lane, 2.6, 5.2, -2.5), C.Red, Enum.Material.SmoothPlastic, Build.decor())
 
+	-- Operator deck boundary. The concrete floor already runs from the back wall to the end wall and
+	-- is walkable, so exploring needed no new ground -- what it needed was a limit. A waist-high line
+	-- of railing posts across the floor a few studs downrange of the muzzle gives the player something
+	-- to see and stop at, and a matching invisible wall (taller than a jump, non-colliding for Buster
+	-- and debris) makes it hold even if they try to vault it.
+	local deck = Instance.new("Model")
+	deck.Name = "ControlDeck"
+	deck.Parent = root
+	lane.deck = deck
+	local course = Config.Course
+	local railD = 13 -- the barrel tip is at d = 10, so this is clear of the launch itself
+	local railHalf = course.halfWidth - 1
+	local launcherHalf = 10 -- the launcher's own yoke is 16 wide; leave its slot visually clear
+	local postH = 2.8
+	-- Visible rails only on the two side spans. Nothing crosses the centre, so the elevated aiming
+	-- camera keeps an unobstructed view of the barrel, the loaded Buster and the first crates.
+	for _, span in ipairs({ { -railHalf, -launcherHalf }, { launcherHalf, railHalf } }) do
+		local x0, x1 = span[1], span[2]
+		for x = x0, x1, 9 do
+			Build.part(deck, "RailPost", Vector3.new(0.7, postH, 0.7), at(lane, x, postH / 2, railD), C.Yellow, Enum.Material.Metal, Build.decor())
+		end
+		local w = x1 - x0 + 1
+		Build.part(deck, "RailBar", Vector3.new(w, 0.5, 0.5), at(lane, (x0 + x1) / 2, postH, railD), C.Yellow, Enum.Material.Metal, Build.decor())
+		Build.part(deck, "RailBarLow", Vector3.new(w, 0.35, 0.35), at(lane, (x0 + x1) / 2, postH * 0.55, railD), C.Blue, Enum.Material.Metal, Build.decor())
+	end
+	-- Invisible enforcement across the full width. It lives in the Launcher collision group, so
+	-- Buster and debris pass through it untouched; only characters collide. Taller than a jump.
+	local barrier = Build.part(deck, "LaneBarrier", Vector3.new(railHalf * 2 + 4, 24, 1), at(lane, 0, 12, railD + 0.6), C.White, Enum.Material.SmoothPlastic, { Transparency = 1, CanCollide = true, CollisionGroup = "Launcher" })
+	barrier.CastShadow = false
+
+	-- the interaction zone: a non-colliding trigger volume covering the operator side of the deck.
+	-- The client only uses it to decide whether to show the "Use Launcher" prompt; touching it
+	-- awards nothing and changes nothing.
+	local zoneD0, zoneD1 = course.startD + 2, railD - 2
+	local zone = Instance.new("Part")
+	zone.Name = "LauncherZone"
+	zone.Anchored = true
+	zone.CanCollide = false
+	zone.CanQuery = false
+	zone.CanTouch = true
+	zone.Transparency = 1
+	zone.Size = Vector3.new(railHalf * 2, 14, zoneD1 - zoneD0)
+	zone.CFrame = at(lane, 0, 7, (zoneD0 + zoneD1) / 2)
+	zone.Parent = deck
+	lane.zone = zone
+
 	lane.launcherUpgrades = Instance.new("Folder")
 	lane.launcherUpgrades.Name = "LauncherUpgrades"
 	lane.launcherUpgrades.Parent = launcher

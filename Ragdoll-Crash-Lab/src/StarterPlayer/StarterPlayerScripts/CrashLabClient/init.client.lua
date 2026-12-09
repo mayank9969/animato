@@ -40,6 +40,8 @@ local S = {
 	guideLaunched = false,
 	hitSinceLaunch = false, -- so CRT lines only fire once per run
 	crashCounted = 0,
+	launcherMode = false,  -- true while aiming at the launcher, false while walking around
+	nearLauncher = false,  -- standing on the operator deck (drives the "Use Launcher" prompt)
 }
 
 -- One reset request in flight at a time (the server also rejects duplicates).
@@ -170,12 +172,20 @@ local function applyState(state, yaw, pitch)
 			S.yaw, S.pitch = yaw, pitch
 			ui.setAim(yaw, pitch)
 		end
-		local lane = findLaneFolder()
-		-- Ready view: re-applied every frame by CameraRig, not a one-shot CFrame.
-		if lane then
-			CameraRig.ready(lane)
+		-- A Ready snapshot means "the launcher can fire", not "the player is standing at it". If the
+		-- player is exploring they keep the normal camera and controls; if they were aiming (Try Again)
+		-- they stay aiming, with the aim they had. Camera ownership is decided by launcher mode.
+		ui.setLauncherMode(S.launcherMode == true)
+		if S.launcherMode then
+			local lane = findLaneFolder()
+			-- Aim view: re-applied every frame by CameraRig, not a one-shot CFrame.
+			if lane then
+				CameraRig.ready(lane)
+			else
+				CameraRig.explore()
+			end
 		else
-			CameraRig.restore()
+			CameraRig.explore()
 		end
 		ui.setPhotoMode(false)
 		refreshPreview()
@@ -225,6 +235,49 @@ local function bodyPosition()
 	return nil
 end
 
+-------------------------------------------------------------------------------------------------
+-- Launcher mode: EXPLORING <-> AIMING
+-------------------------------------------------------------------------------------------------
+-- Entering is the only way to reach the aim camera, and exiting is the only way back to walking.
+-- Both are idempotent and both are safe to call from any state, so the death/reset/error paths can
+-- call leaveLauncher() unconditionally without risking a stuck camera or frozen controls.
+
+--- Take the player out of aiming, back to normal walking. Never awards anything.
+local function leaveLauncher(quiet)
+	if not S.launcherMode then
+		-- Still re-assert the default camera: this is the recovery path for errors and respawns.
+		CameraRig.explore()
+		return
+	end
+	S.launcherMode = false
+	S.fy, S.fp = nil, nil
+	ui.hold.yaw, ui.hold.pitch = 0, 0
+	ui.setLauncherMode(false)
+	CameraRig.explore()
+	if not quiet then
+		Sfx.play("uiClick")
+	end
+end
+
+--- Put the player into the framed aiming view. Refuses outside a launchable Ready state.
+local function enterLauncher()
+	if S.launcherMode then
+		return
+	end
+	if S.state ~= "Ready" then
+		return
+	end
+	local lane = findLaneFolder()
+	if not lane then
+		return -- nothing to aim at yet; stay walking rather than freeze in a dead camera
+	end
+	S.launcherMode = true
+	ui.setLauncherMode(true)
+	CameraRig.ready(lane)
+	ui.setPhotoMode(false)
+	Sfx.play("uiClick")
+end
+
 local function launch()
 	if S.state == "Ready" and ui.canLaunch then
 		-- Launch overrides everything: cut presentation beats and the current PA line.
@@ -269,6 +322,8 @@ ui = UI.create({
 	end,
 	onLaunch = launch,
 	onReset = reset,
+	onEnterLauncher = enterLauncher,
+	onExitLauncher = leaveLauncher,
 	onBuy = function(id)
 		remotes.Buy:FireServer(id)
 	end,
@@ -322,9 +377,14 @@ remotes.RunEvent.OnClientEvent:Connect(function(ev)
 		return
 	end
 	if ev.t == "state" then
+		-- A server-flagged respawn means the character is being rebuilt: drop aiming first so the new
+		-- character gets the default camera and controls instead of a Scriptable camera nobody owns.
+		if ev.respawn then
+			leaveLauncher(true)
+		end
 		applyState(ev.state, ev.yaw, ev.pitch)
 		if ev.respawn and ev.state == "Ready" then
-			CameraRig.restore()
+			CameraRig.explore()
 		end
 		if ev.phrase and ev.state == "Ready" and not ev.respawn then
 			ui.toast(ev.phrase, Color3.fromRGB(255, 255, 255))
@@ -406,19 +466,25 @@ remotes.RunEvent.OnClientEvent:Connect(function(ev)
 	end
 end)
 
--- Interruption safety: a new character always gets the normal camera and controls back.
+-- Interruption safety: a new character always gets the normal camera and controls back, unless the
+-- player is mid-run (the chase camera owns it) or was deliberately aiming (re-assert the aim view
+-- once the spawn camera has settled). Everything else is left to the default Roblox camera.
 player.CharacterAdded:Connect(function()
-	if S.state ~= "Flying" and S.state ~= "Resolved" then
-		-- re-assert the ready view after the character spawn system resets the camera
-		CameraRig.respawnHandled(findLaneFolder())
+	-- A new character always means "walking again". Try Again rebuilds the dummy, not the player, so
+	-- the aimed camera survives a retry; only a real death lands here.
+	if S.state == "Flying" or S.state == "Resolved" then
+		return
 	end
+	leaveLauncher(true)
 end)
 
 ---------------------------------------------------------------------
 -- Held buttons + keyboard
 ---------------------------------------------------------------------
 RunService.Heartbeat:Connect(function(dt)
-	if S.state == "Ready" then
+	-- Aim input only exists while aiming. While exploring, Q/E/Z/X are free for normal walking, and a
+	-- held aim button cannot leak an aim change after the panel has been closed.
+	if S.state == "Ready" and S.launcherMode then
 		local rate = Config.Aim.holdRate
 		local now = os.clock()
 		local dy, dp = 0, 0
@@ -462,10 +528,77 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	if processed or UserInputService:GetFocusedTextBox() then
 		return
 	end
-	if input.KeyCode == Enum.KeyCode.F or input.KeyCode == Enum.KeyCode.Return then
+	local key = input.KeyCode
+	-- E enters the launcher while walking (and is the aim-right key once aiming, so the two
+	-- uses never collide: they are gated on the mode the player is actually in).
+	if key == Enum.KeyCode.E and not S.launcherMode then
+		if S.state == "Ready" and S.nearLauncher then
+			enterLauncher()
+		end
+		return
+	end
+	if key == Enum.KeyCode.F or key == Enum.KeyCode.Return then
 		launch()
-	elseif input.KeyCode == Enum.KeyCode.R then
+	elseif key == Enum.KeyCode.R then
 		reset()
+	elseif key == Enum.KeyCode.Escape or key == Enum.KeyCode.Backspace then
+		-- Escape/Backspace backs out of aiming, matching the on-screen Exit Launcher button.
+		if S.launcherMode then
+			leaveLauncher()
+		end
+	end
+end)
+
+-------------------------------------------------------------------------------------------------
+-- Operator-deck proximity: drives the "Use Launcher" prompt
+-------------------------------------------------------------------------------------------------
+-- The server builds an invisible trigger volume over the deck. Standing in it (or very near it) is
+-- what makes the prompt appear, so the player is never invited to press a key that does nothing.
+local zoneConn, zonePart = nil, nil
+local function watchZone()
+	local lane = findLaneFolder()
+	local deck = lane and lane:FindFirstChild("ControlDeck")
+	local zone = deck and deck:FindFirstChild("LauncherZone")
+	if zone == zonePart then
+		return
+	end
+	if zoneConn then
+		zoneConn:Disconnect()
+		zoneConn = nil
+	end
+	zonePart = zone
+	if not (zone and zone:IsA("BasePart")) then
+		S.nearLauncher = false
+		ui.setNearLauncher(false)
+		return
+	end
+	local function refresh()
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if not (root and root:IsA("BasePart")) then
+			S.nearLauncher = false
+		else
+			-- Local-space test against the trigger volume, padded slightly so the prompt does not
+			-- flicker as the player walks along its edge.
+			local rel = zone.CFrame:PointToObjectSpace(root.Position)
+			S.nearLauncher = math.abs(rel.X) <= zone.Size.X / 2 + 2
+				and math.abs(rel.Z) <= zone.Size.Z / 2 + 2
+				and math.abs(rel.Y) <= zone.Size.Y / 2 + 6
+		end
+		ui.setNearLauncher(S.nearLauncher)
+	end
+	zoneConn = RunService.Heartbeat:Connect(refresh)
+	refresh()
+end
+watchZone()
+-- The lane is streamed in after the client starts; re-check occasionally until it is there.
+task.spawn(function()
+	for _ = 1, 60 do
+		if zonePart then
+			return
+		end
+		task.wait(0.5)
+		watchZone()
 	end
 end)
 

@@ -131,3 +131,82 @@ do
   -- the camera must be behind the launcher: its forward distance d is negative (up-course)
   check("ready camera sits behind the deck (d < 0)", -eye.Z < 0, true)
 end
+
+
+-------------------------------------------------------------------------------------------------
+-- Camera ownership contract (the measured movement bug).
+-------------------------------------------------------------------------------------------------
+-- The bug: CameraRig.ready() forced CameraType = Scriptable and re-bound the camera EVERY frame,
+-- while movement itself was never disabled. So the player could walk -- they just could not see
+-- where they were going, and had no mouse-look. The fix is that aiming is a deliberate mode: the
+-- camera is only Scriptable while aiming or chasing, and returning to normal walking always hands
+-- BOTH the camera and the controls back.
+--
+-- These checks are structural, against the real source, because the failure mode was an
+-- interaction between two functions rather than bad arithmetic.
+local src = SRC_CameraRig
+
+local function count(pattern)
+  local n = 0
+  for _ in src:gmatch(pattern) do n = n + 1 end
+  return n
+end
+
+-- 1. There must be an explicit explore() entry point.
+check("CameraRig exposes explore()", src:find("function CameraRig%.explore%(%)") ~= nil, true)
+-- 2. Every place that disables the controls must be inside an aiming/flying path.
+check("controls are only disabled once per binding", count("setControlsEnabled%(false%)"), 2)
+-- 3. restore() must re-enable the controls unconditionally, not just if a chase was running.
+local function bodyOf(name)
+  -- Depth-aware: count if/for/while/function/do against "end" so an inner block does not
+  -- truncate the body. A naive "up to the next end" stopped at the first inner `end` inside
+  -- ready() and reported a false failure the first time this test was written.
+  -- ready(folder) takes an argument, explore() does not: match the opening paren, not "()".
+  local start = src:find("function CameraRig%." .. name .. "%(")
+  if not start then return nil end
+  local rest = src:sub(start)
+  local lines = {}
+  for line in rest:gmatch("[^\n]*") do
+    lines[#lines + 1] = line
+  end
+  local depth = 0
+  local out = {}
+  for _, line in ipairs(lines) do
+    out[#out + 1] = line
+    -- strip strings and comments crudely; the file has no "end" inside a string literal
+    local code = line:gsub("%-%-.*", "")
+    for word in code:gmatch("%a+") do
+      if word == "function" or word == "if" or word == "for" or word == "while" or word == "do" then
+        depth = depth + 1
+      elseif word == "end" then
+        depth = depth - 1
+      end
+    end
+    if depth <= 0 and #out > 1 then
+      return table.concat(out, "\n")
+    end
+  end
+  return table.concat(out, "\n")
+end
+local restoreBody = bodyOf("restore")
+check("restore() exists and has a body", restoreBody ~= nil, true)
+if restoreBody then
+  check("restore() re-enables the controls", restoreBody:find("setControlsEnabled%(true%)") ~= nil, true)
+  check("restore() returns the camera to Custom", restoreBody:find("CameraType = Enum%.CameraType%.Custom") ~= nil, true)
+end
+-- 4. explore() must do the same three things.
+local exploreBody = bodyOf("explore")
+if exploreBody then
+  check("explore() uses the default camera", exploreBody:find("CameraType = Enum%.CameraType%.Custom") ~= nil, true)
+  check("explore() restores movement", exploreBody:find("setControlsEnabled%(true%)") ~= nil, true)
+  check("explore() unbinds the render step", exploreBody:find("unbind%(%)") ~= nil, true)
+  check("explore() clears the aim eye", exploreBody:find("readyEye, readyTarget = nil") ~= nil, true)
+end
+-- 5. ready() must hold movement, and must not be the only way to reach a Scriptable camera.
+local readyBody = bodyOf("ready")
+check("ready() holds movement while aiming", readyBody ~= nil and readyBody:find("setControlsEnabled%(false%)") ~= nil, true)
+-- 6. The dead helper from the previous design must be gone: a defined-but-never-called function is
+--    exactly the kind of leftover that makes a state machine impossible to reason about.
+check("the unused respawnHandled helper is gone", src:find("respawnHandled") == nil, true)
+-- 7. The aim mode must be the default-off state: the module starts in explore, not in aim.
+check("the rig starts in explore mode", src:find('local mode = "explore"') ~= nil, true)

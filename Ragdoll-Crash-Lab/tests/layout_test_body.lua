@@ -37,9 +37,24 @@ for _, vp in ipairs(VIEWPORTS) do
 	check(tag .. "modal fully inside", inside(L.modal, where), true)
 	check(tag .. "save notice fully inside", inside(L.notice, where), true)
 
-	-- aim panel and the action cluster must never overlap
+	-- aim panel and the action cluster must never overlap. On a narrow screen they are stacked
+	-- instead of side by side, so "clear" means separated on EITHER axis, not just horizontally.
 	local aimRight = L.aim.x + L.aim.w
-	check(tag .. "aim panel clears the action cluster", aimRight <= L.actions.x, true)
+	local aimBottom = L.aim.y + L.aim.h
+	local separatedPanels = (aimRight <= L.actions.x)
+		or (aimBottom <= L.actions.y)
+		or (L.actions.x + L.actions.w <= L.aim.x)
+		or (L.actions.y + L.actions.h <= L.aim.y)
+	check(tag .. "aim panel clears the action cluster", separatedPanels, true)
+
+	-- Touch targets. The reported bug was controls that existed but could not be hit; a fixed panel
+	-- height scaled down to a phone produced 20 px aim buttons and a 21 px launch button.
+	check(tag .. "aim buttons are big enough to hit", L.minTap >= 28, true)
+	check(tag .. "the launch button is big enough to hit", L.actH >= 26, true)
+	check(tag .. "the aim panel is tall enough for two rows plus actions", L.aim.h >= 120, true)
+	-- the control line must physically fit inside the panel
+	local controlLine = L.minTap * 2 + 38 + L.px(8)
+	check(tag .. "aim control line fits the panel width", controlLine <= L.aim.w + 1, true)
 
 	-- stats and menu must never overlap
 	local statsBottom = L.stats.y + L.stats.h
@@ -59,8 +74,31 @@ for _, vp in ipairs(VIEWPORTS) do
 
 	-- the result card must never draw over the stats card / menu row
 	check(tag .. "result card clears the header stack", L.result.y >= math.max(L.stats.y + L.stats.h, L.menu.y + L.menu.h), true)
-	-- the result card must also clear the bottom action cluster
-	check(tag .. "result card clears the actions", L.result.y + L.result.h <= L.actions.y + 0.01, true)
+	-- The result card clears the bottom action cluster wherever there is room for both. On a very
+	-- short window (844x390) the card takes the whole column instead of clipping: it carries its own
+	-- Try Again button, so covering the shortcut cluster while a result is up is the better trade.
+	-- What must ALWAYS hold is that the card's own content fits inside it.
+	local m = L.resultMetrics
+	local needTitleToTotal = 6 + m.title + 6 + m.names + m.gap + m.total + m.gap
+	local needFull = needTitleToTotal + m.badge + m.gap + m.extra + m.gap + m.hint + m.gap + m.try + m.pad
+	local needMin = needTitleToTotal + m.hint + m.gap + m.try + m.pad
+	check(tag .. "result card holds its minimum content", L.result.h >= needMin - 0.01, true)
+	local clearsActions = (L.result.y + L.result.h <= L.actions.y + 0.01)
+	if not clearsActions then
+		-- allowed ONLY when the column cannot hold the full stack plus the cluster
+		local columnH = L.usableY1 - (L.result.y)
+		check(tag .. "card only covers the actions when it cannot fit otherwise",
+			columnH < needFull + 104, true)
+	end
+
+	-- The objective strip wraps instead of ellipsising, so it must be tall enough for two lines
+	-- AND must not collide with the stats card or the menu row above it.
+	local goalLineH = L.font(15) + 4
+	check(tag .. "goal strip is two lines tall", L.goal.h >= goalLineH * 2, true)
+	check(tag .. "goal strip clears the save notice", L.goal.y >= L.notice.y + L.notice.h, true)
+	check(tag .. "goal strip clears the header stack", L.guide.y >= L.goal.y + L.goal.h, true)
+	-- it must not run into the aim panel at the bottom of the screen
+	check(tag .. "goal strip clears the aim panel", L.goal.y + L.goal.h <= L.aim.y, true)
 
 	-- shop rows must fit inside the modal (contents, not just the frame)
 	local shopBottom = L.shopRow.y0 + 3 * L.shopRow.h + 2 * L.shopRow.gap
@@ -68,6 +106,25 @@ for _, vp in ipairs(VIEWPORTS) do
 	-- and the row height must stay usable for a 30 px-tall buy button
 	check(tag .. "shop rows stay tappable", L.shopRow.h >= 40, true)
 end
+
+-- Touch mode: computeLayout reads UserInputService at call time, so flipping the stub gives the
+-- real touch branch. A touch device must get LARGER targets than a mouse, never the same and never
+-- smaller -- the phone-sized 20 px button was the whole bug.
+-- UI.computeLayout reads the GLOBAL UserInputService, not game:GetService, so mutate that one.
+local UIS = UserInputService
+-- touchOnly means "touch and no hardware keyboard", so both flags have to move.
+local wasTouch, wasKeyboard = UIS.TouchEnabled, UIS.KeyboardEnabled
+UIS.TouchEnabled, UIS.KeyboardEnabled = true, false
+for _, vp in ipairs({ { name = "390x844", w = 390, h = 844, insetT = 44 },
+	{ name = "844x390", w = 844, h = 390, insetT = 24 } }) do
+	local L = UI.computeLayout(vp.w, vp.h, 0, vp.insetT)
+	local tag = "touch " .. vp.name .. ": "
+	check(tag .. "aim buttons are at least 40 px", L.minTap >= 40, true)
+	check(tag .. "the launch button is at least 36 px tall", L.actH >= 36, true)
+	check(tag .. "the value readout still has room", L.aim.w >= 2 * L.minTap + 38 + 16, true)
+	check(tag .. "the panel is inside the screen", L.aim.y >= vp.insetT and L.aim.y + L.aim.h <= vp.h, true)
+end
+UIS.TouchEnabled, UIS.KeyboardEnabled = wasTouch, wasKeyboard
 
 -- Scaling sanity: a bigger screen must not produce smaller text than a small one.
 local small = UI.computeLayout(1024, 768, 0, 58)
@@ -78,7 +135,11 @@ check("1920 font(20) >= 1024 font(20)", big.font(20) >= small.font(20), true)
 -- A tiny 320-wide phone must still keep everything on screen (regression guard for clipping).
 local tiny = UI.computeLayout(320, 568, 0, 40)
 check("320-wide: actions inside", tiny.actions.x >= 0 and tiny.actions.x + tiny.actions.w <= 320, true)
-check("320-wide: aim inside", tiny.aim.x >= 0 and tiny.aim.x + tiny.aim.w <= tiny.actions.x, true)
+-- A 320-wide phone stacks the aim panel above the action cluster rather than beside it, so
+-- "inside" means: on screen, and vertically clear of the cluster.
+check("320-wide: aim panel on screen", tiny.aim.x >= 0 and tiny.aim.x + tiny.aim.w <= 320, true)
+check("320-wide: aim panel stacked above the actions", tiny.aim.y + tiny.aim.h <= tiny.actions.y, true)
+check("320-wide: stacked panel keeps its tap targets", tiny.minTap >= 30, true)
 check("320-wide: modal inside", tiny.modal.x >= 0 and tiny.modal.x + tiny.modal.w <= 320, true)
 
 -- Result card must never cover the centre of the action on desktop (brief: never centre).

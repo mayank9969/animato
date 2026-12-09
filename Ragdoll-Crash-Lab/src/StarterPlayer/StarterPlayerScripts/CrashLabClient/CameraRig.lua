@@ -59,7 +59,7 @@ local OCCLUSION_MARGIN = 1.5
 local FOLLOW_D_MIN = COURSE_START_D - 6
 local FOLLOW_D_MAX = COURSE_END_D + 14
 
-local mode = "aim" -- "aim" | "ready" | "follow"
+local mode = "explore" -- "explore" | "ready" | "follow"
 local laneFolder = nil
 local originCF = nil
 local camPos, focus = nil, nil
@@ -356,6 +356,30 @@ function CameraRig.ready(folder)
 	if cam then
 		cam.CameraType = Enum.CameraType.Scriptable
 	end
+	-- Aiming is a framed, deliberate state: the player operates the launcher rather than wandering
+	-- off. Movement is restored by explore() on exit, on death, on reset and on any error path.
+	setControlsEnabled(false)
+end
+
+--- Explore view. The default state: normal Roblox third-person camera plus normal movement, with
+--- nothing bound to the render step. Idempotent and safe to call at any time.
+function CameraRig.explore()
+	unbind()
+	camPos, focus = nil, nil
+	readyEye, readyTarget = nil, nil
+	shakeAmp, shakeTime = 0, 0
+	local cam = workspace.CurrentCamera
+	if cam then
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		cam.CameraType = Enum.CameraType.Custom
+		cam.CameraSubject = humanoid or cam.CameraSubject
+		cam.FieldOfView = 70
+	end
+	setControlsEnabled(true)
+	mode = "explore"
+	laneFolder = nil
+	originCF = nil
 end
 
 --- Chase view. Holds through Resolved so the landing stays framed until the player acts.
@@ -385,7 +409,6 @@ end
 
 --- Back to the normal Roblox camera. Safe in any state; used on reset, death and teardown.
 function CameraRig.restore()
-	local wasFollowing = (mode == "follow")
 	unbind()
 	camPos, focus = nil, nil
 	readyEye, readyTarget = nil, nil
@@ -400,19 +423,16 @@ function CameraRig.restore()
 			cam.CameraSubject = humanoid
 		end
 	end
-	if wasFollowing then
-		setControlsEnabled(true)
-	end
-	mode = "aim"
+	setControlsEnabled(true)
+	mode = "explore"
 	laneFolder = nil
 	originCF = nil
-end
-
---- After a respawn the character system may reset the camera; re-assert the ready view.
-function CameraRig.respawnHandled(folder)
-	task.defer(function()
-		CameraRig.ready(folder)
-	end)
+	-- Guard against a stale CameraSubject after a respawn.
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if cam and humanoid and not cam.CameraSubject then
+		cam.CameraSubject = humanoid
+	end
 end
 
 --- Impact impulse: brief, capped, and completely suppressed by reduced motion.

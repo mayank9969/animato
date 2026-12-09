@@ -71,6 +71,67 @@ truthy("a layout was applied during create", ui.layout ~= nil)
 truthy("the layout carries the font helper", ui.layout and type(ui.layout.font) == "function")
 
 -------------------------------------------------------------------------------------------------
+-- Absolute-geometry helpers. The stub stores UDim2 but does not resolve it, so resolve it here the
+-- way Roblox does: a scale is a fraction of the PARENT's resolved size, and the ScreenGui root is
+-- the viewport. Without this, "is that control inside its panel?" cannot be answered at all -- and
+-- that question is the whole point of the aim-button and modal-containment checks.
+-------------------------------------------------------------------------------------------------
+local VP = { w = 1280, h = 720 }
+-- A nil Size means "never assigned"; treat it as empty rather than crashing the suite.
+local ZERO2 = { X = { Scale = 0, Offset = 0 }, Y = { Scale = 0, Offset = 0 } }
+local function sizeOf(inst)
+	return inst.Size or ZERO2
+end
+local function posOf(inst)
+	return inst.Position or ZERO2
+end
+local function anchorOf(inst)
+	return inst.AnchorPoint or { X = 0, Y = 0 }
+end
+
+local function resolvedWidth(inst)
+	local parent = inst.Parent
+	local sizeX = sizeOf(inst).X
+	if parent == nil or parent.ClassName == "ScreenGui" or parent.ClassName == "PlayerGui" then
+		return sizeX.Offset + sizeX.Scale * VP.w
+	end
+	return sizeX.Offset + sizeX.Scale * resolvedWidth(parent)
+end
+local function resolvedHeight(inst)
+	local parent = inst.Parent
+	local sizeY = sizeOf(inst).Y
+	if parent == nil or parent.ClassName == "ScreenGui" or parent.ClassName == "PlayerGui" then
+		return sizeY.Offset + sizeY.Scale * VP.h
+	end
+	return sizeY.Offset + sizeY.Scale * resolvedHeight(parent)
+end
+-- Absolute position of an instance's top-left corner, in the same space as rect.x / rect.y.
+local function resolvedX(inst)
+	local parent = inst.Parent
+	local base = 0
+	if parent and parent.ClassName ~= "ScreenGui" and parent.ClassName ~= "PlayerGui" then
+		base = resolvedX(parent)
+	end
+	local posX, apX = posOf(inst).X, anchorOf(inst).X
+	return base + posX.Offset + posX.Scale * resolvedWidth(inst.Parent or inst) - apX * resolvedWidth(inst)
+end
+local function resolvedY(inst)
+	local parent = inst.Parent
+	local base = 0
+	if parent and parent.ClassName ~= "ScreenGui" and parent.ClassName ~= "PlayerGui" then
+		base = resolvedY(parent)
+	end
+	local posY, apY = posOf(inst).Y, anchorOf(inst).Y
+	return base + posY.Offset + posY.Scale * resolvedHeight(inst.Parent or inst) - apY * resolvedHeight(inst)
+end
+local function instanceWidth(inst)
+	return resolvedWidth(inst)
+end
+local function instanceHeight(inst)
+	return resolvedHeight(inst)
+end
+
+-------------------------------------------------------------------------------------------------
 -- 2. Text sizes: the exact symptom of a nil font helper is a label left at TextSize 0 / nil.
 -------------------------------------------------------------------------------------------------
 -- Rule: a TextLabel must ALWAYS have a readable size, because it may be filled with text later
@@ -144,6 +205,7 @@ end
 for _, vp in ipairs(VIEWPORTS) do
 	local tag = vp.name .. ": "
 	SET_VIEWPORT(vp.w, vp.h, vp.inset)
+	VP.w, VP.h = vp.w, vp.h
 	local ok, err = pcall(function()
 		ui.relayout()
 	end)
@@ -183,6 +245,7 @@ end
 -- 5. The public API the client depends on must exist and be callable after all that resizing.
 -------------------------------------------------------------------------------------------------
 SET_VIEWPORT(1920, 1080, 58)
+VP.w, VP.h = 1920, 1080
 ui.relayout()
 
 for _, method in ipairs({ "setState", "setAim", "setSnapshot", "setLiveRun", "showResult", "hideResult", "toast", "setPhotoMode", "setAudioStatus", "updateSaveStatus" }) do
@@ -338,6 +401,251 @@ local g3 = goalTextWith({
 })
 truthy("a fully progressed player still gets a goal", g3 ~= nil)
 truthy("the goal is about an upgrade they do not own", g3 and (g3:find("coin") ~= nil or g3:find("best") ~= nil))
+
+-------------------------------------------------------------------------------------------------
+-- 7. Launcher mode: the UI must say "walk over and use it" while exploring, and only offer aim
+--    controls while aiming. This is the state flow the movement fix depends on, so it is tested
+--    here rather than trusted.
+-------------------------------------------------------------------------------------------------
+ui.setSnapshot(baseSnap)
+ui.setLauncherMode(false)
+ui.setState("Ready", true)
+truthy("exploring: launcher prompt exists", ui.gui ~= nil)
+check("exploring: cannot launch from a distance", ui.canLaunch, false)
+
+ui.setNearLauncher(true)
+local promptVisible = nil
+for _, inst in ipairs(EVERY_INSTANCE) do
+	if inst.Name == "LauncherPrompt" then
+		promptVisible = inst.Visible
+	end
+end
+check("standing on the deck shows the Use Launcher prompt", promptVisible, true)
+
+ui.setNearLauncher(false)
+local promptHidden = nil
+for _, inst in ipairs(EVERY_INSTANCE) do
+	if inst.Name == "LauncherPrompt" then
+		promptHidden = inst.Visible
+	end
+end
+check("walking away hides the prompt", promptHidden, false)
+
+-- Entering aiming: the aim panel appears, launch becomes legal, and the prompt goes away.
+ui.setLauncherMode(true)
+ui.setNearLauncher(true)
+ui.setState("Ready", true)
+check("aiming: launch is legal", ui.canLaunch, true)
+local aimVisible = nil
+for _, inst in ipairs(EVERY_INSTANCE) do
+	if inst.Name == "AimPanel" then
+		aimVisible = inst.Visible
+	end
+end
+check("aiming: the aim panel is on screen", aimVisible, true)
+
+-- Both axes need - and + controls that are actually parented inside the aim panel and placed
+-- inside it. "Angle buttons missing" was an off-panel placement, so check geometry, not existence.
+local aimPanel = nil
+for _, inst in ipairs(EVERY_INSTANCE) do
+	if inst.Name == "AimPanel" and inst.ClassName == "Frame" then
+		aimPanel = inst
+	end
+end
+truthy("the aim panel exists as a Frame", aimPanel ~= nil)
+
+if aimPanel then
+	-- The bug that hid the ANGLE buttons was a PARENT/POSITION mismatch: holdButton created the
+	-- control into the panel, while layoutAim positioned it with row-relative coordinates. It cannot
+	-- be caught by asking "is the button on screen": positioned at (0, midY) relative to a panel whose
+	-- origin IS the panel, an orphaned button still looks on-screen. What is wrong is the shape of the
+	-- tree, so that is what is asserted: every aim button must live inside a row, and every row must
+	-- live inside the panel. Then the row's own solver keeps it inside by construction.
+	local aimChildren = {}
+	for _, c in ipairs(aimPanel:GetChildren()) do
+		aimChildren[c] = true
+	end
+	local aimButtons, orphaned, rowCount = 0, 0, 0
+	local rowNames = {}
+	for _, inst in ipairs(EVERY_INSTANCE) do
+		if inst.ClassName == "TextButton" and (inst.Text == "-" or inst.Text == "+") then
+			aimButtons = aimButtons + 1
+			local parent = inst.Parent
+			if not (parent and aimChildren[parent]) then
+				orphaned = orphaned + 1
+				print(string.format("   %q button is parented to %s, not to a row inside the aim panel",
+					tostring(inst.Text), tostring(parent and parent.Name)))
+			else
+				rowNames[parent] = true
+			end
+		end
+	end
+	for _ in pairs(rowNames) do
+		rowCount = rowCount + 1
+	end
+	check("there are four aim buttons to place", aimButtons, 4)
+	check("every aim button is parented into an aim row", orphaned, 0)
+	check("the four aim buttons occupy two axis rows", rowCount, 2)
+
+	-- And the rows themselves must be inside the panel, not floating somewhere else.
+	local rowsInside = 0
+	for row in pairs(rowNames) do
+		local pos = row.Position
+		local ok = true
+		if pos then
+			local w = row.Size.X.Offset + row.Size.X.Scale * instanceWidth(aimPanel)
+			local h = row.Size.Y.Offset + row.Size.Y.Scale * instanceHeight(aimPanel)
+			ok = pos.X.Offset >= -1 and pos.Y.Offset >= -1
+				and pos.X.Offset + w <= instanceWidth(aimPanel) + 1
+				and pos.Y.Offset + h <= instanceHeight(aimPanel) + 1
+		end
+		if ok then
+			rowsInside = rowsInside + 1
+		else
+			print(string.format("   an aim row is outside the panel: pos=(%s,%s)",
+				tostring(pos.X.Offset), tostring(pos.Y.Offset)))
+		end
+	end
+	check("both aim rows are positioned inside the aim panel", rowsInside, 2)
+
+	-- The RENDERED button size is what a player actually has to hit, so measure it, not the
+	-- computeLayout intent. The reported bug was exactly this gap: a floor existed but the row
+	-- solver capped the button below it, so the panel "had" big targets and showed tiny ones.
+	local renderedBtn = nil
+	for _, inst in ipairs(EVERY_INSTANCE) do
+		if inst.ClassName == "TextButton" and inst.Text == "-" and aimChildren[inst.Parent] then
+			renderedBtn = inst.Size.X.Offset
+		end
+	end
+	truthy("an aim button was found to measure", renderedBtn ~= nil)
+	if renderedBtn then
+		print(string.format("   rendered aim button is %d px", renderedBtn))
+		check("the rendered aim button is at least 24 px", renderedBtn >= 24, true)
+	end
+
+	-- The value readout must never be sized for less than the values it has to show.
+	local widestValue = "-15 deg"
+	local valueFits = 0
+	local valueBoxes = 0
+	for _, inst in ipairs(EVERY_INSTANCE) do
+		if inst.ClassName == "TextLabel" and aimChildren[inst.Parent] then
+			local w = inst.Size.X.Offset + inst.Size.X.Scale * instanceWidth(inst.Parent)
+			if inst.TextSize and inst.TextSize > 0 and w >= 44 then
+				valueBoxes = valueBoxes + 1
+			end
+		end
+	end
+	print(string.format("   %d aim labels are at least 44px wide (value readouts)", valueBoxes))
+	truthy("the aim value readouts are wide enough for their text", valueBoxes >= 2)
+end
+
+-------------------------------------------------------------------------------------------------
+-- 8. Shop modal containment. The reported bug was "background centred, all three cards displaced
+--    right, close button invisible": a child positioned with the modal's own absolute offset, which
+--    lands the child one modal-width off to the right. So every child of the modal is resolved to
+--    absolute space and checked against the modal's own absolute rect.
+-------------------------------------------------------------------------------------------------
+local function findByName(name)
+	for _, inst in ipairs(EVERY_INSTANCE) do
+		if inst.Name == name and inst.ClassName == "Frame" then
+			return inst
+		end
+	end
+	return nil
+end
+
+-- Open the modal for real so the layout runs while it is visible.
+local okOpen = pcall(function()
+	ui.setSnapshot({ ready = true, state = "Ready", coins = 500,
+		tiers = { spring = 0, mass = 0, bounce = 0 },
+		best = { distance = 0, props = 0, score = 0 }, hat = false, runs = 0 })
+	ui.setState("Ready", true)
+end)
+truthy("the shop can be opened from a Ready state", okOpen)
+
+for _, modalName in ipairs({ "Shop", "Info" }) do
+	local modal = findByName(modalName)
+	truthy(modalName .. " modal exists", modal ~= nil)
+	if modal then
+		local mx, my = resolvedX(modal), resolvedY(modal)
+		local mw, mh = resolvedWidth(modal), resolvedHeight(modal)
+		local outside, checked, closeInside = 0, 0, false
+		for _, child in ipairs(modal:GetChildren()) do
+			if child.ClassName == "Frame" or child.ClassName == "TextButton" then
+				checked = checked + 1
+				local cx, cy = resolvedX(child), resolvedY(child)
+				local cw, ch = resolvedWidth(child), resolvedHeight(child)
+				local insideModal = cx >= mx - 1 and cy >= my - 1
+					and cx + cw <= mx + mw + 1 and cy + ch <= my + mh + 1
+				if not insideModal then
+					outside = outside + 1
+					print(string.format("   %s child %q outside the modal: child=(%.0f,%.0f %.0fx%.0f) modal=(%.0f,%.0f %.0fx%.0f)",
+						modalName, tostring(child.Name), cx, cy, cw, ch, mx, my, mw, mh))
+				end
+				-- The close control is the button showing the X glyph (button() does not name them).
+				if child.ClassName == "TextButton" and child.Text == "X" then
+					-- the close control must be inside AND fully on screen
+					closeInside = insideModal and cx >= 0 and cy >= 0
+						and cx + cw <= VP.w + 1 and cy + ch <= VP.h + 1
+				end
+			end
+		end
+		truthy(modalName .. " has child controls to lay out", checked >= 2)
+		check(modalName .. ": every child sits inside the modal", outside, 0)
+		truthy(modalName .. ": the close control is visible inside the modal", closeInside)
+	end
+end
+
+-------------------------------------------------------------------------------------------------
+-- 9. The phone case, measured on RENDERED geometry. This is the case the user actually reported:
+--    on touch, everything is scaled down, and a fixed-design-pixel panel produced buttons that were
+--    visible but too small to use. Rebuild the HUD as a touch device at phone sizes and measure.
+-------------------------------------------------------------------------------------------------
+local UISvc = UserInputService
+local prevTouch, prevKbd = UISvc.TouchEnabled, UISvc.KeyboardEnabled
+UISvc.TouchEnabled, UISvc.KeyboardEnabled = true, false
+
+for _, phone in ipairs({ { n = "390x844", w = 390, h = 844, inset = 44 },
+	{ n = "320x568", w = 320, h = 568, inset = 44 } }) do
+	SET_VIEWPORT(phone.w, phone.h, phone.inset)
+	VP.w, VP.h = phone.w, phone.h
+	local okPhone, phoneErr = pcall(function()
+		ui.relayout()
+	end)
+	truthy("touch " .. phone.n .. ": relayout does not raise", okPhone)
+	if not okPhone then
+		print("   relayout error: " .. tostring(phoneErr))
+	else
+		local L = ui.layout
+		local where = { x0 = 0, y0 = phone.inset, x1 = phone.w, y1 = phone.h }
+		check("touch " .. phone.n .. ": aim panel on screen", inside(L.aim, where), true)
+		-- and the panel must not sit on top of the action cluster on a narrow screen
+		check("touch " .. phone.n .. ": aim panel clear of the actions",
+			(L.aim.y + L.aim.h <= L.actions.y) or (L.aim.x + L.aim.w <= L.actions.x), true)
+
+		-- measure the real buttons after this relayout
+		local smallest, seen = math.huge, 0
+		for _, inst in ipairs(EVERY_INSTANCE) do
+			if inst.ClassName == "TextButton" and (inst.Text == "-" or inst.Text == "+") then
+				local w = inst.Size.X.Offset + inst.Size.X.Scale * instanceWidth(inst.Parent)
+				if w > 0 and w < smallest then
+					smallest = w
+				end
+				seen = seen + 1
+			end
+		end
+		check("touch " .. phone.n .. ": four aim buttons exist", seen, 4)
+		print(string.format("   touch %s: smallest rendered aim button = %d px", phone.n, smallest))
+		-- 40 px is the comfortable-thumb floor. The solver targets 42 on touch, so assert the real
+		-- contract rather than a value the current build merely happens to exceed.
+		check("touch " .. phone.n .. ": aim buttons are thumb-sized", smallest >= 40, true)
+	end
+end
+
+SET_VIEWPORT(1920, 1080, 58)
+VP.w, VP.h = 1920, 1080
+UISvc.TouchEnabled, UISvc.KeyboardEnabled = prevTouch, prevKbd
+ui.relayout()
 
 -- Every button must have a click handler wired, otherwise a control is dead on arrival.
 local deadButtons = 0

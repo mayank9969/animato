@@ -166,7 +166,32 @@ console.log("\n== RETRY / SINGLE PAYOUT (RunController) ==");
 
 console.log("\n== CAMERA (lane-space placement) ==");
 {
-  const res = runSuite("camera", [], "tests/camera_test_body.lua");
+  // The camera contract checks are structural: they read CameraRig.lua's own source, because the
+  // movement bug was an interaction between ready()/restore() rather than bad arithmetic. A live
+  // rig would need a whole Roblox environment; the source of truth is one file, so assert on it.
+  const camSrc = rd(client + "CameraRig.lua");
+  const camNeedles = [
+    "function CameraRig.explore()",
+    "CameraType = Enum.CameraType.Custom",
+    "setControlsEnabled(true)",
+  ];
+  for (const needle of camNeedles) {
+    if (!camSrc.includes(needle)) {
+      console.error(`CameraRig.lua is missing required code: ${needle}`);
+      process.exit(1);
+    }
+  }
+  const camStubs = [
+    "SRC_CameraRig = [==[" + camSrc + "]==]",
+    // the suite only counts occurrences, but the module-level locals must still parse in context
+    "Players = { LocalPlayer = { Name = 'P', Character = nil } }",
+    "UserInputService = { TouchEnabled = false, KeyboardEnabled = true }",
+    "RunService = { BindToRenderStep = function() end, UnbindFromRenderStep = function() end, Heartbeat = { Connect = function() return { Disconnect = function() end } end }, RenderStepped = { Connect = function() return { Disconnect = function() end } end } }",
+    "workspace = { CurrentCamera = { CameraType = 0, FieldOfView = 70 }, FindFirstChild = function() return nil end }",
+    "Enum = setmetatable({}, { __index = function(t, k) return setmetatable({}, { __index = function(_, k2) return k .. '.' .. k2 end }) end })",
+    "pcall = function(f, ...) return true, f(...) end",
+  ];
+  const res = runSuite("camera", [], "tests/camera_test_body.lua", camStubs.join("\n"));
   failures += res.failed;
   if (res.status !== 0) process.exit(res.status);
 }
@@ -180,7 +205,14 @@ console.log("\n== LAYOUT (responsive HUD maths) ==");
       ["Scoring", shared + "Scoring.lua"],
       ["UI", client + "UI.lua"],
     ],
-    "tests/layout_test_body.lua"
+    "tests/layout_test_body.lua",
+    // computeLayout reads the global UserInputService to decide its tap-target floors, so the
+    // suite needs it present (keyboard by default; the body flips the flags to test touch).
+    // UI.lua binds the service through game:GetService at load time, so the generic `{}` fallback
+    // would leave every input-dependent branch nil and silently skip the touch path.
+    "UserInputService = { TouchEnabled = false, KeyboardEnabled = true }\n"
+      + "do local _g = game.GetService game.GetService = function(self, n) "
+      + "if n == 'UserInputService' then return UserInputService end return _g(self, n) end end"
   );
   failures += res.failed;
   if (res.status !== 0) process.exit(res.status);

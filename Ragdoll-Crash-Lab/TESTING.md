@@ -13,9 +13,17 @@ startup errors, both now fixed and covered by regression tests (see section 0):
 
 All three fixes were verified the same way: by reintroducing the original code and confirming the new
 tests reproduce the exact Studio messages (`invalid argument #1 to 'lookAt' (Vector3 expected, got
-CFrame)`, `attempt to call a nil value` from `UI.create`, and the same from `setSnapshot`). **Everything below is still unticked on purpose** - the two blockers are
-gone, but the boot and the full loop have not been re-run in Studio yet. What *was* verified outside
-Studio is in the last section, kept strictly separate so the two are never confused.
+CFrame)`, `attempt to call a nil value` from `UI.create`, and the same from `setSnapshot`).
+
+**Studio verification history.** The place boots, and one full session was played and recorded before
+this pass: run 1 = 86.8 studs / 5 crates / 423 pts / 43 coins, the result card stayed up for 30 s with
+no second payout, Try Again reset the course and kept the coins, Heavy Spring took 43 -> 23 coins and
+showed tier 1, run 2 = 131.7 studs / 263 pts / 27 coins, a mid-flight reset returned to Ready, and
+repeated resets awarded nothing. **Those numbers are the baseline this pass must not change.**
+
+The movement / shop-layout / angle-button / truncation pass has **NOT been played in Studio yet.**
+Everything ticked as automated below is headless; the items in sections 1-2c and 6-6c are what still
+needs eyes on it. Do not mark them done from the test output alone.
 
 Audio note: every sound effect now exists as a real, project-owned `.ogg` in `assets/audio/`,
 synthesised from code by `tools/gen-audio.mjs`. A published place still cannot read those files,
@@ -68,13 +76,64 @@ For each of 10 runs (mix direction −15/0/+15 and angle 10–60; each run now e
 - [ ] Spam RESET and LAUNCH quickly: no errors, no duplicate dummies, no double coins.
 - [ ] Die during a run (`Humanoid.Health = 0` in the command bar): after respawn you are back on the deck, the camera works, and the run still resolves once.
 
-## 2b. Camera (new in this pass)
-- [ ] On Ready the camera is an elevated three-quarter view **behind** the launcher: you can see the barrel, the loaded Buster and the first crate stack, with the horizon level and the road running away from you.
-- [ ] The view persists: wait, open/close the shop, press Reset Run, respawn (reset character in the command bar), and let an upgrade rebuild Buster. It must not fall back to the default camera or drop to the floor.
-- [ ] `Workspace.CurrentCamera.CameraType` is `Scriptable` while ready/flying. No second camera fights it (no jitter).
-- [ ] Launch at direction -15, 0 and +15: Buster stays framed for the whole flight and the camera never enters the road, a wall or a sign.
-- [ ] After landing, the chase view HOLDS while the result card is up (it does not snap back before you press Try Again).
+## 2a. Movement and camera state flow (REWRITTEN in this pass - read this first)
+
+The previous build was not "movement disabled". Movement was enabled the whole time and never
+touched; `CameraRig.ready()` forced `CameraType = Scriptable` and re-bound the camera **every frame**,
+so there was no mouse-look and no third-person camera. You could walk, you just could not see. The
+camera is now owned by an explicit state:
+
+| State | Camera | Movement | UI |
+|---|---|---|---|
+| **READY / EXPLORING** | Roblox `Custom` (normal third-person) | normal WASD + jump | "Use Launcher" prompt when standing on the deck |
+| **READY / AIMING** | elevated three-quarter (`Scriptable`) | held (`Controls:Disable`) | Direction, Angle, Launch, Exit |
+| **FLYING** | chase (`Scriptable`) | held | live score + distance |
+| **RESOLVED** | chase held until you act | held | result card + its own Try Again |
+
+- [ ] Spawn on the control deck. Walk with WASD / left stick. Move the mouse (or right stick) and the
+      camera orbits normally. Jump with Space / A. **This is the headline fix - confirm it first.**
+- [ ] Walk into the launcher: the "Use Launcher" prompt appears and disappears as you move in and out.
+      Press **E** or click/tap **Use Launcher**. You enter the aiming view and cannot walk away.
+- [ ] While aiming, the on-screen **Direction -/+** and **Angle -/+** buttons both move their value.
+      Q/E and Z/X still work on a keyboard.
+- [ ] Press **Exit Launcher** (or Escape): you are back to normal walking with the normal camera.
+      **Exiting must never launch Buster**, and entering must not either.
+- [ ] Re-enter, press **Launch Buster**. Buster leaves the barrel, the chase camera follows his torso,
+      and you cannot wander into the lane while he flies.
+- [ ] Let it resolve. The result card stays up. Press **Try Again**: you return to the **aiming** view
+      with the **same direction and angle** you had, not to walking.
+- [ ] Press **Exit Launcher** after a retry: you can walk again, and nothing is paid twice.
+- [ ] Walk at the lane. A waist-high railing stops you a few studs downrange of the muzzle; the
+      invisible wall behind it holds even if you jump. You cannot enter an active projectile lane.
+- [ ] Die while exploring (command bar: `game.Players.LocalPlayer.Character.Humanoid.Health = 0`):
+      after respawn you are walking with a working camera. **Never stuck in a Scriptable camera.**
+- [ ] Die while aiming: same result - you come back walking, not frozen.
+- [ ] Reset Run while aiming and while flying: both return to a usable state with the camera restored.
+- [ ] Check Output for new red errors during all of the above.
+
+## 2b. Aiming framing (unchanged behaviour, re-check it)
+- [ ] Entering the launcher gives an elevated three-quarter view **behind** the launcher: barrel,
+      loaded Buster and the first crate stack are all visible, horizon level.
+- [ ] The framing survives opening/closing the shop and letting an upgrade rebuild Buster.
+- [ ] Launch at direction -15, 0 and +15: Buster stays framed for the whole flight and the camera
+      never enters the road, a wall or a sign.
+- [ ] After landing the chase view HOLDS while the result card is up.
 - [ ] Turn on Reduced Motion in Records & Help: impacts must not shake the camera at all.
+
+## 2c. Shop and aim controls (the reported layout bugs)
+- [ ] Open SHOP. The modal is centred, and **all three upgrade cards sit inside it**, left-aligned
+      with the modal - not pushed off to the right.
+- [ ] The **X close button is visible** in the top-right corner of the shop, inside the modal, and
+      closes it. Same for RECORDS & HELP.
+- [ ] Clicking the dark backdrop does NOT buy anything or launch Buster.
+- [ ] Buy an affordable upgrade: coins deduct once, the tier label increments, Buster rebuilds.
+      An unaffordable upgrade is visibly disabled and does nothing.
+- [ ] Close the shop: you are back in whatever you were doing (walking stays walking, aiming stays
+      aiming).
+- [ ] In the aim panel: **"DIRECTION" and "ANGLE" are both fully spelled out**, no "DIREC...".
+      Both rows show a value ("0 deg", "25 deg") and both -/+ pairs are on screen and tappable.
+- [ ] The result card shows the reward breakdown, the total, and the full instruction line
+      ("Press Try Again when ready."), with no ellipsis.
 
 ## 3. Scoring examples (cross-check HUD vs formula)
 - [ ] Open BESTS / HELP: both examples read 350 pts = 35 coins and 1,160 pts = 116 coins.
@@ -96,16 +155,26 @@ For each of 10 runs (mix direction −15/0/+15 and angle 10–60; each run now e
 - [ ] A 5th player (set Maximum Players above 4 to test) is kicked with the "CRASHYARD is full" message.
 
 ## 6. Mobile / touch (Device Emulator: a phone, then a tablet)
-- [ ] All buttons ≥ ~44 px effective, readable text, no overlap with the thumbstick or jump button.
-- [ ] Tap and hold - / + on DIRECTION and ANGLE; limits stay -15...+15 deg and 10...60 deg. Launch Buster and Reset Run work by tap.
-- [ ] Shop and Records & Help fit the screen **including their contents** (every upgrade row and the BUY button are reachable); the ASCII "X" closes them.
-- [ ] Controls are re-enabled after the run resolves.
+- [ ] Tap the **Use Launcher** prompt on the deck: you enter the aiming view. Tap **Exit Launcher**:
+      you are walking again.
+- [ ] Tap and hold - / + on DIRECTION and ANGLE; limits stay -15...+15 deg and 10...60 deg.
+      **Every one of the four buttons is big enough to hit with a thumb** - the previous build
+      rendered them at ~20 px on a phone, which is the bug this pass fixes.
+- [ ] Launch Buster and Reset Run work by tap, with no keyboard.
+- [ ] The aim panel does not sit under the thumbstick or the jump button. On a narrow phone it is
+      stacked **above** the action cluster rather than squeezed beside it.
+- [ ] Shop and Records & Help fit the screen **including their contents** (every upgrade row and the
+      BUY button are reachable, cards left-aligned inside the modal); the ASCII "X" is visible in the
+      top-right and closes them.
+- [ ] Controls are re-enabled after the run resolves and after you leave the launcher.
 
 ## 6b. HUD at the four required viewports (Studio: Test > Device Emulator, or resize the window)
 - [ ] **1920x1080, 1366x768, 1024x768, 390x844**: nothing is clipped at the right or bottom edge.
 - [ ] Left/right margins look even; no panel overlaps another (stats vs menu, aim panel vs action cluster, result card vs header).
 - [ ] Coins, live score and distance stay on screen **during flight**.
-- [ ] Aim rows read DIRECTION / ANGLE (not YAW / PITCH) and values read e.g. "25 deg".
+- [ ] Aim rows read DIRECTION / ANGLE **in full** (not "DIREC...") and values read e.g. "25 deg".
+- [ ] The next-objective strip wraps onto two lines rather than ellipsising.
+- [ ] The result card's instruction line is complete, not clipped.
 - [ ] Buttons read Launch Buster / Reset Run / Try Again / Upgrades / Records & Help.
 
 ## 7. Save failure
@@ -207,7 +276,7 @@ Silence is always the fallback — a missing id never falls back to a guessed as
 | Check | Result |
 |---|---|
 | `luau-analyze --mode=nonstrict` on all 21 Lua files | 0 syntax errors |
-| Full suite (Luau runtime, stubs): scoring 16, presentation 41, retry/payout 21, camera 20, layout 86, **HUD construction 109**, **course build 20**, audio 55 | **373 assertions pass, 0 fail** (`node tools/run-scoring-tests.mjs`) |
+| Full suite (Luau runtime, stubs) | **469 assertions pass, 0 fail** (`node tools/run-scoring-tests.mjs`) - up from 373 before this pass |
 | **HUD CONSTRUCTION** - runs the REAL `UI.create` and the REAL `applyLayout` against a stub instance tree, then resizes the viewport 7 times in an awkward order | HUD builds, every text element has a size >= the 13 px floor at every size, panels stay on screen, live score/distance render, `showResult` renders all 6 result reasons from real `Scoring.compute` payloads, every button has a click handler. **Reintroducing the original `px` bug reproduces "attempt to call a nil value" exactly** |
 | **COURSE BUILD** - runs the REAL `CourseBuilder.buildStatic` with a strict CFrame/Vector3 library that rejects the same wrong types Roblox does | buildStatic completes; **20/20 assertions**; floor, walls, EndWall, launcher, barrel + muzzle, ControlSpawn and zone boards all created; every zone board sits outside the road, above the wall, facing the player (LookVector.Z > 0.99), with a usable CFrame. **Reintroducing the original `lookAt` bug reproduces "invalid argument #1 to 'lookAt' (Vector3 expected, got CFrame)" exactly** |
 | **PAYOUT through the real monitor loop** - `RunController.step` -> `updateRun` -> `resolve` with a real wallet | a settled 199-stud + 3-pin run pays exactly 70 coins and increments `runs`; **40 s of further stepping on the open result card pays 0 more**; a zero-distance run pays the formula with no phantom bonus; reset from Resolved pays 0 |
@@ -217,7 +286,12 @@ Silence is always the fallback — a missing id never falls back to a guessed as
 | Audio engine (55 assertions against the real `Sfx.lua` + `Config.lua`) | silent when unconfigured, normalises both id spellings, rejects malformed ids, drops a repeat inside 45 ms, caps live sounds at 12, a loud cue evicts a quiet one at the cap, survives a throwing `Instance.new`, mute works on already-playing sound |
 | Sound files are real and distinct | 12 generated `.ogg`, peak -1.5 dBFS, no duplicates; the closest spectral pair is 0.234 apart against a 0.20 floor (`node tools/gen-audio.mjs --verify`) - this caught a genuine bug where the cannon and the body-fall measured 0.045 apart |
 | Whistle loop point | seam step 0.212 vs 0.226 largest internal step -> seamless, no click |
-| Retry tests against the real `RunController` | 13 assertions: no auto-reset, aim preserved, repeated reset safe, failed reset recovers |
+| Retry tests against the real `RunController` | no auto-reset, aim preserved (yaw 7.5 / pitch 40 survive Try Again), repeated reset safe, failed reset recovers |
+| **Camera movement contract** (structural, against `CameraRig.lua` source) | `explore()` exists and restores `CameraType.Custom` + `setControlsEnabled(true)` + unbind; `restore()` re-enables controls unconditionally; `ready()` holds movement; the rig starts in `explore`; the dead `respawnHandled` helper is gone. **Removing the movement hold from `ready()` fails 2 checks; deleting `explore()` fails the build outright** |
+| **Aim-button parenting and placement** (real `UI.create` + `applyLayout`) | all four -/+ buttons are parented into an aim row (not the panel), the two rows sit inside the panel, the rendered button measures 38 px desktop / **42 px touch**. **Re-parenting the buttons to the panel - the original bug - fails 3 checks** |
+| **Shop modal containment** (real `UI.create` at 1920x1080) | every child of Shop and Info resolves inside the modal's own rect, and the X close button is inside the modal and on screen. **Restoring the `m.x` double-offset - the original bug - fails with the three cards landing at x=1191 in a modal that ends at x=1331** |
+| **Touch tap targets** (`computeLayout` with touch+no-keyboard, then rendered geometry) | 42 px aim buttons and a 40 px Launch button at 390x844 and 320x568, measured after a real relayout. **Restoring the scaled floors fails 4 assertions** |
+| **Text fit** (per-viewport width simulation) | "DIRECTION" fits its label line at all six sizes (75-87 px of text in 133-281 px of row); the result hint wraps to two lines on the small cards and is given two lines of height |
 | Layout maths at 1920x1080 / 1366x768 / 1024x768 / 390x844 / 844x390 / 320x568 | every panel inside the usable rect, no overlaps, text >= 12 px |
 | Camera placement maths (lane-space, forward = -Z) | camera trails behind Buster, clamps the right way, never under the road |
 | Playtest example 199 studs + 3 pins | 698 pts / 70 coins still reproduces |
@@ -228,5 +302,7 @@ Silence is always the fallback — a missing id never falls back to a guessed as
 | **Sound actually audible in-game** | **NOT VERIFIED - needs upload + a Studio playtest** |
 | Animatic (HyperFrames) render | `hyperframes check` passes; 528 frames @24fps encoded to MP4 |
 | 3D models (Sculta) | 7 models, every part watertight; `.glb` orientation + scale re-verified against `DummyBuilder.lua` |
-| **Re-running the fixed build in Studio** | **NOT DONE - the two blockers were found by the LAST Studio run and are fixed here, but boot has not been re-confirmed** |
+| **Movement / camera state flow played in Studio** | **NOT VERIFIED** - analysed and regression-tested headlessly; nobody has walked around in this build |
+| **Shop layout / aim buttons / truncation seen on a real display** | **NOT VERIFIED** - geometry is measured headlessly at six viewports, but this is not the same as looking at it |
+| **Movement changes did not disturb the recorded baseline** | partially: the scoring, payout, retry and aim-preservation assertions all still pass, but the 86.8-stud / 423-pt run has not been replayed |
 | Studio play-testing of camera feel, HUD appearance, audio, touch | **NOT DONE** |
