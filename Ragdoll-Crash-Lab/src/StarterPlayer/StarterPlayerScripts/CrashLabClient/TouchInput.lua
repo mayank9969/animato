@@ -127,11 +127,22 @@ function TouchInput:endTouch(id)
 	end
 end
 
---- Drop every owner. Called on touch cancellation, menu opening, exit, respawn, state change.
+--- Drop every owner. Called on touch interruption, menu opening, exit, respawn and state change.
+--- Returns the number of owners it actually dropped, so a caller (and a test) can tell "this
+--- cleaned something up" apart from "this ran and there was nothing to clean". That distinction is
+--- what a stale-gesture bug looks like: the cleanup runs but never had an owner to release.
 function TouchInput:cancelAll()
+	local dropped = 0
+	if self.aimOwner ~= nil then
+		dropped = dropped + 1
+	end
+	if self.powerOwner ~= nil then
+		dropped = dropped + 1
+	end
 	self.aimOwner = nil
 	self.powerOwner = nil
 	self.last = {}
+	return dropped
 end
 
 function TouchInput:ownsAim()

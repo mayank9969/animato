@@ -1806,9 +1806,18 @@ function UI.create(cb)
 	-- transitions
 	-------------------------------------------------------------------------------------------------
 	local function setModal(which)
+		local wasOpen = ui.modalOpen
 		shop.Visible = (which == "shop")
 		info.Visible = (which == "info")
 		backdrop.Visible = shop.Visible or info.Visible
+		ui.modalOpen = shop.Visible or info.Visible
+		-- Opening a modal must drop any gesture that is in flight. Otherwise a finger that was
+		-- steering the aim, or resting on the Power track, keeps owning it underneath the panel and
+		-- the barrel jumps the moment the modal closes. Fires on TRANSITION only, so a click that
+		-- merely toggles between two panels does not re-run the cleanup for no reason.
+		if ui.modalOpen and not wasOpen and ui.onModalOpened then
+			ui.onModalOpened()
+		end
 	end
 
 	-------------------------------------------------------------------------------------------------
@@ -2411,10 +2420,20 @@ function UI.create(cb)
 	end
 	hookViewport()
 	workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(hookViewport)
-	-- the safe area can change when the topbar hides/shows or the device rotates
-	pcall(function()
-		GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(applyLayout)
-	end)
+	-- the safe area can change when the topbar hides/shows or the device rotates.
+	-- NOTE: this must be applyLayoutNow. An earlier version connected the bare name `applyLayout`,
+	-- which is not a local in this scope, so it resolved to a nil GLOBAL and the connection threw
+	-- "Passed value is not a function" -- a real Studio error, not a warning. It was also wrapped in
+	-- a pcall, which is how a dead layout hook can survive a whole release unnoticed.
+	do
+		local connected = pcall(function()
+			GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(applyLayoutNow)
+		end)
+		if not connected then
+			-- Degrade, do not die: the layout is still refreshed on viewport/camera changes below.
+			warn("[CrashLab] TopbarInset changed-signal unavailable; safe-area relayout will not fire")
+		end
+	end
 
 	renderGuide()
 	ui.canLaunch = false

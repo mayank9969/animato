@@ -46,6 +46,146 @@ so the place ships **silent** until they are uploaded and their ids are pasted i
 `Config.Audio.sfx` (see section 9). No asset id has been invented anywhere. The voice tracks
 described in `README.md` belong to the HyperFrames animatic, not to the place.
 
+## 0a. THIS PASS - the startup regression (read this first)
+
+The owner ran a real Studio Play session on `19b738e` and the game **failed to start properly**.
+Two errors in the client took it down. Both are fixed here, and both now have regression tests that
+reproduce the exact Studio message when the fix is reverted.
+
+| Studio Output | Cause | Status |
+|---|---|---|
+| `TouchCancelled is not a valid member of UserInputService` at `init.client.lua:921` | `UserInputService.TouchCancelled:Connect(...)` - there is **no such event** in Roblox, and no deprecated alias for it. Indexing it throws at load time. That line sat ~170 lines before the end of the script, so everything after it never ran: the launcher-zone watcher (hence **no "Use Launcher" prompt**), the E key handler (hence **E did nothing**), and `remotes.ClientReady:FireServer()` on the final line | **FIXED** - replaced with documented APIs only; cancellation is detected via `UserInputState.Cancel` inside `InputEnded`, plus `WindowFocusReleased` and `GuiService.MenuOpened`. Verified against the official Roblox API dump |
+| `Attempt to connect failed: Passed value is not a function` at `UI.lua:2416` | `GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(applyLayout)` - `applyLayout` is not a local in that scope (it was renamed to `applyLayoutNow` during a refactor), so it resolved to a nil **global**. The call was also wrapped in a `pcall`, which is how it failed silently for a whole release | **FIXED** - connects `applyLayoutNow`; the `pcall` now warns instead of swallowing |
+
+A **third bug was found by the new boot test while fixing the first two**, and it would have
+crashed the client just as hard: the gesture-cleanup code I added called `GuiService.MenuOpened`, but
+`GuiService` was never fetched with `game:GetService` in the client script -- Roblox does not expose it
+as a bare global. It is now declared alongside the other services. This is exactly the value of a
+harness that validates member access instead of one that accepts everything.
+
+**Why the 1106-assertion suite did not catch either one.** The unit suites stubbed `Enum` as
+`setmetatable({}, {__index = ...})`, which answers **every** key with a plausible string. A missed or
+invented member is invisible to a stub that accepts everything. Two new checks close that hole:
+
+* `tools/check-roblox-api.mjs` validates every service event, property and Enum item in `src/`
+  against `tools/roblox-api-index.json`, which is generated from the **official Roblox API dump** and
+  pinned in the repo. It also flags `:Connect(name)` where `name` is never defined in the file.
+* The new **BOOT ORDER** suite runs the **real** `init.client.lua` and the **real** client modules
+  against an environment whose service members come from that same index, so an invented API raises
+  exactly as in Studio. It asserts the script reaches launcher setup and fires `ClientReady`.
+
+Both are verified by reverting each fix and watching the suites reproduce the Studio errors.
+
+### What is VERIFIED (headless, this pass)
+
+| Check | Result |
+|---|---|
+| The real client script loads and runs to completion | **verified** - and the original bug reproduces the exact Studio error when reintroduced |
+| `ClientReady` fires exactly once | **verified** |
+| Launcher-zone watcher binds, resolving `Lane -> Static -> ControlDeck -> LauncherZone` | **verified** |
+| State and RunEvent subscriptions are reached | **verified** |
+| Keyboard and touch/pointer input are bound | **verified** |
+| An interrupted touch (`UserInputState.Cancel`) is handled without error | **verified** by driving the real handler |
+| A missing launcher zone, unconfigured music and a throwing cosmetic do not stop startup | **verified** |
+| No invalid Roblox API anywhere in `src/` | **verified** - 26 files against the API dump |
+| Layout hook connects a real function | **verified** |
+
+### What is still PENDING (needs Studio - NOT claimed)
+
+Every item in the required Studio sequence below is **unverified**. The place builds and its embedded
+scripts are byte-identical to `src/`, but that is not a playtest:
+
+- [ ] **PENDING** Fresh Play with no startup script errors in Output
+- [ ] **PENDING** Walk / jump
+- [ ] **PENDING** Approach the launcher: "Use Launcher" appears
+- [ ] **PENDING** Enter aiming via E **and** via the on-screen button
+- [ ] **PENDING** Adjust Direction, Angle and Power
+- [ ] **PENDING** Launch, and verify the score/coin payout
+- [ ] **PENDING** Leave the results card open 30 s with no input
+- [ ] **PENDING** Retry
+- [ ] **PENDING** Exit and walk again
+- [ ] **PENDING** Open/close shop, then launch
+- [ ] **PENDING** Reset during flight
+- [ ] **PENDING** Inspect client + server Output for the whole session
+
+### Audio: still silently unconfigured, and that is stated rather than hidden
+
+`Config.Audio.music.id` is `""` and every `Config.Audio.sfx` id is empty. The repo contains the
+generated `.ogg` files, but **a file in the repository is not a usable Roblox asset**. Until each
+file is uploaded and its id pasted in, the place ships silent. The boot suite asserts that an
+unconfigured id produces an explicit warning and starts **no** music tick, so "no music" can never
+be mistaken for "music is working".
+
+The exact mapping to fill in. Note the two different shapes: `sfx` entries are **plain strings**, and
+music is a table with an `id` field, and `Config.Audio.enabled` is a **master switch that is currently
+`false`**. Turning the switch on without ids just runs the code down its "missing" path, so set the
+ids first, then the switch.
+
+| Config field | File to upload (`assets/audio/`) | Set it to |
+|---|---|---|
+| `Config.Audio.enabled` | - | `true` once the ids below are filled in |
+| `Config.Audio.music.id` | `music.ogg` | `"rbxassetid://<id>"` |
+| `Config.Audio.sfx.launch` | `blast.ogg` | `"rbxassetid://<id>"` |
+| `Config.Audio.sfx.hiss` | `hiss.ogg` | `"rbxassetid://<id>"` |
+| `Config.Audio.sfx.crateHit` | `crate.ogg` | `"rbxassetid://<id>"` |
+| `Config.Audio.sfx.pinHit` | `pin.ogg` | `"rbxassetid://<id>"` |
+| `Config.Audio.sfx.signBreak` | `sign.ogg` | `"rbxassetid://<id>"` |
+| `Config.Audio.sfx.bodyFall` | `thud.ogg` | `"rbxassetid://<id>"` |
+| `Config.Audio.sfx.landing` | `thud.ogg` | `"rbxassetid://<id>"` (same file, different mix) |
+| `Config.Audio.sfx.streamerFly` | `whistle.ogg` | `"rbxassetid://<id>"` |
+| `Config.Audio.sfx.coinTally` | `coins.ogg` | `"rbxassetid://<id>"` |
+| `Config.Audio.sfx.missThud` | `thud.ogg` | `"rbxassetid://<id>"` |
+| `Config.Audio.sfx.uiClick` | `click.ogg` | `"rbxassetid://<id>"` |
+| `Config.Audio.sfx.goodShot` | `good.ogg` | `"rbxassetid://<id>"` |
+| `Config.Audio.sfx.upgrade` | `upgrade.ogg` | `"rbxassetid://<id>"` |
+| `Config.Audio.sfx.newBest` | `best.ogg` | `"rbxassetid://<id>"` |
+
+`audition-all.ogg` is a review aid for listening to every effect back to back; it is not used by the
+game. Upload via Roblox **Creator Dashboard -> Development Items -> Audio**, using an account that owns
+the experience (audio permissions follow ownership). **No id has been invented anywhere in this
+repository**, and none will be. If upload tooling is unavailable, all of B, C and D stay pending --
+which is the current state.
+
+| Stage | Status |
+|---|---|
+| A. Original audio exists in the repo, generated from code | **done** |
+| B. Uploaded to Roblox as assets | **PENDING** - needs an owner account with upload rights |
+| C. Ids pasted into `Config.Audio` | **PENDING** |
+| D. Heard in a real session | **PENDING** |
+
+### Remaining issues (concise)
+
+1. **Nothing has been played in Studio since these fixes.** The two startup errors are fixed and
+   proven fixed headlessly, but "the script now reaches the launcher watcher" is not the same as "the
+   prompt appeared and E worked". The whole Studio sequence above is pending.
+2. **No audio is configured.** All `Config.Audio` ids are `""` and `enabled = false`. The place is
+   silent by design until an owner uploads the `.ogg` files and pastes the ids. B/C/D pending.
+3. **Multiplayer is unproven.** Lane isolation is unit-tested, but no two real clients have run this
+   build. Do not treat the scoreboard or lane churn as verified.
+4. **Mobile is unproven on hardware.** Gesture ownership and the Power slider are tested against the
+   arbiter; no phone or emulator has run it.
+5. **Cosmetics are unproven in-engine.** The variants build and satisfy their contract headlessly
+   (massless, non-colliding, welded, rig untouched, scoring never sees them), but Sculta sources and
+   unit tests do not prove they look right on a real Buster.
+6. **`applyLayoutNow` is still only reachable through a `pcall`.** If `TopbarInset` ever stops
+   existing the relayout silently degrades to viewport-only. It now warns instead of dying, which is
+   the right trade, but the warning is worth watching for in Output.
+
+### Feature checks requested, and what could actually be done
+
+| Feature | Headless | Real Studio |
+|---|---|---|
+| Reward tiers use server-owned values (50/75/100), mixed tiers sum correctly, each target pays once | **verified** in the suite | **PENDING** |
+| Actual awarded points shown in hit feedback and results | asserted structurally | **PENDING** by eye |
+| Mobile drag aim + Power slider; UI touches do not rotate camera | asserted against the arbiter | **PENDING** - no phone, no emulator |
+| Touch ownership, interruption, focus-loss cleanup | **verified** headless (incl. the new cancel path) | **PENDING** |
+| Portrait / landscape layouts | layout maths at six viewports | **PENDING** |
+| Multiplayer: separate lanes/targets/dummies/wallets, reset one while another flies, cleanup on leave, scoreboard | lane allocator tested headless | **PENDING** - needs 2 real clients |
+| Cosmetics: selection works, variants appear, massless/non-colliding, no physics or reward change | **verified** per variant | **PENDING** in-engine |
+
+**Multiclient is not a mocked-player test.** Mocked player tables do not prove lane isolation; only
+two real clients do. That remains pending.
+
 ## 0. Boot (run this FIRST, it is what failed last time)
 
 - [ ] Press Play. The Output window must contain **no red error lines**. Both startup failures were

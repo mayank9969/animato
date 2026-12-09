@@ -32,6 +32,21 @@ function wrap(name, file) {
   return `do ${prelude}\nlocal function mod()\n${rd(file)}\nend\nreturn mod()\nend`;
 }
 
+// Convert JSON text to a Luau table literal. Used to feed the pinned Roblox API index into a suite
+// as real data, so the test can validate against the engine's actual surface instead of a stub.
+function toLuauTable(jsonText) {
+  const v = JSON.parse(jsonText);
+  const walk = (x) => {
+    if (x === null) return "nil";
+    if (Array.isArray(x)) return "{" + x.map(walk).join(",") + "}";
+    if (typeof x === "object")
+      return "{" + Object.entries(x).map(([k, val]) => `[${JSON.stringify(k)}]=${walk(val)}`).join(",") + "}";
+    if (typeof x === "string") return JSON.stringify(x);
+    return String(x);
+  };
+  return walk(v);
+}
+
 function runSuite(name, parts, bodyFile, extraDefs) {
   const chunks = [];
   chunks.push("local script={Parent={}}");
@@ -879,6 +894,98 @@ console.log("\n== POWER SLIDER MATHS ==");
     "tests/powerslider_test_body.lua",
     ""
   );
+  failures += res.failed;
+  if (res.status !== 0) process.exit(res.status);
+}
+
+
+console.log("\n== ROBLOX API VALIDITY ==");
+{
+  // Static check against the pinned API index (tools/roblox-api-index.json, generated from the
+  // official Roblox API dump). Catches three classes of load-time failure:
+  //   * Service.Member:Connect(...) on an event that does not exist  <- the TouchCancelled crash
+  //   * Service:GetPropertyChangedSignal("Prop") on a property that does not exist
+  //   * :Connect(identifier) where identifier is never defined       <- the applyLayout crash
+  //   * Enum.Foo.Bar with no such item
+  // The unit tests cannot catch these, because their Enum stub answers EVERY key.
+  const r = spawnSync(process.execPath, [path.join(root, "tools/check-roblox-api.mjs")], {
+    encoding: "utf8",
+  });
+  process.stdout.write(r.stdout || "");
+  process.stderr.write(r.stderr || "");
+  if (r.status !== 0) {
+    failures += 1;
+  }
+}
+
+console.log("\n== BOOT ORDER (startup regressions) ==");
+{
+  // This suite exists because the game shipped broken: the client threw at load time on
+  // UserInputService.TouchCancelled, which stopped everything after it -- the launcher-zone watcher,
+  // the E key and remotes.ClientReady:FireServer(). The unit tests could not see it because their
+  // Enum stub answers EVERY key, so an invented member looked exactly like a real one.
+  //
+  // So this suite runs the REAL init.client.lua, and its UserInputService/GuiService/RunService are
+  // served from tools/roblox-api-index.json (generated from the official API dump). Asking for a
+  // member Roblox does not have raises here, exactly as in Studio.
+  const apiIndex = rd("tools/roblox-api-index.json");
+  const clientSrc = rd(client + "init.client.lua");
+  const uiSrc = rd(client + "UI.lua");
+
+  // Every module the client requires, as REAL source. Stubbing these would defeat the point:
+  // the startup regression lived in module-load-time code.
+  const bootModules = {
+    Config: shared + "Config.lua",
+    Remotes: shared + "Remotes.lua",
+    Scoring: shared + "Scoring.lua",
+    LaunchMath: shared + "LaunchMath.lua",
+    TouchInput: client + "TouchInput.lua",
+    PowerSlider: client + "PowerSlider.lua",
+    Announcer: client + "Announcer.lua",
+    Cinematics: client + "Cinematics.lua",
+    Effects: client + "Effects.lua",
+    Sfx: client + "Sfx.lua",
+    CameraRig: client + "CameraRig.lua",
+    UI: client + "UI.lua",
+  };
+  const bootOrder = [
+    "Config",
+    "Remotes",
+    "Scoring",
+    "LaunchMath",
+    "TouchInput",
+    "PowerSlider",
+    "Announcer",
+    "Cinematics",
+    "Effects",
+    "Sfx",
+    "CameraRig",
+    "UI",
+  ];
+  const moduleSources = Object.entries(bootModules)
+    .map(([name, file]) => `  [${JSON.stringify(name)}] = [==[\n${rd(file)}\n]==],`)
+    .join("\n");
+
+  const bootDefs = [
+    "MODS.BOOT_ENV = (function()",
+    // JSON is not Luau: convert it to a Luau table literal.
+    "local API = " + toLuauTable(apiIndex),
+    "local CLIENT_SOURCE = [==[" + clientSrc + "]==]",
+    "local UI_SOURCE = [==[" + uiSrc + "]==]",
+    "local MODULE_SOURCES = {",
+    moduleSources,
+    "}",
+    "local MODULE_ORDER = { " + bootOrder.map((n) => JSON.stringify(n)).join(", ") + " }",
+    rd("tests/boot_env.lua")
+      .replace(/^local API = __API_INDEX__\s*$/m, "")
+      .replace(/^local CLIENT_SOURCE = __CLIENT_SOURCE__\s*$/m, "")
+      .replace(/^local UI_SOURCE = __UI_SOURCE__\s*$/m, ""),
+    "end)()",
+  ].join("\n");
+
+  // The client's sibling modules, EXECUTED FOR REAL. Stubbing them would defeat the purpose: the
+  // startup regression lived in module-load-time code, so the modules must actually load.
+  const res = runSuite("boot", [], "tests/boot_test_body.lua", bootDefs);
   failures += res.failed;
   if (res.status !== 0) process.exit(res.status);
 }

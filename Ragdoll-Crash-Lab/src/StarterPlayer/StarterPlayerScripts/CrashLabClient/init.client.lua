@@ -7,6 +7,9 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+-- GuiService is needed for MenuOpened (gesture interruption). Roblox does not expose a bare
+-- `GuiService` global inside a LocalScript, so it must be fetched like the rest.
+local GuiService = game:GetService("GuiService")
 
 local player = Players.LocalPlayer
 
@@ -328,6 +331,13 @@ local function enterLauncher()
 		return -- nothing to aim at yet; stay walking rather than freeze in a dead camera
 	end
 	S.launcherMode = true
+	-- Entering the aim view starts from a clean slate: no owner, no half-drained accumulator, so a
+	-- gesture that belonged to walking can never supply the first aim delta. Guarded because
+	-- clearTouchGestures is ASSIGNED later in the file (it is a global, not a forward-declared
+	-- local), so a call before that assignment would be indexing nil.
+	if clearTouchGestures then
+		clearTouchGestures()
+	end
 	ui.setLauncherMode(true)
 	CameraRig.ready(lane)
 	ui.setPhotoMode(false)
@@ -836,6 +846,10 @@ function clearTouchGestures()
 	dragEnd()
 end
 
+-- Opening the shop or info panel drops any gesture in flight, so a finger that was steering the
+-- aim cannot keep owning it underneath the panel and yank the barrel when the panel closes.
+ui.onModalOpened = clearTouchGestures
+
 UserInputService.InputChanged:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.MouseMovement then
 		if drag.active then
@@ -897,6 +911,14 @@ UserInputService.InputBegan:Connect(function(input, processed)
 end)
 
 UserInputService.InputEnded:Connect(function(input)
+	-- UserInputState.Cancel is how Roblox reports an INTERRUPTED input: the touch was taken away by
+	-- the system (a gesture, the notification shade, the app backgrounding) rather than released.
+	-- There is no TouchCancelled event to listen for -- verifying this against the API dump is what
+	-- exposed the original crash -- so the cancel case is detected here, on the same InputObject.
+	if input.UserInputState == Enum.UserInputState.Cancel then
+		clearTouchGestures()
+		return
+	end
 	if input.UserInputType == Enum.UserInputType.MouseButton1
 		or input.UserInputType == Enum.UserInputType.MouseMovement then
 		dragEnd()
@@ -910,18 +932,37 @@ UserInputService.InputEnded:Connect(function(input)
 	end
 end)
 
--- A lost touchend (a system gesture, the app losing focus) must not leave the barrel owned by a
--- finger that no longer exists, so both cancellation paths clear every owner.
+-- A lost touchend must not leave the barrel owned by a finger that no longer exists.
+--
+-- NOTE ON THE REMOVED LINE: this used to be
+--     UserInputService.TouchCancelled:Connect(clearTouchGestures)
+-- which does not exist. It is not a deprecated alias, it is simply not a member of
+-- UserInputService (verified against the Roblox API dump), so indexing it threw
+--   "TouchCancelled is not a valid member of UserInputService"
+-- at load time. Everything after that line -- the launcher-zone watcher, the E key handler and the
+-- ClientReady handshake -- never ran, which is exactly why "Use Launcher" never appeared and E did
+-- nothing.
+--
+-- There is no cancellation EVENT in Roblox. An interrupted touch is reported through the NORMAL
+-- InputEnded event with UserInputState.Cancel, which is the documented way to detect it. So the
+-- cancel path is handled inside InputEnded by inspecting the InputObject's state, rather than by
+-- listening for an event that does not exist.
 UserInputService.TouchEnded:Connect(function(input)
 	touchArbiter:endTouch(input)
 	if not touchArbiter:ownsPower() then
 		powerDrag.startValue = nil
 	end
 end)
-UserInputService.TouchCancelled:Connect(function()
+
+UserInputService.WindowFocusReleased:Connect(function()
+	-- The app lost focus. No further touch events are guaranteed, so release everything now.
 	clearTouchGestures()
 end)
-UserInputService.WindowFocusReleased:Connect(function()
+
+-- The notification shade or the Roblox menu opening is the other reliable interruption signal.
+-- GuiService.MenuOpened is a documented event (checked against the API dump), so it is connected
+-- directly. No pcall: if this ever raises, that is a real bug and it should be visible.
+GuiService.MenuOpened:Connect(function()
 	clearTouchGestures()
 end)
 
