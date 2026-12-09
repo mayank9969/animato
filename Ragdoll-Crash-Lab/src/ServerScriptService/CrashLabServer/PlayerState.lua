@@ -30,6 +30,7 @@ function PlayerState.snapshot(player)
 		state = lane.state,
 		yaw = lane.yaw,
 		pitch = lane.pitch,
+		power = lane.power,
 	}
 end
 

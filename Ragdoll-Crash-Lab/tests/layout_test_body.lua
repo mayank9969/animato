@@ -107,6 +107,18 @@ for _, vp in ipairs(VIEWPORTS) do
 	check(tag .. "shop rows stay tappable", L.shopRow.h >= 40, true)
 end
 
+-- Short landscape (844x390) must fall back to the two-up arrangement rather than squeezing the
+-- three stacked rows until the buttons are unusable. This case has no vertical room for three rows
+-- plus the header, objective strip and action cluster.
+do
+	local short = UI.computeLayout(844, 390, 0, 24)
+	check("844x390 uses the two-up aim layout", short.aimTwoUp, true)
+	check("two-up uses two row slots", short.aimRowSlots, 2)
+	-- and it must have widened rather than shrunk to keep the tap targets
+	check("two-up panel stays wide enough for its targets", short.aim.w >= 2 * short.minTap + 80, true)
+	check("two-up panel stays on screen", short.aim.x >= 0 and short.aim.x + short.aim.w <= 844, true)
+end
+
 -- Touch mode: computeLayout reads UserInputService at call time, so flipping the stub gives the
 -- real touch branch. A touch device must get LARGER targets than a mouse, never the same and never
 -- smaller -- the phone-sized 20 px button was the whole bug.

@@ -218,6 +218,20 @@ console.log("\n== LAYOUT (responsive HUD maths) ==");
   if (res.status !== 0) process.exit(res.status);
 }
 
+console.log("\n== POWER (operator setting layered on the spring upgrade) ==");
+{
+  const res = runSuite(
+    "power",
+    [
+      ["LaunchMath", shared + "LaunchMath.lua"],
+      ["Scoring", shared + "Scoring.lua"],
+    ],
+    "tests/power_test_body.lua"
+  );
+  failures += res.failed;
+  if (res.status !== 0) process.exit(res.status);
+}
+
 console.log("\n== HUD CONSTRUCTION (the real UI.create + applyLayout) ==");
 {
   // The Studio failure was "attempt to call a nil value" inside layoutStats, i.e. inside the REAL

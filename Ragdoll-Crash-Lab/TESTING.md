@@ -86,7 +86,7 @@ camera is now owned by an explicit state:
 | State | Camera | Movement | UI |
 |---|---|---|---|
 | **READY / EXPLORING** | Roblox `Custom` (normal third-person) | normal WASD + jump | "Use Launcher" prompt when standing on the deck |
-| **READY / AIMING** | elevated three-quarter (`Scriptable`) | held (`Controls:Disable`) | Direction, Angle, Launch, Exit |
+| **READY / AIMING** | elevated three-quarter (`Scriptable`) | **free - you can walk** | Direction, Angle, **Power**, Launch, Exit |
 | **FLYING** | chase (`Scriptable`) | held | live score + distance |
 | **RESOLVED** | chase held until you act | held | result card + its own Try Again |
 
@@ -94,8 +94,19 @@ camera is now owned by an explicit state:
       camera orbits normally. Jump with Space / A. **This is the headline fix - confirm it first.**
 - [ ] Walk into the launcher: the "Use Launcher" prompt appears and disappears as you move in and out.
       Press **E** or click/tap **Use Launcher**. You enter the aiming view and cannot walk away.
-- [ ] While aiming, the on-screen **Direction -/+** and **Angle -/+** buttons both move their value.
-      Q/E and Z/X still work on a keyboard.
+- [ ] While aiming, the on-screen **Direction -/+, Angle -/+ and Power -/+** buttons all move their
+      value. Q/E (direction), Z/X (angle) and [ ] (power) work on a keyboard.
+- [ ] **Drag to aim**: with the launcher open, drag the mouse (or your finger) across the screen. The
+      barrel follows - horizontal drag changes DIRECTION, vertical drag changes ANGLE. This is the
+      main aiming method; the buttons are the alternative.
+- [ ] **Drag past the angle limit**: keep dragging up or down once the angle is at 10 or 60 degrees.
+      The leftover drag turns into POWER, so a longer drag is a stronger shot.
+- [ ] **Free movement while aiming**: you can walk around while the launcher panel is open. Walk far
+      enough away (about 1.2 s clear of the deck) and it drops back to normal walking on its own -
+      the framed camera is pinned to the launcher, so it never follows you to the far end of the map.
+- [ ] **Power changes reach, not points**: fire the same direction/angle at low power and high power.
+      The shot lands noticeably shorter/longer (about 35 studs apart at the default angle) but a crate
+      is worth the same either way. Best scores stay comparable.
 - [ ] Press **Exit Launcher** (or Escape): you are back to normal walking with the normal camera.
       **Exiting must never launch Buster**, and entering must not either.
 - [ ] Re-enter, press **Launch Buster**. Buster leaves the barrel, the chase camera follows his torso,
@@ -172,7 +183,10 @@ camera is now owned by an explicit state:
 - [ ] **1920x1080, 1366x768, 1024x768, 390x844**: nothing is clipped at the right or bottom edge.
 - [ ] Left/right margins look even; no panel overlaps another (stats vs menu, aim panel vs action cluster, result card vs header).
 - [ ] Coins, live score and distance stay on screen **during flight**.
-- [ ] Aim rows read DIRECTION / ANGLE **in full** (not "DIREC...") and values read e.g. "25 deg".
+- [ ] Aim rows read DIRECTION / ANGLE / POWER **in full** (not "DIREC...") and values read e.g.
+      "25 deg" and "50%".
+- [ ] On a **short landscape window** (844x390) the panel switches to the two-up arrangement
+      (DIRECTION and ANGLE side by side, POWER below) instead of squeezing the buttons.
 - [ ] The next-objective strip wraps onto two lines rather than ellipsising.
 - [ ] The result card's instruction line is complete, not clipped.
 - [ ] Buttons read Launch Buster / Reset Run / Try Again / Upgrades / Records & Help.
@@ -291,6 +305,11 @@ Silence is always the fallback — a missing id never falls back to a guessed as
 | **Aim-button parenting and placement** (real `UI.create` + `applyLayout`) | all four -/+ buttons are parented into an aim row (not the panel), the two rows sit inside the panel, the rendered button measures 38 px desktop / **42 px touch**. **Re-parenting the buttons to the panel - the original bug - fails 3 checks** |
 | **Shop modal containment** (real `UI.create` at 1920x1080) | every child of Shop and Info resolves inside the modal's own rect, and the X close button is inside the modal and on screen. **Restoring the `m.x` double-offset - the original bug - fails with the three cards landing at x=1191 in a modal that ends at x=1331** |
 | **Touch tap targets** (`computeLayout` with touch+no-keyboard, then rendered geometry) | 42 px aim buttons and a 40 px Launch button at 390x844 and 320x568, measured after a real relayout. **Restoring the scaled floors fails 4 assertions** |
+| **Power maths** (19 assertions against the real `LaunchMath` + `Scoring`) | default power is EXACTLY x1.0 so the pre-power speed is unchanged at every tier; the range is symmetric, monotonic and clamped; NaN/infinity fall back to the default; `sanitizePower` rejects non-numbers. **Making the default non-neutral (x1.05) fails 8+ assertions**, so the "defaults are untouched" guarantee is enforced, not just claimed |
+| **Power does not touch scoring** | `Scoring.compute` takes no power argument, and the reference run still scores 698 pts / 70 coins. Power is a reach control only |
+| **Power reach spread** (ballistics, same maths as the game) | at pitch 25 tier 0: power 0 lands at 61.1 studs, power 50 at 77.1, power 100 at 95.5 - a ~34 stud spread, so power is a real control and not a no-op |
+| **Three-axis aim panel** (real `UI.create`) | six -/+ buttons across three axis rows, all parented to their row and positioned inside the panel |
+| **Short-landscape fallback** | 844x390 selects the two-up layout (two slots) and the panel widens to ~374 px so its buttons stay 38 px instead of collapsing to 23 px |
 | **Text fit** (per-viewport width simulation) | "DIRECTION" fits its label line at all six sizes (75-87 px of text in 133-281 px of row); the result hint wraps to two lines on the small cards and is given two lines of height |
 | Layout maths at 1920x1080 / 1366x768 / 1024x768 / 390x844 / 844x390 / 320x568 | every panel inside the usable rect, no overlaps, text >= 12 px |
 | Camera placement maths (lane-space, forward = -Z) | camera trails behind Buster, clamps the right way, never under the road |
@@ -303,6 +322,8 @@ Silence is always the fallback — a missing id never falls back to a guessed as
 | Animatic (HyperFrames) render | `hyperframes check` passes; 528 frames @24fps encoded to MP4 |
 | 3D models (Sculta) | 7 models, every part watertight; `.glb` orientation + scale re-verified against `DummyBuilder.lua` |
 | **Movement / camera state flow played in Studio** | **NOT VERIFIED** - analysed and regression-tested headlessly; nobody has walked around in this build |
+| **Drag-to-aim felt right on a real pointer / touchscreen** | **NOT VERIFIED** - the gesture maths and quantisation are tested, but drag sensitivity is a feel judgement that needs a real screen |
+| **Power feels useful rather than punishing** | **NOT VERIFIED** - the ±18% spread is measured, not played |
 | **Shop layout / aim buttons / truncation seen on a real display** | **NOT VERIFIED** - geometry is measured headlessly at six viewports, but this is not the same as looking at it |
 | **Movement changes did not disturb the recorded baseline** | partially: the scoring, payout, retry and aim-preservation assertions all still pass, but the 86.8-stud / 423-pt run has not been replayed |
 | Studio play-testing of camera feel, HUD appearance, audio, touch | **NOT DONE** |

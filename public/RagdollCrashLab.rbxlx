@@ -47,6 +47,22 @@ Config.Aim = {
 }
 
 ---------------------------------------------------------------------
+-- Power (operator setting, layered on top of the Heavy Spring upgrade)
+---------------------------------------------------------------------
+-- 0..100. The default maps to a x1.0 multiplier, so the tuned default shot is untouched; the ends
+-- of the range give -18% / +18% of the speed the player's spring tier already provides. Power changes
+-- REACH ONLY -- Config.Scoring is deliberately not touched by it, so a strong shot is not worth more
+-- per crate than a weak one and the existing best-score records stay comparable.
+Config.Power = {
+	min = 0,
+	max = 100,
+	default = 50,
+	swing = 0.18, -- fraction of speed added/removed at the ends of the range
+	quantum = 2, -- button/press step
+	holdRate = 45, -- units per second while a -/+ button or key is held
+}
+
+---------------------------------------------------------------------
 -- Launcher geometry (lane-local, forward = -Z, origin = pivot on the floor)
 ---------------------------------------------------------------------
 Config.Launcher = {
@@ -306,19 +322,48 @@ function LaunchMath.speed(springTier)
 	return Config.Launch.baseSpeed * (1 + Config.Launch.springBonusPerTier * (springTier or 0))
 end
 
+-- Power is an OPERATOR setting layered on top of the upgrade, never a replacement for it: the Heavy
+-- Spring tier still sets the base speed band the player has paid for, and power scales within a
+-- bounded multiplier on top. At the default power (50) the multiplier is exactly 1.0, so the tuned
+-- default shot -- and every recorded score -- is byte-for-byte unchanged.
+function LaunchMath.powerMultiplier(power)
+	local P = Config.Power
+	local v = power
+	if not isNum(v) then
+		v = P.default
+	end
+	v = math.clamp(v, P.min, P.max)
+	-- linear map of [min..max] onto [1 - swing, 1 + swing]
+	local t = (v - P.default) / ((v >= P.default) and (P.max - P.default) or (P.default - P.min))
+	return 1 + t * P.swing
+end
+
+-- Launch speed in studs/second: upgrade tier first, then the operator's power setting.
+function LaunchMath.launchSpeed(springTier, power)
+	return LaunchMath.speed(springTier) * LaunchMath.powerMultiplier(power)
+end
+
+function LaunchMath.sanitizePower(power, fallback)
+	local P = Config.Power
+	if not isNum(power) then
+		power = isNum(fallback) and fallback or P.default
+	end
+	return math.clamp(power, P.min, P.max)
+end
+
 function LaunchMath.pivotCFrame(laneCF, yaw, pitch)
 	return laneCF * CFrame.new(0, Config.Launcher.pivotHeight, 0) * LaunchMath.aimRotation(yaw, pitch)
 end
 
 -- Returns: world start position of the torso, world launch velocity, world pose CFrame for the dummy torso.
 -- The dummy is posed head-first along the barrel axis, starting muzzleClearance ahead of the muzzle.
-function LaunchMath.launchState(laneCF, yaw, pitch, springTier)
+function LaunchMath.launchState(laneCF, yaw, pitch, springTier, power)
 	local L = Config.Launcher
 	local rot = LaunchMath.aimRotation(yaw, pitch)
 	local dir = rot.LookVector
 	local startLocal = Vector3.new(0, L.pivotHeight, 0) + dir * (L.barrelLength + L.muzzleClearance)
 	local poseLocal = CFrame.new(startLocal) * rot * CFrame.Angles(-math.pi / 2, 0, 0)
-	local velocity = laneCF:VectorToWorldSpace(dir * LaunchMath.speed(springTier))
+	local velocity = laneCF:VectorToWorldSpace(dir * LaunchMath.launchSpeed(springTier, power))
 	return laneCF:PointToWorldSpace(startLocal), velocity, laneCF * poseLocal
 end
 
@@ -1707,6 +1752,7 @@ function LaneService.assign(player)
 		state = "Loading", -- Loading | Ready | Flying | Resolved
 		yaw = Config.Aim.defaultYaw,
 		pitch = Config.Aim.defaultPitch,
+		power = Config.Power.default,
 		props = {},
 		propConns = {},
 		lastAim = 0,
@@ -1797,7 +1843,7 @@ local function placeCharacter(player, lane, character)
 		DummyBuilder.attachHatToCharacter(character)
 	end
 	-- tell the client where we are so it restores camera/controls (or re-follows a run in progress)
-	PlayerState.event(player, { t = "state", state = lane.state, yaw = lane.yaw, pitch = lane.pitch, respawn = true })
+	PlayerState.event(player, { t = "state", state = lane.state, yaw = lane.yaw, pitch = lane.pitch, power = lane.power, respawn = true })
 	PlayerState.push(player)
 end
 
@@ -1858,12 +1904,12 @@ end
 ---------------------------------------------------------------------
 -- Remotes (every handler validates the sender and the arguments)
 ---------------------------------------------------------------------
-Remotes.SetAim.OnServerEvent:Connect(function(player, yaw, pitch)
-	RunController.setAim(player, yaw, pitch)
+Remotes.SetAim.OnServerEvent:Connect(function(player, yaw, pitch, power)
+	RunController.setAim(player, yaw, pitch, power)
 end)
 
-Remotes.Launch.OnServerEvent:Connect(function(player, yaw, pitch)
-	RunController.launch(player, yaw, pitch)
+Remotes.Launch.OnServerEvent:Connect(function(player, yaw, pitch, power)
+	RunController.launch(player, yaw, pitch, power)
 end)
 
 Remotes.Reset.OnServerEvent:Connect(function(player)
@@ -1881,7 +1927,7 @@ end)
 Remotes.ClientReady.OnServerEvent:Connect(function(player)
 	local lane = LaneService.get(player)
 	if lane then
-		PlayerState.event(player, { t = "state", state = lane.state, yaw = lane.yaw, pitch = lane.pitch })
+		PlayerState.event(player, { t = "state", state = lane.state, yaw = lane.yaw, pitch = lane.pitch, power = lane.power })
 		PlayerState.push(player)
 	end
 end)
@@ -2051,6 +2097,7 @@ function PlayerState.snapshot(player)
 		state = lane.state,
 		yaw = lane.yaw,
 		pitch = lane.pitch,
+		power = lane.power,
 	}
 end
 
@@ -2483,13 +2530,18 @@ function RunController.initLane(lane)
 	RunController.refreshEquipment(lane)
 end
 
-function RunController.setAim(player, yaw, pitch)
+function RunController.setAim(player, yaw, pitch, power)
 	local lane = LaneService.get(player)
 	if not lane or lane.state ~= "Ready" then
 		return
 	end
 	if not LaunchMath.isNumber(yaw) or not LaunchMath.isNumber(pitch) then
 		return
+	end
+	-- Power is optional so an older client that only sends yaw/pitch keeps working; anything
+	-- non-numeric is ignored rather than trusted, and the value is clamped server-side below.
+	if LaunchMath.isNumber(power) then
+		lane.power = LaunchMath.sanitizePower(power, lane.power)
 	end
 	local now = os.clock()
 	if now - lane.lastAim < Config.Aim.serverMinInterval then
@@ -2500,12 +2552,12 @@ function RunController.setAim(player, yaw, pitch)
 	CourseBuilder.aimLauncher(lane, lane.yaw, lane.pitch)
 	if lane.dummy then
 		local tiers = tiersOf(player)
-		local _, _, cf = LaunchMath.launchState(lane.cf, lane.yaw, lane.pitch, tiers.spring)
+		local _, _, cf = LaunchMath.launchState(lane.cf, lane.yaw, lane.pitch, tiers.spring, lane.power)
 		lane.dummy:PivotTo(cf)
 	end
 end
 
-function RunController.launch(player, yaw, pitch)
+function RunController.launch(player, yaw, pitch, power)
 	local lane = LaneService.get(player)
 	local profile = DataService.get(player)
 	if not lane or not profile or not profile.ready then
@@ -2521,8 +2573,9 @@ function RunController.launch(player, yaw, pitch)
 	lane.lastLaunch = now
 
 	lane.yaw, lane.pitch = LaunchMath.sanitizeAim(yaw, pitch, lane.yaw, lane.pitch)
+	lane.power = LaunchMath.sanitizePower(power, lane.power)
 	local tiers = profile.data.tiers
-	local _, velocity, poseCF = LaunchMath.launchState(lane.cf, lane.yaw, lane.pitch, tiers.spring)
+	local _, velocity, poseCF = LaunchMath.launchState(lane.cf, lane.yaw, lane.pitch, tiers.spring, lane.power)
 
 	CourseBuilder.aimLauncher(lane, lane.yaw, lane.pitch)
 	lane.dummy:PivotTo(poseCF)
@@ -2568,7 +2621,7 @@ function RunController.launch(player, yaw, pitch)
 	local muzzle = barrelPart.Position + barrelPart.CFrame.LookVector * Config.Launcher.barrelLength
 	Build.puff(lane, muzzle, C.White, 3, 16)
 
-	PlayerState.event(player, { t = "state", state = "Flying", yaw = lane.yaw, pitch = lane.pitch })
+	PlayerState.event(player, { t = "state", state = "Flying", yaw = lane.yaw, pitch = lane.pitch, power = lane.power })
 	PlayerState.push(player)
 end
 
@@ -2607,7 +2660,7 @@ function RunController.reset(player)
 		RunController.loadDummy(lane)
 		CourseBuilder.aimLauncher(lane, lane.yaw, lane.pitch)
 		-- aim is deliberately preserved across retry (brief §3)
-		PlayerState.event(player, { t = "state", state = "Ready", yaw = lane.yaw, pitch = lane.pitch, phrase = pick(Config.Text.reset) })
+		PlayerState.event(player, { t = "state", state = "Ready", yaw = lane.yaw, pitch = lane.pitch, power = lane.power, phrase = pick(Config.Text.reset) })
 		PlayerState.push(player)
 	end)
 	lane.resetting = false
@@ -2724,6 +2777,7 @@ local S = {
 	guideLaunched = false,
 	hitSinceLaunch = false, -- so CRT lines only fire once per run
 	crashCounted = 0,
+	power = Config.Power.default, -- operator power/distance setting, sent with every aim update
 	launcherMode = false,  -- true while aiming at the launcher, false while walking around
 	nearLauncher = false,  -- standing on the operator deck (drives the "Use Launcher" prompt)
 }
@@ -2784,21 +2838,29 @@ local function refreshPreview()
 	if not origin then
 		return
 	end
-	local startPos, velocity = LaunchMath.launchState(origin, S.yaw, S.pitch, S.snap.tiers.spring)
+	local startPos, velocity = LaunchMath.launchState(origin, S.yaw, S.pitch, S.snap.tiers.spring, S.power)
 	local groundY = origin.Position.Y + Config.Launch.hoverHeight
 	local points, landed = LaunchMath.trajectory(startPos, velocity, groundY, 69, 0.06)
 	Effects.showPreview(points, landed)
 end
 
-local function setAim(yaw, pitch)
+local function setAim(yaw, pitch, power)
 	yaw, pitch = LaunchMath.sanitizeAim(yaw, pitch, S.yaw, S.pitch)
 	yaw, pitch = quantize(yaw), quantize(pitch)
 	yaw = math.clamp(yaw, Config.Aim.yawMin, Config.Aim.yawMax)
 	pitch = math.clamp(pitch, Config.Aim.pitchMin, Config.Aim.pitchMax)
-	if yaw ~= S.yaw or pitch ~= S.pitch then
-		S.yaw, S.pitch = yaw, pitch
+	local newPower = S.power
+	if type(power) == "number" then
+		newPower = LaunchMath.sanitizePower(power, S.power)
+		-- snap to the button step so a drag and a tap land on the same values
+		local q = Config.Power.quantum
+		newPower = math.clamp(math.floor(newPower / q + 0.5) * q, Config.Power.min, Config.Power.max)
+	end
+	local powerChanged = (newPower ~= S.power)
+	if yaw ~= S.yaw or pitch ~= S.pitch or powerChanged then
+		S.yaw, S.pitch, S.power = yaw, pitch, newPower
 		S.dirty = true
-		ui.setAim(yaw, pitch)
+		ui.setAim(yaw, pitch, S.power)
 		refreshPreview()
 		if not S.guideAim then
 			S.guideAim = true
@@ -2844,7 +2906,7 @@ local function onSnapshot(snap)
 	end
 end
 
-local function applyState(state, yaw, pitch)
+local function applyState(state, yaw, pitch, power)
 	S.state = state
 	ui.setState(state, S.snap ~= nil and S.snap.ready == true)
 	if state == "Ready" then
@@ -2854,7 +2916,10 @@ local function applyState(state, yaw, pitch)
 		Announcer.say("RST-01")
 		if yaw and pitch then
 			S.yaw, S.pitch = yaw, pitch
-			ui.setAim(yaw, pitch)
+			if type(power) == "number" then
+				S.power = LaunchMath.sanitizePower(power, S.power)
+			end
+			ui.setAim(yaw, pitch, S.power)
 		end
 		-- A Ready snapshot means "the launcher can fire", not "the player is standing at it". If the
 		-- player is exploring they keep the normal camera and controls; if they were aiming (Try Again)
@@ -2934,8 +2999,8 @@ local function leaveLauncher(quiet)
 		return
 	end
 	S.launcherMode = false
-	S.fy, S.fp = nil, nil
-	ui.hold.yaw, ui.hold.pitch = 0, 0
+	S.fy, S.fp, S.fpw = nil, nil, nil
+	ui.hold.yaw, ui.hold.pitch, ui.hold.power = 0, 0, 0
 	ui.setLauncherMode(false)
 	CameraRig.explore()
 	if not quiet then
@@ -2971,7 +3036,7 @@ local function launch()
 		-- The blast originates at the launcher, not at the camera: it should feel like it is
 		-- happening in the world ahead of you.
 		Sfx.launch(muzzlePosition())
-		remotes.Launch:FireServer(S.yaw, S.pitch)
+		remotes.Launch:FireServer(S.yaw, S.pitch, S.power)
 		-- Whistle while he flies. Attached to the torso so it travels with him; Sfx.loop pitches
 		-- it from his speed and silences it once he is slow.
 		local laneNow = findLaneFolder()
@@ -3049,7 +3114,7 @@ remotes.State.OnClientEvent:Connect(function(snap)
 	ui.setSnapshot(snap)
 	onSnapshot(snap)
 	if S.state == "Loading" or snap.state ~= S.state then
-		applyState(snap.state, snap.yaw, snap.pitch)
+		applyState(snap.state, snap.yaw, snap.pitch, snap.power)
 	else
 		ui.setState(S.state, snap.ready)
 		refreshPreview()
@@ -3066,7 +3131,7 @@ remotes.RunEvent.OnClientEvent:Connect(function(ev)
 		if ev.respawn then
 			leaveLauncher(true)
 		end
-		applyState(ev.state, ev.yaw, ev.pitch)
+		applyState(ev.state, ev.yaw, ev.pitch, ev.power)
 		if ev.respawn and ev.state == "Ready" then
 			CameraRig.explore()
 		end
@@ -3192,18 +3257,33 @@ RunService.Heartbeat:Connect(function(dt)
 				dp = dp + rate * dt
 			end
 		end
-		if dy ~= 0 or dp ~= 0 then
+		-- POWER / DISTANCE: held -/+ button, or [ and ] on a keyboard.
+		local dpw = 0
+		local powerRate = Config.Power.holdRate
+		if ui.hold.power ~= 0 and now - ui.holdSince.power > 0.25 then
+			dpw = ui.hold.power * powerRate * dt
+		end
+		if not UserInputService:GetFocusedTextBox() then
+			if UserInputService:IsKeyDown(Enum.KeyCode.LeftBracket) then
+				dpw = dpw - powerRate * dt
+			end
+			if UserInputService:IsKeyDown(Enum.KeyCode.RightBracket) then
+				dpw = dpw + powerRate * dt
+			end
+		end
+		if dy ~= 0 or dp ~= 0 or dpw ~= 0 then
 			-- accumulate unquantized so slow frame deltas still add up
 			S.fy = (S.fy or S.yaw) + dy
 			S.fp = (S.fp or S.pitch) + dp
-			setAim(S.fy, S.fp)
+			S.fpw = (S.fpw or S.power) + dpw
+			setAim(S.fy, S.fp, S.fpw)
 		else
-			S.fy, S.fp = nil, nil
+			S.fy, S.fp, S.fpw = nil, nil, nil
 		end
 		if S.dirty and now - S.lastSent >= Config.Aim.sendInterval then
 			S.dirty = false
 			S.lastSent = now
-			remotes.SetAim:FireServer(S.yaw, S.pitch)
+			remotes.SetAim:FireServer(S.yaw, S.pitch, S.power)
 		end
 	end
 end)
@@ -3230,6 +3310,119 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		if S.launcherMode then
 			leaveLauncher()
 		end
+	end
+end)
+
+-------------------------------------------------------------------------------------------------
+-- Drag to aim: in the launcher, the pointer / stick IS the aim
+-------------------------------------------------------------------------------------------------
+-- While aiming, dragging moves the barrel: horizontal drag = DIRECTION, vertical = ANGLE, and the
+-- drag speed is scaled by how far you drag so a small movement is a fine adjustment. On touch and
+-- gamepad the same signal comes from the camera/thumb stick, which is why this reads the raw input
+-- delta rather than the camera's own CFrame -- the camera here is Scriptable and would not produce
+-- a usable delta.
+local drag = {
+	active = false,
+	lastX = 0,
+	lastY = 0,
+	accumX = 0,
+	accumY = 0,
+}
+local DRAG_SENS = 0.22 -- degrees per pixel of drag
+local DRAG_SENS_POWER = 0.12 -- power units per pixel of vertical drag past the angle limit
+
+local function dragBegin(x, y)
+	drag.active = true
+	drag.lastX, drag.lastY = x, y
+	drag.accumX, drag.accumY = 0, 0
+end
+
+local function dragEnd()
+	drag.active = false
+	drag.accumX, drag.accumY = 0, 0
+end
+
+local function dragMove(x, y)
+	if not drag.active then
+		return
+	end
+	local dx = x - drag.lastX
+	local dy = y - drag.lastY
+	drag.lastX, drag.lastY = x, y
+	if not (S.state == "Ready" and S.launcherMode) then
+		return
+	end
+	if dx == 0 and dy == 0 then
+		return
+	end
+	drag.accumX = drag.accumX + dx * DRAG_SENS
+	drag.accumY = drag.accumY + dy * DRAG_SENS
+	-- Drain in whole quantum steps so the displayed value and the sent value agree.
+	local q = Config.Aim.quantum
+	local stepX = 0
+	local stepY = 0
+	if math.abs(drag.accumX) >= q then
+		stepX = math.floor(drag.accumX / q) * q
+		drag.accumX = drag.accumX - stepX
+	end
+	if math.abs(drag.accumY) >= q then
+		stepY = math.floor(drag.accumY / q) * q
+		drag.accumY = drag.accumY - stepY
+	end
+	local newPower = S.power
+	if stepY ~= 0 then
+		local wantedPitch = math.clamp(S.pitch - stepY, Config.Aim.pitchMin, Config.Aim.pitchMax)
+		local wantedStep = S.pitch - wantedPitch -- negative of stepY once clamped
+		local leftOver = math.abs(stepY) - math.abs(wantedStep)
+		if leftOver > 0 then
+			-- The barrel is already at its angle limit, so the rest of the vertical drag becomes
+			-- power. Pushing further up = stronger, pulling down = softer. This is what makes
+			-- "drag length" also mean "drag power".
+			local direction = (stepY < 0) and 1 or -1
+			newPower = S.power + direction * leftOver * DRAG_SENS_POWER
+		end
+		stepY = -wantedStep
+	end
+	if stepX ~= 0 or stepY ~= 0 or newPower ~= S.power then
+		-- dragging right aims right; dragging up raises the barrel
+		setAim(S.yaw + stepX, S.pitch - stepY, newPower)
+	end
+end
+
+-- Holding a drag with the barrel already at its angle limit converts the leftover vertical drag into
+-- POWER instead, so "drag length" and "drag power" are the same gesture: aim first, then push.
+UserInputService.InputChanged:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseMovement then
+		if drag.active then
+			dragMove(input.Position.X, input.Position.Y)
+		end
+	elseif input.UserInputType == Enum.UserInputType.Touch then
+		if drag.active then
+			dragMove(input.Position.X, input.Position.Y)
+		elseif S.state == "Ready" and S.launcherMode then
+			-- begin a touch drag anywhere not consumed by a UI button
+			dragBegin(input.Position.X, input.Position.Y)
+		end
+	end
+end)
+
+UserInputService.InputBegan:Connect(function(input, processed)
+	if processed then
+		-- a press on a UI element must not start an aim drag
+		return
+	end
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		if S.state == "Ready" and S.launcherMode then
+			dragBegin(input.Position.X, input.Position.Y)
+		end
+	end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1
+		or input.UserInputType == Enum.UserInputType.Touch
+		or input.UserInputType == Enum.UserInputType.MouseMovement then
+		dragEnd()
 	end
 end)
 
@@ -3270,6 +3463,19 @@ local function watchZone()
 				and math.abs(rel.Y) <= zone.Size.Y / 2 + 6
 		end
 		ui.setNearLauncher(S.nearLauncher)
+		-- Free movement while aiming means the player can walk off the deck. The framed camera is
+		-- pinned to the launcher, so once they are clear of it we drop back to walking rather than
+		-- leave them behind a camera that no longer follows them. A short grace period avoids
+		-- exiting on the boundary jitter.
+		if S.launcherMode and not S.nearLauncher then
+			S.offDeckSince = S.offDeckSince or os.clock()
+			if os.clock() - S.offDeckSince > 1.2 then
+				S.offDeckSince = nil
+				leaveLauncher()
+			end
+		else
+			S.offDeckSince = nil
+		end
 	end
 	zoneConn = RunService.Heartbeat:Connect(refresh)
 	refresh()
@@ -3831,9 +4037,10 @@ function CameraRig.ready(folder)
 	if cam then
 		cam.CameraType = Enum.CameraType.Scriptable
 	end
-	-- Aiming is a framed, deliberate state: the player operates the launcher rather than wandering
-	-- off. Movement is restored by explore() on exit, on death, on reset and on any error path.
-	setControlsEnabled(false)
+	-- Movement is deliberately NOT disabled while aiming: the operator can still walk around and
+	-- inspect the launcher. The framed camera is fixed to the launcher, so if the player walks far
+	-- enough away the client drops back to explore mode on its own (see init.client.lua) rather than
+	-- leaving them looking at a detached view. Controls are still forced back on by explore().
 end
 
 --- Explore view. The default state: normal Roblox third-person camera plus normal movement, with
@@ -5044,8 +5251,10 @@ function UI.computeLayout(W, H, insetL, insetT)
 	-- one axis row = a label line plus a control line plus a small gap
 	local rowNeed = rect.labelH + rect.minTap + pxOf(5)
 	rect.aimRowH = rowNeed
-	-- title 18 + two rows + action row + 6 top/bottom padding
-	local aimH = pxOf(18) + rowNeed * 2 + rect.actH + pxOf(12)
+	-- Three axis rows now (DIRECTION, ANGLE, POWER / DISTANCE), plus the Launch/Exit row.
+	local aimRowCount = 3
+	rect.aimRowCount = aimRowCount
+	local aimH = pxOf(18) + rowNeed * aimRowCount + rect.actH + pxOf(12)
 	-- Width: [-] value [+] plus the two gap columns, plus 16 px of panel padding. The button size in
 	-- layoutAim is inner*0.22, so the panel must also be wide enough for minTap to survive that
 	-- fraction -- otherwise the tap floor computed here is quietly overruled downstream.
@@ -5062,18 +5271,41 @@ function UI.computeLayout(W, H, insetL, insetT)
 	-- the panel until its buttons fall under the tap floor. Stack them instead: the cluster keeps
 	-- the bottom-right corner and the panel takes its own band directly above it.
 	local narrow = (rect.usableW < pxOf(560))
+	-- The objective strip sits under the header. A 3-row aim panel is tall enough to reach it on a
+	-- short landscape window, so reserve its space here (the strip's own rect is built further
+	-- down from the same numbers).
+	local goalReserve = (fontOf(15) + 4) * 2 + 6 + 8
 	if narrow then
 		aimW = math.max(aimW, pxOf(200))
 	end
 	local aimBottom = narrow and (rect.actions.y - 8) or rect.usableY1
-	aimH = math.min(aimH, math.max(pxOf(120), aimBottom - rect.usableY0 - pxOf(40)))
+	-- Leave the objective strip its space. The floor is deliberately low (pxOf(120)) so this can
+	-- only ever trim slack, never the tap targets the panel was sized for.
+	local stripBottom = rect.notice.y + rect.notice.h + 6 + goalReserve
+	aimH = math.min(aimH, math.max(pxOf(120), aimBottom - math.max(rect.usableY0, stripBottom)))
+	-- Short landscape (844x390) has too little height for three stacked label+controls rows once the
+	-- header, objective strip and action cluster have taken theirs. Rather than shrink the tap
+	-- targets below the floor, put DIRECTION and ANGLE side by side on one row and POWER on the
+	-- next: same controls, two rows instead of three.
+	if aimH < pxOf(18) + rowNeed * aimRowCount + rect.actH + pxOf(12) then
+		rect.aimTwoUp = true
+		-- Two-up halves the width available to each axis, so the panel has to get WIDER to keep the
+		-- same tap targets. A short landscape window has horizontal room to spare (the action
+		-- cluster is only ~196 px on the right), so take it rather than shrinking buttons.
+		local wideTarget = math.floor(rect.usableW * 0.92)
+		aimW = math.max(aimW, wideTarget)
+		aimW = math.min(aimW, pxOf(520))
+	end
+	rect.aimRowSlots = rect.aimTwoUp and 2 or aimRowCount
 	rect.aimNarrow = narrow
 	rect.aimBottom = aimBottom
 	rect.aim = { x = rect.usableX0, y = aimBottom - aimH, w = aimW, h = aimH }
 
 	-- On a wider screen the aim panel and action cluster can still meet in the middle. If they
 	-- would, the aim panel shrinks so both keep a gap: this is the fix for overlapping panels.
-	if not rect.aimNarrow then
+	-- The two-up layout is a stacked arrangement that already clears the cluster vertically, so it
+	-- must not be shrunk horizontally -- that would undo the widening that keeps its buttons large.
+	if not rect.aimNarrow and not rect.aimTwoUp then
 		local gap = 8
 		local overlap = (rect.aim.x + rect.aim.w + gap) - rect.actions.x
 		if overlap > 0 then
@@ -5221,8 +5453,8 @@ function UI.create(cb)
 
 	local ui = {
 		gui = gui,
-		hold = { yaw = 0, pitch = 0 },
-		holdSince = { yaw = 0, pitch = 0 },
+		hold = { yaw = 0, pitch = 0, power = 0 },
+		holdSince = { yaw = 0, pitch = 0, power = 0 },
 		isTouch = isTouch,
 		layout = nil,
 		state = "Loading",
@@ -5394,7 +5626,7 @@ function UI.create(cb)
 	-------------------------------------------------------------------------------------------------
 	local aim = frame("AimPanel", true)
 	local aimTitle = label(aim, "AIM", 13, YELLOW, TEXT_FONT, Enum.TextXAlignment.Left)
-	local yawLabel, pitchLabel
+	local yawLabel, pitchLabel, powerLabel
 	local aimRows = {}
 	local function holdButton(parent, axis, dir)
 		-- `parent` is the ROW. These used to be created straight into `aim` while layoutAim
@@ -5424,6 +5656,8 @@ function UI.create(cb)
 	-- Renamed from YAW / PITCH to DIRECTION / ANGLE (brief §4).
 	yawLabel = buildAimRow(1, "DIRECTION", "yaw", "0 deg")
 	pitchLabel = buildAimRow(2, "ANGLE", "pitch", "25 deg")
+	-- Power/distance: a third axis the operator can set. It changes reach only, never scoring.
+	powerLabel = buildAimRow(3, "POWER / DISTANCE", "power", "50%")
 
 	-- Launch and Exit live in the aim panel as well as the action cluster. On a phone the action
 	-- cluster is in the bottom-right corner, which is exactly where the thumb-stick sits - so a
@@ -5443,6 +5677,7 @@ function UI.create(cb)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 			ui.hold.yaw = 0
 			ui.hold.pitch = 0
+			ui.hold.power = 0
 		end
 	end)
 
@@ -5460,7 +5695,7 @@ function UI.create(cb)
 	end)
 
 	local hint = frame("Hint", false)
-	local hintLabel = label(hint, "Q/E aim  |  Z/X angle  |  F launch  |  R reset", 13, MUTED, TEXT_FONT, Enum.TextXAlignment.Right)
+	local hintLabel = label(hint, "Drag to aim  |  Q/E  Z/X  [ ]  |  F launch", 13, MUTED, TEXT_FONT, Enum.TextXAlignment.Right)
 	hintLabel.Size = UDim2.fromScale(1, 1)
 
 	-------------------------------------------------------------------------------------------------
@@ -5555,6 +5790,12 @@ function UI.create(cb)
 		string.format("Example: %s = %s pts = %d coins", ex[1].text, commas(ex[1].result.total), ex[1].result.coins),
 		string.format("Example: %s = %s pts = %d coins", ex[2].text, commas(ex[2].result.total), ex[2].result.coins),
 		"Break the final sign to unlock the Golden Hardhat.",
+		"",
+		"CONTROLS",
+		"Walk up to the launcher and press E (or tap Use Launcher).",
+		"While aiming: drag to aim, or use the - / + buttons.",
+		"Q/E = direction, Z/X = angle, [ and ] = power.",
+		"F or Enter = launch. Esc = leave the launcher.",
 	}, "\n")
 	local reducedBtn = button(info, "REDUCED MOTION: OFF", GREY, 15)
 	local reduced = false
@@ -5858,43 +6099,68 @@ function UI.create(cb)
 		aimLaunch.Position = UDim2.fromOffset(inner - exitW, 0)
 		aimLaunch.Size = UDim2.fromOffset(exitW, actH)
 		aimLaunch.TextSize = rect.font(15)
-		-- the two axis rows share what is left above the action row
-		local rowH = math.floor((actY - px(18)) / 2)
-		-- The buttons take the tap floor from computeLayout but never eat the row: if the panel is
-		-- narrow the value box gives way first, down to a size that still shows "60 deg".
-		-- Use the tap floor when the row can host it; only shrink below it on a panel too narrow
-		-- for the floor, where a slightly small button beats an overflowing control line.
+		-- The axis rows share what is left above the action row. Normally one row per axis; on a
+		-- short landscape window DIRECTION and ANGLE sit side by side (see rect.aimTwoUp) so all
+		-- three axes keep full-size tap targets instead of being squeezed.
+		local rowCount = rect.aimRowSlots or 3
+		local rowH = math.floor((actY - px(18)) / rowCount)
 		local btn = math.min(rect.minTap, math.max(px(24), math.floor(inner * 0.3)))
 		local rowGap = px(3)
 		local valueW = math.min(math.floor(inner - btn * 2 - rowGap * 2 - px(2)), math.max(px(46), math.floor(inner * 0.3)))
 		valueW = math.max(px(38), valueW)
 		local labelH = rect.labelH
-		for i, axis in ipairs({ "yaw", "pitch" }) do
+		local twoUp = rect.aimTwoUp == true
+		-- In the two-up layout each half-row is a self-contained control strip, so the button and
+		-- value widths are derived from the half width rather than the full panel width.
+		local halfW = math.floor((inner - px(6)) / 2)
+		local function sizeFor(width)
+			local b = math.min(rect.minTap, math.max(px(24), math.floor(width * 0.22)))
+			local v = math.min(math.floor(width - b * 2 - rowGap * 2), math.max(px(40), math.floor(width * 0.34)))
+			return b, math.max(px(34), v)
+		end
+		local ORDER = { "yaw", "pitch", "power" }
+		for i, axis in ipairs(ORDER) do
 			local row = aimRows[axis]
-			row.row.Position = UDim2.fromOffset(8, px(18) + (i - 1) * rowH)
-			row.row.Size = UDim2.fromOffset(inner, rowH)
+			-- slot: two-up puts yaw+pitch on slot 1 (left/right halves) and power on slot 2
+			local slot = (twoUp and i < 3) and 1 or (twoUp and 2 or i)
+			local slotY = px(18) + (slot - 1) * rowH
+			local x0, w
+			if twoUp and i < 3 then
+				local side = (i == 1) and 0 or (halfW + px(6))
+				x0, w = side, halfW
+			elseif twoUp then
+				x0, w = 0, halfW -- POWER occupies the left half of the second slot
+			else
+				x0, w = 0, inner
+			end
+			row.row.Position = UDim2.fromOffset(8 + x0, slotY)
+			row.row.Size = UDim2.fromOffset(w, rowH)
+			local btnW, valW = btn, valueW
+			if twoUp then
+				btnW, valW = sizeFor(w)
+			end
 
 			-- line 1: the axis name, full width, never ellipsised
 			row.title.Position = UDim2.fromOffset(0, 0)
-			row.title.Size = UDim2.fromOffset(inner, labelH)
+			row.title.Size = UDim2.fromOffset(w, labelH)
 			row.title.TextSize = rect.font(12)
 			row.title.TextWrapped = false
 			row.title.TextTruncate = Enum.TextTruncate.None
 
 			-- line 2: [-] value [+] laid out left to right with explicit arithmetic, so the three
 			-- parts can never overlap or fall outside the panel.
-			local midY = labelH + math.max(0, math.floor((rowH - labelH - btn) / 2))
+			local midY = labelH + math.max(0, math.floor((rowH - labelH - btnW) / 2))
 			row.minus.AnchorPoint = Vector2.new(0, 0)
 			row.minus.Position = UDim2.fromOffset(0, midY)
-			row.minus.Size = UDim2.fromOffset(btn, btn)
+			row.minus.Size = UDim2.fromOffset(btnW, btnW)
 			row.minus.TextSize = rect.font(20)
 			row.value.AnchorPoint = Vector2.new(0, 0)
-			row.value.Position = UDim2.fromOffset(btn + rowGap, midY)
-			row.value.Size = UDim2.fromOffset(valueW, btn)
+			row.value.Position = UDim2.fromOffset(btnW + rowGap, midY)
+			row.value.Size = UDim2.fromOffset(valW, btnW)
 			row.value.TextSize = rect.font(17)
 			row.plus.AnchorPoint = Vector2.new(0, 0)
-			row.plus.Position = UDim2.fromOffset(btn + rowGap + valueW + rowGap, midY)
-			row.plus.Size = UDim2.fromOffset(btn, btn)
+			row.plus.Position = UDim2.fromOffset(btnW + rowGap + valW + rowGap, midY)
+			row.plus.Size = UDim2.fromOffset(btnW, btnW)
 			row.plus.TextSize = rect.font(20)
 		end
 	end
@@ -6092,9 +6358,16 @@ function UI.create(cb)
 		return string.format("%.1f deg", v)
 	end
 
-	function ui.setAim(yaw, pitch)
+	function ui.setAim(yaw, pitch, power)
 		yawLabel.Text = fmtAngle(yaw)
 		pitchLabel.Text = fmtAngle(pitch)
+		if powerLabel then
+			if type(power) == "number" then
+				powerLabel.Text = string.format("%d%%", math.floor(power + 0.5))
+			else
+				powerLabel.Text = "--"
+			end
+		end
 	end
 
 	function ui.setRun(distance, score)

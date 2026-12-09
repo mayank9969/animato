@@ -40,6 +40,7 @@ local S = {
 	guideLaunched = false,
 	hitSinceLaunch = false, -- so CRT lines only fire once per run
 	crashCounted = 0,
+	power = Config.Power.default, -- operator power/distance setting, sent with every aim update
 	launcherMode = false,  -- true while aiming at the launcher, false while walking around
 	nearLauncher = false,  -- standing on the operator deck (drives the "Use Launcher" prompt)
 }
@@ -100,21 +101,29 @@ local function refreshPreview()
 	if not origin then
 		return
 	end
-	local startPos, velocity = LaunchMath.launchState(origin, S.yaw, S.pitch, S.snap.tiers.spring)
+	local startPos, velocity = LaunchMath.launchState(origin, S.yaw, S.pitch, S.snap.tiers.spring, S.power)
 	local groundY = origin.Position.Y + Config.Launch.hoverHeight
 	local points, landed = LaunchMath.trajectory(startPos, velocity, groundY, 69, 0.06)
 	Effects.showPreview(points, landed)
 end
 
-local function setAim(yaw, pitch)
+local function setAim(yaw, pitch, power)
 	yaw, pitch = LaunchMath.sanitizeAim(yaw, pitch, S.yaw, S.pitch)
 	yaw, pitch = quantize(yaw), quantize(pitch)
 	yaw = math.clamp(yaw, Config.Aim.yawMin, Config.Aim.yawMax)
 	pitch = math.clamp(pitch, Config.Aim.pitchMin, Config.Aim.pitchMax)
-	if yaw ~= S.yaw or pitch ~= S.pitch then
-		S.yaw, S.pitch = yaw, pitch
+	local newPower = S.power
+	if type(power) == "number" then
+		newPower = LaunchMath.sanitizePower(power, S.power)
+		-- snap to the button step so a drag and a tap land on the same values
+		local q = Config.Power.quantum
+		newPower = math.clamp(math.floor(newPower / q + 0.5) * q, Config.Power.min, Config.Power.max)
+	end
+	local powerChanged = (newPower ~= S.power)
+	if yaw ~= S.yaw or pitch ~= S.pitch or powerChanged then
+		S.yaw, S.pitch, S.power = yaw, pitch, newPower
 		S.dirty = true
-		ui.setAim(yaw, pitch)
+		ui.setAim(yaw, pitch, S.power)
 		refreshPreview()
 		if not S.guideAim then
 			S.guideAim = true
@@ -160,7 +169,7 @@ local function onSnapshot(snap)
 	end
 end
 
-local function applyState(state, yaw, pitch)
+local function applyState(state, yaw, pitch, power)
 	S.state = state
 	ui.setState(state, S.snap ~= nil and S.snap.ready == true)
 	if state == "Ready" then
@@ -170,7 +179,10 @@ local function applyState(state, yaw, pitch)
 		Announcer.say("RST-01")
 		if yaw and pitch then
 			S.yaw, S.pitch = yaw, pitch
-			ui.setAim(yaw, pitch)
+			if type(power) == "number" then
+				S.power = LaunchMath.sanitizePower(power, S.power)
+			end
+			ui.setAim(yaw, pitch, S.power)
 		end
 		-- A Ready snapshot means "the launcher can fire", not "the player is standing at it". If the
 		-- player is exploring they keep the normal camera and controls; if they were aiming (Try Again)
@@ -250,8 +262,8 @@ local function leaveLauncher(quiet)
 		return
 	end
 	S.launcherMode = false
-	S.fy, S.fp = nil, nil
-	ui.hold.yaw, ui.hold.pitch = 0, 0
+	S.fy, S.fp, S.fpw = nil, nil, nil
+	ui.hold.yaw, ui.hold.pitch, ui.hold.power = 0, 0, 0
 	ui.setLauncherMode(false)
 	CameraRig.explore()
 	if not quiet then
@@ -287,7 +299,7 @@ local function launch()
 		-- The blast originates at the launcher, not at the camera: it should feel like it is
 		-- happening in the world ahead of you.
 		Sfx.launch(muzzlePosition())
-		remotes.Launch:FireServer(S.yaw, S.pitch)
+		remotes.Launch:FireServer(S.yaw, S.pitch, S.power)
 		-- Whistle while he flies. Attached to the torso so it travels with him; Sfx.loop pitches
 		-- it from his speed and silences it once he is slow.
 		local laneNow = findLaneFolder()
@@ -365,7 +377,7 @@ remotes.State.OnClientEvent:Connect(function(snap)
 	ui.setSnapshot(snap)
 	onSnapshot(snap)
 	if S.state == "Loading" or snap.state ~= S.state then
-		applyState(snap.state, snap.yaw, snap.pitch)
+		applyState(snap.state, snap.yaw, snap.pitch, snap.power)
 	else
 		ui.setState(S.state, snap.ready)
 		refreshPreview()
@@ -382,7 +394,7 @@ remotes.RunEvent.OnClientEvent:Connect(function(ev)
 		if ev.respawn then
 			leaveLauncher(true)
 		end
-		applyState(ev.state, ev.yaw, ev.pitch)
+		applyState(ev.state, ev.yaw, ev.pitch, ev.power)
 		if ev.respawn and ev.state == "Ready" then
 			CameraRig.explore()
 		end
@@ -508,18 +520,33 @@ RunService.Heartbeat:Connect(function(dt)
 				dp = dp + rate * dt
 			end
 		end
-		if dy ~= 0 or dp ~= 0 then
+		-- POWER / DISTANCE: held -/+ button, or [ and ] on a keyboard.
+		local dpw = 0
+		local powerRate = Config.Power.holdRate
+		if ui.hold.power ~= 0 and now - ui.holdSince.power > 0.25 then
+			dpw = ui.hold.power * powerRate * dt
+		end
+		if not UserInputService:GetFocusedTextBox() then
+			if UserInputService:IsKeyDown(Enum.KeyCode.LeftBracket) then
+				dpw = dpw - powerRate * dt
+			end
+			if UserInputService:IsKeyDown(Enum.KeyCode.RightBracket) then
+				dpw = dpw + powerRate * dt
+			end
+		end
+		if dy ~= 0 or dp ~= 0 or dpw ~= 0 then
 			-- accumulate unquantized so slow frame deltas still add up
 			S.fy = (S.fy or S.yaw) + dy
 			S.fp = (S.fp or S.pitch) + dp
-			setAim(S.fy, S.fp)
+			S.fpw = (S.fpw or S.power) + dpw
+			setAim(S.fy, S.fp, S.fpw)
 		else
-			S.fy, S.fp = nil, nil
+			S.fy, S.fp, S.fpw = nil, nil, nil
 		end
 		if S.dirty and now - S.lastSent >= Config.Aim.sendInterval then
 			S.dirty = false
 			S.lastSent = now
-			remotes.SetAim:FireServer(S.yaw, S.pitch)
+			remotes.SetAim:FireServer(S.yaw, S.pitch, S.power)
 		end
 	end
 end)
@@ -546,6 +573,119 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		if S.launcherMode then
 			leaveLauncher()
 		end
+	end
+end)
+
+-------------------------------------------------------------------------------------------------
+-- Drag to aim: in the launcher, the pointer / stick IS the aim
+-------------------------------------------------------------------------------------------------
+-- While aiming, dragging moves the barrel: horizontal drag = DIRECTION, vertical = ANGLE, and the
+-- drag speed is scaled by how far you drag so a small movement is a fine adjustment. On touch and
+-- gamepad the same signal comes from the camera/thumb stick, which is why this reads the raw input
+-- delta rather than the camera's own CFrame -- the camera here is Scriptable and would not produce
+-- a usable delta.
+local drag = {
+	active = false,
+	lastX = 0,
+	lastY = 0,
+	accumX = 0,
+	accumY = 0,
+}
+local DRAG_SENS = 0.22 -- degrees per pixel of drag
+local DRAG_SENS_POWER = 0.12 -- power units per pixel of vertical drag past the angle limit
+
+local function dragBegin(x, y)
+	drag.active = true
+	drag.lastX, drag.lastY = x, y
+	drag.accumX, drag.accumY = 0, 0
+end
+
+local function dragEnd()
+	drag.active = false
+	drag.accumX, drag.accumY = 0, 0
+end
+
+local function dragMove(x, y)
+	if not drag.active then
+		return
+	end
+	local dx = x - drag.lastX
+	local dy = y - drag.lastY
+	drag.lastX, drag.lastY = x, y
+	if not (S.state == "Ready" and S.launcherMode) then
+		return
+	end
+	if dx == 0 and dy == 0 then
+		return
+	end
+	drag.accumX = drag.accumX + dx * DRAG_SENS
+	drag.accumY = drag.accumY + dy * DRAG_SENS
+	-- Drain in whole quantum steps so the displayed value and the sent value agree.
+	local q = Config.Aim.quantum
+	local stepX = 0
+	local stepY = 0
+	if math.abs(drag.accumX) >= q then
+		stepX = math.floor(drag.accumX / q) * q
+		drag.accumX = drag.accumX - stepX
+	end
+	if math.abs(drag.accumY) >= q then
+		stepY = math.floor(drag.accumY / q) * q
+		drag.accumY = drag.accumY - stepY
+	end
+	local newPower = S.power
+	if stepY ~= 0 then
+		local wantedPitch = math.clamp(S.pitch - stepY, Config.Aim.pitchMin, Config.Aim.pitchMax)
+		local wantedStep = S.pitch - wantedPitch -- negative of stepY once clamped
+		local leftOver = math.abs(stepY) - math.abs(wantedStep)
+		if leftOver > 0 then
+			-- The barrel is already at its angle limit, so the rest of the vertical drag becomes
+			-- power. Pushing further up = stronger, pulling down = softer. This is what makes
+			-- "drag length" also mean "drag power".
+			local direction = (stepY < 0) and 1 or -1
+			newPower = S.power + direction * leftOver * DRAG_SENS_POWER
+		end
+		stepY = -wantedStep
+	end
+	if stepX ~= 0 or stepY ~= 0 or newPower ~= S.power then
+		-- dragging right aims right; dragging up raises the barrel
+		setAim(S.yaw + stepX, S.pitch - stepY, newPower)
+	end
+end
+
+-- Holding a drag with the barrel already at its angle limit converts the leftover vertical drag into
+-- POWER instead, so "drag length" and "drag power" are the same gesture: aim first, then push.
+UserInputService.InputChanged:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseMovement then
+		if drag.active then
+			dragMove(input.Position.X, input.Position.Y)
+		end
+	elseif input.UserInputType == Enum.UserInputType.Touch then
+		if drag.active then
+			dragMove(input.Position.X, input.Position.Y)
+		elseif S.state == "Ready" and S.launcherMode then
+			-- begin a touch drag anywhere not consumed by a UI button
+			dragBegin(input.Position.X, input.Position.Y)
+		end
+	end
+end)
+
+UserInputService.InputBegan:Connect(function(input, processed)
+	if processed then
+		-- a press on a UI element must not start an aim drag
+		return
+	end
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		if S.state == "Ready" and S.launcherMode then
+			dragBegin(input.Position.X, input.Position.Y)
+		end
+	end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1
+		or input.UserInputType == Enum.UserInputType.Touch
+		or input.UserInputType == Enum.UserInputType.MouseMovement then
+		dragEnd()
 	end
 end)
 
@@ -586,6 +726,19 @@ local function watchZone()
 				and math.abs(rel.Y) <= zone.Size.Y / 2 + 6
 		end
 		ui.setNearLauncher(S.nearLauncher)
+		-- Free movement while aiming means the player can walk off the deck. The framed camera is
+		-- pinned to the launcher, so once they are clear of it we drop back to walking rather than
+		-- leave them behind a camera that no longer follows them. A short grace period avoids
+		-- exiting on the boundary jitter.
+		if S.launcherMode and not S.nearLauncher then
+			S.offDeckSince = S.offDeckSince or os.clock()
+			if os.clock() - S.offDeckSince > 1.2 then
+				S.offDeckSince = nil
+				leaveLauncher()
+			end
+		else
+			S.offDeckSince = nil
+		end
 	end
 	zoneConn = RunService.Heartbeat:Connect(refresh)
 	refresh()

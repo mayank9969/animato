@@ -155,7 +155,9 @@ end
 -- 1. There must be an explicit explore() entry point.
 check("CameraRig exposes explore()", src:find("function CameraRig%.explore%(%)") ~= nil, true)
 -- 2. Every place that disables the controls must be inside an aiming/flying path.
-check("controls are only disabled once per binding", count("setControlsEnabled%(false%)"), 2)
+-- Movement is NEVER held while aiming now (the operator can walk around the launcher); the only
+-- place the controls are held is during flight, where the avatar must not wander into the lane.
+check("controls are held in exactly one place (flight)", count("setControlsEnabled%(false%)"), 1)
 -- 3. restore() must re-enable the controls unconditionally, not just if a chase was running.
 local function bodyOf(name)
   -- Depth-aware: count if/for/while/function/do against "end" so an inner block does not
@@ -204,7 +206,9 @@ if exploreBody then
 end
 -- 5. ready() must hold movement, and must not be the only way to reach a Scriptable camera.
 local readyBody = bodyOf("ready")
-check("ready() holds movement while aiming", readyBody ~= nil and readyBody:find("setControlsEnabled%(false%)") ~= nil, true)
+-- ready() must NOT disable movement: free movement inside the launcher is a product requirement,
+-- and the framed camera plus the off-deck auto-exit is what keeps that usable.
+check("ready() leaves movement enabled", readyBody ~= nil and readyBody:find("setControlsEnabled%(false%)") == nil, true)
 -- 6. The dead helper from the previous design must be gone: a defined-but-never-called function is
 --    exactly the kind of leftover that makes a state machine impossible to reason about.
 check("the unused respawnHandled helper is gone", src:find("respawnHandled") == nil, true)

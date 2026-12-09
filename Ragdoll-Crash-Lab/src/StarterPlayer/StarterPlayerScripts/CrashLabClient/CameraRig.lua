@@ -356,9 +356,10 @@ function CameraRig.ready(folder)
 	if cam then
 		cam.CameraType = Enum.CameraType.Scriptable
 	end
-	-- Aiming is a framed, deliberate state: the player operates the launcher rather than wandering
-	-- off. Movement is restored by explore() on exit, on death, on reset and on any error path.
-	setControlsEnabled(false)
+	-- Movement is deliberately NOT disabled while aiming: the operator can still walk around and
+	-- inspect the launcher. The framed camera is fixed to the launcher, so if the player walks far
+	-- enough away the client drops back to explore mode on its own (see init.client.lua) rather than
+	-- leaving them looking at a detached view. Controls are still forced back on by explore().
 end
 
 --- Explore view. The default state: normal Roblox third-person camera plus normal movement, with

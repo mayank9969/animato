@@ -47,6 +47,22 @@ Config.Aim = {
 }
 
 ---------------------------------------------------------------------
+-- Power (operator setting, layered on top of the Heavy Spring upgrade)
+---------------------------------------------------------------------
+-- 0..100. The default maps to a x1.0 multiplier, so the tuned default shot is untouched; the ends
+-- of the range give -18% / +18% of the speed the player's spring tier already provides. Power changes
+-- REACH ONLY -- Config.Scoring is deliberately not touched by it, so a strong shot is not worth more
+-- per crate than a weak one and the existing best-score records stay comparable.
+Config.Power = {
+	min = 0,
+	max = 100,
+	default = 50,
+	swing = 0.18, -- fraction of speed added/removed at the ends of the range
+	quantum = 2, -- button/press step
+	holdRate = 45, -- units per second while a -/+ button or key is held
+}
+
+---------------------------------------------------------------------
 -- Launcher geometry (lane-local, forward = -Z, origin = pivot on the floor)
 ---------------------------------------------------------------------
 Config.Launcher = {

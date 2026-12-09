@@ -39,7 +39,7 @@ local function placeCharacter(player, lane, character)
 		DummyBuilder.attachHatToCharacter(character)
 	end
 	-- tell the client where we are so it restores camera/controls (or re-follows a run in progress)
-	PlayerState.event(player, { t = "state", state = lane.state, yaw = lane.yaw, pitch = lane.pitch, respawn = true })
+	PlayerState.event(player, { t = "state", state = lane.state, yaw = lane.yaw, pitch = lane.pitch, power = lane.power, respawn = true })
 	PlayerState.push(player)
 end
 
@@ -100,12 +100,12 @@ end
 ---------------------------------------------------------------------
 -- Remotes (every handler validates the sender and the arguments)
 ---------------------------------------------------------------------
-Remotes.SetAim.OnServerEvent:Connect(function(player, yaw, pitch)
-	RunController.setAim(player, yaw, pitch)
+Remotes.SetAim.OnServerEvent:Connect(function(player, yaw, pitch, power)
+	RunController.setAim(player, yaw, pitch, power)
 end)
 
-Remotes.Launch.OnServerEvent:Connect(function(player, yaw, pitch)
-	RunController.launch(player, yaw, pitch)
+Remotes.Launch.OnServerEvent:Connect(function(player, yaw, pitch, power)
+	RunController.launch(player, yaw, pitch, power)
 end)
 
 Remotes.Reset.OnServerEvent:Connect(function(player)
@@ -123,7 +123,7 @@ end)
 Remotes.ClientReady.OnServerEvent:Connect(function(player)
 	local lane = LaneService.get(player)
 	if lane then
-		PlayerState.event(player, { t = "state", state = lane.state, yaw = lane.yaw, pitch = lane.pitch })
+		PlayerState.event(player, { t = "state", state = lane.state, yaw = lane.yaw, pitch = lane.pitch, power = lane.power })
 		PlayerState.push(player)
 	end
 end)

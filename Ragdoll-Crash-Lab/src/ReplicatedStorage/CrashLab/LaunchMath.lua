@@ -31,19 +31,48 @@ function LaunchMath.speed(springTier)
 	return Config.Launch.baseSpeed * (1 + Config.Launch.springBonusPerTier * (springTier or 0))
 end
 
+-- Power is an OPERATOR setting layered on top of the upgrade, never a replacement for it: the Heavy
+-- Spring tier still sets the base speed band the player has paid for, and power scales within a
+-- bounded multiplier on top. At the default power (50) the multiplier is exactly 1.0, so the tuned
+-- default shot -- and every recorded score -- is byte-for-byte unchanged.
+function LaunchMath.powerMultiplier(power)
+	local P = Config.Power
+	local v = power
+	if not isNum(v) then
+		v = P.default
+	end
+	v = math.clamp(v, P.min, P.max)
+	-- linear map of [min..max] onto [1 - swing, 1 + swing]
+	local t = (v - P.default) / ((v >= P.default) and (P.max - P.default) or (P.default - P.min))
+	return 1 + t * P.swing
+end
+
+-- Launch speed in studs/second: upgrade tier first, then the operator's power setting.
+function LaunchMath.launchSpeed(springTier, power)
+	return LaunchMath.speed(springTier) * LaunchMath.powerMultiplier(power)
+end
+
+function LaunchMath.sanitizePower(power, fallback)
+	local P = Config.Power
+	if not isNum(power) then
+		power = isNum(fallback) and fallback or P.default
+	end
+	return math.clamp(power, P.min, P.max)
+end
+
 function LaunchMath.pivotCFrame(laneCF, yaw, pitch)
 	return laneCF * CFrame.new(0, Config.Launcher.pivotHeight, 0) * LaunchMath.aimRotation(yaw, pitch)
 end
 
 -- Returns: world start position of the torso, world launch velocity, world pose CFrame for the dummy torso.
 -- The dummy is posed head-first along the barrel axis, starting muzzleClearance ahead of the muzzle.
-function LaunchMath.launchState(laneCF, yaw, pitch, springTier)
+function LaunchMath.launchState(laneCF, yaw, pitch, springTier, power)
 	local L = Config.Launcher
 	local rot = LaunchMath.aimRotation(yaw, pitch)
 	local dir = rot.LookVector
 	local startLocal = Vector3.new(0, L.pivotHeight, 0) + dir * (L.barrelLength + L.muzzleClearance)
 	local poseLocal = CFrame.new(startLocal) * rot * CFrame.Angles(-math.pi / 2, 0, 0)
-	local velocity = laneCF:VectorToWorldSpace(dir * LaunchMath.speed(springTier))
+	local velocity = laneCF:VectorToWorldSpace(dir * LaunchMath.launchSpeed(springTier, power))
 	return laneCF:PointToWorldSpace(startLocal), velocity, laneCF * poseLocal
 end
 

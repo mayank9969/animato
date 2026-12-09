@@ -58,6 +58,7 @@ function LaneService.assign(player)
 		state = "Loading", -- Loading | Ready | Flying | Resolved
 		yaw = Config.Aim.defaultYaw,
 		pitch = Config.Aim.defaultPitch,
+		power = Config.Power.default,
 		props = {},
 		propConns = {},
 		lastAim = 0,

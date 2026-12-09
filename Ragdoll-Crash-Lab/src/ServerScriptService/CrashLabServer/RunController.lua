@@ -405,13 +405,18 @@ function RunController.initLane(lane)
 	RunController.refreshEquipment(lane)
 end
 
-function RunController.setAim(player, yaw, pitch)
+function RunController.setAim(player, yaw, pitch, power)
 	local lane = LaneService.get(player)
 	if not lane or lane.state ~= "Ready" then
 		return
 	end
 	if not LaunchMath.isNumber(yaw) or not LaunchMath.isNumber(pitch) then
 		return
+	end
+	-- Power is optional so an older client that only sends yaw/pitch keeps working; anything
+	-- non-numeric is ignored rather than trusted, and the value is clamped server-side below.
+	if LaunchMath.isNumber(power) then
+		lane.power = LaunchMath.sanitizePower(power, lane.power)
 	end
 	local now = os.clock()
 	if now - lane.lastAim < Config.Aim.serverMinInterval then
@@ -422,12 +427,12 @@ function RunController.setAim(player, yaw, pitch)
 	CourseBuilder.aimLauncher(lane, lane.yaw, lane.pitch)
 	if lane.dummy then
 		local tiers = tiersOf(player)
-		local _, _, cf = LaunchMath.launchState(lane.cf, lane.yaw, lane.pitch, tiers.spring)
+		local _, _, cf = LaunchMath.launchState(lane.cf, lane.yaw, lane.pitch, tiers.spring, lane.power)
 		lane.dummy:PivotTo(cf)
 	end
 end
 
-function RunController.launch(player, yaw, pitch)
+function RunController.launch(player, yaw, pitch, power)
 	local lane = LaneService.get(player)
 	local profile = DataService.get(player)
 	if not lane or not profile or not profile.ready then
@@ -443,8 +448,9 @@ function RunController.launch(player, yaw, pitch)
 	lane.lastLaunch = now
 
 	lane.yaw, lane.pitch = LaunchMath.sanitizeAim(yaw, pitch, lane.yaw, lane.pitch)
+	lane.power = LaunchMath.sanitizePower(power, lane.power)
 	local tiers = profile.data.tiers
-	local _, velocity, poseCF = LaunchMath.launchState(lane.cf, lane.yaw, lane.pitch, tiers.spring)
+	local _, velocity, poseCF = LaunchMath.launchState(lane.cf, lane.yaw, lane.pitch, tiers.spring, lane.power)
 
 	CourseBuilder.aimLauncher(lane, lane.yaw, lane.pitch)
 	lane.dummy:PivotTo(poseCF)
@@ -490,7 +496,7 @@ function RunController.launch(player, yaw, pitch)
 	local muzzle = barrelPart.Position + barrelPart.CFrame.LookVector * Config.Launcher.barrelLength
 	Build.puff(lane, muzzle, C.White, 3, 16)
 
-	PlayerState.event(player, { t = "state", state = "Flying", yaw = lane.yaw, pitch = lane.pitch })
+	PlayerState.event(player, { t = "state", state = "Flying", yaw = lane.yaw, pitch = lane.pitch, power = lane.power })
 	PlayerState.push(player)
 end
 
@@ -529,7 +535,7 @@ function RunController.reset(player)
 		RunController.loadDummy(lane)
 		CourseBuilder.aimLauncher(lane, lane.yaw, lane.pitch)
 		-- aim is deliberately preserved across retry (brief §3)
-		PlayerState.event(player, { t = "state", state = "Ready", yaw = lane.yaw, pitch = lane.pitch, phrase = pick(Config.Text.reset) })
+		PlayerState.event(player, { t = "state", state = "Ready", yaw = lane.yaw, pitch = lane.pitch, power = lane.power, phrase = pick(Config.Text.reset) })
 		PlayerState.push(player)
 	end)
 	lane.resetting = false

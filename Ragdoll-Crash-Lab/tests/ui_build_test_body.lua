@@ -483,9 +483,9 @@ if aimPanel then
 	for _ in pairs(rowNames) do
 		rowCount = rowCount + 1
 	end
-	check("there are four aim buttons to place", aimButtons, 4)
+	check("there are six aim buttons to place (3 axes)", aimButtons, 6)
 	check("every aim button is parented into an aim row", orphaned, 0)
-	check("the four aim buttons occupy two axis rows", rowCount, 2)
+	check("the six aim buttons occupy three axis rows", rowCount, 3)
 
 	-- And the rows themselves must be inside the panel, not floating somewhere else.
 	local rowsInside = 0
@@ -506,7 +506,7 @@ if aimPanel then
 				tostring(pos.X.Offset), tostring(pos.Y.Offset)))
 		end
 	end
-	check("both aim rows are positioned inside the aim panel", rowsInside, 2)
+	check("all three aim rows are positioned inside the aim panel", rowsInside, 3)
 
 	-- The RENDERED button size is what a player actually has to hit, so measure it, not the
 	-- computeLayout intent. The reported bug was exactly this gap: a floor existed but the row
@@ -634,7 +634,7 @@ for _, phone in ipairs({ { n = "390x844", w = 390, h = 844, inset = 44 },
 				seen = seen + 1
 			end
 		end
-		check("touch " .. phone.n .. ": four aim buttons exist", seen, 4)
+		check("touch " .. phone.n .. ": six aim buttons exist", seen, 6)
 		print(string.format("   touch %s: smallest rendered aim button = %d px", phone.n, smallest))
 		-- 40 px is the comfortable-thumb floor. The solver targets 42 on touch, so assert the real
 		-- contract rather than a value the current build merely happens to exceed.

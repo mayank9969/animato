@@ -188,8 +188,10 @@ function UI.computeLayout(W, H, insetL, insetT)
 	-- one axis row = a label line plus a control line plus a small gap
 	local rowNeed = rect.labelH + rect.minTap + pxOf(5)
 	rect.aimRowH = rowNeed
-	-- title 18 + two rows + action row + 6 top/bottom padding
-	local aimH = pxOf(18) + rowNeed * 2 + rect.actH + pxOf(12)
+	-- Three axis rows now (DIRECTION, ANGLE, POWER / DISTANCE), plus the Launch/Exit row.
+	local aimRowCount = 3
+	rect.aimRowCount = aimRowCount
+	local aimH = pxOf(18) + rowNeed * aimRowCount + rect.actH + pxOf(12)
 	-- Width: [-] value [+] plus the two gap columns, plus 16 px of panel padding. The button size in
 	-- layoutAim is inner*0.22, so the panel must also be wide enough for minTap to survive that
 	-- fraction -- otherwise the tap floor computed here is quietly overruled downstream.
@@ -206,18 +208,41 @@ function UI.computeLayout(W, H, insetL, insetT)
 	-- the panel until its buttons fall under the tap floor. Stack them instead: the cluster keeps
 	-- the bottom-right corner and the panel takes its own band directly above it.
 	local narrow = (rect.usableW < pxOf(560))
+	-- The objective strip sits under the header. A 3-row aim panel is tall enough to reach it on a
+	-- short landscape window, so reserve its space here (the strip's own rect is built further
+	-- down from the same numbers).
+	local goalReserve = (fontOf(15) + 4) * 2 + 6 + 8
 	if narrow then
 		aimW = math.max(aimW, pxOf(200))
 	end
 	local aimBottom = narrow and (rect.actions.y - 8) or rect.usableY1
-	aimH = math.min(aimH, math.max(pxOf(120), aimBottom - rect.usableY0 - pxOf(40)))
+	-- Leave the objective strip its space. The floor is deliberately low (pxOf(120)) so this can
+	-- only ever trim slack, never the tap targets the panel was sized for.
+	local stripBottom = rect.notice.y + rect.notice.h + 6 + goalReserve
+	aimH = math.min(aimH, math.max(pxOf(120), aimBottom - math.max(rect.usableY0, stripBottom)))
+	-- Short landscape (844x390) has too little height for three stacked label+controls rows once the
+	-- header, objective strip and action cluster have taken theirs. Rather than shrink the tap
+	-- targets below the floor, put DIRECTION and ANGLE side by side on one row and POWER on the
+	-- next: same controls, two rows instead of three.
+	if aimH < pxOf(18) + rowNeed * aimRowCount + rect.actH + pxOf(12) then
+		rect.aimTwoUp = true
+		-- Two-up halves the width available to each axis, so the panel has to get WIDER to keep the
+		-- same tap targets. A short landscape window has horizontal room to spare (the action
+		-- cluster is only ~196 px on the right), so take it rather than shrinking buttons.
+		local wideTarget = math.floor(rect.usableW * 0.92)
+		aimW = math.max(aimW, wideTarget)
+		aimW = math.min(aimW, pxOf(520))
+	end
+	rect.aimRowSlots = rect.aimTwoUp and 2 or aimRowCount
 	rect.aimNarrow = narrow
 	rect.aimBottom = aimBottom
 	rect.aim = { x = rect.usableX0, y = aimBottom - aimH, w = aimW, h = aimH }
 
 	-- On a wider screen the aim panel and action cluster can still meet in the middle. If they
 	-- would, the aim panel shrinks so both keep a gap: this is the fix for overlapping panels.
-	if not rect.aimNarrow then
+	-- The two-up layout is a stacked arrangement that already clears the cluster vertically, so it
+	-- must not be shrunk horizontally -- that would undo the widening that keeps its buttons large.
+	if not rect.aimNarrow and not rect.aimTwoUp then
 		local gap = 8
 		local overlap = (rect.aim.x + rect.aim.w + gap) - rect.actions.x
 		if overlap > 0 then
@@ -365,8 +390,8 @@ function UI.create(cb)
 
 	local ui = {
 		gui = gui,
-		hold = { yaw = 0, pitch = 0 },
-		holdSince = { yaw = 0, pitch = 0 },
+		hold = { yaw = 0, pitch = 0, power = 0 },
+		holdSince = { yaw = 0, pitch = 0, power = 0 },
 		isTouch = isTouch,
 		layout = nil,
 		state = "Loading",
@@ -538,7 +563,7 @@ function UI.create(cb)
 	-------------------------------------------------------------------------------------------------
 	local aim = frame("AimPanel", true)
 	local aimTitle = label(aim, "AIM", 13, YELLOW, TEXT_FONT, Enum.TextXAlignment.Left)
-	local yawLabel, pitchLabel
+	local yawLabel, pitchLabel, powerLabel
 	local aimRows = {}
 	local function holdButton(parent, axis, dir)
 		-- `parent` is the ROW. These used to be created straight into `aim` while layoutAim
@@ -568,6 +593,8 @@ function UI.create(cb)
 	-- Renamed from YAW / PITCH to DIRECTION / ANGLE (brief §4).
 	yawLabel = buildAimRow(1, "DIRECTION", "yaw", "0 deg")
 	pitchLabel = buildAimRow(2, "ANGLE", "pitch", "25 deg")
+	-- Power/distance: a third axis the operator can set. It changes reach only, never scoring.
+	powerLabel = buildAimRow(3, "POWER / DISTANCE", "power", "50%")
 
 	-- Launch and Exit live in the aim panel as well as the action cluster. On a phone the action
 	-- cluster is in the bottom-right corner, which is exactly where the thumb-stick sits - so a
@@ -587,6 +614,7 @@ function UI.create(cb)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 			ui.hold.yaw = 0
 			ui.hold.pitch = 0
+			ui.hold.power = 0
 		end
 	end)
 
@@ -604,7 +632,7 @@ function UI.create(cb)
 	end)
 
 	local hint = frame("Hint", false)
-	local hintLabel = label(hint, "Q/E aim  |  Z/X angle  |  F launch  |  R reset", 13, MUTED, TEXT_FONT, Enum.TextXAlignment.Right)
+	local hintLabel = label(hint, "Drag to aim  |  Q/E  Z/X  [ ]  |  F launch", 13, MUTED, TEXT_FONT, Enum.TextXAlignment.Right)
 	hintLabel.Size = UDim2.fromScale(1, 1)
 
 	-------------------------------------------------------------------------------------------------
@@ -699,6 +727,12 @@ function UI.create(cb)
 		string.format("Example: %s = %s pts = %d coins", ex[1].text, commas(ex[1].result.total), ex[1].result.coins),
 		string.format("Example: %s = %s pts = %d coins", ex[2].text, commas(ex[2].result.total), ex[2].result.coins),
 		"Break the final sign to unlock the Golden Hardhat.",
+		"",
+		"CONTROLS",
+		"Walk up to the launcher and press E (or tap Use Launcher).",
+		"While aiming: drag to aim, or use the - / + buttons.",
+		"Q/E = direction, Z/X = angle, [ and ] = power.",
+		"F or Enter = launch. Esc = leave the launcher.",
 	}, "\n")
 	local reducedBtn = button(info, "REDUCED MOTION: OFF", GREY, 15)
 	local reduced = false
@@ -1002,43 +1036,68 @@ function UI.create(cb)
 		aimLaunch.Position = UDim2.fromOffset(inner - exitW, 0)
 		aimLaunch.Size = UDim2.fromOffset(exitW, actH)
 		aimLaunch.TextSize = rect.font(15)
-		-- the two axis rows share what is left above the action row
-		local rowH = math.floor((actY - px(18)) / 2)
-		-- The buttons take the tap floor from computeLayout but never eat the row: if the panel is
-		-- narrow the value box gives way first, down to a size that still shows "60 deg".
-		-- Use the tap floor when the row can host it; only shrink below it on a panel too narrow
-		-- for the floor, where a slightly small button beats an overflowing control line.
+		-- The axis rows share what is left above the action row. Normally one row per axis; on a
+		-- short landscape window DIRECTION and ANGLE sit side by side (see rect.aimTwoUp) so all
+		-- three axes keep full-size tap targets instead of being squeezed.
+		local rowCount = rect.aimRowSlots or 3
+		local rowH = math.floor((actY - px(18)) / rowCount)
 		local btn = math.min(rect.minTap, math.max(px(24), math.floor(inner * 0.3)))
 		local rowGap = px(3)
 		local valueW = math.min(math.floor(inner - btn * 2 - rowGap * 2 - px(2)), math.max(px(46), math.floor(inner * 0.3)))
 		valueW = math.max(px(38), valueW)
 		local labelH = rect.labelH
-		for i, axis in ipairs({ "yaw", "pitch" }) do
+		local twoUp = rect.aimTwoUp == true
+		-- In the two-up layout each half-row is a self-contained control strip, so the button and
+		-- value widths are derived from the half width rather than the full panel width.
+		local halfW = math.floor((inner - px(6)) / 2)
+		local function sizeFor(width)
+			local b = math.min(rect.minTap, math.max(px(24), math.floor(width * 0.22)))
+			local v = math.min(math.floor(width - b * 2 - rowGap * 2), math.max(px(40), math.floor(width * 0.34)))
+			return b, math.max(px(34), v)
+		end
+		local ORDER = { "yaw", "pitch", "power" }
+		for i, axis in ipairs(ORDER) do
 			local row = aimRows[axis]
-			row.row.Position = UDim2.fromOffset(8, px(18) + (i - 1) * rowH)
-			row.row.Size = UDim2.fromOffset(inner, rowH)
+			-- slot: two-up puts yaw+pitch on slot 1 (left/right halves) and power on slot 2
+			local slot = (twoUp and i < 3) and 1 or (twoUp and 2 or i)
+			local slotY = px(18) + (slot - 1) * rowH
+			local x0, w
+			if twoUp and i < 3 then
+				local side = (i == 1) and 0 or (halfW + px(6))
+				x0, w = side, halfW
+			elseif twoUp then
+				x0, w = 0, halfW -- POWER occupies the left half of the second slot
+			else
+				x0, w = 0, inner
+			end
+			row.row.Position = UDim2.fromOffset(8 + x0, slotY)
+			row.row.Size = UDim2.fromOffset(w, rowH)
+			local btnW, valW = btn, valueW
+			if twoUp then
+				btnW, valW = sizeFor(w)
+			end
 
 			-- line 1: the axis name, full width, never ellipsised
 			row.title.Position = UDim2.fromOffset(0, 0)
-			row.title.Size = UDim2.fromOffset(inner, labelH)
+			row.title.Size = UDim2.fromOffset(w, labelH)
 			row.title.TextSize = rect.font(12)
 			row.title.TextWrapped = false
 			row.title.TextTruncate = Enum.TextTruncate.None
 
 			-- line 2: [-] value [+] laid out left to right with explicit arithmetic, so the three
 			-- parts can never overlap or fall outside the panel.
-			local midY = labelH + math.max(0, math.floor((rowH - labelH - btn) / 2))
+			local midY = labelH + math.max(0, math.floor((rowH - labelH - btnW) / 2))
 			row.minus.AnchorPoint = Vector2.new(0, 0)
 			row.minus.Position = UDim2.fromOffset(0, midY)
-			row.minus.Size = UDim2.fromOffset(btn, btn)
+			row.minus.Size = UDim2.fromOffset(btnW, btnW)
 			row.minus.TextSize = rect.font(20)
 			row.value.AnchorPoint = Vector2.new(0, 0)
-			row.value.Position = UDim2.fromOffset(btn + rowGap, midY)
-			row.value.Size = UDim2.fromOffset(valueW, btn)
+			row.value.Position = UDim2.fromOffset(btnW + rowGap, midY)
+			row.value.Size = UDim2.fromOffset(valW, btnW)
 			row.value.TextSize = rect.font(17)
 			row.plus.AnchorPoint = Vector2.new(0, 0)
-			row.plus.Position = UDim2.fromOffset(btn + rowGap + valueW + rowGap, midY)
-			row.plus.Size = UDim2.fromOffset(btn, btn)
+			row.plus.Position = UDim2.fromOffset(btnW + rowGap + valW + rowGap, midY)
+			row.plus.Size = UDim2.fromOffset(btnW, btnW)
 			row.plus.TextSize = rect.font(20)
 		end
 	end
@@ -1236,9 +1295,16 @@ function UI.create(cb)
 		return string.format("%.1f deg", v)
 	end
 
-	function ui.setAim(yaw, pitch)
+	function ui.setAim(yaw, pitch, power)
 		yawLabel.Text = fmtAngle(yaw)
 		pitchLabel.Text = fmtAngle(pitch)
+		if powerLabel then
+			if type(power) == "number" then
+				powerLabel.Text = string.format("%d%%", math.floor(power + 0.5))
+			else
+				powerLabel.Text = "--"
+			end
+		end
 	end
 
 	function ui.setRun(distance, score)
