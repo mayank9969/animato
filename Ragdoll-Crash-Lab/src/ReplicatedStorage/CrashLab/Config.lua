@@ -16,7 +16,7 @@ Config.Data = {
 	retryDelay = 1.0, -- seconds, multiplied by attempt number
 	saveAttempts = 3,
 	autosaveInterval = 60,
-	maxCoins = 1000000000,
+	maxCoins = 1000000000000,
 }
 
 ---------------------------------------------------------------------
@@ -135,7 +135,11 @@ Config.Course = {
 	-- 1:1 onto Config.Scoring.crateTiers, so a tier's points and its position can never disagree.
 	-- The three are spread across the existing length of the yard rather than moved to a new map.
 	crateStacks = {
-		{ d = 72, x = 0, tier = 1 },   -- Near
+		{ d = 66, x = -8, tier = 1 },  -- Near staggered front-left
+		{ d = 66, x = 8, tier = 1 },   -- Near staggered front-right
+		{ d = 72, x = 0, tier = 1 },   -- Near center (lined up with default shot)
+		{ d = 78, x = -6, tier = 1 },  -- Near staggered back-left
+		{ d = 78, x = 6, tier = 1 },   -- Near staggered back-right
 		{ d = 126, x = -14, tier = 2 }, -- Mid
 		{ d = 168, x = 14, tier = 3 },  -- Far
 	},
@@ -209,6 +213,15 @@ Config.Scoring = {
 ---------------------------------------------------------------------
 -- Upgrades (provisional prices)
 ---------------------------------------------------------------------
+Config.Progression = {
+	maxPower = 10,
+	maxRebirths = 20,
+	powerBaseCost = 40,
+	rebirthBaseCost = 2500,
+	petCosts = { 500, 2500, 10000 },
+	petNames = { "Safety Duck", "Turbo Toaster", "Golden Gizmo" },
+}
+
 Config.Upgrades = {
 	maxTier = 3,
 	order = { "spring", "rubber", "bearings" },

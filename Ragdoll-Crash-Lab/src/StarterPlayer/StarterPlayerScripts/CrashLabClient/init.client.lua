@@ -26,6 +26,7 @@ local Cinematics = require(script:WaitForChild("Cinematics"))
 local Sfx = require(script:WaitForChild("Sfx"))
 local TouchInput = require(script:WaitForChild("TouchInput"))
 local PowerSlider = require(script:WaitForChild("PowerSlider"))
+local PetFollower = require(script:WaitForChild("PetFollower"))
 
 Effects.init()
 Announcer.init(Config.Audio and Config.Audio.sounds or {})
@@ -139,7 +140,7 @@ local function refreshPreview()
 	if not origin then
 		return
 	end
-	local startPos, velocity = LaunchMath.launchState(origin, S.yaw, S.pitch, S.snap.tiers.spring, S.power)
+	local startPos, velocity = LaunchMath.launchState(origin, S.yaw, S.pitch, S.snap.tiers.spring, S.power, S.snap.powerLevel)
 	local groundY = origin.Position.Y + Config.Launch.hoverHeight
 	local points, landed = LaunchMath.trajectory(startPos, velocity, groundY, 69, 0.06)
 	Effects.showPreview(points, landed)
@@ -470,6 +471,7 @@ end
 remotes.State.OnClientEvent:Connect(function(snap)
 	S.snap = snap
 	ui.setSnapshot(snap)
+	pcall(PetFollower.sync, snap.petTier)
 	onSnapshot(snap)
 	if S.state == "Loading" or snap.state ~= S.state then
 		applyState(snap.state, snap.yaw, snap.pitch, snap.power)
@@ -553,6 +555,10 @@ remotes.RunEvent.OnClientEvent:Connect(function(ev)
 			ui.toast(string.format("Run ended: %d pts, +%d coins", ev.result.total, ev.result.coins), Color3.fromRGB(255, 255, 255))
 		else
 			ui.showResult(ev)
+			local r = ev.result
+			if r and (r.total >= 300 or (r.crates or 0) >= 3 or r.signBroken) then
+				pcall(PetFollower.celebrate, 1.6)
+			end
 			-- The "good" confirmation. newBest is the loud one; a run that scored anything gets the
 			-- coin tally; a wiped-out run gets nothing triumphant at all.
 			local scored = (ev.result.total or 0) > 0

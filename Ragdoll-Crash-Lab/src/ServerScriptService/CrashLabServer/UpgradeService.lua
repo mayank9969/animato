@@ -25,10 +25,35 @@ function UpgradeService.buy(player, id)
 	local item = Config.Upgrades.items[id]
 	local profile = DataService.get(player)
 	local lane = LaneService.get(player)
-	if not item or not profile or not profile.ready or not lane then
+	if not profile or not profile.ready or not lane then
 		return false
 	end
 	local data = profile.data
+	if not item then
+		if lane.state ~= "Ready" then return false end
+		local config = Config.Progression
+		local field, cost
+		if id == "powerLevel" and data.powerLevel < config.maxPower then
+			field, cost = "powerLevel", config.powerBaseCost * 2 ^ data.powerLevel
+		elseif id == "petTier" then
+			field, cost = "petTier", config.petCosts[data.petTier + 1]
+		elseif id == "rebirths" and data.rebirths < config.maxRebirths and data.powerLevel >= 3 then
+			field, cost = "rebirths", config.rebirthBaseCost * 2 ^ data.rebirths
+		end
+		if not cost or data.coins < cost then
+			toast(player, "Check the coin and level requirements in Progression.")
+			return false
+		end
+		data[field] += 1
+		if field == "rebirths" then
+			data.coins, data.powerLevel = 0, 0
+		else
+			data.coins -= cost
+		end
+		DataService.markDirty(profile)
+		PlayerState.push(player)
+		return true
+	end
 	local tier = data.tiers[id]
 	if type(tier) ~= "number" or tier >= Config.Upgrades.maxTier then
 		toast(player, item.name .. " is already maxed")

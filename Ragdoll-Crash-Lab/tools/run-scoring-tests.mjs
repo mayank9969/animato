@@ -918,6 +918,17 @@ console.log("\n== ROBLOX API VALIDITY ==");
   }
 }
 
+// ── 12b. PROGRESSION (Power Levels, Safety Duck, Rebirth) ─────────────────────────
+runSuite(
+  "PROGRESSION",
+  [
+    ["Config", shared + "Config.lua"],
+    ["LaunchMath", shared + "LaunchMath.lua"],
+    ["PetFollower", client + "PetFollower.lua"],
+  ],
+  "tests/progression_test_body.lua"
+);
+
 console.log("\n== BOOT ORDER (startup regressions) ==");
 {
   // This suite exists because the game shipped broken: the client threw at load time on
@@ -941,6 +952,7 @@ console.log("\n== BOOT ORDER (startup regressions) ==");
     LaunchMath: shared + "LaunchMath.lua",
     TouchInput: client + "TouchInput.lua",
     PowerSlider: client + "PowerSlider.lua",
+    PetFollower: client + "PetFollower.lua",
     Announcer: client + "Announcer.lua",
     Cinematics: client + "Cinematics.lua",
     Effects: client + "Effects.lua",
@@ -955,6 +967,7 @@ console.log("\n== BOOT ORDER (startup regressions) ==");
     "LaunchMath",
     "TouchInput",
     "PowerSlider",
+  "PetFollower",
     "Announcer",
     "Cinematics",
     "Effects",

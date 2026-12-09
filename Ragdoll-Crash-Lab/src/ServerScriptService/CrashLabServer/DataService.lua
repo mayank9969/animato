@@ -30,6 +30,9 @@ local function defaultData()
 	return {
 		version = 1,
 		coins = 0,
+		powerLevel = 0,
+		rebirths = 0,
+		petTier = 0,
 		tiers = { spring = 0, rubber = 0, bearings = 0 },
 		best = { distance = 0, props = 0, score = 0 },
 		hat = false,
@@ -51,6 +54,9 @@ local function sanitize(raw)
 		return d
 	end
 	d.coins = math.floor(num(raw.coins, 0, Config.Data.maxCoins, 0))
+	d.powerLevel = math.floor(num(raw.powerLevel, 0, Config.Progression.maxPower, 0))
+	d.rebirths = math.floor(num(raw.rebirths, 0, Config.Progression.maxRebirths, 0))
+	d.petTier = math.floor(num(raw.petTier, 0, #Config.Progression.petCosts, 0))
 	if type(raw.tiers) == "table" then
 		for _, id in ipairs(Config.Upgrades.order) do
 			d.tiers[id] = math.floor(num(raw.tiers[id], 0, Config.Upgrades.maxTier, 0))

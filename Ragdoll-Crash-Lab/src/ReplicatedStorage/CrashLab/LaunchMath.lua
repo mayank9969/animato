@@ -48,8 +48,8 @@ function LaunchMath.powerMultiplier(power)
 end
 
 -- Launch speed in studs/second: upgrade tier first, then the operator's power setting.
-function LaunchMath.launchSpeed(springTier, power)
-	return LaunchMath.speed(springTier) * LaunchMath.powerMultiplier(power)
+function LaunchMath.launchSpeed(springTier, power, powerLevel)
+	return LaunchMath.speed(springTier) * LaunchMath.powerMultiplier(power) * (1 + 0.08 * (powerLevel or 0))
 end
 
 function LaunchMath.sanitizePower(power, fallback)
@@ -66,13 +66,13 @@ end
 
 -- Returns: world start position of the torso, world launch velocity, world pose CFrame for the dummy torso.
 -- The dummy is posed head-first along the barrel axis, starting muzzleClearance ahead of the muzzle.
-function LaunchMath.launchState(laneCF, yaw, pitch, springTier, power)
+function LaunchMath.launchState(laneCF, yaw, pitch, springTier, power, powerLevel)
 	local L = Config.Launcher
 	local rot = LaunchMath.aimRotation(yaw, pitch)
 	local dir = rot.LookVector
 	local startLocal = Vector3.new(0, L.pivotHeight, 0) + dir * (L.barrelLength + L.muzzleClearance)
 	local poseLocal = CFrame.new(startLocal) * rot * CFrame.Angles(-math.pi / 2, 0, 0)
-	local velocity = laneCF:VectorToWorldSpace(dir * LaunchMath.launchSpeed(springTier, power))
+	local velocity = laneCF:VectorToWorldSpace(dir * LaunchMath.launchSpeed(springTier, power, powerLevel))
 	return laneCF:PointToWorldSpace(startLocal), velocity, laneCF * poseLocal
 end
 

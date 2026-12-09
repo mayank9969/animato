@@ -289,6 +289,19 @@ local function resolve(lane, reason)
 	local coinsTotal = 0
 	if profile and profile.ready then
 		local data = profile.data
+		local baseCoins = result.coins
+		local rebirths = data.rebirths or 0
+		local petTier = data.petTier or 0
+		local rebirthMult = 1 + rebirths * 0.5
+		local petMult = 1 + petTier * 0.25
+		local multiplier = rebirthMult * petMult
+		result.baseCoins = baseCoins
+		result.rebirths = rebirths
+		result.petTier = petTier
+		result.rebirthMultiplier = rebirthMult
+		result.petMultiplier = petMult
+		result.multiplier = multiplier
+		result.coins = math.floor(baseCoins * multiplier)
 		data.coins = math.min(data.coins + result.coins, Config.Data.maxCoins)
 		data.runs = data.runs + 1
 		if result.distance > data.best.distance then
@@ -513,7 +526,9 @@ function RunController.launch(player, yaw, pitch, power)
 	lane.yaw, lane.pitch = LaunchMath.sanitizeAim(yaw, pitch, lane.yaw, lane.pitch)
 	lane.power = LaunchMath.sanitizePower(power, lane.power)
 	local tiers = profile.data.tiers
-	local _, velocity, poseCF = LaunchMath.launchState(lane.cf, lane.yaw, lane.pitch, tiers.spring, lane.power)
+	local profile = DataService.get(player)
+	local powerLevel = profile and profile.data.powerLevel or 0
+	local _, velocity, poseCF = LaunchMath.launchState(lane.cf, lane.yaw, lane.pitch, tiers.spring, lane.power, powerLevel)
 
 	CourseBuilder.aimLauncher(lane, lane.yaw, lane.pitch)
 	lane.dummy:PivotTo(poseCF)

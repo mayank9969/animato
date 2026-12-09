@@ -89,6 +89,22 @@ local function commas(n)
 end
 UI.commas = commas
 
+local function shortNum(n)
+	local v = math.floor(n or 0)
+	local abs = math.abs(v)
+	if abs >= 1e12 then
+		return (string.format("%.2fT", v / 1e12):gsub("%.?0+T$", "T"))
+	elseif abs >= 1e9 then
+		return (string.format("%.2fB", v / 1e9):gsub("%.?0+B$", "B"))
+	elseif abs >= 1e6 then
+		return (string.format("%.2fM", v / 1e6):gsub("%.?0+M$", "M"))
+	elseif abs >= 1e3 then
+		return (string.format("%.1fK", v / 1e3):gsub("%.0K$", "K"))
+	end
+	return tostring(v)
+end
+UI.shortNum = shortNum
+
 -- Pure layout maths, exposed so the headless tests can assert it without a viewport.
 -- Returns a table of concrete pixel rects for one viewport size + safe inset.
 --   W,H      : viewport in pixels
@@ -296,6 +312,9 @@ function UI.computeLayout(W, H, insetL, insetT)
 		tapFit + pxOf(16)
 	)
 	local aimW = compact and math.max(math.floor(rect.usableW * 0.42), aimNeedW) or math.max(pxOf(232), aimNeedW)
+	if rect.actions and rect.actions.x > rect.usableX0 + 120 then
+		aimW = math.min(aimW, rect.actions.x - rect.usableX0 - 8)
+	end
 	aimW = math.min(math.max(aimW, pxOf(150)), pxOf(330))
 	-- Never taller than the space actually available: the panel is pinned to the bottom, so a
 	-- too-tall panel would push its own title off the top of the screen.
@@ -1074,6 +1093,46 @@ function UI.create(cb)
 		rows[id] = { row = row, name = nameLabel, blurb = blurbLabel, effect = effect, pips = pips, buy = buy }
 	end
 
+	local progressionToggle = button(shop, "Progression", BLUE, 14)
+	progressionToggle.Name = "ProgressionToggle"
+	progressionToggle.Position = UDim2.new(0, 10, 1, -38)
+	progressionToggle.Size = UDim2.fromOffset(120, 34)
+	local progressionRows = {}
+	local showingProgression = false
+	local confirmRebirth = false
+	local rebirthLabel = ""
+	local rebirthConfirmLabel = "Confirm rebirth: reset ALL coins and power levels"
+	for _, id in ipairs({ "powerLevel", "petTier", "rebirths" }) do
+		local action = button(shop, "", BLUE, 15)
+		action.Name = id
+		action.Visible = false
+		action.TextWrapped = true
+		action.Activated:Connect(function()
+			if id == "rebirths" and not confirmRebirth then
+				confirmRebirth = true
+				action.Text = rebirthConfirmLabel
+				return
+			end
+			confirmRebirth = false
+			if id == "rebirths" then action.Text = rebirthLabel end
+			cb.onBuy(id)
+		end)
+		progressionRows[id] = action
+	end
+	progressionToggle.Activated:Connect(function()
+		showingProgression = not showingProgression
+		confirmRebirth = false
+		progressionToggle.Text = showingProgression and "Upgrades" or "Progression"
+		for _, entry in pairs(rows) do entry.row.Visible = not showingProgression end
+		for _, action in pairs(progressionRows) do action.Visible = showingProgression end
+		shopNote.Visible = true
+		if showingProgression then
+			shopNote.Text = "Shot Power = this launch only. Power Lv = persists until rebirth."
+		else
+			shopNote.Text = "Upgrades apply on your next launch and persist across rebirths."
+		end
+	end)
+
 	local info = frame("Info", true)
 	info.Visible = false
 	local infoTitle = label(info, "RECORDS & HELP", 24, YELLOW, TITLE_FONT, Enum.TextXAlignment.Left)
@@ -1280,8 +1339,13 @@ function UI.create(cb)
 			row.buy.Size = UDim2.fromOffset(buyW, math.max(px(30), math.floor(R.h * 0.48)))
 			row.buy.TextSize = rect.font(17)
 		end
-		shopNote.Position = UDim2.fromOffset(16, m.h - px(34))
-		shopNote.Size = UDim2.fromOffset(m.w - 32, px(24))
+		for index, id in ipairs({ "powerLevel", "petTier", "rebirths" }) do
+			local action = progressionRows[id]
+			action.Position = UDim2.fromOffset(px(10), R.y0 - m.y + (index - 1) * (R.h + R.gap))
+			action.Size = UDim2.fromOffset(R.w, R.h)
+		end
+		shopNote.Position = UDim2.fromOffset(140, m.h - px(34))
+		shopNote.Size = UDim2.fromOffset(math.max(0, m.w - 150), px(24))
 		shopNote.TextSize = rect.font(13)
 	end
 
@@ -1806,6 +1870,8 @@ function UI.create(cb)
 	-- transitions
 	-------------------------------------------------------------------------------------------------
 	local function setModal(which)
+		confirmRebirth = false
+		progressionRows.rebirths.Text = rebirthLabel
 		local wasOpen = ui.modalOpen
 		shop.Visible = (which == "shop")
 		info.Visible = (which == "info")
@@ -2073,7 +2139,32 @@ function UI.create(cb)
 	end
 
 	function ui.setSnapshot(snap)
-		coinsLabel.Text = commas(snap.coins)
+		local p = Config.Progression
+		local level, pet, rebirths = snap.powerLevel or 0, snap.petTier or 0, snap.rebirths or 0
+		confirmRebirth = false
+		progressionRows.powerLevel.Text = level < p.maxPower
+			and string.format("Power Lv. %d | +8%% speed | %s coins", level, commas(p.powerBaseCost * 2 ^ level))
+			or "Power maxed"
+		local petBonusPct = pet * 25
+		local nextPetBonusPct = (pet + 1) * 25
+		if p.petCosts[pet + 1] then
+			local ownedPrefix = pet >= 1 and string.format("%s equipped (+%d%%) | Next: ", p.petNames[pet], petBonusPct) or "Pet: "
+			progressionRows.petTier.Text = string.format("%s%s | %s coins | +%d%% base payout", ownedPrefix, p.petNames[pet + 1], commas(p.petCosts[pet + 1]), nextPetBonusPct)
+		else
+			progressionRows.petTier.Text = string.format("%s equipped | +%d%% base payout", p.petNames[pet] or "Golden Gizmo", petBonusPct)
+		end
+		local curMult = 1 + rebirths * 0.5
+		local nextMult = 1 + (rebirths + 1) * 0.5
+		if rebirths < p.maxRebirths then
+			local cost = p.rebirthBaseCost * 2 ^ rebirths
+			rebirthLabel = string.format("Rebirth %d | Power Lv. 3 + %s coins | x%.1f -> x%.1f (+50%% base)", rebirths + 1, commas(cost), curMult, nextMult)
+			rebirthConfirmLabel = string.format("Confirm Rebirth: Reset coins & Power Lv | Keep Pets & Upgrades | x%.1f -> x%.1f | Cost: %s coins", curMult, nextMult, commas(cost))
+		else
+			rebirthLabel = "Rebirth maxed"
+			rebirthConfirmLabel = "Rebirth maxed"
+		end
+		progressionRows.rebirths.Text = rebirthLabel
+		coinsLabel.Text = (snap.coins or 0) >= 10000 and shortNum(snap.coins) or commas(snap.coins)
 		shopCoins.Text = commas(snap.coins) .. " coins"
 		bestsText.Text = string.format(
 			"Best distance:  %.1f studs\nBest props hit:  %d\nBest score:  %s\nGolden Hardhat:  %s",
@@ -2377,10 +2468,21 @@ function UI.create(cb)
 		local newBest = payload.newBest and (payload.newBest.distance or payload.newBest.score)
 		bestBadge.Visible = newBest == true
 		local extras = {}
+		if r.baseCoins and ((r.petTier or 0) > 0 or (r.rebirths or 0) > 0) then
+			local parts = { string.format("Base %s", commas(r.baseCoins)) }
+			if (r.petTier or 0) > 0 then
+				table.insert(parts, string.format("Pet +%d%%", r.petTier * 25))
+			end
+			if (r.rebirths or 0) > 0 then
+				table.insert(parts, string.format("Rebirth +%d%%", r.rebirths * 50))
+			end
+			table.insert(parts, string.format("Final +%s coins", commas(r.coins)))
+			table.insert(extras, table.concat(parts, " | "))
+		end
 		if payload.hatUnlocked then
-			extras[1] = "GOLDEN HARDHAT UNLOCKED"
+			table.insert(extras, "GOLDEN HARDHAT UNLOCKED")
 		elseif payload.phrase and payload.phrase ~= "" then
-			extras[1] = payload.phrase
+			table.insert(extras, payload.phrase)
 		end
 		resultExtra.Text = table.concat(extras, "  ")
 		resultExtra.Visible = resultExtra.Text ~= ""
