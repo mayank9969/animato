@@ -6,6 +6,14 @@ smash props, earn coins, buy upgrades and retry.
 This is the Claude Sonnet build that was played locally in Roblox Studio.
 The separate Arena agent build is not included.
 
+## Menu & Shop Guide
+
+![Upgrades and Progression menu buttons](Ragdoll-Crash-Lab/docs/menu-buttons-preview.png)
+
+- **Upgrades** (orange spring + wrench icon): opens **Heavy Spring** (+15% launch speed per tier), **Superball Rubber** (more bounce), and **Greased Bearings** (less sliding friction). These persist across rebirths.
+- **Progression** (upward arrow + coin icon): opens **Cannon Power** (+8% launch speed per level, resets on rebirth), **Pets** (**Safety Duck** +25% base payout, **Turbo Toaster** +50%, **Golden Gizmo** +75%, kept on rebirth), and **Rebirth** (+50% base payout multiplier per rebirth).
+- **Records & Help**: opens personal bests, scoring rules, and controls.
+
 ## Play in Roblox Studio
 
 1. Clone this repository:

@@ -312,7 +312,7 @@ function UI.computeLayout(W, H, insetL, insetT)
 		tapFit + pxOf(16)
 	)
 	local aimW = compact and math.max(math.floor(rect.usableW * 0.42), aimNeedW) or math.max(pxOf(232), aimNeedW)
-	if rect.actions and rect.actions.x > rect.usableX0 + 120 then
+	if not rect.aimAboveActions and rect.actions and rect.actions.x > rect.usableX0 + 120 then
 		aimW = math.min(aimW, rect.actions.x - rect.usableX0 - 8)
 	end
 	aimW = math.min(math.max(aimW, pxOf(150)), pxOf(330))
@@ -842,8 +842,63 @@ function UI.create(cb)
 	-- menu row
 	-------------------------------------------------------------------------------------------------
 	local menu = frame("Menu", false)
-	local shopBtn = button(menu, "UPGRADES", BLUE, 18)
+	local shopBtn = button(menu, "  UPGRADES", BLUE, 16)
+	local progressionBtn = button(menu, "  PROGRESSION", BLUE, 16)
 	local infoBtn = button(menu, "RECORDS & HELP", GREY, 15)
+
+	-- Original UI icon for Upgrades: orange spring coils + chunky wrench badge
+	local upgIcon = new("Frame", {
+		Name = "UpgradesIcon",
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(6, 0),
+		Size = UDim2.new(0, 20, 1, 0),
+		Parent = shopBtn,
+	})
+	for i = 1, 3 do
+		new("Frame", {
+			BackgroundColor3 = ORANGE,
+			BorderSizePixel = 0,
+			Position = UDim2.new(0, 1, 0.5, -8 + (i - 1) * 5),
+			Size = UDim2.fromOffset(8, 3),
+			Parent = upgIcon,
+		}, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+	end
+	new("Frame", {
+		BackgroundColor3 = YELLOW,
+		BorderSizePixel = 0,
+		Position = UDim2.new(0, 11, 0.5, -7),
+		Size = UDim2.fromOffset(6, 14),
+		Parent = upgIcon,
+	}, { new("UICorner", { CornerRadius = UDim.new(0, 2) }) })
+
+	-- Original UI icon for Progression: upward arrow + yellow coin badge
+	local progIcon = new("Frame", {
+		Name = "ProgressionIcon",
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(6, 0),
+		Size = UDim2.new(0, 20, 1, 0),
+		Parent = progressionBtn,
+	})
+	new("TextLabel", {
+		BackgroundTransparency = 1,
+		Position = UDim2.new(0, 0, 0.5, -9),
+		Size = UDim2.fromOffset(10, 18),
+		Font = TITLE_FONT,
+		Text = "^",
+		TextColor3 = GREEN,
+		TextSize = 18,
+		Parent = progIcon,
+	})
+	new("Frame", {
+		BackgroundColor3 = YELLOW,
+		BorderSizePixel = 0,
+		Position = UDim2.new(0, 9, 0.5, -6),
+		Size = UDim2.fromOffset(10, 10),
+		Parent = progIcon,
+	}, {
+		new("UICorner", { CornerRadius = UDim.new(1, 0) }),
+		new("UIStroke", { Color = ORANGE, Thickness = 1.5 }),
+	})
 	local shopBadge = new("Frame", {
 		Name = "ShopBadge",
 		BackgroundColor3 = YELLOW,
@@ -1119,8 +1174,38 @@ function UI.create(cb)
 		end)
 		progressionRows[id] = action
 	end
-	progressionToggle.Activated:Connect(function()
-		showingProgression = not showingProgression
+	-- Small Safety Duck UI thumbnail on the Pet card
+	local duckThumb = new("Frame", {
+		Name = "SafetyDuckThumb",
+		BackgroundTransparency = 1,
+		Position = UDim2.new(0, 8, 0.5, -18),
+		Size = UDim2.fromOffset(36, 36),
+		Parent = progressionRows.petTier,
+	})
+	new("Frame", {
+		BackgroundColor3 = YELLOW,
+		BorderSizePixel = 0,
+		Position = UDim2.fromOffset(6, 12),
+		Size = UDim2.fromOffset(22, 18),
+		Parent = duckThumb,
+	}, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+	new("Frame", {
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BorderSizePixel = 0,
+		Position = UDim2.fromOffset(9, 6),
+		Size = UDim2.fromOffset(16, 8),
+		Parent = duckThumb,
+	}, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+	new("Frame", {
+		BackgroundColor3 = ORANGE,
+		BorderSizePixel = 0,
+		Position = UDim2.fromOffset(25, 16),
+		Size = UDim2.fromOffset(9, 5),
+		Parent = duckThumb,
+	}, { new("UICorner", { CornerRadius = UDim.new(0, 2) }) })
+
+	local function setShopTab(showProg)
+		showingProgression = showProg == true
 		confirmRebirth = false
 		progressionToggle.Text = showingProgression and "Upgrades" or "Progression"
 		for _, entry in pairs(rows) do entry.row.Visible = not showingProgression end
@@ -1131,6 +1216,9 @@ function UI.create(cb)
 		else
 			shopNote.Text = "Upgrades apply on your next launch and persist across rebirths."
 		end
+	end
+	progressionToggle.Activated:Connect(function()
+		setShopTab(not showingProgression)
 	end)
 
 	local info = frame("Info", true)
@@ -2120,6 +2208,7 @@ function UI.create(cb)
 		aimExit.Visible = showAim
 		resetBtn.Visible = (state ~= "Loading") and (state ~= "Resolved") and ui.launcherMode
 		shopBtn.Visible = not flying
+		progressionBtn.Visible = not flying
 		infoBtn.Visible = not flying
 		prompt.Visible = (state == "Ready") and (not ui.launcherMode) and ui.nearLauncher == true
 		-- The objective strip and the exploring instruction are owned solely by syncStatusStack, so
@@ -2141,27 +2230,69 @@ function UI.create(cb)
 	function ui.setSnapshot(snap)
 		local p = Config.Progression
 		local level, pet, rebirths = snap.powerLevel or 0, snap.petTier or 0, snap.rebirths or 0
+		local coins = snap.coins or 0
 		confirmRebirth = false
-		progressionRows.powerLevel.Text = level < p.maxPower
-			and string.format("Power Lv. %d | +8%% speed | %s coins", level, commas(p.powerBaseCost * 2 ^ level))
-			or "Power maxed"
+
+		-- Cannon Power card: separate current state from next purchase
+		if level < p.maxPower then
+			local cost = p.powerBaseCost * 2 ^ level
+			local need = math.max(0, cost - coins)
+			local statusLine = need > 0 and string.format("Need %s more coins", commas(need)) or "Ready to buy!"
+			progressionRows.powerLevel.Text = string.format(
+				"Cannon Power\nCurrent: Level %d · +%d%% launch speed\nUpgrade to Level %d · %s coins\n%s",
+				level, level * 8, level + 1, commas(cost), statusLine
+			)
+			progressionRows.powerLevel.BackgroundColor3 = need == 0 and BLUE or Color3.fromRGB(48, 54, 68)
+			progressionRows.powerLevel.TextColor3 = need == 0 and WHITE or Color3.fromRGB(175, 182, 198)
+		else
+			progressionRows.powerLevel.Text = string.format("Cannon Power\nCurrent: Level %d (MAX) · +%d%% launch speed", level, level * 8)
+			progressionRows.powerLevel.BackgroundColor3 = Color3.fromRGB(48, 54, 68)
+			progressionRows.powerLevel.TextColor3 = Color3.fromRGB(175, 182, 198)
+		end
+
+		-- Pets card: show owned/equipped state, next pet, and affordability
 		local petBonusPct = pet * 25
 		local nextPetBonusPct = (pet + 1) * 25
 		if p.petCosts[pet + 1] then
-			local ownedPrefix = pet >= 1 and string.format("%s equipped (+%d%%) | Next: ", p.petNames[pet], petBonusPct) or "Pet: "
-			progressionRows.petTier.Text = string.format("%s%s | %s coins | +%d%% base payout", ownedPrefix, p.petNames[pet + 1], commas(p.petCosts[pet + 1]), nextPetBonusPct)
+			local cost = p.petCosts[pet + 1]
+			local need = math.max(0, cost - coins)
+			local curText = pet >= 1 and string.format("Current: %s (+%d%% base payout)", p.petNames[pet], petBonusPct) or "Current: No pet equipped"
+			local statusLine = need > 0 and string.format("Need %s more coins", commas(need)) or "Ready to buy!"
+			progressionRows.petTier.Text = string.format(
+				"Pets\n%s\nNext: %s · %s coins (+%d%% base)\n%s",
+				curText, p.petNames[pet + 1], commas(cost), nextPetBonusPct, statusLine
+			)
+			progressionRows.petTier.BackgroundColor3 = need == 0 and BLUE or Color3.fromRGB(48, 54, 68)
+			progressionRows.petTier.TextColor3 = need == 0 and WHITE or Color3.fromRGB(175, 182, 198)
 		else
-			progressionRows.petTier.Text = string.format("%s equipped | +%d%% base payout", p.petNames[pet] or "Golden Gizmo", petBonusPct)
+			progressionRows.petTier.Text = string.format("Pets\nCurrent: %s (MAX) · +%d%% base payout", p.petNames[pet] or "Golden Gizmo", petBonusPct)
+			progressionRows.petTier.BackgroundColor3 = Color3.fromRGB(48, 54, 68)
+			progressionRows.petTier.TextColor3 = Color3.fromRGB(175, 182, 198)
 		end
+
+		-- Rebirth card: show current/next multiplier, exact cost, and affordability
 		local curMult = 1 + rebirths * 0.5
 		local nextMult = 1 + (rebirths + 1) * 0.5
 		if rebirths < p.maxRebirths then
 			local cost = p.rebirthBaseCost * 2 ^ rebirths
-			rebirthLabel = string.format("Rebirth %d | Power Lv. 3 + %s coins | x%.1f -> x%.1f (+50%% base)", rebirths + 1, commas(cost), curMult, nextMult)
-			rebirthConfirmLabel = string.format("Confirm Rebirth: Reset coins & Power Lv | Keep Pets & Upgrades | x%.1f -> x%.1f | Cost: %s coins", curMult, nextMult, commas(cost))
+			local need = math.max(0, cost - coins)
+			local canRebirth = (level >= 3) and (need == 0)
+			local reqLine = level < 3 and "Need Power Level 3" or (need > 0 and string.format("Need %s more coins", commas(need)) or "Ready to rebirth!")
+			rebirthLabel = string.format(
+				"Rebirth %d\nCurrent: x%.1f · Next: x%.1f (+50%% base)\nRequires: Power Lv. 3 + %s coins\n%s",
+				rebirths + 1, curMult, nextMult, commas(cost), reqLine
+			)
+			rebirthConfirmLabel = string.format(
+				"Confirm Rebirth: Reset coins & Power Lv\nKeep Pets & Upgrades | x%.1f -> x%.1f\nCost: %s coins",
+				curMult, nextMult, commas(cost)
+			)
+			progressionRows.rebirths.BackgroundColor3 = canRebirth and BLUE or Color3.fromRGB(48, 54, 68)
+			progressionRows.rebirths.TextColor3 = canRebirth and WHITE or Color3.fromRGB(175, 182, 198)
 		else
 			rebirthLabel = "Rebirth maxed"
 			rebirthConfirmLabel = "Rebirth maxed"
+			progressionRows.rebirths.BackgroundColor3 = Color3.fromRGB(48, 54, 68)
+			progressionRows.rebirths.TextColor3 = Color3.fromRGB(175, 182, 198)
 		end
 		progressionRows.rebirths.Text = rebirthLabel
 		coinsLabel.Text = (snap.coins or 0) >= 10000 and shortNum(snap.coins) or commas(snap.coins)
