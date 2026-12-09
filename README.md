@@ -138,3 +138,5 @@ covering parts of the HUD.
 
 For development details, see [the game README](Ragdoll-Crash-Lab/README.md).
 Preserve the working place before regenerating it from edited source.
+
+For live file syncing and Studio MCP setup, see [Live development](LIVE_DEVELOPMENT.md).
