@@ -30,7 +30,7 @@ local function tierValue(list, tier)
 	return list[math.clamp(tier or 0, 0, #list - 1) + 1]
 end
 
-function DummyBuilder.build(parent, cf, tiers, hasHat)
+function DummyBuilder.build(parent, cf, tiers, hasHat, cosmeticId)
 	tiers = tiers or {}
 	local P = Config.Physics.dummy
 	local phys = PhysicalProperties.new(
@@ -151,6 +151,15 @@ function DummyBuilder.build(parent, cf, tiers, hasHat)
 	-- Golden Hardhat cosmetic (unlocked by breaking the sign)
 	if hasHat then
 		DummyBuilder.addHat(model, parts.Head, cf * CFrame.new(0, 2.6, 0), 2.4, true)
+	end
+
+	-- Stage 5 cosmetic: pure presentation, welded and massless. Applied AFTER the rig is built so
+	-- it can follow the real parts, and BEFORE the name tag so the tag stays on top.
+	if cosmeticId then
+		local ok, Cosmetics = pcall(require, script.Parent.Cosmetics)
+		if ok and Cosmetics then
+			Cosmetics.apply(model, parts, cosmeticId)
+		end
 	end
 
 	-- name tag

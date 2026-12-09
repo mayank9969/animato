@@ -165,6 +165,84 @@ console.log("\n== RETRY / SINGLE PAYOUT (RunController) ==");
   if (res.status !== 0) process.exit(res.status);
 }
 
+console.log("\n== COSMETICS (Stage 5) ==");
+{
+  // A rig stub rich enough for Cosmetics.apply: Instances with Size/CFrame/Parent and the two
+  // properties the physics contract is about (Massless, CanCollide).
+  const cosmeticStubs = [
+    "local ALL = {}",
+    "ALL = ALL",
+    "local function stubInstance(class, name)",
+    "  local o = { ClassName = class, Name = name or class, children = {}, Parent = nil, Massless = false, CanCollide = true, CFrame = nil }",
+    "  function o.IsA(self, c) return self.ClassName == c or (c == 'BasePart' and (self.ClassName == 'Part' or self.ClassName == 'MeshPart')) end",
+    "  function o.GetChildren(self) return self.children end",
+    "  function o.GetDescendants(self)",
+    "    local out = {}",
+    "    for _, c in ipairs(self.children) do out[#out+1] = c for _, d in ipairs(o.GetDescendants(c)) do out[#out+1] = d end end",
+    "    return out",
+    "  end",
+    "  function o.Destroy(self) self.Parent = nil end",
+    "  function o.SetAttribute(self, k, v) self['__attr_' .. k] = v end",
+    "  function o.GetAttribute(self, k) return self['__attr_' .. k] end",
+    "  return o",
+    "end",
+    "stubInstance = stubInstance",
+    "Instance = { new = function(class) local o = stubInstance(class) ALL[#ALL+1] = o return o end }",
+    "Enum = setmetatable({}, { __index = function(t, k) return setmetatable({}, { __index = function(_, k2) return k .. '.' .. k2 end }) end })",
+    "Color3 = { fromRGB = function(r,g,b) return { r, g, b } end, new = function(r,g,b) return { r, g, b } end }",
+    "Vector3 = { new = function(x,y,z) return { X = x, Y = y, Z = z } end }",
+    "UDim2 = { fromOffset = function() return {} end, fromScale = function() return {} end }",
+    // CFrame needs real composition: every cosmetic detail is placed with `parent.CFrame * rel`.
+    // Without __mul the builders raise, apply() swallows it (correctly, by design) and the parts
+    // silently never appear - which is exactly the bug this stub now prevents.
+    "local CFm = {}",
+    "CFm.__index = CFm",
+    "local function CFnew(x, y, z) return setmetatable({ X = x or 0, Y = y or 0, Z = z or 0 }, CFm) end",
+    "function CFm.__mul(a, b)",
+    "  if getmetatable(b) ~= CFm then error('CFrame * non-CFrame', 2) end",
+    "  return CFnew(a.X + b.X, a.Y + b.Y, a.Z + b.Z)",
+    "end",
+    "CFrame = { new = function(x,y,z) return CFnew(x,y,z) end, Angles = function() return CFnew(0,0,0) end }",
+    "PhysicalProperties = { new = function() return {} end }",
+    "warn = function() end",
+    // Build is stubbed: this suite is about the cosmetic layer, not about part construction.
+    "MODS.Build = {",
+    "  Colors = { White = 0, Yellow = 0, Red = 0, Blue = 0, DarkBlue = 0, Concrete = 0, Black = 0, Orange = 0, Green = 0, Purple = 0, Teal = 0 },",
+    "  decor = function(over) local t = { Massless = true, CanCollide = false } for k,v in pairs(over or {}) do t[k]=v end return t end,",
+    "  part = function(parent, name, size, cf, color, material, props)",
+    "    local p = stubInstance('Part', name)",
+    "    p.Size = size p.CFrame = cf",
+    "    if props then if props.Massless ~= nil then p.Massless = props.Massless end if props.CanCollide ~= nil then p.CanCollide = props.CanCollide end end",
+    "    p.costume = true",
+    "    p.Parent = parent table.insert(parent.children, p)",
+    "    return p",
+    "  end,",
+    "  ball = function(parent, name, r, cf, color, material, props)",
+    "    local p = stubInstance('Part', name) p.Shape = 'Ball' p.Size = r p.CFrame = cf",
+    "    if props then if props.Massless ~= nil then p.Massless = props.Massless end if props.CanCollide ~= nil then p.CanCollide = props.CanCollide end end",
+    "    p.costume = true p.Parent = parent table.insert(parent.children, p) return p",
+    "  end,",
+    "  weld = function() end,",
+    "}",
+    "MODS.COSMETIC_SRC = [==[" + rd("src/ServerScriptService/CrashLabServer/Cosmetics.lua") + "]==]",
+    "MODS.DATA_DEFAULT_SRC = [==[" + rd("src/ServerScriptService/CrashLabServer/DataService.lua") + "]==]",
+    "MODS.MAIN_SRC = [==[" + rd("src/ServerScriptService/CrashLabServer/Main.server.lua") + "]==]",
+    "MODS.RUNCONTROLLER_SRC = [==[" + rd("src/ServerScriptService/CrashLabServer/RunController.lua") + "]==]",
+    "MODS.COURSEBUILDER_SRC = [==[" + rd("src/ServerScriptService/CrashLabServer/CourseBuilder.lua") + "]==]",
+  ].join("\n");
+  const res = runSuite(
+    "cosmetic",
+    [
+      ["Config", shared + "Config.lua"],
+      ["Cosmetics", "src/ServerScriptService/CrashLabServer/Cosmetics.lua"],
+    ],
+    "tests/cosmetic_test_body.lua",
+    cosmeticStubs
+  );
+  failures += res.failed;
+  if (res.status !== 0) process.exit(res.status);
+}
+
 console.log("\n== SESSION SCOREBOARD (Stage 2) ==");
 {
   const res = runSuite(

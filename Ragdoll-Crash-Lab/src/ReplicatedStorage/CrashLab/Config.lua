@@ -229,6 +229,51 @@ Config.Scoreboard = {
 	maxRows = 8, -- how many rows the HUD renders
 }
 
+---------------------------------------------------------------------
+-- Stage 5: ORIGINAL cosmetic variants
+--
+-- Three silly crash-dummy outfits on the EXISTING rig. Everything here is presentation:
+--   * no physics changes (every part is Massless, CanCollide false, welded to the rig)
+--   * no scoring changes of any kind
+--   * no purchases, no random rewards, no persistence - selection is per-session, held on the
+--     client and sent with the launch-free remotes; nothing is saved, so nothing needs migrating
+--
+-- Each variant's meshes live in art/sculta/out/<model>.glb. Import them in Studio (Insert >
+-- Import 3D) and register the MeshIds in Config.Visual.cosmetics to see the sculpted version; the
+-- procedural parts below are used until then, so the outfits exist either way.
+---------------------------------------------------------------------
+Config.Cosmetics = {
+	enabled = true,
+	-- Order is the cycle order on the button.
+	order = { "toaster", "banana", "cardboard" },
+	variants = {
+		toaster = {
+			name = "TOAST-1",
+			blurb = "Head replaced with domestic hardware. Toast not included.",
+			model = "buster-toaster",
+			primary = Color3.fromRGB(198, 204, 214), -- chrome
+			accent = Color3.fromRGB(130, 88, 46), -- toast
+			face = "Shocked",
+		},
+		banana = {
+			name = "INSP. BANANA",
+			blurb = "Full-body safety suit. Clipboard is load-bearing.",
+			model = "buster-banana",
+			primary = Color3.fromRGB(250, 212, 40), -- peel
+			accent = Color3.fromRGB(255, 107, 15), -- hardhat
+			face = "Happy",
+		},
+		cardboard = {
+			name = "PREMIUM TECH",
+			blurb = "Advanced armour. Corrugated. Hand-drawn sticker.",
+			model = "buster-cardboard",
+			primary = Color3.fromRGB(184, 138, 84), -- card
+			accent = Color3.fromRGB(245, 76, 86), -- sticker
+			face = "Cringe",
+		},
+	},
+}
+
 Config.Limits = {
 	maxDebris = 24, -- live debris parts per lane
 	crateDebrisPieces = 3,
@@ -240,7 +285,11 @@ Config.Limits = {
 -- Text
 ---------------------------------------------------------------------
 Config.Text = {
+	-- Impact lines, by tier, so a far crate sounds like a bigger deal than a near one.
 	crate = { "Safety Third!", "Crate expectations!", "Warranty voided!" },
+	crateNear = { "Cardboard, mostly.", "That one was empty.", "Gentle. Very gentle." },
+	crateMid = { "Now we're testing!", "Somebody heard that!", "Mid-yard carnage!" },
+	crateFar = { "THAT one counts!", "Maximum distance! Maximum noise!", "The far end is now shorter!" },
 	pin = { "Pin-credible!", "Strike-ish!", "Bowled over!" },
 	sign = { "UNBREAKABLE? Not anymore!", "Certified... broken!" },
 	landing = { Bronze = "Bronze landing!", Silver = "Silver landing!", Gold = "GOLD LANDING!" },
@@ -249,8 +298,21 @@ Config.Text = {
 		"Safety Third!",
 		"Buster is fine. Probably.",
 		"Recalibrating the Bust-o-matic...",
+		-- Stage 5, in the voice of the absurd testing company
+		"Test inconclusive. Again.",
+		"Please sign the waiver. Anywhere.",
+		"That was a data point!",
+		"The clipboard says no.",
+		"Head office has been notified. They are thrilled.",
+		"Somewhere, an inspector just fainted.",
 	},
 	hat = "Golden Hardhat unlocked!",
+	-- Short result-card reactions, keyed by outcome. Brief by design: one line, never a cutscene.
+	reaction = {
+		newBest = { "PERSONAL BEST. Tell someone.", "That is going on the wall." },
+		hat = { "The sign broke. The hat is yours.", "Corporate will hear about this." },
+		zero = { "Buster did not move. Bold choice.", "Zero studs. A statement." },
+	},
 }
 
 ---------------------------------------------------------------------

@@ -57,6 +57,7 @@ local function startMusic()
 end
 
 local S = {
+	cosmetic = nil, -- session-only outfit id; never saved, never a reward
 	yaw = Config.Aim.defaultYaw,
 	pitch = Config.Aim.defaultPitch,
 	state = "Loading",
@@ -405,6 +406,29 @@ ui = UI.create({
 		Sfx.setMusicMuted(muted)
 		return Sfx.isMusicMuted()
 	end,
+	onCycleCosmetic = function()
+		-- Session-only cycling. The order comes from the server's Config so the client cannot
+		-- invent a variant, and the server validates again on its side.
+		local order = Config.Cosmetics and Config.Cosmetics.order or {}
+		if #order == 0 then
+			return
+		end
+		local at = nil
+		for i, id in ipairs(order) do
+			if id == S.cosmetic then
+				at = i
+				break
+			end
+		end
+		local nextId = order[((at or 0) % #order) + 1]
+		S.cosmetic = nextId
+		remotes.Cosmetic:FireServer(nextId)
+		local v = Config.Cosmetics.variants[nextId]
+		local nextV = Config.Cosmetics.variants[order[(((at or 0) + 1) % #order) + 1]]
+		if ui.setCosmetic then
+			ui.setCosmetic(v and v.name, v and v.blurb, nextV and nextV.name)
+		end
+	end,
 	onNudge = function(axis, amount)
 		if S.state ~= "Ready" then
 			return
@@ -425,6 +449,13 @@ end
 -- One loop, started once, as soon as the HUD exists. Called behind the idempotent guard so a
 -- reconnect or a re-entry cannot add a second.
 startMusic()
+
+-- The initial outfit label, before any server message.
+if ui.setCosmetic then
+	local order = Config.Cosmetics and Config.Cosmetics.order or {}
+	local second = order[2] and Config.Cosmetics.variants[order[2]]
+	ui.setCosmetic(nil, "", second and second.name)
+end
 
 remotes.State.OnClientEvent:Connect(function(snap)
 	S.snap = snap
@@ -554,6 +585,10 @@ remotes.RunEvent.OnClientEvent:Connect(function(ev)
 		Announcer.say("UPG-01")
 		Sfx.play("upgrade")
 		ui.toast("Upgrade installed!", Color3.fromRGB(140, 255, 170))
+	elseif ev.t == "cosmetic" then
+		-- server-confirmed: adopt its value, so a rejected request cannot leave the client showing
+		-- an outfit the server is not building
+		S.cosmetic = ev.id
 	elseif ev.t == "toast" then
 		ui.toast(ev.text, Color3.fromRGB(255, 255, 255))
 	end

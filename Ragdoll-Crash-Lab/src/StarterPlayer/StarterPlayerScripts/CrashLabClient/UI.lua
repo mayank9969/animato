@@ -679,7 +679,7 @@ function UI.create(cb)
 	cb = cb or {}
 	for _, name in ipairs({
 		"onLaunch", "onReset", "onExitLauncher", "onEnterLauncher", "onNudge", "onBuy",
-		"onClick", "onReducedMotion", "onMuteAudio", "onMuteMusic",
+		"onClick", "onReducedMotion", "onMuteAudio", "onMuteMusic", "onCycleCosmetic",
 	}) do
 		if cb[name] == nil then
 			cb[name] = function() end
@@ -1115,6 +1115,10 @@ function UI.create(cb)
 		helpLines[#helpLines + 1] = line
 	end
 	helpLabel.Text = table.concat(helpLines, "\n")
+	-- OUTFIT: cycles the three original cosmetics. Session-only by design, so the button is the
+	-- whole UI - there is no shop entry, no purchase and no save.
+	local outfitBtn = button(info, "OUTFIT: ...", GREY, 15)
+	local outfitLabel = label(info, "", 12, MUTED, TEXT_FONT, Enum.TextXAlignment.Left)
 	local reducedBtn = button(info, "MOTION: ON", GREY, 15)
 	local reduced = false
 	reducedBtn.Activated:Connect(function()
@@ -1149,7 +1153,15 @@ function UI.create(cb)
 			cb.onMuteMusic(musicMuted)
 		end
 	end)
+	outfitBtn.Activated:Connect(function()
+		if cb.onCycleCosmetic then
+			cb.onCycleCosmetic()
+		end
+	end)
+
 	-- Both buttons live in the info panel; layoutInfoModal positions them.
+	ui.outfitButton = outfitBtn
+	ui.outfitLabel = outfitLabel
 	ui.musicButton = musicBtn
 	ui.audioButton = audioBtn
 	ui.audioLabel = audioLabel
@@ -1309,6 +1321,17 @@ function UI.create(cb)
 		audioLabel.Position = UDim2.fromOffset(16, audioY)
 		audioLabel.Size = UDim2.fromOffset(m.w - 32, audioLineH)
 		audioLabel.TextSize = rect.font(12)
+		-- Outfit row, ABOVE the settings row: a full-width button plus its one-line blurb.
+		local outfitH = math.max(px(30), reducedH)
+		local outfitY = m.h - reducedH - outfitH - audioLineH - px(20)
+		outfitBtn.AnchorPoint = Vector2.new(0, 0)
+		outfitBtn.Position = UDim2.fromOffset(16, outfitY)
+		outfitBtn.Size = UDim2.fromOffset(m.w - 32, outfitH)
+		outfitBtn.TextSize = rect.font(13)
+		outfitLabel.Position = UDim2.fromOffset(16, outfitY + outfitH + px(2))
+		outfitLabel.Size = UDim2.fromOffset(m.w - 32, audioLineH)
+		outfitLabel.TextSize = rect.font(12)
+
 		-- THREE controls on one row: reduced motion, sound, music. Each needs a real tap target,
 		-- so the row is split in thirds rather than halves - and on a narrow modal the text is
 		-- shortened rather than the buttons being shrunk below usability.
@@ -1836,6 +1859,20 @@ function UI.create(cb)
 	--- The panel shows itself only when there is more than one player on the board: in a solo
 	--- session a one-row leaderboard is noise, and it would occupy space the aim panel needs.
 	--- `selfName` marks the local player's own row so they can find themselves at a glance.
+	--- Show which outfit the local player has on, and what the next press will switch to.
+	function ui.setCosmetic(name, blurb, nextName)
+		if not (outfitBtn and outfitLabel) then
+			return
+		end
+		if name then
+			outfitBtn.Text = string.format("OUTFIT: %s  (next: %s)", tostring(name), tostring(nextName or "?"))
+			outfitLabel.Text = tostring(blurb or "")
+		else
+			outfitBtn.Text = "OUTFIT: standard"
+			outfitLabel.Text = ""
+		end
+	end
+
 	function ui.setScoreboard(entries, selfName)
 		local n = (type(entries) == "table") and #entries or 0
 		local shown = 0

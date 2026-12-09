@@ -1,4 +1,4 @@
-<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4"><Meta name="ExplicitAutoJoints">true</Meta><Item class="Workspace" referent="RBX31"><Properties><string name="Name">Workspace</string><float name="Gravity">196.2</float></Properties></Item><Item class="Players" referent="RBX32"><Properties><string name="Name">Players</string><int name="MaxPlayersInternal">4</int></Properties></Item><Item class="ReplicatedStorage" referent="RBX6"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX5"><Properties><string name="Name">CrashLab</string></Properties><Item class="ModuleScript" referent="RBX0"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[--!nocheck
+<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4"><Meta name="ExplicitAutoJoints">true</Meta><Item class="Workspace" referent="RBX32"><Properties><string name="Name">Workspace</string><float name="Gravity">196.2</float></Properties></Item><Item class="Players" referent="RBX33"><Properties><string name="Name">Players</string><int name="MaxPlayersInternal">4</int></Properties></Item><Item class="ReplicatedStorage" referent="RBX6"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX5"><Properties><string name="Name">CrashLab</string></Properties><Item class="ModuleScript" referent="RBX0"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Config.lua  (ModuleScript, ReplicatedStorage/CrashLab/Config)
 -- ONE place for every tunable value in RAGDOLL CRASH LAB.
 -- Server and client both require this module.
@@ -229,6 +229,51 @@ Config.Scoreboard = {
 	maxRows = 8, -- how many rows the HUD renders
 }
 
+---------------------------------------------------------------------
+-- Stage 5: ORIGINAL cosmetic variants
+--
+-- Three silly crash-dummy outfits on the EXISTING rig. Everything here is presentation:
+--   * no physics changes (every part is Massless, CanCollide false, welded to the rig)
+--   * no scoring changes of any kind
+--   * no purchases, no random rewards, no persistence - selection is per-session, held on the
+--     client and sent with the launch-free remotes; nothing is saved, so nothing needs migrating
+--
+-- Each variant's meshes live in art/sculta/out/<model>.glb. Import them in Studio (Insert >
+-- Import 3D) and register the MeshIds in Config.Visual.cosmetics to see the sculpted version; the
+-- procedural parts below are used until then, so the outfits exist either way.
+---------------------------------------------------------------------
+Config.Cosmetics = {
+	enabled = true,
+	-- Order is the cycle order on the button.
+	order = { "toaster", "banana", "cardboard" },
+	variants = {
+		toaster = {
+			name = "TOAST-1",
+			blurb = "Head replaced with domestic hardware. Toast not included.",
+			model = "buster-toaster",
+			primary = Color3.fromRGB(198, 204, 214), -- chrome
+			accent = Color3.fromRGB(130, 88, 46), -- toast
+			face = "Shocked",
+		},
+		banana = {
+			name = "INSP. BANANA",
+			blurb = "Full-body safety suit. Clipboard is load-bearing.",
+			model = "buster-banana",
+			primary = Color3.fromRGB(250, 212, 40), -- peel
+			accent = Color3.fromRGB(255, 107, 15), -- hardhat
+			face = "Happy",
+		},
+		cardboard = {
+			name = "PREMIUM TECH",
+			blurb = "Advanced armour. Corrugated. Hand-drawn sticker.",
+			model = "buster-cardboard",
+			primary = Color3.fromRGB(184, 138, 84), -- card
+			accent = Color3.fromRGB(245, 76, 86), -- sticker
+			face = "Cringe",
+		},
+	},
+}
+
 Config.Limits = {
 	maxDebris = 24, -- live debris parts per lane
 	crateDebrisPieces = 3,
@@ -240,7 +285,11 @@ Config.Limits = {
 -- Text
 ---------------------------------------------------------------------
 Config.Text = {
+	-- Impact lines, by tier, so a far crate sounds like a bigger deal than a near one.
 	crate = { "Safety Third!", "Crate expectations!", "Warranty voided!" },
+	crateNear = { "Cardboard, mostly.", "That one was empty.", "Gentle. Very gentle." },
+	crateMid = { "Now we're testing!", "Somebody heard that!", "Mid-yard carnage!" },
+	crateFar = { "THAT one counts!", "Maximum distance! Maximum noise!", "The far end is now shorter!" },
 	pin = { "Pin-credible!", "Strike-ish!", "Bowled over!" },
 	sign = { "UNBREAKABLE? Not anymore!", "Certified... broken!" },
 	landing = { Bronze = "Bronze landing!", Silver = "Silver landing!", Gold = "GOLD LANDING!" },
@@ -249,8 +298,21 @@ Config.Text = {
 		"Safety Third!",
 		"Buster is fine. Probably.",
 		"Recalibrating the Bust-o-matic...",
+		-- Stage 5, in the voice of the absurd testing company
+		"Test inconclusive. Again.",
+		"Please sign the waiver. Anywhere.",
+		"That was a data point!",
+		"The clipboard says no.",
+		"Head office has been notified. They are thrilled.",
+		"Somewhere, an inspector just fainted.",
 	},
 	hat = "Golden Hardhat unlocked!",
+	-- Short result-card reactions, keyed by outcome. Brief by design: one line, never a cutscene.
+	reaction = {
+		newBest = { "PERSONAL BEST. Tell someone.", "That is going on the wall." },
+		hat = { "The sign broke. The hat is yours.", "Corporate will hear about this." },
+		zero = { "Buster did not move. Bold choice.", "Zero studs. A statement." },
+	},
 }
 
 ---------------------------------------------------------------------
@@ -434,14 +496,15 @@ return LaunchMath
 ]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX2"><Properties><string name="Name">Remotes</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Remotes.lua  (ModuleScript, ReplicatedStorage/CrashLab/Remotes)
 -- Server creates the RemoteEvents once; the client waits for them.
---   Client -> Server: SetAim(yaw, pitch), Launch(yaw, pitch), Reset(), Buy(upgradeId), ClientReady()
+--   Client -> Server: SetAim(yaw, pitch), Launch(yaw, pitch), Reset(), Buy(upgradeId), ClientReady(),
+--                     Cosmetic(variantId) - presentation only, never a reward
 --   Server -> Client: State(snapshot), RunEvent(payload), Scoreboard(entries)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Remotes = {}
 
-local NAMES = { "SetAim", "Launch", "Reset", "Buy", "ClientReady", "State", "RunEvent", "Scoreboard" }
+local NAMES = { "SetAim", "Launch", "Reset", "Buy", "ClientReady", "State", "RunEvent", "Scoreboard", "Cosmetic" }
 local cache = nil
 
 function Remotes.server()
@@ -774,7 +837,7 @@ function Board:clear()
 end
 
 return SessionBoard
-]]></ProtectedString></Properties></Item></Item></Item><Item class="ServerScriptService" referent="RBX19"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Folder" referent="RBX18"><Properties><string name="Name">CrashLabServer</string></Properties><Item class="ModuleScript" referent="RBX7"><Properties><string name="Name">Build</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item></Item></Item><Item class="ServerScriptService" referent="RBX20"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Folder" referent="RBX19"><Properties><string name="Name">CrashLabServer</string></Properties><Item class="ModuleScript" referent="RBX7"><Properties><string name="Name">Build</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Build.lua (ModuleScript) - small helpers for creating parts, labels, debris and collision groups.
 
 local PhysicsService = game:GetService("PhysicsService")
@@ -984,7 +1047,238 @@ function Build.puff(lane, position, color, startSize, endSize)
 end
 
 return Build
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX8"><Properties><string name="Name">CourseBuilder</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX8"><Properties><string name="Name">Cosmetics</string><ProtectedString name="Source"><![CDATA[--!nocheck
+-- Cosmetics.lua (ModuleScript)
+--
+-- The three ORIGINAL Stage 5 outfits, built procedurally on the existing six-part rig.
+--
+-- Hard rules, enforced here rather than trusted:
+--   * every part is Massless, CanCollide false and welded to a rig part, so the outfit cannot
+--     change the physics of a launch. The rig's own parts, their sizes and their welds are never
+--     touched.
+--   * nothing here can change scoring: no part is added to the scoring path, no attribute that
+--     RunController reads is written.
+--   * no persistence. The chosen variant is a per-session value, so there is nothing to migrate
+--     and no way to gate anything behind saved data.
+--
+-- The sculpted versions are Sculta models (art/sculta/out/buster-<variant>.glb). Until those are
+-- imported into Studio and their MeshIds registered in Config.Visual.cosmetics, these procedural
+-- parts are what you see - the outfits exist either way.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local CrashLab = ReplicatedStorage:WaitForChild("CrashLab")
+local Config = require(CrashLab:WaitForChild("Config"))
+
+local Build = require(script.Parent.Build)
+
+local Cosmetics = {}
+
+local C = Build.Colors
+
+local function variantOf(id)
+	local cos = Config.Cosmetics
+	if not cos or cos.enabled ~= true then
+		return nil
+	end
+	if type(id) ~= "string" then
+		return nil
+	end
+	return cos.variants[id]
+end
+
+function Cosmetics.isValid(id)
+	return variantOf(id) ~= nil
+end
+
+function Cosmetics.list()
+	local out = {}
+	local cos = Config.Cosmetics
+	if not cos or cos.enabled ~= true then
+		return out
+	end
+	for _, id in ipairs(cos.order or {}) do
+		local v = cos.variants[id]
+		if v then
+			out[#out + 1] = { id = id, name = v.name, blurb = v.blurb }
+		end
+	end
+	return out
+end
+
+--- The next variant in the cycle. Used by the "next outfit" button, so the client never has to
+--- know the order.
+function Cosmetics.next(id)
+	local cos = Config.Cosmetics
+	if not cos or cos.enabled ~= true then
+		return nil
+	end
+	local order = cos.order or {}
+	local at = nil
+	for i, v in ipairs(order) do
+		if v == id then
+			at = i
+			break
+		end
+	end
+	if not at then
+		return order[1]
+	end
+	return order[(at % #order) + 1]
+end
+
+--- Add one detail part to the rig. Massless + non-colliding + welded, always.
+local function add(parts, model, name, size, rel, color, parentName, shape, material)
+	local parent = parts[parentName or "Torso"]
+	if not parent then
+		return nil
+	end
+	local extra = Build.decor({ Massless = true, CollisionGroup = "Dummy", CanCollide = false })
+	local p
+	-- `rel` is an offset in the PARENT part's local space, so a detail follows the limb it is on.
+	local cf = parent.CFrame * rel
+	if shape == "ball" then
+		p = Build.ball(model, name, size.X, cf, color, material or Enum.Material.SmoothPlastic, extra)
+	elseif shape == "cyl" then
+		p = Build.part(model, name, size, cf, color, material or Enum.Material.SmoothPlastic, extra)
+		p.Shape = Enum.PartType.Cylinder
+	else
+		p = Build.part(model, name, size, cf, color, material or Enum.Material.SmoothPlastic, extra)
+	end
+	Build.weld(parent, p)
+	return p
+end
+
+-------------------------------------------------------------------------------------------------
+-- TOAST-1: a chrome toaster for a head.
+-------------------------------------------------------------------------------------------------
+local function buildToaster(parts, model, v)
+	local chrome = v.primary
+	local toast = v.accent
+	-- the toaster body sits where the head is, and is slightly bigger than it
+	local head = parts.Head
+	if not head then
+		return
+	end
+	add(parts, model, "ToasterBody", Vector3.new(3.0, 2.6, 3.0), CFrame.new(0, 0.15, 0), chrome, "Head", nil, Enum.Material.Metal)
+	-- the head sphere is gone behind that, so draw the face ON the toaster's front instead:
+	-- Roblox front is -Z, so the face is at negative Z
+	add(parts, model, "ToasterEyeL", Vector3.new(0.62, 0.62, 0.2), CFrame.new(-0.62, 0.45, -1.55), C.White, "Head")
+	add(parts, model, "ToasterEyeR", Vector3.new(0.62, 0.62, 0.2), CFrame.new(0.62, 0.45, -1.55), C.White, "Head")
+	add(parts, model, "ToasterPupilL", Vector3.new(0.26, 0.26, 0.24), CFrame.new(-0.62, 0.45, -1.62), C.Black, "Head")
+	add(parts, model, "ToasterPupilR", Vector3.new(0.26, 0.26, 0.24), CFrame.new(0.62, 0.45, -1.62), C.Black, "Head")
+	add(parts, model, "ToasterMouth", Vector3.new(0.9, 0.2, 0.2), CFrame.new(0, -0.35, -1.56), C.Black, "Head")
+	-- two bread slots and a slice of toast
+	add(parts, model, "ToasterSlotL", Vector3.new(1.0, 0.16, 1.8), CFrame.new(-0.7, 1.32, 0), C.Black, "Head")
+	add(parts, model, "ToasterSlotR", Vector3.new(1.0, 0.16, 1.8), CFrame.new(0.7, 1.32, 0), C.Black, "Head")
+	add(parts, model, "Toast", Vector3.new(1.1, 1.4, 1.7), CFrame.new(-0.7, 1.95, 0), toast, "Head")
+	add(parts, model, "ToastCrust", Vector3.new(1.16, 0.2, 1.76), CFrame.new(-0.7, 2.62, 0), C.Black, "Head")
+	-- side lever and dial
+	add(parts, model, "ToasterLever", Vector3.new(0.2, 0.9, 0.22), CFrame.new(-1.56, 0.35, 0), C.Black, "Head")
+	add(parts, model, "ToasterKnob", Vector3.new(0.5, 0.5, 0.22), CFrame.new(-1.56, -0.05, 0), C.White, "Head")
+	add(parts, model, "ToasterDial", Vector3.new(0.55, 0.55, 0.2), CFrame.new(1.56, 0.35, 0), C.White, "Head")
+end
+
+-------------------------------------------------------------------------------------------------
+-- INSP. BANANA: a banana suit with a hard hat and a clipboard.
+-------------------------------------------------------------------------------------------------
+local function buildBanana(parts, model, v)
+	local peel = v.primary
+	local hat = v.accent
+	-- three body lobes make a banana silhouette; the torso is inside them
+	add(parts, model, "PeelMid", Vector3.new(3.4, 3.4, 3.2), CFrame.new(0, 0, 0), peel, "Torso", "ball")
+	add(parts, model, "PeelTop", Vector3.new(2.8, 2.8, 2.6), CFrame.new(0, 1.5, 0.1), peel, "Torso", "ball")
+	add(parts, model, "PeelLow", Vector3.new(3.0, 3.0, 2.8), CFrame.new(0, -1.6, 0), peel, "Torso", "ball")
+	-- the stalk, on the chest rather than the head
+	add(parts, model, "Stalk", Vector3.new(0.5, 0.5, 0.9), CFrame.new(0, 2.7, 0.2), Color3.fromRGB(107, 71, 26), "Torso", "cyl")
+	-- eyes on the front (-Z)
+	add(parts, model, "BananaEyeL", Vector3.new(0.56, 0.56, 0.2), CFrame.new(-0.5, 0.7, -1.62), C.White, "Torso")
+	add(parts, model, "BananaEyeR", Vector3.new(0.56, 0.56, 0.2), CFrame.new(0.5, 0.7, -1.62), C.White, "Torso")
+	add(parts, model, "BananaPupilL", Vector3.new(0.22, 0.22, 0.24), CFrame.new(-0.5, 0.7, -1.68), C.Black, "Torso")
+	add(parts, model, "BananaPupilR", Vector3.new(0.22, 0.22, 0.24), CFrame.new(0.5, 0.7, -1.68), C.Black, "Torso")
+	-- hard hat on the real head
+	add(parts, model, "SafetyHat", Vector3.new(1.9, 0.7, 1.9), CFrame.new(0, 1.15, 0), hat, "Head")
+	add(parts, model, "SafetyBrim", Vector3.new(2.6, 0.2, 2.6), CFrame.new(0, 0.82, -0.15), hat, "Head")
+	-- clipboard, held out to one side
+	add(parts, model, "Clipboard", Vector3.new(0.16, 1.5, 1.1), CFrame.new(2.9, 0, 0.4), C.White, "RightArm")
+	add(parts, model, "ClipboardNotes", Vector3.new(0.1, 1.0, 0.7), CFrame.new(3.0, 0, 0.4), C.Black, "RightArm")
+end
+
+-------------------------------------------------------------------------------------------------
+-- PREMIUM TECH: a cardboard exo-suit with a hand-drawn sticker.
+-------------------------------------------------------------------------------------------------
+local function buildCardboard(parts, model, v)
+	local card = v.primary
+	local sticker = v.accent
+	-- chest plate, proud of the torso front (-Z)
+	add(parts, model, "ChestPlate", Vector3.new(3.4, 3.2, 0.3), CFrame.new(0, 0, -1.72), card, "Torso")
+	add(parts, model, "Sticker", Vector3.new(1.7, 0.7, 0.12), CFrame.new(-0.1, 0.5, -1.90), sticker, "Torso")
+	add(parts, model, "StickerBarA", Vector3.new(1.2, 0.14, 0.1), CFrame.new(-0.1, 0.62, -1.97), C.White, "Torso")
+	add(parts, model, "StickerBarB", Vector3.new(0.9, 0.14, 0.1), CFrame.new(-0.1, 0.40, -1.97), C.White, "Torso")
+	-- corrugation ribs
+	for i = 1, 4 do
+		add(parts, model, "Rib" .. i, Vector3.new(3.2, 0.1, 0.08), CFrame.new(0, -1.4 + (i - 1) * 0.55, -1.90), Color3.fromRGB(150, 112, 68), "Torso")
+	end
+	-- shoulder caps
+	add(parts, model, "PadL", Vector3.new(1.6, 0.35, 1.6), CFrame.new(0, 0.95, 0), card, "LeftArm")
+	add(parts, model, "PadR", Vector3.new(1.6, 0.35, 1.6), CFrame.new(0, 0.95, 0), card, "RightArm")
+	-- a box helmet, deliberately too big
+	add(parts, model, "Helmet", Vector3.new(3.0, 2.7, 2.8), CFrame.new(0, 0.2, 0), card, "Head")
+	add(parts, model, "HelmetEyeL", Vector3.new(0.62, 0.62, 0.2), CFrame.new(-0.6, 0.35, -1.48), C.Black, "Head")
+	add(parts, model, "HelmetEyeR", Vector3.new(0.62, 0.62, 0.2), CFrame.new(0.6, 0.35, -1.48), C.Black, "Head")
+	add(parts, model, "HelmetVent", Vector3.new(0.9, 0.24, 0.2), CFrame.new(0, -0.45, -1.48), C.Black, "Head")
+	-- antenna: a straw and a beacon
+	add(parts, model, "Antenna", Vector3.new(0.14, 0.14, 1.5), CFrame.new(0.85, 1.9, 0), Color3.fromRGB(222, 200, 140), "Head", "cyl")
+	add(parts, model, "Beacon", Vector3.new(0.5, 0.5, 0.5), CFrame.new(0.85, 2.7, 0), sticker, "Head", "ball")
+end
+
+local BUILDERS = {
+	toaster = buildToaster,
+	banana = buildBanana,
+	cardboard = buildCardboard,
+}
+
+--- Dress a rig in a variant. Safe to call with an unknown or nil id (does nothing).
+--- Returns the number of parts added, which is all the caller needs to know.
+function Cosmetics.apply(model, parts, id)
+	local v = variantOf(id)
+	local builder = v and BUILDERS[id]
+	if not builder or not model or not parts then
+		return 0
+	end
+	-- Snapshot the parts BEFORE building, so "what this cosmetic added" is answered by IDENTITY.
+	-- (An earlier version matched part NAMES against a list of prefixes, which silently missed any
+	-- part whose name was not on the list - the interesting failure mode being a part that collides
+	-- and is not caught by the safety pass.)
+	local before = {}
+	for name, p in pairs(parts) do
+		before[p] = name
+	end
+
+	-- pcall: a cosmetic is presentation. It must never be able to stop a Buster being built.
+	local ok, err = pcall(builder, parts, model, v)
+	if not ok then
+		warn("[CrashLab] cosmetic " .. tostring(id) .. " failed to build: " .. tostring(err))
+		return 0
+	end
+
+	-- Belt and braces: every part this builder added is forced massless and non-colliding, and the
+	-- count is derived from that same set. Nothing about the rig itself is touched.
+	local added = 0
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") and before[d] == nil then
+			added = added + 1
+			pcall(function()
+				d.CanCollide = false
+				d.Massless = true
+			end)
+		end
+	end
+	return added
+end
+
+return Cosmetics
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX9"><Properties><string name="Name">CourseBuilder</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- CourseBuilder.lua (ModuleScript)
 -- Programmatically builds one lane of CRASHYARD from primitives (no paid assets):
 --   buildStatic(lane)  : floor, walls, launcher, spawn, boards, roadside zone boards, cones, pads (built once per lane)
@@ -1000,6 +1294,11 @@ local Build = require(script.Parent.Build)
 
 local C = Build.Colors
 local CourseBuilder = {}
+
+-- Forward declaration: buildStatic calls this, but it is DEFINED further down next to the other
+-- decor helpers. A `local function` later in the file would not be visible at the call site, so the
+-- call would silently hit a nil global.
+local buildAbsurdProps
 
 local function at(lane, x, y, d)
 	return lane.cf * CFrame.new(x, y, -d)
@@ -1307,6 +1606,10 @@ function CourseBuilder.buildStatic(lane)
 	-- control deck: launcher, spawn, console, boards
 	buildLauncher(root, lane)
 
+	-- Stage 5 absurd decor. Built with the STATIC layer, not the props layer, because it must
+	-- survive a retry rather than be torn down and rebuilt with the breakables.
+	buildAbsurdProps(root, lane)
+
 	local L = Config.Launcher
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "ControlSpawn"
@@ -1388,6 +1691,58 @@ end
 -- Breakable props (rebuilt each reset). Everything starts anchored so the lane is perfectly still
 -- until a launch; crates and pins are released at launch, the sign stays put until it is broken.
 ---------------------------------------------------------------------
+
+---------------------------------------------------------------------
+-- Absurd decor (Stage 5): roadside nonsense for the crash lab's identity.
+--
+-- EVERY part here is decorative: Massless, CanCollide false, outside the playable width, and
+-- NOT added to lane.props. Nothing in this section can be hit, scored, or stepped on, so it
+-- cannot interfere with a launch, a retry or the physics of a run.
+---------------------------------------------------------------------
+local function box(parent, name, size, cf, color, material)
+	return Build.part(parent, name, size, cf, color, material or Enum.Material.SmoothPlastic,
+		{ Massless = true, CanCollide = false, CanQuery = false })
+end
+
+function buildAbsurdProps(root, lane)
+	-- the playable edge, so nothing here can ever be touched
+	local edge = Config.Course.halfWidth + 4
+
+	-- 1. a stack of "safety inspection" traffic cones that fell over, on the left
+	box(root, "ConePile_A", Vector3.new(2.6, 0.5, 2.6), at(lane, -edge, 0.25, 52), C.Orange)
+	box(root, "ConePile_B", Vector3.new(2.2, 0.5, 2.2), at(lane, -edge - 1.2, 0.25, 54), C.Orange)
+	box(root, "ConePile_C", Vector3.new(1.8, 0.5, 1.8), at(lane, -edge + 0.8, 0.7, 53), C.Yellow)
+
+	-- 2. a "PREMIUM TECHNOLOGY" crate that is obviously just a box with a sticker, on the right
+	box(root, "PremiumCrate", Vector3.new(3.0, 3.0, 3.0), at(lane, edge, 1.5, 88), Color3.fromRGB(184, 138, 84))
+	box(root, "PremiumSticker", Vector3.new(1.6, 0.5, 0.1), at(lane, edge, 2.4, 88 - 1.52), Color3.fromRGB(245, 76, 86))
+	box(root, "PremiumCrateLid", Vector3.new(3.2, 0.25, 3.2), at(lane, edge, 3.1, 88), Color3.fromRGB(200, 154, 96))
+
+	-- 3. a "do not touch" button on a plinth, with the button missing, on the left
+	box(root, "Plinth", Vector3.new(2.6, 3.2, 2.6), at(lane, -edge, 1.6, 112), C.Concrete)
+	box(root, "PlinthTop", Vector3.new(3.0, 0.25, 3.0), at(lane, -edge, 3.3, 112), C.Black)
+	box(root, "ButtonHole", Vector3.new(1.2, 0.3, 1.2), at(lane, -edge, 3.45, 112), Color3.fromRGB(60, 60, 66))
+
+	-- 4. a giant inflatable banana, slightly deflated, on the right
+	local banana = Instance.new("Model")
+	banana.Name = "InflatableBanana"
+	banana.Parent = root
+	local bx, bd = edge, 146
+	box(banana, "BananaBody", Vector3.new(1.8, 5.4, 1.8), at(lane, bx, 3.0, bd) * CFrame.Angles(0, 0, math.rad(-12)), C.Yellow)
+	box(banana, "BananaBend", Vector3.new(1.6, 2.2, 1.6), at(lane, bx - 0.8, 6.2, bd) * CFrame.Angles(0, 0, math.rad(-38)), C.Yellow)
+	box(banana, "BananaTip", Vector3.new(0.7, 0.9, 0.7), at(lane, bx - 1.9, 7.2, bd), Color3.fromRGB(107, 71, 26))
+	box(banana, "BananaMelt", Vector3.new(5.0, 0.35, 4.4), at(lane, bx - 0.7, 0.2, bd + 1.6), C.Yellow)
+
+	-- 5. a "CLIPBOARD" leaning on the wall at the end, someone's lost paperwork
+	box(root, "LostClipboard", Vector3.new(2.4, 3.2, 0.2), at(lane, -edge, 1.7, 200) * CFrame.Angles(0, 0, math.rad(8)), C.White)
+	box(root, "LostClipboardClip", Vector3.new(1.0, 0.4, 0.25), at(lane, -edge, 3.2, 200), C.Black)
+	box(root, "LostClipboardNote", Vector3.new(1.8, 2.0, 0.05), at(lane, -edge, 1.6, 200 + 0.12), Color3.fromRGB(230, 230, 224))
+
+	-- 6. a single traffic cone, upright, in the middle of nowhere, as a landmark
+	box(root, "LonelyCone", Vector3.new(2.4, 0.4, 2.4), at(lane, edge, 0.2, 232), C.Orange)
+	box(root, "LonelyConeBody", Vector3.new(1.4, 2.4, 1.4), at(lane, edge, 1.4, 232), C.Orange)
+	box(root, "LonelyConeBand", Vector3.new(1.5, 0.4, 1.5), at(lane, edge, 1.8, 232), C.White)
+end
 
 function CourseBuilder.buildProps(lane)
 	local P = Config.Props
@@ -1554,7 +1909,7 @@ function CourseBuilder.releaseProps(lane)
 end
 
 return CourseBuilder
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX9"><Properties><string name="Name">DataService</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX10"><Properties><string name="Name">DataService</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- DataService.lua (ModuleScript)
 -- Saves coins, upgrades, personal bests and the Golden Hardhat in a DataStore.
 -- SAFETY RULES:
@@ -1774,7 +2129,7 @@ function DataService.saveAllBlocking()
 end
 
 return DataService
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX10"><Properties><string name="Name">DummyBuilder</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX11"><Properties><string name="Name">DummyBuilder</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- DummyBuilder.lua (ModuleScript)
 -- Builds "Buster", the crash-test dummy: 6 blocky body parts joined by BallSocketConstraints.
 -- There is NO Humanoid: the ragdoll is the constraint rig itself (nothing fights the physics).
@@ -1806,7 +2161,7 @@ local function tierValue(list, tier)
 	return list[math.clamp(tier or 0, 0, #list - 1) + 1]
 end
 
-function DummyBuilder.build(parent, cf, tiers, hasHat)
+function DummyBuilder.build(parent, cf, tiers, hasHat, cosmeticId)
 	tiers = tiers or {}
 	local P = Config.Physics.dummy
 	local phys = PhysicalProperties.new(
@@ -1929,6 +2284,15 @@ function DummyBuilder.build(parent, cf, tiers, hasHat)
 		DummyBuilder.addHat(model, parts.Head, cf * CFrame.new(0, 2.6, 0), 2.4, true)
 	end
 
+	-- Stage 5 cosmetic: pure presentation, welded and massless. Applied AFTER the rig is built so
+	-- it can follow the real parts, and BEFORE the name tag so the tag stays on top.
+	if cosmeticId then
+		local ok, Cosmetics = pcall(require, script.Parent.Cosmetics)
+		if ok and Cosmetics then
+			Cosmetics.apply(model, parts, cosmeticId)
+		end
+	end
+
 	-- name tag
 	local tag = Instance.new("BillboardGui")
 	tag.Name = "NameTag"
@@ -2019,7 +2383,7 @@ function DummyBuilder.setAnchored(model, anchored)
 end
 
 return DummyBuilder
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX11"><Properties><string name="Name">LaneService</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX12"><Properties><string name="Name">LaneService</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- LaneService.lua (ModuleScript)
 -- Gives every player a private copy of CRASHYARD (max 4 lanes) and releases it on leave.
 
@@ -2178,7 +2542,7 @@ function LaneService.release(player)
 end
 
 return LaneService
-]]></ProtectedString></Properties></Item><Item class="Script" referent="RBX12"><Properties><string name="Name">Main</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="Script" referent="RBX13"><Properties><string name="Name">Main</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Main.server.lua (Script, ServerScriptService/CrashLabServer/Main)
 -- Entry point: wires players, lanes, remotes, the run monitor and saving together.
 
@@ -2324,6 +2688,26 @@ Remotes.Buy.OnServerEvent:Connect(function(player, id)
 	UpgradeService.buy(player, id)
 end)
 
+-- Cosmetic selection. Presentation only: it cannot pay, score, unlock or persist anything, so the
+-- worst a spammer can do is change their own Buster's hat. Rate-limited all the same, because a
+-- rebuild per event would be free work for a client to ask for.
+Remotes.Cosmetic.OnServerEvent:Connect(function(player, id)
+	if type(id) ~= "string" then
+		return
+	end
+	local lane = LaneService.get(player)
+	if not lane then
+		return
+	end
+	local now = os.clock()
+	if now - (lane.lastCosmetic or 0) < 0.4 then
+		return
+	end
+	lane.lastCosmetic = now
+	RunController.setCosmetic(lane, id)
+	PlayerState.event(player, { t = "cosmetic", id = lane.cosmetic })
+end)
+
 Remotes.ClientReady.OnServerEvent:Connect(function(player)
 	local lane = LaneService.get(player)
 	if lane then
@@ -2355,7 +2739,7 @@ end
 game:BindToClose(function()
 	DataService.saveAllBlocking()
 end)
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX13"><Properties><string name="Name">ModelImport</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX14"><Properties><string name="Name">ModelImport</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- ModelImport.lua (ModuleScript)
 --
 -- Turns the Sculta .glb models in art/sculta/out into a Roblox visual layer.
@@ -2465,7 +2849,7 @@ function ModelImport.attachRig(buster)
 end
 
 return ModelImport
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX14"><Properties><string name="Name">PlayerState</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX15"><Properties><string name="Name">PlayerState</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- PlayerState.lua (ModuleScript) - builds and pushes the per-player snapshot (coins, tiers, bests, save status).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -2523,7 +2907,7 @@ function PlayerState.event(player, payload)
 end
 
 return PlayerState
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX15"><Properties><string name="Name">RunController</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX16"><Properties><string name="Name">RunController</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- RunController.lua (ModuleScript)
 -- Server-authoritative run state machine, per lane:
 --   Ready (dummy loaded in launcher) -> Flying (launched, monitored) -> Resolved (rewards paid ONCE, result shown)
@@ -2571,6 +2955,15 @@ end
 ---------------------------------------------------------------------
 -- Dummy lifecycle
 ---------------------------------------------------------------------
+--- The cosmetic this player currently has on. Session-only: it lives on the LANE, not the profile,
+--- so there is nothing to save, nothing to migrate, and no way to gate a cosmetic behind data.
+local function cosmeticOf(lane)
+	if lane and type(lane.cosmetic) == "string" then
+		return lane.cosmetic
+	end
+	return nil
+end
+
 local function destroyDummy(lane)
 	if lane.dummy then
 		lane.dummy:Destroy()
@@ -2583,10 +2976,28 @@ function RunController.loadDummy(lane)
 	destroyDummy(lane)
 	local tiers, profile = tiersOf(lane.player)
 	local _, _, cf = LaunchMath.launchState(lane.cf, lane.yaw, lane.pitch, tiers.spring)
-	lane.dummy = DummyBuilder.build(lane.dummyFolder, cf, tiers, profile and profile.data.hat)
+	lane.dummy = DummyBuilder.build(lane.dummyFolder, cf, tiers, profile and profile.data.hat, cosmeticOf(lane))
 end
 
 -- Called after upgrades change or data finishes loading.
+--- Choose a cosmetic. Allowed in any state, but only REBUILDS the dummy while Ready: changing a
+--- Buster mid-flight would delete the thing being scored, which is exactly the kind of
+--- presentation-interfering-with-gameplay the brief forbids.
+function RunController.setCosmetic(lane, id)
+	if not lane then
+		return false
+	end
+	local ok, Cosmetics = pcall(require, script.Parent.Cosmetics)
+	if not ok or not Cosmetics or not Cosmetics.isValid(id) then
+		return false
+	end
+	lane.cosmetic = id
+	if lane.state == "Ready" then
+		RunController.loadDummy(lane)
+	end
+	return true
+end
+
 function RunController.refreshEquipment(lane)
 	local tiers = tiersOf(lane.player)
 	CourseBuilder.updateLauncherVisuals(lane, tiers)
@@ -2679,7 +3090,12 @@ local function onTouched(lane, entry, other)
 		local points = entry.points or Scoring.crateValue(entry.tier)
 		run.crateList[#run.crateList + 1] = { tier = entry.tier }
 		run.cratePoints = run.cratePoints + points
-		fireHit(lane, "Crate", pos, points, pick(Config.Text.crate), entry.tier)
+		-- the line names the tier too, so the far end sounds bigger than the near end
+		local tierLines = (entry.tier == "Far" and Config.Text.crateFar)
+			or (entry.tier == "Mid" and Config.Text.crateMid)
+			or (entry.tier == "Near" and Config.Text.crateNear)
+			or Config.Text.crate
+		fireHit(lane, "Crate", pos, points, pick(tierLines), entry.tier)
 		Build.puff(lane, pos, C.White, 2, 10) -- immediate readable "pop" at the contact point
 		task.defer(breakCrate, lane, entry)
 	elseif entry.kind == "Pin" then
@@ -2808,8 +3224,15 @@ local function resolve(lane, reason)
 	local phrase
 	if hatUnlocked then
 		phrase = Config.Text.hat
+		if Config.Text.reaction and Config.Text.reaction.hat then
+			phrase = phrase .. "  " .. pick(Config.Text.reaction.hat)
+		end
 	elseif landing then
 		phrase = Config.Text.landing[landing]
+	elseif newBest.score and Config.Text.reaction and Config.Text.reaction.newBest then
+		phrase = pick(Config.Text.reaction.newBest)
+	elseif result.total <= 0 and Config.Text.reaction and Config.Text.reaction.zero then
+		phrase = pick(Config.Text.reaction.zero)
 	else
 		phrase = pick(Config.Text.reset)
 	end
@@ -3106,7 +3529,7 @@ function RunController.dispose(lane)
 end
 
 return RunController
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX16"><Properties><string name="Name">ScoreboardService</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX17"><Properties><string name="Name">ScoreboardService</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- ScoreboardService.lua (ModuleScript)
 --
 -- Glue between the session scoreboard (pure maths, ReplicatedStorage/CrashLab/SessionBoard.lua) and
@@ -3171,7 +3594,7 @@ function ScoreboardService.count()
 end
 
 return ScoreboardService
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX17"><Properties><string name="Name">UpgradeService</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX18"><Properties><string name="Name">UpgradeService</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- UpgradeService.lua (ModuleScript) - server-validated coin purchases.
 -- The whole purchase runs without yielding, so two quick clicks cannot both succeed.
 
@@ -3226,7 +3649,7 @@ function UpgradeService.buy(player, id)
 end
 
 return UpgradeService
-]]></ProtectedString></Properties></Item></Item></Item><Item class="StarterPlayer" referent="RBX30"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX29"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX28"><Properties><string name="Name">CrashLabClient</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item></Item></Item><Item class="StarterPlayer" referent="RBX31"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX30"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX29"><Properties><string name="Name">CrashLabClient</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- CrashLabClient (LocalScript, StarterPlayerScripts/CrashLabClient)
 -- Input (touch + keyboard), trajectory preview, camera mode switching, hit feedback.
 -- The server stays authoritative: the client only requests SetAim / Launch / Reset / Buy.
@@ -3285,6 +3708,7 @@ local function startMusic()
 end
 
 local S = {
+	cosmetic = nil, -- session-only outfit id; never saved, never a reward
 	yaw = Config.Aim.defaultYaw,
 	pitch = Config.Aim.defaultPitch,
 	state = "Loading",
@@ -3633,6 +4057,29 @@ ui = UI.create({
 		Sfx.setMusicMuted(muted)
 		return Sfx.isMusicMuted()
 	end,
+	onCycleCosmetic = function()
+		-- Session-only cycling. The order comes from the server's Config so the client cannot
+		-- invent a variant, and the server validates again on its side.
+		local order = Config.Cosmetics and Config.Cosmetics.order or {}
+		if #order == 0 then
+			return
+		end
+		local at = nil
+		for i, id in ipairs(order) do
+			if id == S.cosmetic then
+				at = i
+				break
+			end
+		end
+		local nextId = order[((at or 0) % #order) + 1]
+		S.cosmetic = nextId
+		remotes.Cosmetic:FireServer(nextId)
+		local v = Config.Cosmetics.variants[nextId]
+		local nextV = Config.Cosmetics.variants[order[(((at or 0) + 1) % #order) + 1]]
+		if ui.setCosmetic then
+			ui.setCosmetic(v and v.name, v and v.blurb, nextV and nextV.name)
+		end
+	end,
 	onNudge = function(axis, amount)
 		if S.state ~= "Ready" then
 			return
@@ -3653,6 +4100,13 @@ end
 -- One loop, started once, as soon as the HUD exists. Called behind the idempotent guard so a
 -- reconnect or a re-entry cannot add a second.
 startMusic()
+
+-- The initial outfit label, before any server message.
+if ui.setCosmetic then
+	local order = Config.Cosmetics and Config.Cosmetics.order or {}
+	local second = order[2] and Config.Cosmetics.variants[order[2]]
+	ui.setCosmetic(nil, "", second and second.name)
+end
 
 remotes.State.OnClientEvent:Connect(function(snap)
 	S.snap = snap
@@ -3782,6 +4236,10 @@ remotes.RunEvent.OnClientEvent:Connect(function(ev)
 		Announcer.say("UPG-01")
 		Sfx.play("upgrade")
 		ui.toast("Upgrade installed!", Color3.fromRGB(140, 255, 170))
+	elseif ev.t == "cosmetic" then
+		-- server-confirmed: adopt its value, so a rejected request cannot leave the client showing
+		-- an outfit the server is not building
+		S.cosmetic = ev.id
 	elseif ev.t == "toast" then
 		ui.toast(ev.text, Color3.fromRGB(255, 255, 255))
 	end
@@ -4278,7 +4736,7 @@ task.spawn(function()
 end)
 
 remotes.ClientReady:FireServer()
-]]></ProtectedString></Properties><Item class="ModuleScript" referent="RBX20"><Properties><string name="Name">Announcer</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties><Item class="ModuleScript" referent="RBX21"><Properties><string name="Name">Announcer</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Announcer.lua (ModuleScript, client) - the PA intercom voice queue.
 --
 -- Rules implemented from the production brief:
@@ -4464,7 +4922,7 @@ function Announcer.resetQueue()
 end
 
 return Announcer
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX21"><Properties><string name="Name">CameraRig</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX22"><Properties><string name="Name">CameraRig</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- CameraRig.lua (ModuleScript, client)
 --
 -- TWO modes, one render-step binding each. They never run at the same time and every state change
@@ -5045,7 +5503,7 @@ function CameraRig.frameReady(folder)
 end
 
 return CameraRig
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX22"><Properties><string name="Name">Cinematics</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX23"><Properties><string name="Name">Cinematics</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Cinematics.lua (ModuleScript, client) - the three "cutscenes" from the production brief.
 --
 -- These are deliberately NOT camera cuts. The brief is explicit: the player keeps full
@@ -5245,7 +5703,7 @@ function Cinematics.cancelAll()
 end
 
 return Cinematics
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX23"><Properties><string name="Name">Effects</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX24"><Properties><string name="Name">Effects</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Effects.lua (ModuleScript, client) - trajectory preview beads + comic popups / stars (all local, bounded).
 
 local TweenService = game:GetService("TweenService")
@@ -5554,7 +6012,7 @@ function Effects.stars(position)
 end
 
 return Effects
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX24"><Properties><string name="Name">PowerSlider</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX25"><Properties><string name="Name">PowerSlider</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- PowerSlider.lua (ModuleScript, client)
 --
 -- Pure maths for the labelled Power slider. No Roblox types, so it is unit-testable.
@@ -5662,7 +6120,7 @@ function PowerSlider:label(value)
 end
 
 return PowerSlider
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX25"><Properties><string name="Name">Sfx</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX26"><Properties><string name="Name">Sfx</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Sfx.lua (ModuleScript, client) - the sound engine for RAGDOLL CRASH LAB.
 --
 -- WHAT EXISTS HERE
@@ -6300,7 +6758,7 @@ function Sfx.reset()
 end
 
 return Sfx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX26"><Properties><string name="Name">TouchInput</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX27"><Properties><string name="Name">TouchInput</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- TouchInput.lua (ModuleScript, client)
 --
 -- The gesture arbiter for touch aiming. Deliberately contains NO Roblox types: it is a pure state
@@ -6451,7 +6909,7 @@ function TouchInput:isAimOwner(id)
 end
 
 return TouchInput
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX27"><Properties><string name="Name">UI</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX28"><Properties><string name="Name">UI</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- UI.lua (ModuleScript, client) - the whole HUD, built from code (no image assets).
 --
 -- WHY THIS FILE WAS REWRITTEN
@@ -7132,7 +7590,7 @@ function UI.create(cb)
 	cb = cb or {}
 	for _, name in ipairs({
 		"onLaunch", "onReset", "onExitLauncher", "onEnterLauncher", "onNudge", "onBuy",
-		"onClick", "onReducedMotion", "onMuteAudio", "onMuteMusic",
+		"onClick", "onReducedMotion", "onMuteAudio", "onMuteMusic", "onCycleCosmetic",
 	}) do
 		if cb[name] == nil then
 			cb[name] = function() end
@@ -7568,6 +8026,10 @@ function UI.create(cb)
 		helpLines[#helpLines + 1] = line
 	end
 	helpLabel.Text = table.concat(helpLines, "\n")
+	-- OUTFIT: cycles the three original cosmetics. Session-only by design, so the button is the
+	-- whole UI - there is no shop entry, no purchase and no save.
+	local outfitBtn = button(info, "OUTFIT: ...", GREY, 15)
+	local outfitLabel = label(info, "", 12, MUTED, TEXT_FONT, Enum.TextXAlignment.Left)
 	local reducedBtn = button(info, "MOTION: ON", GREY, 15)
 	local reduced = false
 	reducedBtn.Activated:Connect(function()
@@ -7602,7 +8064,15 @@ function UI.create(cb)
 			cb.onMuteMusic(musicMuted)
 		end
 	end)
+	outfitBtn.Activated:Connect(function()
+		if cb.onCycleCosmetic then
+			cb.onCycleCosmetic()
+		end
+	end)
+
 	-- Both buttons live in the info panel; layoutInfoModal positions them.
+	ui.outfitButton = outfitBtn
+	ui.outfitLabel = outfitLabel
 	ui.musicButton = musicBtn
 	ui.audioButton = audioBtn
 	ui.audioLabel = audioLabel
@@ -7762,6 +8232,17 @@ function UI.create(cb)
 		audioLabel.Position = UDim2.fromOffset(16, audioY)
 		audioLabel.Size = UDim2.fromOffset(m.w - 32, audioLineH)
 		audioLabel.TextSize = rect.font(12)
+		-- Outfit row, ABOVE the settings row: a full-width button plus its one-line blurb.
+		local outfitH = math.max(px(30), reducedH)
+		local outfitY = m.h - reducedH - outfitH - audioLineH - px(20)
+		outfitBtn.AnchorPoint = Vector2.new(0, 0)
+		outfitBtn.Position = UDim2.fromOffset(16, outfitY)
+		outfitBtn.Size = UDim2.fromOffset(m.w - 32, outfitH)
+		outfitBtn.TextSize = rect.font(13)
+		outfitLabel.Position = UDim2.fromOffset(16, outfitY + outfitH + px(2))
+		outfitLabel.Size = UDim2.fromOffset(m.w - 32, audioLineH)
+		outfitLabel.TextSize = rect.font(12)
+
 		-- THREE controls on one row: reduced motion, sound, music. Each needs a real tap target,
 		-- so the row is split in thirds rather than halves - and on a narrow modal the text is
 		-- shortened rather than the buttons being shrunk below usability.
@@ -8289,6 +8770,20 @@ function UI.create(cb)
 	--- The panel shows itself only when there is more than one player on the board: in a solo
 	--- session a one-row leaderboard is noise, and it would occupy space the aim panel needs.
 	--- `selfName` marks the local player's own row so they can find themselves at a glance.
+	--- Show which outfit the local player has on, and what the next press will switch to.
+	function ui.setCosmetic(name, blurb, nextName)
+		if not (outfitBtn and outfitLabel) then
+			return
+		end
+		if name then
+			outfitBtn.Text = string.format("OUTFIT: %s  (next: %s)", tostring(name), tostring(nextName or "?"))
+			outfitLabel.Text = tostring(blurb or "")
+		else
+			outfitBtn.Text = "OUTFIT: standard"
+			outfitLabel.Text = ""
+		end
+	end
+
 	function ui.setScoreboard(entries, selfName)
 		local n = (type(entries) == "table") and #entries or 0
 		local shown = 0

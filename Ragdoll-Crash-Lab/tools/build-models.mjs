@@ -49,6 +49,26 @@ const CHARACTERS = {
     note: 'Base dummy wearing the Golden Hardhat.',
   },
 
+  // ---- Stage 5: three ORIGINAL cosmetic variants on the same rig ----
+  // Each is the shared body plus a cosmetic layer, so they line up stud-for-stud with the normal
+  // Buster and change nothing but the silhouette. Original designs; no meme characters, no
+  // celebrity likenesses.
+  'buster-toaster': {
+    face: 'shocked',
+    layers: ['cosmetic-toaster.sculta'],
+    note: 'TOAST-1: toaster head. Cosmetic only.',
+  },
+  'buster-banana': {
+    face: 'happy',
+    layers: ['cosmetic-banana.sculta'],
+    note: 'Inspector Banana: full banana suit + clipboard. Cosmetic only.',
+  },
+  'buster-cardboard': {
+    face: 'cringe',
+    layers: ['cosmetic-cardboard.sculta'],
+    note: 'Premium Technology: cardboard exo-suit. Cosmetic only.',
+  },
+
   // ---- expression set: one model per face, for the cutscene poses ----
   'buster-shocked': { face: 'shocked', layers: [], note: 'Mid-flight: eyes wide, mouth an O.' },
   'buster-happy': { face: 'happy', layers: [], note: 'Good landing: squashed eyes, big smile.' },

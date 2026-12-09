@@ -554,6 +554,67 @@ latch so it cannot even connect a second heartbeat. Those are the two places a d
 and both are asserted. What is **not** proven is the behaviour across a real respawn or a real menu
 open in Studio, because that needs Studio.
 
+## Stage 5 - the brainrot set (three dummy outfits, absurd props, short impact lines)
+
+**Scope actually shipped:** three original cosmetic variants that dress the *existing* Buster rig, six
+absurd static props in the course, tiered impact lines, and result reactions. Nothing here changes
+physics or scoring, nothing is saved, nothing is random and nothing is paid.
+
+| Cosmetic | Id | Display name | Face | Parts |
+|---|---|---|---|---|
+| Toaster | `toaster` | `TOAST-1` | Shocked | 25 |
+| Banana | `banana` | `INSP. BANANA` | Happy | 31 |
+| Cardboard | `cardboard` | `PREMIUM TECH` | Cringe | 33 |
+
+All three are built by `art/sculta/parts/cosmetic-*.sculta` and generated with the same Sculta pipeline
+as the seven original models; `node tools/build-models.mjs` reports **10 models, every part watertight**.
+They are abstract objects - a toaster, a banana peel and a cardboard robot. There is no copyrighted
+meme, no celebrity likeness, no brand mark and no traced sprite.
+
+### How to test in Studio
+
+1. Join, walk to the launcher deck, and open the Info/Targets modal. Press **OUTFIT** (the full-width
+   row above the close button). It cycles Toaster -> Banana -> Cardboard -> Toaster and the row shows
+   the current name and the next name.
+2. The Buster is rebuilt on the pad while the lane is `Ready`, so the outfit change is visible
+   immediately. Changing it mid-flight is expected to be ignored - the next build picks it up.
+3. Press Launch. Score and coins must be **identical** to a run in a different outfit. The clothes are
+   decoration: the rig's six physical parts and the whole scoring path are untouched.
+4. Watch the impact line under the HUD. It varies by tier: near crates get one line, mid another, far
+   another. Breaking a personal best, reaching the Golden Hardhat or scoring zero each get their own
+   result reaction.
+5. In a 2-player `Test > Clients and Servers` session, give the two players different outfits. Each
+   client must see its own dummy dressed differently and the scoreboard unaffected.
+
+### What is automated
+
+| Item | Status |
+|---|---|
+| Cosmetic set shape (three variants, ids, order, faces) | **automated** |
+| Originality / content ban list (no copyrighted or likeness terms in names or blurbs) | **automated** |
+| Cycling is pure and wraps at three, in `Config.Cosmetics.order` | **automated** |
+| Selection is session-only - feature code never saves it | **automated** - source scan for `DataStore` / save calls |
+| Unknown or nil id is refused and dresses the rig in nothing | **automated** |
+| Every cosmetic part is `Massless`, non-colliding and welded | **automated**, per variant |
+| The six rig parts are byte-for-byte untouched after dressing | **automated**, per variant |
+| A broken cosmetic cannot stop a Buster being built | **automated** - `apply` is pcall-guarded |
+| Server rate-limits outfit changes to 0.4 s | **automated** - source-scanned: per-lane `lastCosmetic` + 0.4 s floor |
+| The handler never trusts the client | **automated** - it does not write `lane.cosmetic`; validation lives in the single `setCosmetic` write path, and is asserted to run *before* the write |
+| Outfit is never read by scoring | **automated** - `Scoring.compute` is never handed a cosmetic |
+| Static props build without raising, and are actually called | **automated** - `buildStatic()` completes; forward declaration precedes the call |
+| **Outfits seen on a real screen, in motion** | **PENDING - Studio unavailable. Not claimed.** |
+| **Two clients actually seeing different outfits** | **PENDING - not verified. Not claimed.** |
+| **Reaction cues by ear** | **PENDING** - only fires for cues that already have audio; not heard |
+
+### Notes for whoever plays it next
+
+- The cosmetic layer is *added to* the shared body, not substituted for it. That is why the toaster
+  box is deeper than the head sphere (3.0 studs) and the banana peel is smaller than the outer
+  silhouette: a layer that does not enclose or stay inside the part it is decorating shows up as a
+  coloured circle poking through. If a future outfit looks wrong, check depth before checking X.
+- `Cosmetics.apply` identifies its own parts by taking a snapshot of the rig *before* building, rather
+  than by matching part names. A renamed part can therefore never escape the physics guarantee.
+
 ## Stage 1-2 verification status (honest)
 
 Studio and a physical phone are **not available in the authoring sandbox**, so nothing below is

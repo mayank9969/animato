@@ -144,6 +144,26 @@ Remotes.Buy.OnServerEvent:Connect(function(player, id)
 	UpgradeService.buy(player, id)
 end)
 
+-- Cosmetic selection. Presentation only: it cannot pay, score, unlock or persist anything, so the
+-- worst a spammer can do is change their own Buster's hat. Rate-limited all the same, because a
+-- rebuild per event would be free work for a client to ask for.
+Remotes.Cosmetic.OnServerEvent:Connect(function(player, id)
+	if type(id) ~= "string" then
+		return
+	end
+	local lane = LaneService.get(player)
+	if not lane then
+		return
+	end
+	local now = os.clock()
+	if now - (lane.lastCosmetic or 0) < 0.4 then
+		return
+	end
+	lane.lastCosmetic = now
+	RunController.setCosmetic(lane, id)
+	PlayerState.event(player, { t = "cosmetic", id = lane.cosmetic })
+end)
+
 Remotes.ClientReady.OnServerEvent:Connect(function(player)
 	local lane = LaneService.get(player)
 	if lane then

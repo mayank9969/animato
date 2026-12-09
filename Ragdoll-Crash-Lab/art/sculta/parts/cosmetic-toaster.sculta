@@ -1,0 +1,67 @@
+# TOASTER HEAD: "UNIT TOAST-1", a crash dummy whose head was replaced by domestic hardware.
+#
+# Original design, not a reference to any existing character. It is a chrome toaster with two
+# bread slots, a side lever, and a dial. It sits on the same neck point as the normal head
+# (Roblox z +2.6, r 1.2) so it works with every existing face and pose.
+#
+# Sculta axes: +Z is up, +Y is the face side (see 00-coordinates.md).
+
+CHROME = (0.78, 0.80, 0.84)
+DARK   = (0.10, 0.10, 0.12)
+CREAM  = (0.96, 0.93, 0.84)
+TOAST  = (0.82, 0.58, 0.26)
+
+# ---------- the toaster body: a rounded box where the head used to be ----------
+# DEEPER than the head it encloses: the base head is r 1.2, so this is 3.0 deep (y +-1.5).
+toaster_body = box(3.0, 3.0, 2.6)
+  | bevel("all", 0.12)
+  | move(0, 0, 2.75)
+  | mat("toaster_chrome", color=CHROME, metallic=0.7, roughness=0.28)
+
+# ---------- two bread slots, cut into the top ----------
+slot_l = box(1.0, 1.8, 0.30)
+  | bevel("vertical", 0.04)
+  | move(-0.7, 0, 4.14)
+  | mat("toaster_slot", color=DARK, roughness=0.8)
+slot_r = box(1.0, 1.8, 0.30)
+  | bevel("vertical", 0.04)
+  | move(0.7, 0, 4.12)
+  | mat("toaster_slot", color=DARK, roughness=0.8)
+
+# ---------- a slice of toast popping out of the left slot ----------
+toast_slice = box(1.1, 1.7, 1.4)
+  | bevel("all", 0.10)
+  | move(-0.6, 0, 4.55)
+  | mat("toaster_toast", color=TOAST, roughness=0.75)
+
+# ---------- the face: two dial-eyes and a slot mouth, on the +Y side ----------
+# eyes: a pair, differing in X (lateral), sitting 0.05 proud of the front plate
+eye_l = cyl(0.30, 0.16, axis=y, at=(-0.62, 1.56, 3.15))
+  | mat("toaster_eye", color=CREAM, roughness=0.3)
+eye_r = cyl(0.30, 0.16, axis=y, at=( 0.62, 1.56, 3.15))
+  | mat("toaster_eye", color=CREAM, roughness=0.3)
+# pupils, so the dials read as eyes rather than knobs
+pupil_l = cyl(0.13, 0.20, axis=y, at=(-0.62, 1.60, 3.15))
+  | mat("toaster_pupil", color=DARK, roughness=0.4)
+pupil_r = cyl(0.13, 0.20, axis=y, at=( 0.62, 1.60, 3.15))
+  | mat("toaster_pupil", color=DARK, roughness=0.4)
+mouth = box(0.9, 0.20, 0.20)
+  | bevel("all", 0.04)
+  | move(0, 1.56, 2.62)
+  | mat("toaster_mouth", color=DARK, roughness=0.6)
+
+# ---------- the lever on the left, and the browning dial on the right ----------
+lever_rail = box(0.18, 0.22, 0.9)
+  | move(-1.60, 0, 2.75)
+  | mat("toaster_rail", color=DARK, roughness=0.5)
+lever_knob = cyl(0.28, 0.22, axis=x, at=(-1.72, 0, 2.45))
+  | mat("toaster_knob", color=CREAM, roughness=0.35)
+dial = cyl(0.34, 0.18, axis=x, at=(1.60, 0, 3.00))
+  | mat("toaster_dial", color=CREAM, roughness=0.35)
+dial_mark = box(0.10, 0.16, 0.34)
+  | move(1.66, 0, 3.03)
+  | mat("toaster_mark", color=DARK, roughness=0.5)
+
+# ---------- the neck: a short stalk so it reads as "grafted on" ----------
+neck = cyl(0.34, 0.7, axis=z, at=(0, 0, 1.75))
+  | mat("toaster_neck", color=DARK, roughness=0.6)

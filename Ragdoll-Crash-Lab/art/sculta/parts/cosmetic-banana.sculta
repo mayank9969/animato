@@ -1,0 +1,78 @@
+# BANANA SAFETY INSPECTOR: "INSP. BANANA", a crash dummy wearing a full-body banana suit.
+#
+# Original design. The suit is a curved three-lobed banana that wraps the torso and legs, with a
+# little brown stalk on top and a clipboard, because an inspector needs a clipboard. It uses the
+# same body underneath, so it reads as a costume on the existing rig rather than a new character.
+#
+# Sculta axes: +Z is up, +Y is the face side (see 00-coordinates.md).
+
+PEEL   = (0.98, 0.83, 0.16)
+PEEL_D = (0.90, 0.70, 0.10)
+TIP    = (0.42, 0.28, 0.10)
+WHITE  = (0.96, 0.96, 0.94)
+INK    = (0.12, 0.12, 0.16)
+
+# ---------- the main banana body: a fat curve around the torso ----------
+# Built as three overlapping lobes rather than one swept solid: it stays watertight, and the
+# silhouette reads as a banana from any angle, which a single lobe does not.
+lobe_mid = sphere(1.15, segs=30)
+  | scale(1.15, 1.0, 1.35)
+  | move(0, 0, 0.10)
+  | mat("banana_peel", color=PEEL, roughness=0.55)
+lobe_top = sphere(1.0, segs=28)
+  | scale(1.05, 0.95, 1.1)
+  | move(0, -0.15, 1.35)
+  | mat("banana_peel", color=PEEL, roughness=0.55)
+lobe_low = sphere(1.1, segs=28)
+  | scale(1.05, 1.0, 1.25)
+  | move(0, 0.10, -1.15)
+  | mat("banana_peel", color=PEEL, roughness=0.55)
+
+# ---------- the seam lines that make it read as peeled, not as a sphere ----------
+seam_l = box(0.09, 0.30, 2.1)
+  | bevel("all", 0.04)
+  | move(-0.86, 1.02, 0.10)
+  | mat("banana_seam", color=PEEL_D, roughness=0.65)
+seam_r = box(0.09, 0.30, 2.1)
+  | bevel("all", 0.04)
+  | move(0.86, 1.02, 0.10)
+  | mat("banana_seam", color=PEEL_D, roughness=0.65)
+
+# ---------- the stalk ----------
+stalk = cyl(0.26, 0.75, axis=z, at=(0, -0.15, 1.95))
+  | mat("banana_stalk", color=TIP, roughness=0.8)
+stalk_tip = sphere(0.28, segs=20)
+  | move(0, -0.15, 2.35)
+  | mat("banana_stalk", color=TIP, roughness=0.8)
+
+# ---------- the inspector's face holes, cut through the suit ----------
+eye_l = cyl(0.28, 0.26, axis=y, at=(-0.42, 1.10, 0.85))
+  | mat("banana_eye", color=WHITE, roughness=0.3)
+eye_r = cyl(0.28, 0.26, axis=y, at=( 0.42, 1.10, 0.85))
+  | mat("banana_eye", color=WHITE, roughness=0.3)
+pupil_l = cyl(0.12, 0.30, axis=y, at=(-0.42, 1.13, 0.85))
+  | mat("banana_pupil", color=INK, roughness=0.4)
+pupil_r = cyl(0.12, 0.30, axis=y, at=( 0.42, 1.13, 0.85))
+  | mat("banana_pupil", color=INK, roughness=0.4)
+
+# ---------- the clipboard: an inspector is nothing without one ----------
+clip = box(0.95, 0.10, 1.25)
+  | bevel("all", 0.03)
+  | move(2.30, 0.35, 0.10)
+  | mat("banana_clipboard", color=WHITE, roughness=0.7)
+clip_boss = box(0.35, 0.14, 0.16)
+  | move(2.30, 0.38, 0.62)
+  | mat("banana_clip", color=INK, roughness=0.5)
+# two lines of "notes" so it reads as a filled-in form from a distance
+note_a = box(0.62, 0.04, 0.06) | move(2.30, 0.41, 0.25) | mat("banana_ink", color=INK, roughness=0.6)
+note_b = box(0.52, 0.04, 0.06) | move(2.30, 0.41, -0.05) | mat("banana_ink", color=INK, roughness=0.6)
+note_c = box(0.44, 0.04, 0.06) | move(2.30, 0.41, -0.35) | mat("banana_ink", color=INK, roughness=0.6)
+
+# ---------- a hard hat, because safety first ----------
+hat_dome = sphere(0.78, segs=24)
+  | scale(1.0, 1.0, 0.7)
+  | move(0, 0, 3.70)
+  | mat("banana_hardhat", color=(1.0, 0.42, 0.06), roughness=0.4)
+hat_brim = cyl(1.02, 0.13, segs=32)
+  | move(0, 0, 3.42)
+  | mat("banana_hardhat", color=(1.0, 0.42, 0.06), roughness=0.4)

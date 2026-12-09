@@ -46,6 +46,15 @@ end
 ---------------------------------------------------------------------
 -- Dummy lifecycle
 ---------------------------------------------------------------------
+--- The cosmetic this player currently has on. Session-only: it lives on the LANE, not the profile,
+--- so there is nothing to save, nothing to migrate, and no way to gate a cosmetic behind data.
+local function cosmeticOf(lane)
+	if lane and type(lane.cosmetic) == "string" then
+		return lane.cosmetic
+	end
+	return nil
+end
+
 local function destroyDummy(lane)
 	if lane.dummy then
 		lane.dummy:Destroy()
@@ -58,10 +67,28 @@ function RunController.loadDummy(lane)
 	destroyDummy(lane)
 	local tiers, profile = tiersOf(lane.player)
 	local _, _, cf = LaunchMath.launchState(lane.cf, lane.yaw, lane.pitch, tiers.spring)
-	lane.dummy = DummyBuilder.build(lane.dummyFolder, cf, tiers, profile and profile.data.hat)
+	lane.dummy = DummyBuilder.build(lane.dummyFolder, cf, tiers, profile and profile.data.hat, cosmeticOf(lane))
 end
 
 -- Called after upgrades change or data finishes loading.
+--- Choose a cosmetic. Allowed in any state, but only REBUILDS the dummy while Ready: changing a
+--- Buster mid-flight would delete the thing being scored, which is exactly the kind of
+--- presentation-interfering-with-gameplay the brief forbids.
+function RunController.setCosmetic(lane, id)
+	if not lane then
+		return false
+	end
+	local ok, Cosmetics = pcall(require, script.Parent.Cosmetics)
+	if not ok or not Cosmetics or not Cosmetics.isValid(id) then
+		return false
+	end
+	lane.cosmetic = id
+	if lane.state == "Ready" then
+		RunController.loadDummy(lane)
+	end
+	return true
+end
+
 function RunController.refreshEquipment(lane)
 	local tiers = tiersOf(lane.player)
 	CourseBuilder.updateLauncherVisuals(lane, tiers)
@@ -154,7 +181,12 @@ local function onTouched(lane, entry, other)
 		local points = entry.points or Scoring.crateValue(entry.tier)
 		run.crateList[#run.crateList + 1] = { tier = entry.tier }
 		run.cratePoints = run.cratePoints + points
-		fireHit(lane, "Crate", pos, points, pick(Config.Text.crate), entry.tier)
+		-- the line names the tier too, so the far end sounds bigger than the near end
+		local tierLines = (entry.tier == "Far" and Config.Text.crateFar)
+			or (entry.tier == "Mid" and Config.Text.crateMid)
+			or (entry.tier == "Near" and Config.Text.crateNear)
+			or Config.Text.crate
+		fireHit(lane, "Crate", pos, points, pick(tierLines), entry.tier)
 		Build.puff(lane, pos, C.White, 2, 10) -- immediate readable "pop" at the contact point
 		task.defer(breakCrate, lane, entry)
 	elseif entry.kind == "Pin" then
@@ -283,8 +315,15 @@ local function resolve(lane, reason)
 	local phrase
 	if hatUnlocked then
 		phrase = Config.Text.hat
+		if Config.Text.reaction and Config.Text.reaction.hat then
+			phrase = phrase .. "  " .. pick(Config.Text.reaction.hat)
+		end
 	elseif landing then
 		phrase = Config.Text.landing[landing]
+	elseif newBest.score and Config.Text.reaction and Config.Text.reaction.newBest then
+		phrase = pick(Config.Text.reaction.newBest)
+	elseif result.total <= 0 and Config.Text.reaction and Config.Text.reaction.zero then
+		phrase = pick(Config.Text.reaction.zero)
 	else
 		phrase = pick(Config.Text.reset)
 	end

@@ -15,6 +15,11 @@ local Build = require(script.Parent.Build)
 local C = Build.Colors
 local CourseBuilder = {}
 
+-- Forward declaration: buildStatic calls this, but it is DEFINED further down next to the other
+-- decor helpers. A `local function` later in the file would not be visible at the call site, so the
+-- call would silently hit a nil global.
+local buildAbsurdProps
+
 local function at(lane, x, y, d)
 	return lane.cf * CFrame.new(x, y, -d)
 end
@@ -321,6 +326,10 @@ function CourseBuilder.buildStatic(lane)
 	-- control deck: launcher, spawn, console, boards
 	buildLauncher(root, lane)
 
+	-- Stage 5 absurd decor. Built with the STATIC layer, not the props layer, because it must
+	-- survive a retry rather than be torn down and rebuilt with the breakables.
+	buildAbsurdProps(root, lane)
+
 	local L = Config.Launcher
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "ControlSpawn"
@@ -402,6 +411,58 @@ end
 -- Breakable props (rebuilt each reset). Everything starts anchored so the lane is perfectly still
 -- until a launch; crates and pins are released at launch, the sign stays put until it is broken.
 ---------------------------------------------------------------------
+
+---------------------------------------------------------------------
+-- Absurd decor (Stage 5): roadside nonsense for the crash lab's identity.
+--
+-- EVERY part here is decorative: Massless, CanCollide false, outside the playable width, and
+-- NOT added to lane.props. Nothing in this section can be hit, scored, or stepped on, so it
+-- cannot interfere with a launch, a retry or the physics of a run.
+---------------------------------------------------------------------
+local function box(parent, name, size, cf, color, material)
+	return Build.part(parent, name, size, cf, color, material or Enum.Material.SmoothPlastic,
+		{ Massless = true, CanCollide = false, CanQuery = false })
+end
+
+function buildAbsurdProps(root, lane)
+	-- the playable edge, so nothing here can ever be touched
+	local edge = Config.Course.halfWidth + 4
+
+	-- 1. a stack of "safety inspection" traffic cones that fell over, on the left
+	box(root, "ConePile_A", Vector3.new(2.6, 0.5, 2.6), at(lane, -edge, 0.25, 52), C.Orange)
+	box(root, "ConePile_B", Vector3.new(2.2, 0.5, 2.2), at(lane, -edge - 1.2, 0.25, 54), C.Orange)
+	box(root, "ConePile_C", Vector3.new(1.8, 0.5, 1.8), at(lane, -edge + 0.8, 0.7, 53), C.Yellow)
+
+	-- 2. a "PREMIUM TECHNOLOGY" crate that is obviously just a box with a sticker, on the right
+	box(root, "PremiumCrate", Vector3.new(3.0, 3.0, 3.0), at(lane, edge, 1.5, 88), Color3.fromRGB(184, 138, 84))
+	box(root, "PremiumSticker", Vector3.new(1.6, 0.5, 0.1), at(lane, edge, 2.4, 88 - 1.52), Color3.fromRGB(245, 76, 86))
+	box(root, "PremiumCrateLid", Vector3.new(3.2, 0.25, 3.2), at(lane, edge, 3.1, 88), Color3.fromRGB(200, 154, 96))
+
+	-- 3. a "do not touch" button on a plinth, with the button missing, on the left
+	box(root, "Plinth", Vector3.new(2.6, 3.2, 2.6), at(lane, -edge, 1.6, 112), C.Concrete)
+	box(root, "PlinthTop", Vector3.new(3.0, 0.25, 3.0), at(lane, -edge, 3.3, 112), C.Black)
+	box(root, "ButtonHole", Vector3.new(1.2, 0.3, 1.2), at(lane, -edge, 3.45, 112), Color3.fromRGB(60, 60, 66))
+
+	-- 4. a giant inflatable banana, slightly deflated, on the right
+	local banana = Instance.new("Model")
+	banana.Name = "InflatableBanana"
+	banana.Parent = root
+	local bx, bd = edge, 146
+	box(banana, "BananaBody", Vector3.new(1.8, 5.4, 1.8), at(lane, bx, 3.0, bd) * CFrame.Angles(0, 0, math.rad(-12)), C.Yellow)
+	box(banana, "BananaBend", Vector3.new(1.6, 2.2, 1.6), at(lane, bx - 0.8, 6.2, bd) * CFrame.Angles(0, 0, math.rad(-38)), C.Yellow)
+	box(banana, "BananaTip", Vector3.new(0.7, 0.9, 0.7), at(lane, bx - 1.9, 7.2, bd), Color3.fromRGB(107, 71, 26))
+	box(banana, "BananaMelt", Vector3.new(5.0, 0.35, 4.4), at(lane, bx - 0.7, 0.2, bd + 1.6), C.Yellow)
+
+	-- 5. a "CLIPBOARD" leaning on the wall at the end, someone's lost paperwork
+	box(root, "LostClipboard", Vector3.new(2.4, 3.2, 0.2), at(lane, -edge, 1.7, 200) * CFrame.Angles(0, 0, math.rad(8)), C.White)
+	box(root, "LostClipboardClip", Vector3.new(1.0, 0.4, 0.25), at(lane, -edge, 3.2, 200), C.Black)
+	box(root, "LostClipboardNote", Vector3.new(1.8, 2.0, 0.05), at(lane, -edge, 1.6, 200 + 0.12), Color3.fromRGB(230, 230, 224))
+
+	-- 6. a single traffic cone, upright, in the middle of nowhere, as a landmark
+	box(root, "LonelyCone", Vector3.new(2.4, 0.4, 2.4), at(lane, edge, 0.2, 232), C.Orange)
+	box(root, "LonelyConeBody", Vector3.new(1.4, 2.4, 1.4), at(lane, edge, 1.4, 232), C.Orange)
+	box(root, "LonelyConeBand", Vector3.new(1.5, 0.4, 1.5), at(lane, edge, 1.8, 232), C.White)
+end
 
 function CourseBuilder.buildProps(lane)
 	local P = Config.Props

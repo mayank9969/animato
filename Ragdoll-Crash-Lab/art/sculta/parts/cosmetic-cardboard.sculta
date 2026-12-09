@@ -1,0 +1,75 @@
+# PREMIUM TECHNOLOGY: "PREMIUM TECH", a crash dummy in a cardboard exo-suit.
+#
+# Original design. The joke is that the "advanced armour" is corrugated board with a hand-drawn
+# sticker on it. Bolted-on cardboard plates over the torso and limbs, a cardboard helmet, a
+# corrugated texture band, and a sticker that says PREMIUM. Same rig underneath.
+#
+# Sculta axes: +Z is up, +Y is the face side (see 00-coordinates.md).
+
+CARD     = (0.72, 0.54, 0.33)
+CARD_D   = (0.60, 0.44, 0.26)
+TAPE     = (0.86, 0.78, 0.55)
+STICKER  = (0.96, 0.30, 0.34)
+INK      = (0.12, 0.12, 0.16)
+
+# ---------- chest plate: the big piece of board over the torso ----------
+chest = box(3.2, 0.40, 3.0)
+  | bevel("all", 0.06)
+  | move(0, 1.55, 0.15)
+  | mat("cardboard", color=CARD, roughness=0.92)
+
+# ---------- corrugation: a few thin ribs so it reads as BOARD, not as wood ----------
+rib_a = box(3.0, 0.06, 0.16) | move(0, 1.77, 1.05) | mat("cardboard_dark", color=CARD_D, roughness=0.95)
+rib_b = box(3.0, 0.06, 0.16) | move(0, 1.77, 0.35) | mat("cardboard_dark", color=CARD_D, roughness=0.95)
+rib_c = box(3.0, 0.06, 0.16) | move(0, 1.77, -0.35) | mat("cardboard_dark", color=CARD_D, roughness=0.95)
+rib_d = box(3.0, 0.06, 0.16) | move(0, 1.77, -1.05) | mat("cardboard_dark", color=CARD_D, roughness=0.95)
+
+# ---------- the PREMIUM sticker: a red block with two white bars, legible from far away ----------
+sticker = box(1.5, 0.06, 0.62)
+  | bevel("all", 0.02)
+  | move(-0.15, 1.80, 0.55)
+  | mat("cardboard_sticker", color=STICKER, roughness=0.6)
+sticker_bar_a = box(1.1, 0.04, 0.12) | move(-0.15, 1.84, 0.66) | mat("cardboard_ink", color=(0.98,0.96,0.94), roughness=0.6)
+sticker_bar_b = box(0.8, 0.04, 0.12) | move(-0.30, 1.84, 0.44) | mat("cardboard_ink", color=(0.98,0.96,0.94), roughness=0.6)
+
+# ---------- shoulder pads: two more plates, taped on at an angle ----------
+pad_l = box(1.7, 1.7, 0.30)
+  | bevel("all", 0.05)
+  | move(-2.1, 0, 1.55)
+  | mat("cardboard", color=CARD, roughness=0.92)
+pad_r = box(1.7, 1.7, 0.30)
+  | bevel("all", 0.05)
+  | move(2.1, 0, 1.55)
+  | mat("cardboard", color=CARD, roughness=0.92)
+
+# ---------- tape strips holding the pads on ----------
+tape_l = box(0.30, 1.55, 0.10) | move(-1.55, 0, 1.56) | mat("cardboard_tape", color=TAPE, roughness=0.85)
+tape_r = box(0.30, 1.55, 0.10) | move(1.55, 0, 1.56) | mat("cardboard_tape", color=TAPE, roughness=0.85)
+
+# ---------- shin guards ----------
+guard_l = box(1.6, 0.34, 1.7)
+  | bevel("all", 0.05)
+  | move(-0.7, 0.90, -2.55)
+  | mat("cardboard", color=CARD, roughness=0.92)
+guard_r = box(1.6, 0.34, 1.7)
+  | bevel("all", 0.05)
+  | move(0.7, 0.90, -2.55)
+  | mat("cardboard", color=CARD, roughness=0.92)
+
+# ---------- the helmet: a box with eye holes, deliberately too big ----------
+helmet = box(2.9, 2.7, 2.6)
+  | bevel("all", 0.10)
+  | move(0, 0, 2.80)
+  | mat("cardboard", color=CARD, roughness=0.92)
+# eye holes: dark recesses on the +Y face
+eye_l = box(0.55, 0.28, 0.55) | move(-0.55, 1.34, 3.05) | mat("cardboard_hole", color=INK, roughness=0.7)
+eye_r = box(0.55, 0.28, 0.55) | move(0.55, 1.34, 3.05) | mat("cardboard_hole", color=INK, roughness=0.7)
+# a breathing hole, because safety
+vent = box(0.8, 0.16, 0.22) | move(0, 1.34, 2.35) | mat("cardboard_hole", color=INK, roughness=0.7)
+
+# ---------- an antenna, made of a straw and a ball ----------
+straw = cyl(0.10, 1.1, axis=z, at=(0.85, 0, 4.45))
+  | mat("cardboard_tape", color=TAPE, roughness=0.8)
+beacon = sphere(0.24, segs=18)
+  | move(0.85, 0, 5.05)
+  | mat("cardboard_beacon", color=STICKER, roughness=0.4)
