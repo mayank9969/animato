@@ -208,6 +208,13 @@ Config.Upgrades = {
 ---------------------------------------------------------------------
 -- Bounds on active physics objects
 ---------------------------------------------------------------------
+---------------------------------------------------------------------
+-- Session scoreboard (name + best score this session; nothing persists)
+---------------------------------------------------------------------
+Config.Scoreboard = {
+	maxRows = 8, -- how many rows the HUD renders
+}
+
 Config.Limits = {
 	maxDebris = 24, -- live debris parts per lane
 	crateDebrisPieces = 3,

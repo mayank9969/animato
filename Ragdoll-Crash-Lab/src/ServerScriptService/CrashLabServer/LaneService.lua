@@ -34,6 +34,28 @@ function LaneService.all()
 	return byIndex
 end
 
+-- True when every lane is in use. Callers use this to greet a player with a clear message instead
+-- of letting them into a lane-less server.
+function LaneService.isFull()
+	for i = 1, Config.Lanes.max do
+		if not byIndex[i] then
+			return false
+		end
+	end
+	return true
+end
+
+-- How many lanes are free right now.
+function LaneService.freeCount()
+	local n = 0
+	for i = 1, Config.Lanes.max do
+		if not byIndex[i] then
+			n = n + 1
+		end
+	end
+	return n
+end
+
 -- Returns a lane, or nil when all lanes are taken.
 function LaneService.assign(player)
 	if byPlayer[player] then
@@ -94,17 +116,44 @@ function LaneService.assign(player)
 end
 
 -- Frees the lane index and destroys everything in it.
+--
+-- Release is written to be IDEMPOTENT and to free the SLOT even if the teardown fails: a lane that
+-- is destroyed but never un-indexed would permanently remove a slot from a 4-slot server, which is
+-- the worst possible failure mode under a rapid join/leave cycle. The index is therefore cleared
+-- before anything that can yield or error.
 function LaneService.release(player)
 	local lane = byPlayer[player]
 	if not lane then
-		return
+		return false
 	end
 	byPlayer[player] = nil
-	byIndex[lane.index] = nil
-	lane.state = "Released"
-	if lane.folder then
-		lane.folder:Destroy()
+	byPlayer[lane.player] = nil -- a stale alias (e.g. the player table replaced) must not keep it
+	-- Only clear the index if it is still OUR lane. If another player was assigned the same index in
+	-- the meantime (which would be a double-allocation bug), clearing it would evict them and hand
+	-- the slot to nobody -- worse than leaving the owner in place.
+	if byIndex[lane.index] == lane then
+		byIndex[lane.index] = nil
 	end
+	lane.state = "Released"
+	lane.run = nil
+	lane.propConns = {}
+
+	-- Hand the spawn back and clear the player's lane attribute, so a player who somehow survives
+	-- the release (a rejoin with the same instance) does not spawn into a destroyed lane.
+	pcall(function()
+		if player.RespawnLocation == lane.spawnPart then
+			player.RespawnLocation = nil
+		end
+		player:SetAttribute("LaneIndex", nil)
+	end)
+
+	if lane.folder then
+		pcall(function()
+			lane.folder:Destroy()
+		end)
+		lane.folder = nil
+	end
+	return true
 end
 
 return LaneService

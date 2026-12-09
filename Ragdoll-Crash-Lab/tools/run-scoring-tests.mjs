@@ -164,6 +164,50 @@ console.log("\n== RETRY / SINGLE PAYOUT (RunController) ==");
   if (res.status !== 0) process.exit(res.status);
 }
 
+console.log("\n== SESSION SCOREBOARD (Stage 2) ==");
+{
+  const res = runSuite(
+    "scoreboard",
+    [["SessionBoard", shared + "SessionBoard.lua"]],
+    "tests/scoreboard_test_body.lua"
+  );
+  failures += res.failed;
+  if (res.status !== 0) process.exit(res.status);
+}
+
+console.log("\n== LANE ALLOCATION (Stage 2) ==");
+{
+  // LaneService is exercised against stubbed Instances: the allocator's failure modes (leaked
+  // slots, duplicate indices, a stale spawn) are exactly the ones a multi-client session hits.
+  const laneStubs = [
+    "local function stubInst(name)",
+    "  local i = { Name = name, children = {}, attributes = {}, Parent = nil }",
+    "  function i:SetAttribute(k,v) self.attributes[k]=v end",
+    "  function i:GetAttribute(k) return self.attributes[k] end",
+    "  function i:FindFirstChild(n) for _,c in ipairs(self.children) do if c.Name==n then return c end end return nil end",
+    "  function i:Destroy() self.destroyed = true if self.Parent then for n,c in ipairs(self.Parent.children) do if c==self then table.remove(self.Parent.children,n) break end end end self.Parent=nil end",
+    "  return i",
+    "end",
+    "Instance = { new = function(class) local i = stubInst(class) i.ClassName = class if class == 'Folder' then return i end return i end }",
+    "workspace = { FindFirstChild = function() return nil end }",
+    "CFrame = { new = function(x,y,z) return { X = x or 0, Y = y or 0, Z = z or 0 } end }",
+    "pcall = function(f, ...) return true, f(...) end",
+    // CourseBuilder is not under test here; it only has to not explode.
+    "MODS.CourseBuilder = { buildStatic = function(lane) lane.spawnPart = { Name = 'spawn' } lane.spawnCF = CFrame.new() end }",
+  ].join("\n");
+  const res = runSuite(
+    "lane",
+    [
+      ["Config", shared + "Config.lua"],
+      ["LaneService", "src/ServerScriptService/CrashLabServer/LaneService.lua"],
+    ],
+    "tests/lane_test_body.lua",
+    laneStubs
+  );
+  failures += res.failed;
+  if (res.status !== 0) process.exit(res.status);
+}
+
 console.log("\n== CAMERA (lane-space placement) ==");
 {
   // The camera contract checks are structural: they read CameraRig.lua's own source, because the

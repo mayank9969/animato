@@ -399,6 +399,16 @@ remotes.State.OnClientEvent:Connect(function(snap)
 	end
 end)
 
+-- Session scoreboard: name + best score for everyone in this server. The payload is a plain list of
+-- {rank, name, score}; the UI owns all presentation and refuses to show a one-row board.
+remotes.Scoreboard.OnClientEvent:Connect(function(payload)
+	if type(payload) ~= "table" or type(payload.entries) ~= "table" then
+		return
+	end
+	local localName = Players.LocalPlayer and (Players.LocalPlayer.DisplayName or Players.LocalPlayer.Name)
+	ui.setScoreboard(payload.entries, localName)
+end)
+
 remotes.RunEvent.OnClientEvent:Connect(function(ev)
 	if type(ev) ~= "table" then
 		return

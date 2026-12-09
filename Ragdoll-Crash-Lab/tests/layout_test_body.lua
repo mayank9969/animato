@@ -103,6 +103,16 @@ for _, vp in ipairs(VIEWPORTS) do
 	check(tag .. "goal strip clears the aim panel", L.goal.y + L.goal.h <= L.aim.y, true)
 	check(tag .. "the drawn strips clear the aim panel", L.aimClearY <= L.aim.y, true)
 
+	-- Session scoreboard: top right, must not cover the action cluster or the aim panel, and must
+	-- never be laid out taller than the space above the cluster allows.
+	check(tag .. ": the scoreboard has a rect", type(L.board) == "table", true)
+	if type(L.board) == "table" then
+		check(tag .. ": the scoreboard stays inside the screen", inside(L.board, { x0 = 0, y0 = 0, x1 = vp.w, y1 = vp.h }), true)
+		check(tag .. ": the scoreboard clears the action cluster", L.board.y + L.board.h <= L.actions.y + 0.01, true)
+		check(tag .. ": the scoreboard clears the aim panel", L.board.y + L.board.h <= L.aim.y + 0.01, true)
+		check(tag .. ": the scoreboard has a sane row count", L.board.maxRows >= 0 and L.board.maxRows <= 8, true)
+	end
+
 	-- shop rows must fit inside the modal (contents, not just the frame)
 	local shopBottom = L.shopRow.y0 + 3 * L.shopRow.h + 2 * L.shopRow.gap
 	check(tag .. "shop rows fit inside the modal", shopBottom <= L.modal.y + L.modal.h, true)

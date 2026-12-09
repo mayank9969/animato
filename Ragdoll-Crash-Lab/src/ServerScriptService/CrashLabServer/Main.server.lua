@@ -18,8 +18,22 @@ local DummyBuilder = require(script.Parent.DummyBuilder)
 local RunController = require(script.Parent.RunController)
 local UpgradeService = require(script.Parent.UpgradeService)
 local PlayerState = require(script.Parent.PlayerState)
+local ScoreboardService = require(script.Parent.ScoreboardService)
 
 Build.registerGroups()
+
+-- A 4-lane server with a larger player allowance would put people into a lane-less server, so say
+-- so plainly at startup rather than leaving it to be discovered in a live session.
+do
+	local ok, maxPlayers = pcall(function()
+		return Players.MaxPlayers
+	end)
+	if ok and type(maxPlayers) == "number" and maxPlayers > Config.Lanes.max then
+		warn(string.format(
+			"[CrashLab] Server Size is %d but only %d lanes exist. Set Server Size to %d (or fewer) so nobody arrives without a lane.",
+			maxPlayers, Config.Lanes.max, Config.Lanes.max))
+	end
+end
 
 -- cheerful daylight
 Lighting.ClockTime = 14
@@ -49,9 +63,18 @@ local function onPlayerAdded(player)
 	end
 	local lane = LaneService.assign(player)
 	if not lane then
-		player:Kick("CRASHYARD is full (4 lanes max). Please join another server.")
+		-- Every lane is taken. A brand new player would otherwise drop into a lane-less server with
+		-- no spawn and no controls, which reads as a broken game rather than a busy one, so they are
+		-- told plainly and returned to whatever server they came from.
+		--
+		-- NOTE: this path is only reachable if Roblox lets more than Config.Lanes.max players into
+		-- the server (a misconfigured max player count). The real defence is the place's Server
+		-- Size, which MUST be <= Config.Lanes.max; Main warns loudly at startup if it is not.
+		warn(string.format("[CrashLab] %s arrived but all %d lanes are taken", player.Name, Config.Lanes.max))
+		player:Kick(string.format("CRASHYARD is full (%d lanes). Please join another server.", Config.Lanes.max))
 		return
 	end
+	ScoreboardService.send(player)
 	RunController.initLane(lane)
 
 	local conns = {}
@@ -94,6 +117,7 @@ local function onPlayerRemoving(player)
 		RunController.dispose(lane)
 		LaneService.release(player) -- destroys lane, dummy, props, debris and frees the lane index
 	end
+	ScoreboardService.remove(player) -- drop their row so nobody sees a ghost on the board
 	DataService.release(player) -- final save (skipped for temporary sessions)
 end
 

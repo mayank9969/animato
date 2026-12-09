@@ -99,6 +99,8 @@ UI.commas = commas
 -- The reserve is PROPORTIONAL with an absolute cap, not a fixed 210 px: Roblox scales its controls
 -- with the viewport, and a fixed reserve is larger than a whole landscape phone (390 px tall), which
 -- would push every game control into the top half of the screen.
+local BOARD_MAX_ROWS = 8 -- mirrors Config.Scoreboard.maxRows; the server never sends more
+
 local TOUCH_CORNER_RESERVE_MAX = 210
 local TOUCH_CORNER_RESERVE_FRAC = 0.30
 local function touchCornerReserve(H)
@@ -325,7 +327,6 @@ function UI.computeLayout(W, H, insetL, insetT)
 	-- keep all three rows.
 	-- NOTE: this keys off HEIGHT, not width. A landscape phone is 820 logical px wide, so a width
 	-- test ("usableW < 560") was false there and the pad never got the room it needed.
-	local touchPowerInSlider = (touchOnly == true)
 	-- On touch, a short window cannot host BOTH a usable drag pad and the three axis rows. Power is
 	-- the one axis that has a dedicated slider on touch, so its +/- row is what gives way -- dropping
 	-- the pad instead would leave the player with the very desktop-style interface this stage exists
@@ -364,6 +365,32 @@ function UI.computeLayout(W, H, insetL, insetT)
 	rect.aimNarrow = narrow
 	rect.aimBottom = aimBottom
 	rect.aim = { x = rect.usableX0, y = aimBottom - aimH, w = aimW, h = aimH }
+
+	-- ---- session scoreboard: top-right, under the menu row ----
+	-- Placed after rect.actions because its height is capped by the free space above the cluster.
+	-- It is only shown once a server has more than one score on it (see ui.setScoreboard), so a
+	-- single-player session does not carry a "1. you" panel around for no reason.
+	local boardW = math.min(pxOf(240), rect.usableW)
+	local boardX = rect.usableX1 - boardW
+	local boardY = rect.menu.y + menuH + 8
+	-- Rows are 20 px (13 px text + leading) and the title takes 22; cap the panel at 8 rows.
+	local boardRowH = 20
+	local boardMaxH = 22 + boardRowH * BOARD_MAX_ROWS
+	-- Capped by the free space above BOTH the action cluster and the aim panel: on a short landscape
+	-- window the aim panel is tall and the board would otherwise overlap it.
+	local boardLimit = math.min(rect.actions.y, rect.aim.y) - 8
+	local boardRoom = math.max(0, boardLimit - boardY)
+	local boardH = math.max(0, math.min(boardMaxH, boardRoom))
+	rect.board = {
+		x = boardX,
+		y = boardY,
+		w = boardW,
+		h = boardH,
+		rowH = boardRowH,
+		titleH = 22,
+		maxRows = math.max(0, math.min(BOARD_MAX_ROWS, math.floor((boardH - 22) / boardRowH))),
+	}
+
 
 	-- On a wider screen the aim panel and action cluster can still meet in the middle. If they
 	-- would, the aim panel shrinks so both keep a gap: this is the fix for overlapping panels.
@@ -832,6 +859,21 @@ function UI.create(cb)
 	-- do next, so "Next: hit 5 props in one r..." is worse than two shorter lines.
 	goalLabel.TextWrapped = true
 	goalLabel.TextTruncate = Enum.TextTruncate.None
+
+	-------------------------------------------------------------------------------------------------
+	-- session scoreboard (name + best score this session; nothing persists)
+	-------------------------------------------------------------------------------------------------
+	local board = frame("Scoreboard", true)
+	board.Visible = false
+	local boardTitle = label(board, "THIS SERVER", 13, YELLOW, TEXT_FONT, Enum.TextXAlignment.Left)
+	local boardRows = {}
+	for i = 1, BOARD_MAX_ROWS do
+		-- Created once and reused: rebuilding labels on every score change would leak instances and
+		-- make the panel flicker.
+		local row = label(board, "", 13, WHITE, TEXT_FONT, Enum.TextXAlignment.Left)
+		row.TextTruncate = Enum.TextTruncate.AtEnd
+		boardRows[i] = { label = row, name = "", score = "", mine = false, used = false }
+	end
 
 	local guide = frame("Guide", true)
 	guide.Visible = false
@@ -1532,7 +1574,10 @@ function UI.create(cb)
 		shopBadge.Position = UDim2.fromOffset(half - 20, 2)
 	end
 
-	local function applyLayout()
+	-- The relayout, exposed under two names: ui.applyLayout for code that wants a fresh layout, and
+	-- ui.relayout for the viewport/safe-area hooks. Both are the same function so they can never
+	-- drift apart.
+	local function applyLayoutNow()
 		local camera = workspace.CurrentCamera
 		local vp = camera and camera.ViewportSize or Vector2.new(1280, 720)
 		local insetL, insetT = safeInsets()
@@ -1564,6 +1609,24 @@ function UI.create(cb)
 		noticeClose.TextSize = rect.font(15)
 		place(saveBadge, rect.saveBadge)
 		saveBadge.TextSize = rect.font(13)
+
+		-- session scoreboard: rows are laid out here, contents are set by ui.setScoreboard
+		place(board, rect.board)
+		boardTitle.Position = UDim2.fromOffset(10, 4)
+		boardTitle.Size = UDim2.new(1, -20, 0, rect.board.titleH - 4)
+		boardTitle.TextSize = rect.font(13)
+		boardTitle.Visible = rect.board.maxRows > 0
+		for i, row in ipairs(boardRows) do
+			local r = row.label
+			if i <= rect.board.maxRows then
+				r.Position = UDim2.fromOffset(10, rect.board.titleH + (i - 1) * rect.board.rowH)
+				r.Size = UDim2.new(1, -20, 0, rect.board.rowH)
+				r.TextSize = rect.font(13)
+				r.Visible = row.used
+			else
+				r.Visible = false
+			end
+		end
 
 		-- goal + guide
 		place(goal, rect.goal)
@@ -1725,6 +1788,37 @@ function UI.create(cb)
 	--- The touch surfaces' absolute rects, topmost last (the slider overlaps nothing, but the
 	--- ordering contract is what TouchInput.regionAt relies on). Empty when they are not shown, so
 	--- a desktop client simply has no touch regions to arbitrate.
+	--- Replace the visible board. `entries` is the server's list of {rank, name, score}.
+	--- The panel shows itself only when there is more than one player on the board: in a solo
+	--- session a one-row leaderboard is noise, and it would occupy space the aim panel needs.
+	--- `selfName` marks the local player's own row so they can find themselves at a glance.
+	function ui.setScoreboard(entries, selfName)
+		local n = (type(entries) == "table") and #entries or 0
+		local shown = 0
+		for i, row in ipairs(boardRows) do
+			local e = entries and entries[i]
+			if e and i <= BOARD_MAX_ROWS then
+				local mine = (selfName ~= nil and e.name == selfName)
+				row.label.Text = string.format("%d. %s  %s", e.rank or i, tostring(e.name or "?"), commas(e.score or 0))
+				row.label.TextColor3 = mine and YELLOW or WHITE
+				row.used = true
+				shown = shown + 1
+			else
+				row.label.Text = ""
+				row.used = false
+			end
+		end
+		boardRows.shown = shown
+		local laid = ui.layout
+		local room = laid and laid.board and laid.board.maxRows or 0
+		board.Visible = n > 1 and shown > 0 and room > 0
+		-- Rows are positioned by applyLayout, which also owns board.Visible=false while the panel
+		-- has nothing to show, so placement must be refreshed after the contents change.
+		if board.Visible then
+			applyLayoutNow()
+		end
+	end
+
 	function ui.touchRegions()
 		if not (touchPad.Visible or powerTrack.Visible) then
 			return { __count = 0 }
@@ -2223,12 +2317,12 @@ function UI.create(cb)
 		guide.Visible = (not on) and (guideStep < 3) and (not ui.guideDismissed)
 	end
 
-	applyLayout()
+	applyLayoutNow()
 	local function hookViewport()
 		local camera = workspace.CurrentCamera
 		if camera then
-			camera:GetPropertyChangedSignal("ViewportSize"):Connect(applyLayout)
-			applyLayout()
+			camera:GetPropertyChangedSignal("ViewportSize"):Connect(applyLayoutNow)
+			applyLayoutNow()
 		end
 	end
 	hookViewport()
@@ -2241,7 +2335,8 @@ function UI.create(cb)
 	renderGuide()
 	ui.canLaunch = false
 	ui.showPanel = setModal
-	ui.relayout = applyLayout
+	ui.relayout = applyLayoutNow
+	ui.applyLayout = applyLayoutNow
 	ui.isCompact = function()
 		return compact
 	end

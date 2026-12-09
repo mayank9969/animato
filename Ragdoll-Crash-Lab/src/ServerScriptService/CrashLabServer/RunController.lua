@@ -24,6 +24,9 @@ local LaneService = require(script.Parent.LaneService)
 local CourseBuilder = require(script.Parent.CourseBuilder)
 local DummyBuilder = require(script.Parent.DummyBuilder)
 local PlayerState = require(script.Parent.PlayerState)
+-- Lazily acquired: ScoreboardService broadcasts to every client, and RunController is loaded by
+-- suites that have no remotes at all. Resolving it on first payout keeps the dependency optional.
+local ScoreboardService = nil
 
 local C = Build.Colors
 local RunController = {}
@@ -278,6 +281,20 @@ local function resolve(lane, reason)
 		phrase = Config.Text.landing[landing]
 	else
 		phrase = pick(Config.Text.reset)
+	end
+
+	-- Session scoreboard: record this player's best score so far. Only a RESOLVED run counts, so an
+	-- abandoned or failed run never appears on the board. Best-per-player is enforced in SessionBoard.
+	if not ScoreboardService then
+		local okMod, mod = pcall(require, script.Parent.ScoreboardService)
+		if okMod and mod then
+			ScoreboardService = mod
+		else
+			ScoreboardService = false -- don't retry on every run
+		end
+	end
+	if ScoreboardService then
+		pcall(ScoreboardService.record, lane.player, result.total)
 	end
 
 	lane.state = "Resolved"

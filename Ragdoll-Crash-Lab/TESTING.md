@@ -291,6 +291,39 @@ after every relayout, so a resize cannot resurrect a strip the state machine tur
 - [ ] Player B leaves: `Lane2` disappears from Workspace; a new player gets Lane2 again.
 - [ ] A 5th player (set Maximum Players above 4 to test) is kicked with the "CRASHYARD is full" message.
 
+## 5a. Stage 2 - session scoreboard (needs 2+ real clients)
+- [ ] Two clients score: the panel appears at top right showing name + best score, ordered high to
+      low, and it only appears once there is **more than one** row (a solo session must not show one).
+- [ ] Each player's own row is highlighted in yellow so they can find themselves.
+- [ ] A player scoring WORSE than their earlier run keeps their earlier (best) score on the board.
+- [ ] One client leaves: their row disappears from the other client's board. Nobody sees a ghost.
+- [ ] The board never covers the action cluster: it is capped three rows tall on a 844x390 window and
+      eight rows elsewhere.
+- [ ] Nothing about the board persists: set the place to Private, run, stop, run again - empty board.
+- [ ] **Names:** confirm the row shows a plain username. The server strips anything outside
+      `[A-Za-z0-9_ .-]` and truncates to 20 characters, so no player-written text can reach another
+      client's HUD.
+
+## 5b. Stage 2 - lane isolation and churn (needs 2+ real clients)
+- [ ] Set **Server Size to 4** (Game Settings > Players). If it is higher, the server output prints
+      "Server Size is N but only 4 lanes exist" at startup - that warning is the intended behaviour.
+- [ ] Four clients join: each gets a distinct lane (Lane1..Lane4 at X=1000/1150/1300/1450), and each
+      `LaneN` folder has its own Props / Dummy / Debris.
+- [ ] Two clients launch at once: both fly, both score, neither camera is disturbed.
+- [ ] Client A resets mid-flight while B flies: A's lane rebuilds, **B's lane, dummy and score are
+      untouched**.
+- [ ] Client A buys an upgrade while B is flying: only A's Buster changes.
+- [ ] Client A leaves mid-flight: `LaneN` disappears from Workspace, the other lanes are untouched,
+      and A's row drops off the scoreboard.
+- [ ] Rejoin immediately: the leaver gets a lane back (the same index is fine) and can launch.
+- [ ] Churn test: connect/disconnect one client 10 times in a row. The free lane count returns to 4
+      every time - no lane is ever lost.
+- [ ] Full server: with 4 clients in and Server Size at 4, a 5th cannot join at all. If you force
+      Server Size to 5, the 5th is kicked with "CRASHYARD is full (4 lanes)." rather than spawning
+      into nothing.
+- [ ] **Inspect BOTH outputs.** Client Output must have no red errors; Server Output must show no
+      lane assignment warnings and no "run monitor error".
+
 ## 6. Mobile / touch (Device Emulator: a phone, then a tablet)
 - [ ] Tap the **Use Launcher** prompt on the deck: you enter the aiming view. Tap **Exit Launcher**:
       you are walking again.
@@ -298,6 +331,20 @@ after every relayout, so a resize cannot resurrect a strip the state machine tur
       **Every one of the four buttons is big enough to hit with a thumb** - the previous build
       rendered them at ~20 px on a phone, which is the bug this pass fixes.
 - [ ] Launch Buster and Reset Run work by tap, with no keyboard.
+- [ ] **Drag pad** (Stage 1): drag inside the labelled pad to aim. Horizontal = direction (bounded to
+      -15...+15 deg), vertical = angle (10...60 deg). The drag must not rotate the default camera.
+- [ ] **Power slider** (Stage 1): drag the slider thumb; the % label follows and stays within
+      10...100. A tap on the track jumps straight to that value, and the value does NOT leap to the
+      finger's absolute position on the first move.
+- [ ] **Ownership:** start a drag in the pad and, with a second finger, tap a button - the first drag
+      keeps owning the aim. Now drag a finger OUT of the pad and off a button: the camera must not
+      move and the barrel must not follow. This is the bug TouchInput exists to fix.
+- [ ] **Cancel:** start an aim drag, then open Upgrades (or press a thumbstick-cancel). Release
+      everything: aiming must not continue drifting afterwards.
+- [ ] Both orientations. Landscape (844x390) gets a pad in the corridor between the thumbstick and
+      the jump button, with the Power slider beneath it; portrait gets a wider full-width pad.
+- [ ] Touch targets are ~48-56 logical px: check the nine patch by eye on a real phone if you can -
+      **the emulator is not a real device**.
 - [ ] The aim panel does not sit under the thumbstick or the jump button. On a narrow phone it is
       stacked **above** the action cluster rather than squeezed beside it.
 - [ ] Shop and Records & Help fit the screen **including their contents** (every upgrade row and the
@@ -311,8 +358,10 @@ after every relayout, so a resize cannot resurrect a strip the state machine tur
 - [ ] Coins, live score and distance stay on screen **during flight**.
 - [ ] Aim rows read DIRECTION / ANGLE / POWER **in full** (not "DIREC...") and values read e.g.
       "25 deg" and "50%".
-- [ ] On a **short landscape window** (844x390) the panel switches to the two-up arrangement
-      (DIRECTION and ANGLE side by side, POWER below) instead of squeezing the buttons.
+- [ ] On a **short landscape window** (844x390) with a MOUSE the panel switches to the two-up
+      arrangement (DIRECTION and ANGLE side by side, POWER below). On the same window with TOUCH,
+      POWER moves onto the labelled slider and the panel keeps a single aim row, which is what buys
+      the drag pad its height.
 - [ ] The next-objective strip wraps onto two lines rather than ellipsising.
 - [ ] The result card's instruction line is complete, not clipped.
 - [ ] Buttons read Launch Buster / Reset Run / Try Again / Upgrades / Records & Help.
@@ -411,6 +460,25 @@ correctly even if every id is blank.
 **If a cue is silent after step 3:** the id is wrong, the asset is not shared/permitted, or the
 key does not match a cue name in `Sfx.lua` (`Sfx.status()` lists exactly which cues have no id).
 Silence is always the fallback — a missing id never falls back to a guessed asset.
+
+## Stage 1-2 verification status (honest)
+
+Studio and a physical phone are **not available in the authoring sandbox**, so nothing below is
+claimed from a real session. Everything in the "automated" column is a headless assertion against
+the real source.
+
+| Item | Status |
+|---|---|
+| Touch arbiter (one owner per gesture, no leak from a button into aim) | **automated** - `TouchInput` unit tests + the source is asserted to route InputChanged through the arbiter |
+| Power slider maths (quantum snap, tap-to-value, grab-relative drag) | **automated** - 40+ assertions on `PowerSlider` |
+| Touch layout at 390x844 / 360x800 / 844x390 / 1024x768 / 1920x1080 | **automated geometry only** - a pad >= 72 px tall and >= 120 px wide, a slider >= 48 px, both clear of the aim panel, the action cluster and the two reserved bottom corners |
+| 844x390 landscape actually has a drag pad | **automated** - 364x101 pad in the corner corridor. This was NOT true until the corner reserve was made position-dependent |
+| Touch input on a real phone / real thumbs | **PENDING - not verified.** The emulator is not a real device and Studio is unavailable |
+| Desktop keyboard/mouse unchanged | **automated** - the mouse path is still `dragBegin`/`dragMove`/`dragEnd` with the same DRAG_SENS |
+| Lane allocation, release, churn, full server | **automated** - 4 lanes, 40 rounds of join/leave with no leaked slot, duplicate release does not evict a new owner, release clears the spawn |
+| Cross-lane scoring is impossible | **automated by construction** - `onTouched` rejects anything whose `Parent ~= lane.dummy`, and every lane builds its own Dummy folder |
+| Session scoreboard (best-only, ordering, leave, hostile names) | **automated** - `SessionBoard` unit tests |
+| Two real clients, simultaneous launch, reset-while-flying | **PENDING - not verified.** See 5a/5b: needs Studio with 2-4 real clients |
 
 ## What was checked in the authoring sandbox (no Studio)
 | Check | Result |
