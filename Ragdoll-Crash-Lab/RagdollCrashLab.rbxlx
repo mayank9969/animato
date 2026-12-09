@@ -1,0 +1,5038 @@
+<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4">
+	<External>null</External>
+	<External>nil</External>
+	<Item class="Workspace" referent="RBX23">
+		<Properties>
+			<float name="AirDensity">0.00120000006</float>
+			<float name="AirTurbulenceIntensity">0</float>
+			<bool name="AllowThirdPartySales">false</bool>
+			<token name="AuthorityMode">1</token>
+			<token name="AvatarUnificationMode">0</token>
+			<token name="ClientAnimatorThrottling">0</token>
+			<Ref name="CurrentCamera">RBX31CA58567F714A109DDA4460DE338443</Ref>
+			<double name="DistributedGameTime">0</double>
+			<token name="EnableSLIMAvatars">0</token>
+			<token name="ExpandedTerrain">0</token>
+			<bool name="ExplicitAutoJoints">true</bool>
+			<bool name="FallHeightEnabled">true</bool>
+			<float name="FallenPartsDestroyHeight">-500</float>
+			<token name="FluidForces">0</token>
+			<Vector3 name="GlobalWind">
+				<X>0</X>
+				<Y>0</Y>
+				<Z>0</Z>
+			</Vector3>
+			<float name="Gravity">196.199997</float>
+			<token name="IKControlConstraintSupport">0</token>
+			<token name="ImprovedPhysicsReplication">0</token>
+			<token name="InputSinkEnabled">0</token>
+			<token name="LayeredClothingCacheOptimizations">0</token>
+			<token name="LuauTypeCheckMode">0</token>
+			<token name="MapTVRemoteToGamepadKeycodes">0</token>
+			<token name="MeshPartHeadsAndAccessories">0</token>
+			<token name="MeshStreamingAndImprovedLods">0</token>
+			<token name="ModelStreamingBehavior">0</token>
+			<token name="NextGenerationPhysicsSolver">0</token>
+			<token name="NextGenerationReplication">0</token>
+			<token name="ParticlesUseDynamicWind">0</token>
+			<token name="PathfindingUseImprovedSearch">0</token>
+			<token name="PhysicsSteppingMethod">0</token>
+			<token name="PlayerCharacterDestroyBehavior">0</token>
+			<token name="PlayerScriptsUseInputActionSystem">0</token>
+			<token name="PredictiveStreamingMode">0</token>
+			<token name="RejectCharacterDeletions">0</token>
+			<token name="RenderingCacheOptimizations">0</token>
+			<token name="ReplicationFrequency">0</token>
+			<token name="ReplicationThroughput">0</token>
+			<token name="Retargeting">0</token>
+			<token name="SandboxedInstanceMode">0</token>
+			<token name="SignalBehavior2">0</token>
+			<token name="StreamOutBehavior">0</token>
+			<bool name="StreamingAdaptiveRadius">false</bool>
+			<bool name="StreamingEnabled">false</bool>
+			<token name="StreamingIntegrityMode">0</token>
+			<int name="StreamingMinRadius">64</int>
+			<int name="StreamingTargetRadius">1024</int>
+			<bool name="TerrainWeldsFixed">true</bool>
+			<token name="TouchEventsUseCollisionGroups">0</token>
+			<bool name="TouchesUseCollisionGroups">false</bool>
+			<token name="UseFixedSimulation">0</token>
+			<token name="UseNewLuauTypeSolver">2</token>
+			<token name="ValidateEnabledProximityPrompt">0</token>
+			<bool name="AutoSimulate">true</bool>
+			<BinaryString name="CollisionGroupData">AQEABP////8HRGVmYXVsdA==</BinaryString>
+			<Vector3 name="GravityDirection">
+				<X>0</X>
+				<Y>-1</Y>
+				<Z>0</Z>
+			</Vector3>
+			<float name="SimulationRate">1</float>
+			<float name="Wind">0</float>
+			<Vector3 name="WindDirection">
+				<X>0</X>
+				<Y>0</Y>
+				<Z>0</Z>
+			</Vector3>
+			<Content name="ExplorerIconContent">
+				<null></null>
+			</Content>
+			<token name="LevelOfDetail">0</token>
+			<CoordinateFrame name="ModelMeshCFrame">
+				<X>0</X>
+				<Y>0</Y>
+				<Z>0</Z>
+				<R00>1</R00>
+				<R01>0</R01>
+				<R02>0</R02>
+				<R10>0</R10>
+				<R11>1</R11>
+				<R12>0</R12>
+				<R20>0</R20>
+				<R21>0</R21>
+				<R22>1</R22>
+			</CoordinateFrame>
+			<SharedString name="ModelMeshData">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<Vector3 name="ModelMeshSize">
+				<X>0</X>
+				<Y>0</Y>
+				<Z>0</Z>
+			</Vector3>
+			<token name="ModelStreamingMode">0</token>
+			<bool name="NeedsPivotMigration">false</bool>
+			<Ref name="PrimaryPart">null</Ref>
+			<float name="ScaleFactor">1</float>
+			<SharedString name="SlimHash">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<SharedString name="SlimNormalizationData">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<OptionalCoordinateFrame name="WorldPivotData">
+				<CFrame>
+					<X>0</X>
+					<Y>0</Y>
+					<Z>0</Z>
+					<R00>1</R00>
+					<R01>0</R01>
+					<R02>0</R02>
+					<R10>0</R10>
+					<R11>1</R11>
+					<R12>0</R12>
+					<R20>0</R20>
+					<R21>0</R21>
+					<R22>1</R22>
+				</CFrame>
+			</OptionalCoordinateFrame>
+			<BinaryString name="AttributesSerialize"></BinaryString>
+			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+			<bool name="DefinesCapabilities">false</bool>
+			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+			<string name="Name">Workspace</string>
+			<BinaryString name="SerializedOverrides"></BinaryString>
+			<int64 name="SourceAssetId">-1</int64>
+			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae000000002</UniqueId>
+		</Properties>
+		<Item class="Terrain" referent="RBX359D148344F142AEA1EF4DF1265E9958">
+			<Properties>
+				<token name="AcquisitionMethod">0</token>
+				<bool name="Decoration">false</bool>
+				<float name="GrassLength">0.699999988</float>
+				<BinaryString name="MaterialColors"><![CDATA[AAAAAAAAan8/P39rf2Y/ilY+j35fi21PZmxvZbDqw8faiVpHOi4kHh4lZlw76JxKc3trhHta
+gcLgc4RKxr21zq2UlJSM]]></BinaryString>
+				<SharedString name="Materials">leDEa27wHRPaBssaK0OoqQ==</SharedString>
+				<BinaryString name="PhysicsGrid">AgMAAAAAAAAAAAAAAAA=</BinaryString>
+				<BinaryString name="SmoothGrid">AQU=</BinaryString>
+				<bool name="SmoothVoxelsUpgraded">false</bool>
+				<AssetContentMap name="VoxelGridAssetContentMap">[]</AssetContentMap>
+				<Color3 name="WaterColor">
+					<R>0.0500000007</R>
+					<G>0.330000013</G>
+					<B>0.360000014</B>
+				</Color3>
+				<float name="WaterReflectance">1</float>
+				<float name="WaterTransparency">0.300000012</float>
+				<float name="WaterWaveSize">0.150000006</float>
+				<float name="WaterWaveSpeed">10</float>
+				<bool name="Anchored">true</bool>
+				<bool name="AudioCanCollide">true</bool>
+				<float name="BackParamA">-0.5</float>
+				<float name="BackParamB">0.5</float>
+				<token name="BackSurface">0</token>
+				<token name="BackSurfaceInput">0</token>
+				<float name="BottomParamA">-0.5</float>
+				<float name="BottomParamB">0.5</float>
+				<token name="BottomSurface">4</token>
+				<token name="BottomSurfaceInput">0</token>
+				<CoordinateFrame name="CFrame">
+					<X>0</X>
+					<Y>0</Y>
+					<Z>0</Z>
+					<R00>1</R00>
+					<R01>0</R01>
+					<R02>0</R02>
+					<R10>0</R10>
+					<R11>1</R11>
+					<R12>0</R12>
+					<R20>0</R20>
+					<R21>0</R21>
+					<R22>1</R22>
+				</CoordinateFrame>
+				<bool name="CanCollide">true</bool>
+				<bool name="CanQuery">true</bool>
+				<bool name="CanTouch">true</bool>
+				<bool name="CastShadow">true</bool>
+				<string name="CollisionGroup">Default</string>
+				<int name="CollisionGroupId">0</int>
+				<Color3uint8 name="Color3uint8">4288914085</Color3uint8>
+				<PhysicalProperties name="CustomPhysicalProperties">
+					<CustomPhysics>false</CustomPhysics>
+				</PhysicalProperties>
+				<bool name="EnableFluidForces">true</bool>
+				<float name="FrontParamA">-0.5</float>
+				<float name="FrontParamB">0.5</float>
+				<token name="FrontSurface">0</token>
+				<token name="FrontSurfaceInput">0</token>
+				<float name="LeftParamA">-0.5</float>
+				<float name="LeftParamB">0.5</float>
+				<token name="LeftSurface">0</token>
+				<token name="LeftSurfaceInput">0</token>
+				<bool name="Locked">true</bool>
+				<bool name="Massless">false</bool>
+				<token name="Material">256</token>
+				<string name="MaterialVariantSerialized"></string>
+				<CoordinateFrame name="PivotOffset">
+					<X>0</X>
+					<Y>0</Y>
+					<Z>0</Z>
+					<R00>1</R00>
+					<R01>0</R01>
+					<R02>0</R02>
+					<R10>0</R10>
+					<R11>1</R11>
+					<R12>0</R12>
+					<R20>0</R20>
+					<R21>0</R21>
+					<R22>1</R22>
+				</CoordinateFrame>
+				<float name="Reflectance">0</float>
+				<float name="RightParamA">-0.5</float>
+				<float name="RightParamB">0.5</float>
+				<token name="RightSurface">0</token>
+				<token name="RightSurfaceInput">0</token>
+				<int name="RootPriority">0</int>
+				<Vector3 name="RotVelocity">
+					<X>0</X>
+					<Y>0</Y>
+					<Z>0</Z>
+				</Vector3>
+				<float name="TopParamA">-0.5</float>
+				<float name="TopParamB">0.5</float>
+				<token name="TopSurface">3</token>
+				<token name="TopSurfaceInput">0</token>
+				<float name="Transparency">0</float>
+				<Vector3 name="Velocity">
+					<X>0</X>
+					<Y>0</Y>
+					<Z>0</Z>
+				</Vector3>
+				<Vector3 name="size">
+					<X>2044</X>
+					<Y>252</Y>
+					<Z>2044</Z>
+				</Vector3>
+				<BinaryString name="AttributesSerialize"></BinaryString>
+				<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+				<bool name="DefinesCapabilities">false</bool>
+				<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+				<string name="Name">Terrain</string>
+				<BinaryString name="SerializedOverrides"></BinaryString>
+				<int64 name="SourceAssetId">-1</int64>
+				<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+				<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae0000003f5</UniqueId>
+			</Properties>
+		</Item>
+		<Item class="Camera" referent="RBX31CA58567F714A109DDA4460DE338443">
+			<Properties>
+				<CoordinateFrame name="CFrame">
+					<X>-4.41623735</X>
+					<Y>-6.35506248</Y>
+					<Z>6.36521149</Z>
+					<R00>1</R00>
+					<R01>0</R01>
+					<R02>-0</R02>
+					<R10>-0</R10>
+					<R11>0.780868828</R11>
+					<R12>0.624695063</R12>
+					<R20>0</R20>
+					<R21>-0.624695063</R21>
+					<R22>0.780868828</R22>
+				</CoordinateFrame>
+				<Ref name="CameraSubject">null</Ref>
+				<token name="CameraType">0</token>
+				<float name="FieldOfView">70</float>
+				<token name="FieldOfViewMode">0</token>
+				<CoordinateFrame name="Focus">
+					<X>-4.41623735</X>
+					<Y>-26.3550625</Y>
+					<Z>-18.6347885</Z>
+					<R00>1</R00>
+					<R01>0</R01>
+					<R02>0</R02>
+					<R10>0</R10>
+					<R11>1</R11>
+					<R12>0</R12>
+					<R20>0</R20>
+					<R21>0</R21>
+					<R22>1</R22>
+				</CoordinateFrame>
+				<bool name="HeadLocked">true</bool>
+				<float name="HeadScale">1</float>
+				<token name="OrthographicMode">0</token>
+				<float name="OrthographicSize">35</float>
+				<token name="ProjectionType">0</token>
+				<bool name="VRTiltAndRollEnabled">false</bool>
+				<float name="ViewStretch">1</float>
+				<BinaryString name="AttributesSerialize"></BinaryString>
+				<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+				<bool name="DefinesCapabilities">false</bool>
+				<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+				<string name="Name">Camera</string>
+				<BinaryString name="SerializedOverrides"></BinaryString>
+				<int64 name="SourceAssetId">-1</int64>
+				<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+				<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae000000405</UniqueId>
+			</Properties>
+		</Item>
+	</Item>
+	<Item class="TimerService" referent="RBXD523AFB14F2949FE83979909D173C104">
+		<Properties>
+			<BinaryString name="AttributesSerialize"></BinaryString>
+			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+			<bool name="DefinesCapabilities">false</bool>
+			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+			<string name="Name">TimerService</string>
+			<BinaryString name="SerializedOverrides"></BinaryString>
+			<int64 name="SourceAssetId">-1</int64>
+			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae00000036c</UniqueId>
+		</Properties>
+	</Item>
+	<Item class="CollectionService" referent="RBX2F8A9EEA50AA47B1B264C971AD8A7C69">
+		<Properties>
+			<BinaryString name="AttributesSerialize"></BinaryString>
+			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+			<bool name="DefinesCapabilities">false</bool>
+			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+			<string name="Name">CollectionService</string>
+			<BinaryString name="SerializedOverrides"></BinaryString>
+			<int64 name="SourceAssetId">-1</int64>
+			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae00000036d</UniqueId>
+		</Properties>
+	</Item>
+	<Item class="SoundService" referent="RBX1C18423C22B343929966E28DA183049E">
+		<Properties>
+			<bool name="AcousticSimulationEnabled">false</bool>
+			<token name="AmbientReverb">0</token>
+			<token name="AudioApiByDefault">0</token>
+			<token name="CharacterSoundsUseNewApi">0</token>
+			<token name="DefaultListenerLocation">0</token>
+			<bool name="DiffractionEnabled">true</bool>
+			<float name="DistanceFactor">3.32999992</float>
+			<float name="DopplerScale">1</float>
+			<bool name="IsNewExpForAudioApiByDefault">false</bool>
+			<CoordinateFrame name="ListenerCFrame">
+				<X>0</X>
+				<Y>0</Y>
+				<Z>0</Z>
+				<R00>1</R00>
+				<R01>0</R01>
+				<R02>0</R02>
+				<R10>0</R10>
+				<R11>1</R11>
+				<R12>0</R12>
+				<R20>0</R20>
+				<R21>0</R21>
+				<R22>1</R22>
+			</CoordinateFrame>
+			<Ref name="ListenerObject">null</Ref>
+			<token name="ListenerType">0</token>
+			<bool name="OcclusionEnabled">true</bool>
+			<bool name="RespectFilteringEnabled">false</bool>
+			<bool name="ReverbEnabled">true</bool>
+			<float name="RolloffScale">1</float>
+			<token name="VolumetricAudio">1</token>
+			<BinaryString name="AttributesSerialize"></BinaryString>
+			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+			<bool name="DefinesCapabilities">false</bool>
+			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+			<string name="Name">SoundService</string>
+			<BinaryString name="SerializedOverrides"></BinaryString>
+			<int64 name="SourceAssetId">-1</int64>
+			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae00000036e</UniqueId>
+		</Properties>
+	</Item>
+	<Item class="VideoCaptureService" referent="RBXD9F08D493E3742E0A2227624D489BF25">
+		<Properties>
+			<BinaryString name="AttributesSerialize"></BinaryString>
+			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+			<bool name="DefinesCapabilities">false</bool>
+			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+			<string name="Name">VideoCaptureService</string>
+			<BinaryString name="SerializedOverrides"></BinaryString>
+			<int64 name="SourceAssetId">-1</int64>
+			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae00000037a</UniqueId>
+		</Properties>
+	</Item>
+	<Item class="NonReplicatedCSGDictionaryService" referent="RBXBEF081A005C349209B306372CE007C8F">
+		<Properties>
+			<BinaryString name="AttributesSerialize"></BinaryString>
+			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+			<bool name="DefinesCapabilities">false</bool>
+			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+			<string name="Name">NonReplicatedCSGDictionaryService</string>
+			<BinaryString name="SerializedOverrides"></BinaryString>
+			<int64 name="SourceAssetId">-1</int64>
+			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae00000037b</UniqueId>
+		</Properties>
+	</Item>
+	<Item class="CSGDictionaryService" referent="RBX42E1E28F426E46009BB29D146425CAA9">
+		<Properties>
+			<BinaryString name="AttributesSerialize"></BinaryString>
+			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+			<bool name="DefinesCapabilities">false</bool>
+			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+			<string name="Name">CSGDictionaryService</string>
+			<BinaryString name="SerializedOverrides"></BinaryString>
+			<int64 name="SourceAssetId">-1</int64>
+			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae00000037c</UniqueId>
+		</Properties>
+	</Item>
+	<Item class="Chat" referent="RBX0A0F00ABA13B4C659D6FF98F8FA062FD">
+		<Properties>
+			<bool name="BubbleChatEnabled">false</bool>
+			<bool name="IsAutoMigrated">false</bool>
+			<bool name="LoadDefaultChat">true</bool>
+			<BinaryString name="AttributesSerialize"></BinaryString>
+			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+			<bool name="DefinesCapabilities">false</bool>
+			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+			<string name="Name">Chat</string>
+			<BinaryString name="SerializedOverrides"></BinaryString>
+			<int64 name="SourceAssetId">-1</int64>
+			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae000000382</UniqueId>
+		</Properties>
+	</Item>
+	<Item class="Players" referent="RBX24">
+		<Properties>
+			<bool name="BanningEnabled">true</bool>
+			<bool name="CharacterAutoLoads">true</bool>
+			<int name="MaxPlayersInternal">4</int>
+			<int name="PreferredPlayersInternal">0</int>
+			<float name="RespawnTime">5</float>
+			<bool name="UseStrafingAnimations">false</bool>
+			<BinaryString name="AttributesSerialize"></BinaryString>
+			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+			<bool name="DefinesCapabilities">false</bool>
+			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+			<string name="Name">Players</string>
+			<BinaryString name="SerializedOverrides"></BinaryString>
+			<int64 name="SourceAssetId">-1</int64>
+			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae000000384</UniqueId>
+		</Properties>
+	</Item>
+	<Item class="ReplicatedFirst" referent="RBX7476712A4DD04271AEF3B4E6FA80E528">
+		<Properties>
+			<BinaryString name="AttributesSerialize"></BinaryString>
+			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+			<bool name="DefinesCapabilities">false</bool>
+			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+			<string name="Name">ReplicatedFirst</string>
+			<BinaryString name="SerializedOverrides"></BinaryString>
+			<int64 name="SourceAssetId">-1</int64>
+			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae000000387</UniqueId>
+		</Properties>
+	</Item>
+	<Item class="TweenService" referent="RBXB65241CA5EEB446295E4124365F332B5">
+		<Properties>
+			<BinaryString name="AttributesSerialize"></BinaryString>
+			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+			<bool name="DefinesCapabilities">false</bool>
+			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+			<string name="Name">TweenService</string>
+			<BinaryString name="SerializedOverrides"></BinaryString>
+			<int64 name="SourceAssetId">-1</int64>
+			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae000000389</UniqueId>
+		</Properties>
+	</Item>
+	<Item class="MaterialService" referent="RBX6D4A97538BEB4B7AAD6B7C0D8D6F9E68">
+		<Properties>
+			<string name="AsphaltName">Asphalt</string>
+			<string name="BasaltName">Basalt</string>
+			<string name="BrickName">Brick</string>
+			<string name="CardboardName">Cardboard</string>
+			<string name="CarpetName">Carpet</string>
+			<string name="CeramicTilesName">CeramicTiles</string>
+			<string name="ClayRoofTilesName">ClayRoofTiles</string>
+			<string name="CobblestoneName">Cobblestone</string>
+			<string name="ConcreteName">Concrete</string>
+			<string name="CorrodedMetalName">CorrodedMetal</string>
+			<string name="CrackedLavaName">CrackedLava</string>
+			<string name="DiamondPlateName">DiamondPlate</string>
+			<string name="FabricName">Fabric</string>
+			<string name="FoilName">Foil</string>
+			<string name="GlacierName">Glacier</string>
+			<string name="GraniteName">Granite</string>
+			<string name="GrassName">Grass</string>
+			<string name="GroundName">Ground</string>
+			<string name="IceName">Ice</string>
+			<string name="LeafyGrassName">LeafyGrass</string>
+			<string name="LeatherName">Leather</string>
+			<string name="LimestoneName">Limestone</string>
+			<string name="MarbleName">Marble</string>
+			<string name="MetalName">Metal</string>
+			<string name="MudName">Mud</string>
+			<string name="PavementName">Pavement</string>
+			<string name="PebbleName">Pebble</string>
+			<string name="PlasterName">Plaster</string>
+			<string name="PlasticName">Plastic</string>
+			<string name="RockName">Rock</string>
+			<string name="RoofShinglesName">RoofShingles</string>
+			<string name="RubberName">Rubber</string>
+			<string name="SaltName">Salt</string>
+			<string name="SandName">Sand</string>
+			<string name="SandstoneName">Sandstone</string>
+			<string name="SlateName">Slate</string>
+			<string name="SmoothPlasticName">SmoothPlastic</string>
+			<string name="SnowName">Snow</string>
+			<bool name="Use2022MaterialsXml">false</bool>
+			<string name="WoodName">Wood</string>
+			<string name="WoodPlanksName">WoodPlanks</string>
+			<BinaryString name="AttributesSerialize"></BinaryString>
+			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+			<bool name="DefinesCapabilities">false</bool>
+			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+			<string name="Name">MaterialService</string>
+			<BinaryString name="SerializedOverrides"></BinaryString>
+			<int64 name="SourceAssetId">-1</int64>
+			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae00000038a</UniqueId>
+		</Properties>
+	</Item>
+	<Item class="TextChatService" referent="RBXC8B4C55053DD47A3A0FDA94A14FBBCF2">
+		<Properties>
+			<bool name="ChatTranslationFTUXShown">true</bool>
+			<bool name="ChatTranslationToggleEnabled">false</bool>
+			<token name="ChatVersion">0</token>
+			<bool name="CreateDefaultCommands">true</bool>
+			<bool name="CreateDefaultTextChannels">true</bool>
+			<bool name="HasSeenDeprecationDialog">false</bool>
+			<bool name="IsLegacyChatDisabled">false</bool>
+			<token name="PlatformIntegratedChat">0</token>
+			<BinaryString name="AttributesSerialize"></BinaryString>
+			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+			<bool name="DefinesCapabilities">false</bool>
+			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+			<string name="Name">TextChatService</string>
+			<BinaryString name="SerializedOverrides"></BinaryString>
+			<int64 name="SourceAssetId">-1</int64>
+			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae00000038b</UniqueId>
+		</Properties>
+		<Item class="ChatWindowConfiguration" referent="RBX6135FA47BAF8458ABAEE035B5D0CB115">
+			<Properties>
+				<Color3 name="BackgroundColor3">
+					<R>0.0980392173</R>
+					<G>0.105882354</G>
+					<B>0.113725491</B>
+				</Color3>
+				<double name="BackgroundTransparency">0.2999999999999999889</double>
+				<bool name="Enabled">true</bool>
+				<Font name="FontFace">
+					<Family><url>rbxasset://fonts/families/GothamSSm.json</url></Family>
+					<Weight>500</Weight>
+					<Style>Normal</Style>
+					<CachedFaceId><url>rbxasset://fonts/Montserrat-Medium.ttf</url></CachedFaceId>
+				</Font>
+				<float name="HeightScale">1</float>
+				<token name="HorizontalAlignment">1</token>
+				<token name="TextChannelDisplayMode">0</token>
+				<Color3 name="TextColor3">
+					<R>1</R>
+					<G>1</G>
+					<B>1</B>
+				</Color3>
+				<int64 name="TextSize">14</int64>
+				<Color3 name="TextStrokeColor3">
+					<R>0</R>
+					<G>0</G>
+					<B>0</B>
+				</Color3>
+				<double name="TextStrokeTransparency">0.5</double>
+				<token name="VerticalAlignment">1</token>
+				<float name="WidthScale">1</float>
+				<BinaryString name="AttributesSerialize"></BinaryString>
+				<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+				<bool name="DefinesCapabilities">false</bool>
+				<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+				<string name="Name">ChatWindowConfiguration</string>
+				<BinaryString name="SerializedOverrides"></BinaryString>
+				<int64 name="SourceAssetId">-1</int64>
+				<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+				<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae0000003f7</UniqueId>
+			</Properties>
+		</Item>
+		<Item class="ChatInputBarConfiguration" referent="RBXA5FF7451258A465C9EB4088A5461BC5B">
+			<Properties>
+				<bool name="AutocompleteEnabled">true</bool>
+				<Color3 name="BackgroundColor3">
+					<R>0.0980392173</R>
+					<G>0.105882354</G>
+					<B>0.113725491</B>
+				</Color3>
+				<double name="BackgroundTransparency">0.2000000000000000111</double>
+				<bool name="Enabled">true</bool>
+				<Font name="FontFace">
+					<Family><url>rbxasset://fonts/families/GothamSSm.json</url></Family>
+					<Weight>500</Weight>
+					<Style>Normal</Style>
+					<CachedFaceId><url>rbxasset://fonts/Montserrat-Medium.ttf</url></CachedFaceId>
+				</Font>
+				<token name="KeyboardKeyCode">47</token>
+				<Color3 name="PlaceholderColor3">
+					<R>0.698039234</R>
+					<G>0.698039234</G>
+					<B>0.698039234</B>
+				</Color3>
+				<Ref name="TargetTextChannel">null</Ref>
+				<Color3 name="TextColor3">
+					<R>1</R>
+					<G>1</G>
+					<B>1</B>
+				</Color3>
+				<int64 name="TextSize">14</int64>
+				<Color3 name="TextStrokeColor3">
+					<R>0</R>
+					<G>0</G>
+					<B>0</B>
+				</Color3>
+				<double name="TextStrokeTransparency">0.5</double>
+				<BinaryString name="AttributesSerialize"></BinaryString>
+				<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+				<bool name="DefinesCapabilities">false</bool>
+				<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+				<string name="Name">ChatInputBarConfiguration</string>
+				<BinaryString name="SerializedOverrides"></BinaryString>
+				<int64 name="SourceAssetId">-1</int64>
+				<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+				<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae0000003f8</UniqueId>
+			</Properties>
+		</Item>
+		<Item class="BubbleChatConfiguration" referent="RBX8B80061D537C4435ABF36117F5B64861">
+			<Properties>
+				<string name="AdorneeName">HumanoidRootPart</string>
+				<Color3 name="BackgroundColor3">
+					<R>0.980392158</R>
+					<G>0.980392158</G>
+					<B>0.980392158</B>
+				</Color3>
+				<double name="BackgroundTransparency">0.10000000000000000555</double>
+				<float name="BubbleDuration">15</float>
+				<float name="BubblesSpacing">6</float>
+				<bool name="Enabled">true</bool>
+				<token name="Font">18</token>
+				<Font name="FontFace">
+					<Family><url>rbxasset://fonts/families/GothamSSm.json</url></Family>
+					<Weight>500</Weight>
+					<Style>Normal</Style>
+					<CachedFaceId><url>rbxasset://fonts/Montserrat-Medium.ttf</url></CachedFaceId>
+				</Font>
+				<Vector3 name="LocalPlayerStudsOffset">
+					<X>0</X>
+					<Y>0</Y>
+					<Z>0</Z>
+				</Vector3>
+				<float name="MaxBubbles">3</float>
+				<float name="MaxDistance">100</float>
+				<float name="MinimizeDistance">40</float>
+				<bool name="TailVisible">true</bool>
+				<Color3 name="TextColor3">
+					<R>0.223529413</R>
+					<G>0.23137255</G>
+					<B>0.239215687</B>
+				</Color3>
+				<int64 name="TextSize">16</int64>
+				<float name="VerticalStudsOffset">0</float>
+				<BinaryString name="AttributesSerialize"></BinaryString>
+				<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+				<bool name="DefinesCapabilities">false</bool>
+				<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+				<string name="Name">BubbleChatConfiguration</string>
+				<BinaryString name="SerializedOverrides"></BinaryString>
+				<int64 name="SourceAssetId">-1</int64>
+				<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+				<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae0000003f9</UniqueId>
+			</Properties>
+		</Item>
+		<Item class="ChannelTabsConfiguration" referent="RBXADF4195940324D408C332FBE8761FB66">
+			<Properties>
+				<Color3 name="BackgroundColor3">
+					<R>0.0980392173</R>
+					<G>0.105882354</G>
+					<B>0.113725491</B>
+				</Color3>
+				<double name="BackgroundTransparency">0</double>
+				<bool name="Enabled">false</bool>
+				<Font name="FontFace">
+					<Family><url>rbxasset://fonts/families/BuilderSans.json</url></Family>
+					<Weight>700</Weight>
+					<Style>Normal</Style>
+					<CachedFaceId><url>rbxasset://fonts/BuilderSans-Bold.otf</url></CachedFaceId>
+				</Font>
+				<Color3 name="HoverBackgroundColor3">
+					<R>0.490196079</R>
+					<G>0.490196079</G>
+					<B>0.490196079</B>
+				</Color3>
+				<Color3 name="SelectedTabTextColor3">
+					<R>1</R>
+					<G>1</G>
+					<B>1</B>
+				</Color3>
+				<Color3 name="TextColor3">
+					<R>0.686274529</R>
+					<G>0.686274529</G>
+					<B>0.686274529</B>
+				</Color3>
+				<int64 name="TextSize">18</int64>
+				<Color3 name="TextStrokeColor3">
+					<R>0</R>
+					<G>0</G>
+					<B>0</B>
+				</Color3>
+				<double name="TextStrokeTransparency">1</double>
+				<BinaryString name="AttributesSerialize"></BinaryString>
+				<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+				<bool name="DefinesCapabilities">false</bool>
+				<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+				<string name="Name">ChannelTabsConfiguration</string>
+				<BinaryString name="SerializedOverrides"></BinaryString>
+				<int64 name="SourceAssetId">-1</int64>
+				<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+				<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae0000003fa</UniqueId>
+			</Properties>
+		</Item>
+	</Item>
+	<Item class="PermissionsService" referent="RBX583B336E4D154E989EE6159CC7D03F27">
+		<Properties>
+			<BinaryString name="AttributesSerialize"></BinaryString>
+			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+			<bool name="DefinesCapabilities">false</bool>
+			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+			<string name="Name">PermissionsService</string>
+			<BinaryString name="SerializedOverrides"></BinaryString>
+			<int64 name="SourceAssetId">-1</int64>
+			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae00000038d</UniqueId>
+		</Properties>
+	</Item>
+	<Item class="PlayerEmulatorService" referent="RBX03F8A7FA20C944C5A387CE990F2866BA">
+		<Properties>
+			<bool name="CustomPoliciesEnabled">false</bool>
+			<string name="EmulatedCountryCode"></string>
+			<string name="EmulatedGameLocale"></string>
+			<bool name="PlayerEmulationEnabled">false</bool>
+			<bool name="PseudolocalizationEnabled">false</bool>
+			<BinaryString name="SerializedEmulatedPolicyInfo"></BinaryString>
+			<int name="TextElongationFactor">0</int>
+			<BinaryString name="AttributesSerialize"></BinaryString>
+			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+			<bool name="DefinesCapabilities">false</bool>
+			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+			<string name="Name">PlayerEmulatorService</string>
+			<BinaryString name="SerializedOverrides"></BinaryString>
+			<int64 name="SourceAssetId">-1</int64>
+			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae00000038e</UniqueId>
+		</Properties>
+	</Item>
+	<Item class="StudioData" referent="RBX7DF1D9ED34F94C139F98AA9D12D12736">
+		<Properties>
+			<bool name="EnableScriptCollabByDefaultOnLoad">false</bool>
+			<BinaryString name="AttributesSerialize"></BinaryString>
+			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+			<bool name="DefinesCapabilities">false</bool>
+			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+			<string name="Name">StudioData</string>
+			<BinaryString name="SerializedOverrides"></BinaryString>
+			<int64 name="SourceAssetId">-1</int64>
+			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae000000391</UniqueId>
+		</Properties>
+	</Item>
+	<Item class="StarterPlayer" referent="RBX22">
+		<Properties>
+			<bool name="AllowCustomAnimations">true</bool>
+			<bool name="AutoJumpEnabled">true</bool>
+			<token name="AvatarJointUpgrade_SerializedRollout">0</token>
+			<float name="CameraMaxZoomDistance">400</float>
+			<float name="CameraMinZoomDistance">0.5</float>
+			<token name="CameraMode">0</token>
+			<bool name="CharacterBreakJointsOnDeath">true</bool>
+			<float name="CharacterJumpHeight">7.19999981</float>
+			<float name="CharacterJumpPower">50</float>
+			<float name="CharacterMaxSlopeAngle">89</float>
+			<bool name="CharacterUseJumpPower">true</bool>
+			<float name="CharacterWalkSpeed">16</float>
+			<bool name="ClassicDeath">true</bool>
+			<bool name="CreateDefaultPlayerModule">true</bool>
+			<token name="DevCameraOcclusionMode">0</token>
+			<token name="DevComputerCameraMovementMode">0</token>
+			<token name="DevComputerMovementMode">0</token>
+			<token name="DevTouchCameraMovementMode">0</token>
+			<token name="DevTouchMovementMode">0</token>
+			<token name="EnableDynamicHeads">0</token>
+			<bool name="EnableMouseLockOption">true</bool>
+			<token name="GameSettingsAvatar">1</token>
+			<token name="GameSettingsR15Collision">0</token>
+			<float name="HealthDisplayDistance">100</float>
+			<bool name="LoadCharacterAppearance">true</bool>
+			<token name="LoadCharacterLayeredClothing">0</token>
+			<token name="LuaCharacterController">0</token>
+			<float name="NameDisplayDistance">100</float>
+			<Ref name="PlaceAvatarRules">null</Ref>
+			<int name="PlayerModuleStatus">0</int>
+			<token name="UseImprovedCharacterEvents">0</token>
+			<bool name="UserEmotesEnabled">true</bool>
+			<BinaryString name="AttributesSerialize"></BinaryString>
+			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+			<bool name="DefinesCapabilities">false</bool>
+			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+			<string name="Name">StarterPlayer</string>
+			<BinaryString name="SerializedOverrides"></BinaryString>
+			<int64 name="SourceAssetId">-1</int64>
+			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae000000393</UniqueId>
+		</Properties>
+		<Item class="StarterPlayerScripts" referent="RBX21">
+			<Properties>
+				<BinaryString name="AttributesSerialize"></BinaryString>
+				<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+				<bool name="DefinesCapabilities">false</bool>
+				<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+				<string name="Name">StarterPlayerScripts</string>
+				<BinaryString name="SerializedOverrides"></BinaryString>
+				<int64 name="SourceAssetId">-1</int64>
+				<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+				<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae0000003f0</UniqueId>
+			</Properties>
+			<Item class="LocalScript" referent="RBX20">
+				<Properties>
+					<ProtectedString name="Source"><![CDATA[--!nocheck
+-- CrashLabClient (LocalScript, StarterPlayerScripts/CrashLabClient)
+-- Input (touch + keyboard), trajectory preview, camera mode switching, hit feedback.
+-- The server stays authoritative: the client only requests SetAim / Launch / Reset / Buy.
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local player = Players.LocalPlayer
+
+local CrashLab = ReplicatedStorage:WaitForChild("CrashLab")
+local Config = require(CrashLab:WaitForChild("Config"))
+local LaunchMath = require(CrashLab:WaitForChild("LaunchMath"))
+local remotes = require(CrashLab:WaitForChild("Remotes")).client()
+
+local UI = require(script:WaitForChild("UI"))
+local CameraRig = require(script:WaitForChild("CameraRig"))
+local Effects = require(script:WaitForChild("Effects"))
+
+Effects.init()
+
+local S = {
+	yaw = Config.Aim.defaultYaw,
+	pitch = Config.Aim.defaultPitch,
+	state = "Loading",
+	snap = nil,
+	laneFolder = nil,
+	dirty = false,
+	lastSent = 0,
+}
+
+local ui
+
+---------------------------------------------------------------------
+-- Aim + preview
+---------------------------------------------------------------------
+local function quantize(v)
+	local q = Config.Aim.quantum
+	return math.floor(v / q + 0.5) * q
+end
+
+local function findLaneFolder()
+	if S.laneFolder and S.laneFolder.Parent then
+		return S.laneFolder
+	end
+	local root = workspace:FindFirstChild("CrashLabLanes")
+	local index = S.snap and S.snap.lane
+	if root and index then
+		S.laneFolder = root:FindFirstChild("Lane" .. index)
+	end
+	return S.laneFolder
+end
+
+local function refreshPreview()
+	local folder = findLaneFolder()
+	if S.state ~= "Ready" or not folder or not S.snap then
+		Effects.hidePreview()
+		return
+	end
+	local origin = folder:GetAttribute("Origin")
+	if not origin then
+		return
+	end
+	local startPos, velocity = LaunchMath.launchState(origin, S.yaw, S.pitch, S.snap.tiers.spring)
+	local groundY = origin.Position.Y + Config.Launch.hoverHeight
+	local points, landed = LaunchMath.trajectory(startPos, velocity, groundY, 69, 0.06)
+	Effects.showPreview(points, landed)
+end
+
+local function setAim(yaw, pitch)
+	yaw, pitch = LaunchMath.sanitizeAim(yaw, pitch, S.yaw, S.pitch)
+	yaw, pitch = quantize(yaw), quantize(pitch)
+	yaw = math.clamp(yaw, Config.Aim.yawMin, Config.Aim.yawMax)
+	pitch = math.clamp(pitch, Config.Aim.pitchMin, Config.Aim.pitchMax)
+	if yaw ~= S.yaw or pitch ~= S.pitch then
+		S.yaw, S.pitch = yaw, pitch
+		S.dirty = true
+		ui.setAim(yaw, pitch)
+		refreshPreview()
+	end
+end
+
+---------------------------------------------------------------------
+-- State handling
+---------------------------------------------------------------------
+local function applyState(state, yaw, pitch)
+	S.state = state
+	ui.setState(state, S.snap ~= nil and S.snap.ready == true)
+	if state == "Ready" then
+		if yaw and pitch then
+			S.yaw, S.pitch = yaw, pitch
+			ui.setAim(yaw, pitch)
+		end
+		CameraRig.restore()
+		refreshPreview()
+	elseif state == "Flying" or state == "Resolved" then
+		Effects.hidePreview()
+		local folder = findLaneFolder()
+		if folder then
+			CameraRig.follow(folder)
+		end
+	end
+end
+
+local function launch()
+	if S.state == "Ready" and ui.canLaunch then
+		remotes.Launch:FireServer(S.yaw, S.pitch)
+	end
+end
+
+local function reset()
+	remotes.Reset:FireServer()
+end
+
+ui = UI.create({
+	onLaunch = launch,
+	onReset = reset,
+	onBuy = function(id)
+		remotes.Buy:FireServer(id)
+	end,
+	onNudge = function(axis, amount)
+		if S.state ~= "Ready" then
+			return
+		end
+		if axis == "yaw" then
+			setAim(S.yaw + amount, S.pitch)
+		else
+			setAim(S.yaw, S.pitch + amount)
+		end
+	end,
+})
+ui.setAim(S.yaw, S.pitch)
+ui.setState("Loading", false)
+
+remotes.State.OnClientEvent:Connect(function(snap)
+	S.snap = snap
+	ui.setSnapshot(snap)
+	if S.state == "Loading" or snap.state ~= S.state then
+		applyState(snap.state, snap.yaw, snap.pitch)
+	else
+		ui.setState(S.state, snap.ready)
+		refreshPreview()
+	end
+end)
+
+remotes.RunEvent.OnClientEvent:Connect(function(ev)
+	if type(ev) ~= "table" then
+		return
+	end
+	if ev.t == "state" then
+		applyState(ev.state, ev.yaw, ev.pitch)
+		if ev.respawn and ev.state == "Ready" then
+			CameraRig.restore()
+		end
+		if ev.phrase and ev.state == "Ready" and not ev.respawn then
+			ui.toast(ev.phrase, Color3.fromRGB(255, 255, 255))
+		end
+	elseif ev.t == "progress" then
+		ui.setRun(ev.distance, ev.score)
+	elseif ev.t == "hit" then
+		local color = (ev.kind == "Sign") and Color3.fromRGB(255, 90, 60) or Color3.fromRGB(255, 220, 40)
+		Effects.popup(ev.pos, "+" .. ev.points, color, 200)
+		Effects.stars(ev.pos)
+		ui.toast(ev.text or "Safety Third!", color)
+	elseif ev.t == "result" then
+		if ev.reason == "abort" then
+			ui.toast(string.format("Run ended: %d pts, +%d coins", ev.result.total, ev.result.coins), Color3.fromRGB(255, 255, 255))
+		else
+			ui.showResult(ev)
+			ui.toast(ev.phrase or "", Color3.fromRGB(255, 220, 40))
+		end
+	elseif ev.t == "toast" then
+		ui.toast(ev.text, Color3.fromRGB(255, 255, 255))
+	end
+end)
+
+-- Interruption safety: a new character always gets the normal camera and controls back.
+player.CharacterAdded:Connect(function()
+	if S.state ~= "Flying" and S.state ~= "Resolved" then
+		CameraRig.restore()
+	end
+end)
+
+---------------------------------------------------------------------
+-- Held buttons + keyboard
+---------------------------------------------------------------------
+RunService.Heartbeat:Connect(function(dt)
+	if S.state == "Ready" then
+		local rate = Config.Aim.holdRate
+		local now = os.clock()
+		local dy, dp = 0, 0
+		if ui.hold.yaw ~= 0 and now - ui.holdSince.yaw > 0.25 then
+			dy = ui.hold.yaw * rate * dt
+		end
+		if ui.hold.pitch ~= 0 and now - ui.holdSince.pitch > 0.25 then
+			dp = ui.hold.pitch * rate * dt
+		end
+		if not UserInputService:GetFocusedTextBox() then
+			if UserInputService:IsKeyDown(Enum.KeyCode.Q) then
+				dy = dy - rate * dt
+			end
+			if UserInputService:IsKeyDown(Enum.KeyCode.E) then
+				dy = dy + rate * dt
+			end
+			if UserInputService:IsKeyDown(Enum.KeyCode.Z) then
+				dp = dp - rate * dt
+			end
+			if UserInputService:IsKeyDown(Enum.KeyCode.X) then
+				dp = dp + rate * dt
+			end
+		end
+		if dy ~= 0 or dp ~= 0 then
+			-- accumulate unquantized so slow frame deltas still add up
+			S.fy = (S.fy or S.yaw) + dy
+			S.fp = (S.fp or S.pitch) + dp
+			setAim(S.fy, S.fp)
+		else
+			S.fy, S.fp = nil, nil
+		end
+		if S.dirty and now - S.lastSent >= Config.Aim.sendInterval then
+			S.dirty = false
+			S.lastSent = now
+			remotes.SetAim:FireServer(S.yaw, S.pitch)
+		end
+	end
+end)
+
+UserInputService.InputBegan:Connect(function(input, processed)
+	if processed or UserInputService:GetFocusedTextBox() then
+		return
+	end
+	if input.KeyCode == Enum.KeyCode.F or input.KeyCode == Enum.KeyCode.Return then
+		launch()
+	elseif input.KeyCode == Enum.KeyCode.R then
+		reset()
+	end
+end)
+
+remotes.ClientReady:FireServer()
+]]></ProtectedString>
+					<bool name="Disabled">false</bool>
+					<Content name="LinkedSource"><null></null></Content>
+					<token name="RunContext">0</token>
+					<string name="ScriptGuid">{4C2202F6-30E8-409E-8B44-09D2BB188A80}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">CrashLabClient</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae0000003f1</UniqueId>
+				</Properties>
+				<Item class="ModuleScript" referent="RBX17">
+					<Properties>
+						<Content name="LinkedSource"><null></null></Content>
+						<ProtectedString name="Source"><![CDATA[--!nocheck
+-- CameraRig.lua (ModuleScript, client)
+-- Aim mode  : normal Roblox camera + movement controls (the avatar stays at the launcher controls).
+-- Follow mode: smooth scriptable chase camera on Buster; stays on the result after impact.
+-- restore() ALWAYS puts the camera and controls back (reset, death, respawn, missing dummy, errors).
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+
+local CameraRig = {}
+
+local BIND = "CrashLabFollowCamera"
+local mode = "aim"
+local laneFolder = nil
+local camPos, focus = nil, nil
+local missingTime = 0
+local followStart = 0
+
+local function getControls()
+	local ok, controls = pcall(function()
+		local module = player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule", 5)
+		return require(module):GetControls()
+	end)
+	if ok then
+		return controls
+	end
+	return nil
+end
+
+local function setControlsEnabled(enabled)
+	local controls = getControls()
+	if controls then
+		pcall(function()
+			if enabled then
+				controls:Enable()
+			else
+				controls:Disable()
+			end
+		end)
+	end
+end
+
+function CameraRig.getMode()
+	return mode
+end
+
+function CameraRig.restore()
+	RunService:UnbindFromRenderStep(BIND)
+	local camera = workspace.CurrentCamera
+	if camera then
+		camera.CameraType = Enum.CameraType.Custom
+		camera.FieldOfView = 70
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			camera.CameraSubject = humanoid
+		end
+	end
+	if mode ~= "aim" then
+		setControlsEnabled(true)
+	end
+	mode = "aim"
+	laneFolder = nil
+end
+
+local function step(dt)
+	local camera = workspace.CurrentCamera
+	if not laneFolder or not laneFolder.Parent or not camera then
+		CameraRig.restore()
+		return
+	end
+	-- failsafe: never stay scriptable forever
+	if os.clock() - followStart > 120 then
+		CameraRig.restore()
+		return
+	end
+
+	local origin = laneFolder:GetAttribute("Origin") or CFrame.new()
+	local dummyFolder = laneFolder:FindFirstChild("Dummy")
+	local dummy = dummyFolder and dummyFolder:FindFirstChild("Buster")
+	local torso = dummy and dummy:FindFirstChild("Torso")
+
+	if torso then
+		missingTime = 0
+		local velocity = torso.AssemblyLinearVelocity
+		local target = torso.Position + velocity * 0.08
+		-- desired camera: behind (lane +Z), above, kept inside the arena and short of the end wall
+		local local_ = origin:PointToObjectSpace(target)
+		local camLocal = Vector3.new(
+			math.clamp(local_.X * 0.85, -34, 34),
+			math.max(local_.Y + 13, 12),
+			math.clamp(local_.Z + 40, -290, 20) -- 40 studs behind Buster, kept between d = -20 and d = 290
+		)
+		local desired = origin:PointToWorldSpace(camLocal)
+		if not camPos then
+			camPos = camera.CFrame.Position
+			focus = camPos + camera.CFrame.LookVector * 40
+		end
+		local posAlpha = 1 - math.exp(-4.5 * dt)
+		local focusAlpha = 1 - math.exp(-9 * dt)
+		camPos = camPos:Lerp(desired, posAlpha)
+		focus = focus:Lerp(target, focusAlpha)
+		camera.CFrame = CFrame.lookAt(camPos, focus)
+		camera.FieldOfView = 70 + math.clamp(velocity.Magnitude / 12, 0, 12)
+	else
+		missingTime = missingTime + dt
+		if missingTime > 4 then
+			CameraRig.restore()
+		end
+	end
+end
+
+function CameraRig.follow(folder)
+	laneFolder = folder
+	if mode == "follow" then
+		return
+	end
+	mode = "follow"
+	missingTime = 0
+	followStart = os.clock()
+	camPos, focus = nil, nil
+	local camera = workspace.CurrentCamera
+	camera.CameraType = Enum.CameraType.Scriptable
+	setControlsEnabled(false)
+	RunService:BindToRenderStep(BIND, Enum.RenderPriority.Camera.Value + 1, step)
+end
+
+return CameraRig
+]]></ProtectedString>
+						<string name="ScriptGuid">{A01672C7-7BF1-4CF2-8111-A40A91DE4DB7}</string>
+						<BinaryString name="AttributesSerialize"></BinaryString>
+						<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+						<bool name="DefinesCapabilities">false</bool>
+						<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+						<string name="Name">CameraRig</string>
+						<BinaryString name="SerializedOverrides"></BinaryString>
+						<int64 name="SourceAssetId">-1</int64>
+						<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+						<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae0000003f2</UniqueId>
+					</Properties>
+				</Item>
+				<Item class="ModuleScript" referent="RBX18">
+					<Properties>
+						<Content name="LinkedSource"><null></null></Content>
+						<ProtectedString name="Source"><![CDATA[--!nocheck
+-- Effects.lua (ModuleScript, client) - trajectory preview beads + comic popups / stars (all local, bounded).
+
+local TweenService = game:GetService("TweenService")
+local Debris = game:GetService("Debris")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("CrashLab"):WaitForChild("Config"))
+
+local Effects = {}
+
+local BEAD_COUNT = 70
+local folder = nil
+local beads = {}
+local marker = nil
+local activeFx = 0
+
+local function localPart(name, size, color, shape)
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Size = size
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.Material = Enum.Material.Neon
+	p.Color = color
+	p.Shape = shape or Enum.PartType.Ball
+	p.Transparency = 1
+	p.Parent = folder
+	return p
+end
+
+function Effects.init()
+	if folder then
+		return
+	end
+	folder = Instance.new("Folder")
+	folder.Name = "CrashLabLocalFX"
+	folder.Parent = workspace
+	for i = 1, BEAD_COUNT do
+		beads[i] = localPart("Bead", Vector3.new(0.9, 0.9, 0.9), Color3.fromRGB(255, 220, 40))
+	end
+	marker = localPart("LandingMarker", Vector3.new(0.3, 7, 7), Color3.fromRGB(255, 70, 50), Enum.PartType.Cylinder)
+end
+
+function Effects.hidePreview()
+	for _, b in ipairs(beads) do
+		b.Transparency = 1
+	end
+	if marker then
+		marker.Transparency = 1
+	end
+end
+
+-- points: world positions of the ballistic arc (from LaunchMath.trajectory), landed: did it reach the ground
+function Effects.showPreview(points, landed)
+	local n = #points
+	local shown = math.min(n, BEAD_COUNT)
+	for i = 1, BEAD_COUNT do
+		local b = beads[i]
+		if i <= shown then
+			b.CFrame = CFrame.new(points[i])
+			b.Transparency = (i % 2 == 0) and 0.35 or 0.1
+		else
+			b.Transparency = 1
+		end
+	end
+	if landed and n > 0 then
+		local last = points[n]
+		marker.CFrame = CFrame.new(last.X, last.Y + 0.15, last.Z) * CFrame.Angles(0, 0, math.pi / 2)
+		marker.Transparency = 0.25
+	else
+		marker.Transparency = 1
+	end
+end
+
+local function fxAnchor(position)
+	local p = Instance.new("Part")
+	p.Name = "FX"
+	p.Size = Vector3.new(0.5, 0.5, 0.5)
+	p.Transparency = 1
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CFrame = CFrame.new(position)
+	p.Parent = folder
+	return p
+end
+
+-- Floating text such as "+50" or "Safety Third!"
+function Effects.popup(position, text, color, size)
+	if activeFx >= Config.Limits.maxClientFx then
+		return
+	end
+	activeFx = activeFx + 1
+	local anchor = fxAnchor(position)
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.fromOffset(size or 220, 60)
+	gui.StudsOffset = Vector3.new(0, 3, 0)
+	gui.AlwaysOnTop = true
+	gui.Parent = anchor
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Text = text
+	label.TextColor3 = color or Color3.fromRGB(255, 220, 40)
+	label.TextStrokeTransparency = 0
+	label.Font = Enum.Font.FredokaOne
+	label.TextScaled = true
+	label.Parent = gui
+	TweenService:Create(gui, TweenInfo.new(1.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { StudsOffset = Vector3.new(0, 11, 0) }):Play()
+	TweenService:Create(label, TweenInfo.new(0.5, Enum.EasingStyle.Linear, Enum.EasingDirection.In, 0, false, 0.8), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+	Debris:AddItem(anchor, 1.5)
+	task.delay(1.5, function()
+		activeFx = math.max(0, activeFx - 1)
+	end)
+end
+
+-- A burst of comic stars flying outward
+function Effects.stars(position)
+	if activeFx >= Config.Limits.maxClientFx then
+		return
+	end
+	activeFx = activeFx + 1
+	local anchor = fxAnchor(position)
+	local count = 6
+	for i = 1, count do
+		local gui = Instance.new("BillboardGui")
+		gui.Size = UDim2.fromOffset(46, 46)
+		gui.AlwaysOnTop = true
+		gui.StudsOffset = Vector3.new(0, 1, 0)
+		gui.Parent = anchor
+		local label = Instance.new("TextLabel")
+		label.Size = UDim2.fromScale(1, 1)
+		label.BackgroundTransparency = 1
+		label.Text = (i % 2 == 0) and "★" or "✦"
+		label.TextColor3 = (i % 2 == 0) and Color3.fromRGB(255, 220, 40) or Color3.fromRGB(255, 255, 255)
+		label.TextStrokeTransparency = 0
+		label.Font = Enum.Font.GothamBlack
+		label.TextScaled = true
+		label.Parent = gui
+		local angle = (i / count) * math.pi * 2
+		local target = Vector3.new(math.cos(angle) * 7, 3 + math.sin(angle * 2) * 3 + 4, math.sin(angle) * 7)
+		TweenService:Create(gui, TweenInfo.new(0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { StudsOffset = target }):Play()
+		TweenService:Create(label, TweenInfo.new(0.4, Enum.EasingStyle.Linear, Enum.EasingDirection.In, 0, false, 0.4), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+	end
+	Debris:AddItem(anchor, 1.0)
+	task.delay(1.0, function()
+		activeFx = math.max(0, activeFx - 1)
+	end)
+end
+
+return Effects
+]]></ProtectedString>
+						<string name="ScriptGuid">{B7ED2DC6-745D-4ACB-9ECF-4A2011915D6E}</string>
+						<BinaryString name="AttributesSerialize"></BinaryString>
+						<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+						<bool name="DefinesCapabilities">false</bool>
+						<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+						<string name="Name">Effects</string>
+						<BinaryString name="SerializedOverrides"></BinaryString>
+						<int64 name="SourceAssetId">-1</int64>
+						<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+						<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae0000003f3</UniqueId>
+					</Properties>
+				</Item>
+				<Item class="ModuleScript" referent="RBX19">
+					<Properties>
+						<Content name="LinkedSource"><null></null></Content>
+						<ProtectedString name="Source"><![CDATA[--!nocheck
+-- UI.lua (ModuleScript, client) - the whole HUD, built from code (no image assets).
+-- Large touch-friendly buttons, UIScale per panel (re-fits on resize), no overlap with the mobile jump button.
+
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local CrashLab = ReplicatedStorage:WaitForChild("CrashLab")
+local Config = require(CrashLab:WaitForChild("Config"))
+local Scoring = require(CrashLab:WaitForChild("Scoring"))
+local LaunchMath = require(CrashLab:WaitForChild("LaunchMath"))
+
+local UI = {}
+
+local TITLE_FONT = Enum.Font.FredokaOne
+local TEXT_FONT = Enum.Font.GothamBold
+local NAVY = Color3.fromRGB(14, 36, 92)
+local BLUE = Color3.fromRGB(0, 110, 255)
+local YELLOW = Color3.fromRGB(255, 205, 0)
+local GREEN = Color3.fromRGB(40, 190, 90)
+local ORANGE = Color3.fromRGB(255, 130, 20)
+local RED = Color3.fromRGB(220, 60, 50)
+local GREY = Color3.fromRGB(95, 100, 112)
+local WHITE = Color3.new(1, 1, 1)
+
+local function new(class, props, children)
+	local inst = Instance.new(class)
+	local parent = nil
+	for k, v in pairs(props or {}) do
+		if k == "Parent" then
+			parent = v
+		else
+			inst[k] = v
+		end
+	end
+	for _, c in ipairs(children or {}) do
+		c.Parent = inst
+	end
+	inst.Parent = parent
+	return inst
+end
+
+local function corner(r)
+	return new("UICorner", { CornerRadius = UDim.new(0, r) })
+end
+
+local function border(color, thickness)
+	return new("UIStroke", { Color = color, Thickness = thickness or 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+end
+
+local function commas(n)
+	local s = tostring(math.floor(n))
+	local out = string.reverse(s)
+	out = string.gsub(out, "(%d%d%d)", "%1,")
+	out = string.reverse(out)
+	out = string.gsub(out, "^,", "")
+	return out
+end
+UI.commas = commas
+
+function UI.create(cb)
+	local player = Players.LocalPlayer
+	local isTouch = UserInputService.TouchEnabled
+	local gui = new("ScreenGui", {
+		Name = "CrashLabUI",
+		ResetOnSpawn = false,
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+		DisplayOrder = 10,
+		Parent = player:WaitForChild("PlayerGui"),
+	})
+
+	local ui = { gui = gui, hold = { yaw = 0, pitch = 0 }, holdSince = { yaw = 0, pitch = 0 }, isTouch = isTouch }
+	local scales = {}
+
+	local function frame(name, anchor, position, size, solid)
+		local f = new("Frame", {
+			Name = name,
+			AnchorPoint = anchor,
+			Position = position,
+			Size = size,
+			BackgroundColor3 = NAVY,
+			BackgroundTransparency = solid and 0.04 or 1,
+			BorderSizePixel = 0,
+			Parent = gui,
+		})
+		if solid then
+			corner(14).Parent = f
+			border(YELLOW, 3).Parent = f
+		end
+		local sc = new("UIScale", { Parent = f })
+		scales[#scales + 1] = sc
+		return f
+	end
+
+	local function label(parent, text, position, size, textSize, color, font, xAlign)
+		return new("TextLabel", {
+			BackgroundTransparency = 1,
+			Position = position,
+			Size = size,
+			Text = text,
+			TextSize = textSize,
+			TextColor3 = color or WHITE,
+			Font = font or TEXT_FONT,
+			TextXAlignment = xAlign or Enum.TextXAlignment.Center,
+			TextWrapped = true,
+			Parent = parent,
+		})
+	end
+
+	local function button(parent, text, position, size, color, textSize)
+		return new("TextButton", {
+			Text = text,
+			Position = position,
+			Size = size,
+			BackgroundColor3 = color,
+			TextColor3 = WHITE,
+			Font = TITLE_FONT,
+			TextSize = textSize or 30,
+			AutoButtonColor = true,
+			BorderSizePixel = 0,
+			Parent = parent,
+		}, { corner(12), border(Color3.fromRGB(0, 0, 0), 3) })
+	end
+
+	local function updateScales()
+		local camera = workspace.CurrentCamera
+		local vp = camera and camera.ViewportSize or Vector2.new(1280, 720)
+		local s = math.clamp(math.min(vp.Y / 650, vp.X / 1000), 0.62, 1.3)
+		for _, sc in ipairs(scales) do
+			sc.Scale = s
+		end
+	end
+
+	---------------------------------------------------------------- top bar
+	local top = frame("TopBar", Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 6), UDim2.fromOffset(480, 66), true)
+	local function cell(index, title, initial)
+		local f = new("Frame", { BackgroundTransparency = 1, Position = UDim2.new((index - 1) / 3, 0, 0, 0), Size = UDim2.new(1 / 3, 0, 1, 0), Parent = top })
+		label(f, title, UDim2.fromOffset(0, 4), UDim2.new(1, 0, 0, 20), 15, YELLOW)
+		return label(f, initial, UDim2.fromOffset(0, 24), UDim2.new(1, 0, 0, 38), 30, WHITE, TITLE_FONT)
+	end
+	local coinsLabel = cell(1, "COINS", "0")
+	local scoreLabel = cell(2, "RUN SCORE", "0")
+	local distLabel = cell(3, "DISTANCE", "0.0")
+
+	---------------------------------------------------------------- save banner
+	local banner = frame("SaveBanner", Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 80), UDim2.fromOffset(640, 52), true)
+	banner.BackgroundColor3 = Color3.fromRGB(150, 30, 30)
+	banner.Visible = false
+	local bannerText = label(banner, "", UDim2.fromOffset(8, 2), UDim2.new(1, -16, 1, -4), 17, WHITE)
+
+	---------------------------------------------------------------- aim panel
+	local aim = frame("AimPanel", Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -8), UDim2.fromOffset(340, 156), true)
+	local yawLabel, pitchLabel
+	local function holdButton(text, position, axis, dir)
+		local b = button(aim, text, position, UDim2.fromOffset(72, 64), BLUE, 34)
+		b.InputBegan:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+				ui.hold[axis] = dir
+				ui.holdSince[axis] = os.clock()
+				cb.onNudge(axis, dir * Config.Aim.quantum)
+			end
+		end)
+		return b
+	end
+	label(aim, "YAW", UDim2.fromOffset(6, 14), UDim2.fromOffset(64, 56), 18, YELLOW)
+	holdButton("◀", UDim2.fromOffset(72, 10), "yaw", -1)
+	yawLabel = label(aim, "0°", UDim2.fromOffset(148, 10), UDim2.fromOffset(112, 64), 30, WHITE, TITLE_FONT)
+	holdButton("▶", UDim2.fromOffset(262, 10), "yaw", 1)
+	label(aim, "PITCH", UDim2.fromOffset(6, 88), UDim2.fromOffset(64, 56), 18, YELLOW)
+	holdButton("▼", UDim2.fromOffset(72, 82), "pitch", -1)
+	pitchLabel = label(aim, "25°", UDim2.fromOffset(148, 82), UDim2.fromOffset(112, 64), 30, WHITE, TITLE_FONT)
+	holdButton("▲", UDim2.fromOffset(262, 82), "pitch", 1)
+
+	UserInputService.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			ui.hold.yaw = 0
+			ui.hold.pitch = 0
+		end
+	end)
+
+	---------------------------------------------------------------- launch / reset
+	local actions = frame("Actions", Vector2.new(1, 0.5), UDim2.new(1, -10, 0.42, 0), UDim2.fromOffset(210, 214), false)
+	local launchBtn = button(actions, "LAUNCH!", UDim2.fromOffset(0, 0), UDim2.fromOffset(210, 124), GREEN, 38)
+	local resetBtn = button(actions, isTouch and "RESET" or "RESET (R)", UDim2.fromOffset(0, 136), UDim2.fromOffset(210, 78), ORANGE, 28)
+	launchBtn.Activated:Connect(function()
+		cb.onLaunch()
+	end)
+	resetBtn.Activated:Connect(function()
+		cb.onReset()
+	end)
+
+	if not isTouch then
+		local hint = frame("Hint", Vector2.new(0, 1), UDim2.new(0, 8, 1, -8), UDim2.fromOffset(300, 56), true)
+		label(hint, "Q/E yaw   Z/X pitch\nF launch   R reset", UDim2.fromOffset(6, 2), UDim2.new(1, -12, 1, -4), 16, WHITE)
+	end
+
+	---------------------------------------------------------------- menu buttons
+	local menu = frame("Menu", Vector2.new(1, 0), UDim2.new(1, -8, 0, 6), UDim2.fromOffset(330, 64), false)
+	local shopBtn = button(menu, "UPGRADES", UDim2.fromOffset(0, 0), UDim2.fromOffset(160, 62), BLUE, 24)
+	local infoBtn = button(menu, "BESTS / HELP", UDim2.fromOffset(170, 0), UDim2.fromOffset(160, 62), GREY, 22)
+
+	---------------------------------------------------------------- shop panel
+	local shop = frame("Shop", Vector2.new(0.5, 0.5), UDim2.new(0.5, 0, 0.5, 0), UDim2.fromOffset(560, 430), true)
+	shop.Visible = false
+	label(shop, "UPGRADE BAY", UDim2.fromOffset(16, 8), UDim2.fromOffset(300, 46), 34, YELLOW, TITLE_FONT, Enum.TextXAlignment.Left)
+	local shopCoins = label(shop, "0 coins", UDim2.fromOffset(300, 8), UDim2.fromOffset(170, 46), 26, WHITE, TITLE_FONT, Enum.TextXAlignment.Right)
+	local shopClose = button(shop, "X", UDim2.fromOffset(484, 8), UDim2.fromOffset(60, 48), RED, 28)
+	local rows = {}
+	for i, id in ipairs(Config.Upgrades.order) do
+		local item = Config.Upgrades.items[id]
+		local y = 64 + (i - 1) * 118
+		local row = new("Frame", { Position = UDim2.fromOffset(10, y), Size = UDim2.fromOffset(540, 108), BackgroundColor3 = Color3.fromRGB(26, 60, 140), BorderSizePixel = 0, Parent = shop }, { corner(10) })
+		label(row, item.name, UDim2.fromOffset(12, 4), UDim2.fromOffset(300, 30), 24, WHITE, TITLE_FONT, Enum.TextXAlignment.Left)
+		label(row, item.blurb, UDim2.fromOffset(12, 34), UDim2.fromOffset(300, 22), 15, YELLOW, TEXT_FONT, Enum.TextXAlignment.Left)
+		local effect = label(row, "", UDim2.fromOffset(12, 58), UDim2.fromOffset(330, 40), 15, WHITE, TEXT_FONT, Enum.TextXAlignment.Left)
+		local pips = {}
+		for p = 1, Config.Upgrades.maxTier do
+			pips[p] = new("Frame", { Position = UDim2.fromOffset(352 + (p - 1) * 30, 8), Size = UDim2.fromOffset(24, 24), BackgroundColor3 = GREY, BorderSizePixel = 0, Parent = row }, { corner(12) })
+		end
+		local buy = button(row, "BUY", UDim2.fromOffset(352, 38), UDim2.fromOffset(176, 60), GREEN, 26)
+		buy.Activated:Connect(function()
+			cb.onBuy(id)
+		end)
+		rows[id] = { effect = effect, pips = pips, buy = buy }
+	end
+
+	---------------------------------------------------------------- bests / help panel
+	local info = frame("Info", Vector2.new(0.5, 0.5), UDim2.new(0.5, 0, 0.5, 0), UDim2.fromOffset(520, 430), true)
+	info.Visible = false
+	label(info, "PERSONAL BESTS", UDim2.fromOffset(16, 8), UDim2.fromOffset(400, 46), 34, YELLOW, TITLE_FONT, Enum.TextXAlignment.Left)
+	local infoClose = button(info, "X", UDim2.fromOffset(444, 8), UDim2.fromOffset(60, 48), RED, 28)
+	local bestsText = label(info, "", UDim2.fromOffset(16, 58), UDim2.fromOffset(488, 110), 22, WHITE, TEXT_FONT, Enum.TextXAlignment.Left)
+	local ex = Scoring.examples()
+	local helpLines = {
+		"HOW SCORING WORKS",
+		"Score = floor(distance x 2) + props + landing + sign",
+		string.format("Crate %d  |  Pin %d  |  Sign %s", Config.Scoring.crate, Config.Scoring.pin, commas(Config.Scoring.sign)),
+		string.format("Landing: Bronze %d, Silver %d, Gold %d (one only)", Config.Scoring.landing.Bronze, Config.Scoring.landing.Silver, Config.Scoring.landing.Gold),
+		"Each prop scores once per run. Coins = ceil(score / 10)",
+		string.format("Example: %s = %s pts = %d coins", ex[1].text, commas(ex[1].result.total), ex[1].result.coins),
+		string.format("Example: %s = %s pts = %d coins", ex[2].text, commas(ex[2].result.total), ex[2].result.coins),
+	}
+	label(info, table.concat(helpLines, "\n"), UDim2.fromOffset(16, 176), UDim2.fromOffset(488, 240), 17, Color3.fromRGB(220, 230, 255), TEXT_FONT, Enum.TextXAlignment.Left)
+
+	local function showPanel(which)
+		shop.Visible = (which == "shop") and not shop.Visible
+		info.Visible = (which == "info") and not info.Visible
+	end
+	shopBtn.Activated:Connect(function()
+		info.Visible = false
+		shop.Visible = not shop.Visible
+	end)
+	infoBtn.Activated:Connect(function()
+		shop.Visible = false
+		info.Visible = not info.Visible
+	end)
+	shopClose.Activated:Connect(function()
+		shop.Visible = false
+	end)
+	infoClose.Activated:Connect(function()
+		info.Visible = false
+	end)
+
+	---------------------------------------------------------------- result panel
+	local result = frame("Result", Vector2.new(0, 0.5), UDim2.new(0, 8, 0.5, -10), UDim2.fromOffset(320, 372), true)
+	result.Visible = false
+	local resultTitle = label(result, "RUN COMPLETE", UDim2.fromOffset(8, 6), UDim2.new(1, -16, 0, 40), 30, YELLOW, TITLE_FONT)
+	local resultNames = label(result, "", UDim2.fromOffset(14, 50), UDim2.fromOffset(200, 126), 18, WHITE, TEXT_FONT, Enum.TextXAlignment.Left)
+	local resultValues = label(result, "", UDim2.fromOffset(200, 50), UDim2.fromOffset(106, 126), 18, WHITE, TEXT_FONT, Enum.TextXAlignment.Right)
+	local resultTotal = label(result, "", UDim2.fromOffset(8, 178), UDim2.new(1, -16, 0, 44), 32, WHITE, TITLE_FONT)
+	local resultExtra = label(result, "", UDim2.fromOffset(10, 224), UDim2.new(1, -20, 0, 52), 16, Color3.fromRGB(255, 235, 140), TEXT_FONT)
+	local tryAgain = button(result, "TRY AGAIN", UDim2.fromOffset(16, 284), UDim2.fromOffset(288, 70), GREEN, 30)
+	tryAgain.Activated:Connect(function()
+		cb.onReset()
+	end)
+
+	---------------------------------------------------------------- toast
+	local toastFrame = frame("Toast", Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0.2, 0), UDim2.fromOffset(760, 70), false)
+	local toastLabel = label(toastFrame, "", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), 44, YELLOW, TITLE_FONT)
+	toastLabel.TextStrokeTransparency = 0
+	toastLabel.TextTransparency = 1
+	toastLabel.TextStrokeTransparency = 1
+	local toastToken = 0
+
+	---------------------------------------------------------------- public API
+	function ui.toast(text, color)
+		toastToken = toastToken + 1
+		local token = toastToken
+		toastLabel.Text = text
+		toastLabel.TextColor3 = color or YELLOW
+		toastLabel.TextTransparency = 0
+		toastLabel.TextStrokeTransparency = 0
+		toastLabel.Rotation = (math.random() - 0.5) * 6
+		task.delay(1.6, function()
+			if token == toastToken then
+				TweenService:Create(toastLabel, TweenInfo.new(0.5), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+			end
+		end)
+	end
+
+	function ui.setAim(yaw, pitch)
+		local function fmt(v)
+			if v == math.floor(v) then
+				return string.format("%d°", v)
+			end
+			return string.format("%.1f°", v)
+		end
+		yawLabel.Text = fmt(yaw)
+		pitchLabel.Text = fmt(pitch)
+	end
+
+	function ui.setRun(distance, score)
+		distLabel.Text = string.format("%.1f", distance)
+		scoreLabel.Text = commas(score)
+	end
+
+	function ui.setState(state, ready)
+		local canLaunch = ready and state == "Ready"
+		launchBtn.BackgroundColor3 = canLaunch and GREEN or GREY
+		if not ready then
+			launchBtn.Text = "LOADING..."
+		elseif state == "Flying" then
+			launchBtn.Text = "FLYING..."
+		elseif state == "Resolved" then
+			launchBtn.Text = "RESETTING"
+		else
+			launchBtn.Text = "LAUNCH!"
+		end
+		ui.canLaunch = canLaunch
+		if state == "Ready" then
+			result.Visible = false
+			ui.setRun(0, 0)
+		end
+	end
+
+	function ui.setSnapshot(snap)
+		coinsLabel.Text = commas(snap.coins)
+		shopCoins.Text = commas(snap.coins) .. " coins"
+		bestsText.Text = string.format(
+			"Best distance:  %.1f studs\nBest props hit:  %d\nBest score:  %s\nGolden Hardhat:  %s",
+			snap.best.distance,
+			snap.best.props,
+			commas(snap.best.score),
+			snap.hat and "UNLOCKED" or "break the sign to unlock"
+		)
+		for _, id in ipairs(Config.Upgrades.order) do
+			local item = Config.Upgrades.items[id]
+			local row = rows[id]
+			local tier = snap.tiers[id] or 0
+			local nextCost = item.costs[tier + 1]
+			for p, pip in ipairs(row.pips) do
+				pip.BackgroundColor3 = (p <= tier) and YELLOW or GREY
+			end
+			local effectText
+			if id == "spring" then
+				effectText = string.format("Launch speed: %d studs/s", math.floor(LaunchMath.speed(tier) + 0.5))
+				if nextCost then
+					effectText = effectText .. string.format("  ->  %d", math.floor(LaunchMath.speed(tier + 1) + 0.5))
+				end
+			else
+				local list = (id == "rubber") and Config.Physics.dummy.elasticityByTier or Config.Physics.dummy.frictionByTier
+				local name = (id == "rubber") and "Bounciness" or "Sliding friction"
+				effectText = string.format("%s: %.2f", name, list[tier + 1])
+				if nextCost then
+					effectText = effectText .. string.format("  ->  %.2f", list[tier + 2])
+				end
+			end
+			row.effect.Text = effectText
+			if nextCost then
+				local can = snap.coins >= nextCost
+				row.buy.Text = "BUY  " .. nextCost
+				row.buy.BackgroundColor3 = can and GREEN or GREY
+			else
+				row.buy.Text = "MAXED"
+				row.buy.BackgroundColor3 = GREY
+			end
+		end
+		if snap.status == "session" then
+			banner.Visible = true
+			bannerText.Text = "TEMPORARY SESSION: your saved data could not be loaded. Progress this session will NOT be saved (and your saved progress is safe)."
+		elseif snap.status == "loading" then
+			banner.Visible = true
+			bannerText.Text = "Loading your saved progress..."
+			banner.BackgroundColor3 = Color3.fromRGB(40, 80, 160)
+		else
+			banner.Visible = false
+		end
+		if snap.status == "session" then
+			banner.BackgroundColor3 = Color3.fromRGB(150, 30, 30)
+		end
+	end
+
+	function ui.showResult(payload)
+		local r = payload.result
+		local titles = { settled = "RUN COMPLETE", timeout = "TIME'S UP", bounds = "OUT OF BOUNDS", abort = "RUN ENDED", lost = "BUSTER LOST" }
+		resultTitle.Text = titles[payload.reason] or "RUN COMPLETE"
+		local names = {
+			string.format("Distance %.1f studs", r.distance),
+			string.format("Crates x%d", r.crates),
+			string.format("Pins x%d", r.pins),
+			"Landing: " .. (r.landing or "none"),
+			r.signBroken and "SIGN BROKEN!" or "Sign: intact",
+		}
+		local values = {
+			tostring(r.distancePoints),
+			tostring(r.cratePoints),
+			tostring(r.pinPoints),
+			tostring(r.landingBonus),
+			commas(r.signBonus),
+		}
+		resultNames.Text = table.concat(names, "\n")
+		resultValues.Text = table.concat(values, "\n")
+		resultTotal.Text = string.format("%s pts  =  +%d coins", commas(r.total), r.coins)
+		local extras = {}
+		if payload.newBest.distance then
+			extras[#extras + 1] = "NEW BEST DISTANCE!"
+		end
+		if payload.newBest.score then
+			extras[#extras + 1] = "NEW BEST SCORE!"
+		end
+		if payload.hatUnlocked then
+			extras[#extras + 1] = "GOLDEN HARDHAT UNLOCKED!"
+		end
+		if #extras == 0 then
+			extras[1] = payload.phrase or ""
+		end
+		resultExtra.Text = table.concat(extras, "  ")
+		result.Visible = true
+		scoreLabel.Text = commas(r.total)
+		distLabel.Text = string.format("%.1f", r.distance)
+	end
+
+	function ui.hideResult()
+		result.Visible = false
+	end
+
+	updateScales()
+	local camera = workspace.CurrentCamera
+	if camera then
+		camera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScales)
+	end
+	workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
+		local c = workspace.CurrentCamera
+		if c then
+			c:GetPropertyChangedSignal("ViewportSize"):Connect(updateScales)
+			updateScales()
+		end
+	end)
+
+	ui.canLaunch = false
+	ui.showPanel = showPanel
+	return ui
+end
+
+return UI
+]]></ProtectedString>
+						<string name="ScriptGuid">{93E8B5C9-B48A-42D9-8EE0-FCB82694D9DA}</string>
+						<BinaryString name="AttributesSerialize"></BinaryString>
+						<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+						<bool name="DefinesCapabilities">false</bool>
+						<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+						<string name="Name">UI</string>
+						<BinaryString name="SerializedOverrides"></BinaryString>
+						<int64 name="SourceAssetId">-1</int64>
+						<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+						<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae0000003f4</UniqueId>
+					</Properties>
+				</Item>
+			</Item>
+		</Item>
+		<Item class="StarterCharacterScripts" referent="RBX450BA3E028094935875ADFDC985958CD">
+			<Properties>
+				<BinaryString name="AttributesSerialize"></BinaryString>
+				<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+				<bool name="DefinesCapabilities">false</bool>
+				<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+				<string name="Name">StarterCharacterScripts</string>
+				<BinaryString name="SerializedOverrides"></BinaryString>
+				<int64 name="SourceAssetId">-1</int64>
+				<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+				<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae0000003f6</UniqueId>
+			</Properties>
+		</Item>
+	</Item>
+	<Item class="StarterPack" referent="RBXC9414711335F4DCBAB0EC93ABA690A36">
+		<Properties>
+			<BinaryString name="AttributesSerialize"></BinaryString>
+			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+			<bool name="DefinesCapabilities">false</bool>
+			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+			<string name="Name">StarterPack</string>
+			<BinaryString name="SerializedOverrides"></BinaryString>
+			<int64 name="SourceAssetId">-1</int64>
+			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae000000394</UniqueId>
+		</Properties>
+	</Item>
+	<Item class="StarterGui" referent="RBXF3AA6AD61F8A4FD8842A62F1ADD638D1">
+		<Properties>
+			<token name="ClipsDescendantsSupportsRotation">0</token>
+			<token name="InteractionMode">0</token>
+			<bool name="ResetPlayerGuiOnSpawn">true</bool>
+			<token name="RtlTextSupport">0</token>
+			<token name="ScreenOrientation">2</token>
+			<bool name="ShowDevelopmentGui">true</bool>
+			<Ref name="StudioDefaultStyleSheet">null</Ref>
+			<Ref name="StudioInsertWidgetLayerCollectorAutoLinkStyleSheet">null</Ref>
+			<token name="VirtualCursorMode">0</token>
+			<BinaryString name="AttributesSerialize"></BinaryString>
+			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+			<bool name="DefinesCapabilities">false</bool>
+			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+			<string name="Name">StarterGui</string>
+			<BinaryString name="SerializedOverrides"></BinaryString>
+			<int64 name="SourceAssetId">-1</int64>
+			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae000000395</UniqueId>
+		</Properties>
+	</Item>
+	<Item class="LocalizationService" referent="RBX0C518B5E9F154F0F91890B625340CDF2">
+		<Properties>
+			<BinaryString name="AttributesSerialize"></BinaryString>
+			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+			<bool name="DefinesCapabilities">false</bool>
+			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+			<string name="Name">LocalizationService</string>
+			<BinaryString name="SerializedOverrides"></BinaryString>
+			<int64 name="SourceAssetId">-1</int64>
+			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae000000397</UniqueId>
+		</Properties>
+	</Item>
+	<Item class="TeleportService" referent="RBX12154DE3F765466587F2FCCBD4B89268">
+		<Properties>
+			<BinaryString name="AttributesSerialize"></BinaryString>
+			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+			<bool name="DefinesCapabilities">false</bool>
+			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+			<string name="Name">Teleport Service</string>
+			<BinaryString name="SerializedOverrides"></BinaryString>
+			<int64 name="SourceAssetId">-1</int64>
+			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae00000039b</UniqueId>
+		</Properties>
+	</Item>
+	<Item class="PhysicsService" referent="RBX666D4E10D3B04460B8EB65DDC249C674">
+		<Properties>
+			<BinaryString name="AttributesSerialize"></BinaryString>
+			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+			<bool name="DefinesCapabilities">false</bool>
+			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+			<string name="Name">PhysicsService</string>
+			<BinaryString name="SerializedOverrides"></BinaryString>
+			<int64 name="SourceAssetId">-1</int64>
+			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae00000039d</UniqueId>
+		</Properties>
+	</Item>
+	<Item class="InsertService" referent="RBX158D7CB277CD4660AC54EAC559E73512">
+		<Properties>
+			<bool name="AllowInsertFreeModels">false</bool>
+			<BinaryString name="AttributesSerialize"></BinaryString>
+			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+			<bool name="DefinesCapabilities">false</bool>
+			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+			<string name="Name">InsertService</string>
+			<BinaryString name="SerializedOverrides"></BinaryString>
+			<int64 name="SourceAssetId">-1</int64>
+			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae0000003a0</UniqueId>
+		</Properties>
+		<Item class="StringValue" referent="RBXDE5D5C20781F4D2D8129B730A54F106A">
+			<Properties>
+				<string name="Value">{7791DA17-B442-4AE0-99EB-CD335893D2AA}</string>
+				<BinaryString name="AttributesSerialize"></BinaryString>
+				<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+				<bool name="DefinesCapabilities">false</bool>
+				<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+				<string name="Name">InsertionHash</string>
+				<BinaryString name="SerializedOverrides"></BinaryString>
+				<int64 name="SourceAssetId">-1</int64>
+				<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+				<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae00000148b</UniqueId>
+			</Properties>
+		</Item>
+	</Item>
+	<Item class="GamePassService" referent="RBX9C7CBB832599470F8871EA5A068415A0">
+		<Properties>
+			<BinaryString name="AttributesSerialize"></BinaryString>
+			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+			<bool name="DefinesCapabilities">false</bool>
+			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+			<string name="Name">GamePassService</string>
+			<BinaryString name="SerializedOverrides"></BinaryString>
+			<int64 name="SourceAssetId">-1</int64>
+			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae0000003a1</UniqueId>
+		</Properties>
+	</Item>
+	<Item class="Debris" referent="RBX983B17CE889C4DB1B9529C5CF15D9CA3">
+		<Properties>
+			<int name="MaxItems">1000</int>
+			<BinaryString name="AttributesSerialize"></BinaryString>
+			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+			<bool name="DefinesCapabilities">false</bool>
+			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+			<string name="Name">Debris</string>
+			<BinaryString name="SerializedOverrides"></BinaryString>
+			<int64 name="SourceAssetId">-1</int64>
+			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae0000003a2</UniqueId>
+		</Properties>
+	</Item>
+	<Item class="CookiesService" referent="RBX51AB020C879C4CDB89ED8F49A70E0A55">
+		<Properties>
+			<BinaryString name="AttributesSerialize"></BinaryString>
+			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+			<bool name="DefinesCapabilities">false</bool>
+			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+			<string name="Name">CookiesService</string>
+			<BinaryString name="SerializedOverrides"></BinaryString>
+			<int64 name="SourceAssetId">-1</int64>
+			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae0000003a3</UniqueId>
+		</Properties>
+	</Item>
+	<Item class="Selection" referent="RBXD4C407F6DD6B486EB6F4B918A22B44AD">
+		<Properties>
+			<BinaryString name="AttributesSerialize"></BinaryString>
+			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+			<bool name="DefinesCapabilities">false</bool>
+			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+			<string name="Name">Selection</string>
+			<BinaryString name="SerializedOverrides"></BinaryString>
+			<int64 name="SourceAssetId">-1</int64>
+			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae0000003a4</UniqueId>
+		</Properties>
+	</Item>
+	<Item class="VRService" referent="RBXAF29EC9277D2480090460131C25182FA">
+		<Properties>
+			<token name="AutomaticScaling">0</token>
+			<bool name="AvatarGestures">false</bool>
+			<token name="ControllerModels">1</token>
+			<bool name="FadeOutViewOnCollision">true</bool>
+			<token name="LaserPointer">1</token>
+			<BinaryString name="AttributesSerialize"></BinaryString>
+			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+			<bool name="DefinesCapabilities">false</bool>
+			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+			<string name="Name">VRService</string>
+			<BinaryString name="SerializedOverrides"></BinaryString>
+			<int64 name="SourceAssetId">-1</int64>
+			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae0000003a8</UniqueId>
+		</Properties>
+	</Item>
+	<Item class="ContextActionService" referent="RBXA9EE023CABFC408DB5D0D193BFA1653F">
+		<Properties>
+			<BinaryString name="AttributesSerialize"></BinaryString>
+			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+			<bool name="DefinesCapabilities">false</bool>
+			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+			<string name="Name">ContextActionService</string>
+			<BinaryString name="SerializedOverrides"></BinaryString>
+			<int64 name="SourceAssetId">-1</int64>
+			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae0000003a9</UniqueId>
+		</Properties>
+	</Item>
+	<Item class="ScriptService" referent="RBX4049CA6AD3D64296AF3029F2CD6F6573">
+		<Properties>
+			<BinaryString name="AttributesSerialize"></BinaryString>
+			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+			<bool name="DefinesCapabilities">false</bool>
+			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+			<string name="Name">ScriptService</string>
+			<BinaryString name="SerializedOverrides"></BinaryString>
+			<int64 name="SourceAssetId">-1</int64>
+			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae0000003aa</UniqueId>
+		</Properties>
+	</Item>
+	<Item class="AssetService" referent="RBX7606BABC99FD445CB4DFDBDC3891E676">
+		<Properties>
+			<bool name="AllowInsertFreeAssets">false</bool>
+			<BinaryString name="AttributesSerialize"></BinaryString>
+			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+			<bool name="DefinesCapabilities">false</bool>
+			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+			<string name="Name">AssetService</string>
+			<BinaryString name="SerializedOverrides"></BinaryString>
+			<int64 name="SourceAssetId">-1</int64>
+			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae0000003ab</UniqueId>
+		</Properties>
+	</Item>
+	<Item class="TouchInputService" referent="RBX8A1A29FE00F242EAA703ABD077C52053">
+		<Properties>
+			<BinaryString name="AttributesSerialize"></BinaryString>
+			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+			<bool name="DefinesCapabilities">false</bool>
+			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+			<string name="Name">TouchInputService</string>
+			<BinaryString name="SerializedOverrides"></BinaryString>
+			<int64 name="SourceAssetId">-1</int64>
+			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae0000003ad</UniqueId>
+		</Properties>
+	</Item>
+	<Item class="AvatarSettings" referent="RBX6CD25B85F44E4ADD8D25A5E5F49CE464">
+		<Properties>
+			<int name="RulesSchemaVersion">0</int>
+			<BinaryString name="AttributesSerialize"></BinaryString>
+			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+			<bool name="DefinesCapabilities">false</bool>
+			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+			<string name="Name">AvatarSettings</string>
+			<BinaryString name="SerializedOverrides"></BinaryString>
+			<int64 name="SourceAssetId">-1</int64>
+			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae0000003b3</UniqueId>
+		</Properties>
+	</Item>
+	<Item class="Packages" referent="RBX9CEC2FC6335A4A199F00D11B8AB149C9">
+		<Properties>
+			<bool name="IsDehydrated">false</bool>
+			<bool name="OverridesRecalculated">false</bool>
+			<int name="ShellPackagesCount">0</int>
+			<int name="SkippedInstancesCount">0</int>
+			<BinaryString name="AttributesSerialize"></BinaryString>
+			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+			<bool name="DefinesCapabilities">false</bool>
+			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+			<string name="Name">Packages</string>
+			<BinaryString name="SerializedOverrides"></BinaryString>
+			<int64 name="SourceAssetId">-1</int64>
+			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae0000003b7</UniqueId>
+		</Properties>
+	</Item>
+	<Item class="GuidRegistryService" referent="RBXEA09CA6B7332481F9138244C9BD023BE">
+		<Properties>
+			<BinaryString name="AttributesSerialize"></BinaryString>
+			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+			<bool name="DefinesCapabilities">false</bool>
+			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+			<string name="Name">GuidRegistryService</string>
+			<BinaryString name="SerializedOverrides"></BinaryString>
+			<int64 name="SourceAssetId">-1</int64>
+			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae0000003b8</UniqueId>
+		</Properties>
+	</Item>
+	<Item class="LuaWebService" referent="RBXC3AD6B7FF4BB4724AE18869CB1AB0203">
+		<Properties>
+			<BinaryString name="AttributesSerialize"></BinaryString>
+			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+			<bool name="DefinesCapabilities">false</bool>
+			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+			<string name="Name">LuaWebService</string>
+			<BinaryString name="SerializedOverrides"></BinaryString>
+			<int64 name="SourceAssetId">-1</int64>
+			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae0000003cb</UniqueId>
+		</Properties>
+	</Item>
+	<Item class="ProcessInstancePhysicsService" referent="RBXF8FB74D2FB5049FFBAB25D6CFBD576D4">
+		<Properties>
+			<BinaryString name="AttributesSerialize"></BinaryString>
+			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+			<bool name="DefinesCapabilities">false</bool>
+			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+			<string name="Name">ProcessInstancePhysicsService</string>
+			<BinaryString name="SerializedOverrides"></BinaryString>
+			<int64 name="SourceAssetId">-1</int64>
+			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae0000003cc</UniqueId>
+		</Properties>
+	</Item>
+	<Item class="ReplicatedStorage" referent="RBX5">
+		<Properties>
+			<BinaryString name="AttributesSerialize"></BinaryString>
+			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+			<bool name="DefinesCapabilities">false</bool>
+			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+			<string name="Name">ReplicatedStorage</string>
+			<BinaryString name="SerializedOverrides"></BinaryString>
+			<int64 name="SourceAssetId">-1</int64>
+			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae0000003cd</UniqueId>
+		</Properties>
+		<Item class="Folder" referent="RBX4">
+			<Properties>
+				<Content name="ExplorerIconContent">
+					<null></null>
+				</Content>
+				<Color3 name="IconTint">
+					<R>0</R>
+					<G>0</G>
+					<B>0</B>
+				</Color3>
+				<BinaryString name="AttributesSerialize"></BinaryString>
+				<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+				<bool name="DefinesCapabilities">false</bool>
+				<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+				<string name="Name">CrashLab</string>
+				<BinaryString name="SerializedOverrides"></BinaryString>
+				<int64 name="SourceAssetId">-1</int64>
+				<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+				<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae0000003e0</UniqueId>
+			</Properties>
+			<Item class="ModuleScript" referent="RBX0">
+				<Properties>
+					<Content name="LinkedSource"><null></null></Content>
+					<ProtectedString name="Source"><![CDATA[--!nocheck
+-- Config.lua  (ModuleScript, ReplicatedStorage/CrashLab/Config)
+-- ONE place for every tunable value in RAGDOLL CRASH LAB.
+-- Server and client both require this module.
+
+local Config = {}
+
+Config.Version = "0.1.0"
+
+---------------------------------------------------------------------
+-- Saving
+---------------------------------------------------------------------
+Config.Data = {
+	storeName = "RagdollCrashLab_v1",
+	loadAttempts = 3,
+	retryDelay = 1.0, -- seconds, multiplied by attempt number
+	saveAttempts = 3,
+	autosaveInterval = 60,
+	maxCoins = 1000000000,
+}
+
+---------------------------------------------------------------------
+-- Lanes (one private copy of the course per player, max 4)
+---------------------------------------------------------------------
+Config.Lanes = {
+	max = 4,
+	spacing = 150, -- studs between lane origins along +X (course is 90 wide)
+	originX = 1000, -- keeps lanes away from a default Baseplate at the world origin
+	originY = 0,
+	originZ = 0,
+}
+
+---------------------------------------------------------------------
+-- Aiming
+---------------------------------------------------------------------
+Config.Aim = {
+	yawMin = -15,
+	yawMax = 15,
+	pitchMin = 10,
+	pitchMax = 60,
+	defaultYaw = 0,
+	defaultPitch = 25, -- default shot is tuned to reach Crate Alley stack A
+	quantum = 0.5, -- aim snaps to 0.5 degree steps on the client
+	holdRate = 14, -- degrees per second while a button/key is held
+	sendInterval = 0.1, -- client -> server aim sync throttle
+	serverMinInterval = 0.04,
+}
+
+---------------------------------------------------------------------
+-- Launcher geometry (lane-local, forward = -Z, origin = pivot on the floor)
+---------------------------------------------------------------------
+Config.Launcher = {
+	pivotHeight = 7,
+	barrelLength = 10,
+	barrelDiameter = 6,
+	muzzleClearance = 5.6, -- torso centre is this far ahead of the muzzle; feet end ~1.4 studs clear
+	spawnX = -13,
+	spawnD = -6.5,
+}
+
+---------------------------------------------------------------------
+-- Launch physics
+---------------------------------------------------------------------
+Config.Launch = {
+	baseSpeed = 105, -- studs/second at tier 0
+	springBonusPerTier = 0.15, -- Heavy Spring: +15% per tier
+	spin = 3, -- rad/s of forward tumble given to the torso
+	minInterval = 0.3, -- server-side launch request throttle
+	hoverHeight = 1.6, -- client preview: torso height treated as "on the ground"
+}
+
+---------------------------------------------------------------------
+-- Run lifecycle
+---------------------------------------------------------------------
+Config.Run = {
+	settleSpeed = 3, -- studs/s (torso linear)
+	settleAngular = 4, -- rad/s (torso angular)
+	settleTime = 1.5, -- seconds grounded + slow before the run ends
+	minRunTime = 1.2, -- a run can never finish earlier than this
+	timeout = 22, -- hard bound on any run
+	groundRay = 4.6, -- studs below the torso that count as "grounded"
+	settleAssistDelay = 1.2, -- after this long grounded, bleed off residual jitter
+	settleAssistDrag = 0.85, -- velocity multiplier applied every tick during that assist
+	tick = 0.1, -- run monitor step
+	progressInterval = 0.2, -- UI progress updates
+	autoResetDelay = 10, -- seconds the result stays on screen before auto-reset
+	boundsMargin = 30,
+}
+
+---------------------------------------------------------------------
+-- Physical materials (PhysicalProperties). Index = upgrade tier + 1.
+---------------------------------------------------------------------
+Config.Physics = {
+	ground = { density = 0.7, friction = 0.25, elasticity = 0.35 },
+	dummy = {
+		density = 2.0,
+		frictionByTier = { 0.8, 0.45, 0.2, 0.0 }, -- Greased Bearings
+		elasticityByTier = { 0.1, 0.3, 0.5, 0.75 }, -- Superball Rubber
+	},
+}
+
+---------------------------------------------------------------------
+-- Course (distances are studs forward of the launch origin)
+---------------------------------------------------------------------
+Config.Course = {
+	halfWidth = 45,
+	wallHeight = 14,
+	startD = -25,
+	endD = 335,
+	floorSegments = {
+		{ from = -25, to = 40, color = Color3.fromRGB(160, 160, 166), material = Enum.Material.Concrete },
+		{ from = 40, to = 150, color = Color3.fromRGB(88, 94, 104), material = Enum.Material.Concrete },
+		{ from = 150, to = 240, color = Color3.fromRGB(205, 160, 100), material = Enum.Material.WoodPlanks },
+		{ from = 240, to = 335, color = Color3.fromRGB(226, 208, 150), material = Enum.Material.Concrete },
+	},
+	-- Crate Alley: 3 stacks x 5 crates = 15 scoring crates
+	crateStacks = {
+		{ d = 72, x = 0 },
+		{ d = 100, x = -14 },
+		{ d = 126, x = 14 },
+	},
+	-- Bowling Yard: 4-3-2-1 triangle = 10 pins
+	pins = { frontD = 172, rowSpacing = 9, lateralSpacing = 7, rows = 4 },
+	-- Bullseye Basin pads. Radii chosen so pads never overlap.
+	pads = {
+		{ name = "Bronze", d = 260, radius = 12, color = Color3.fromRGB(205, 127, 50) },
+		{ name = "Silver", d = 285, radius = 11, color = Color3.fromRGB(200, 205, 215) },
+		{ name = "Gold", d = 310, radius = 9, color = Color3.fromRGB(255, 200, 30) },
+	},
+	sign = { d = 315, width = 36, panelHeight = 8, thickness = 2 },
+	arches = {
+		{ d = 36, text = "CONTROL DECK  0-40" },
+		{ d = 64, text = "CRATE ALLEY  70-130  |  CRATE = 50" },
+		{ d = 154, text = "BOWLING YARD  160-220  |  PIN = 100" },
+		{ d = 244, text = "BULLSEYE BASIN  250-320" },
+	},
+}
+
+---------------------------------------------------------------------
+-- Props
+---------------------------------------------------------------------
+Config.Props = {
+	crateSize = 4,
+	crateMinHitSpeed = 12, -- studs/s the dummy must be moving to count as a direct hit
+	pinMinHitSpeed = 8,
+	signBreakSpeed = 35,
+	crate = { density = 0.25, friction = 0.5, elasticity = 0.2 },
+	pin = { density = 0.3, friction = 0.5, elasticity = 0.2 },
+}
+
+---------------------------------------------------------------------
+-- Scoring: the ONE source of truth (see Scoring.lua)
+---------------------------------------------------------------------
+Config.Scoring = {
+	distanceMultiplier = 2, -- floor(distance * 2)
+	crate = 50,
+	pin = 100,
+	landing = { Bronze = 200, Silver = 400, Gold = 800 },
+	sign = 1500,
+	coinDivisor = 10, -- coins = ceil(score / 10)
+}
+
+---------------------------------------------------------------------
+-- Upgrades (provisional prices)
+---------------------------------------------------------------------
+Config.Upgrades = {
+	maxTier = 3,
+	order = { "spring", "rubber", "bearings" },
+	items = {
+		spring = { name = "Heavy Spring", costs = { 20, 100, 300 }, blurb = "Launch speed +15% per tier" },
+		rubber = { name = "Superball Rubber", costs = { 70, 175, 400 }, blurb = "Buster bounces more" },
+		bearings = { name = "Greased Bearings", costs = { 90, 225, 500 }, blurb = "Less sliding friction" },
+	},
+}
+
+---------------------------------------------------------------------
+-- Bounds on active physics objects
+---------------------------------------------------------------------
+Config.Limits = {
+	maxDebris = 24, -- live debris parts per lane
+	crateDebrisPieces = 3,
+	debrisLifetime = 4,
+	maxClientFx = 14,
+}
+
+---------------------------------------------------------------------
+-- Text
+---------------------------------------------------------------------
+Config.Text = {
+	crate = { "Safety Third!", "Crate expectations!", "Warranty voided!" },
+	pin = { "Pin-credible!", "Strike-ish!", "Bowled over!" },
+	sign = { "UNBREAKABLE? Not anymore!", "Certified... broken!" },
+	landing = { Bronze = "Bronze landing!", Silver = "Silver landing!", Gold = "GOLD LANDING!" },
+	reset = {
+		"Don't worry, we have more Busters.",
+		"Safety Third!",
+		"Buster is fine. Probably.",
+		"Recalibrating the Bust-o-matic...",
+	},
+	hat = "Golden Hardhat unlocked!",
+}
+
+return Config
+]]></ProtectedString>
+					<string name="ScriptGuid">{7E0E0337-A69A-4954-AB2F-21F66F2AEAFA}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">Config</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae0000003e1</UniqueId>
+				</Properties>
+			</Item>
+			<Item class="ModuleScript" referent="RBX1">
+				<Properties>
+					<Content name="LinkedSource"><null></null></Content>
+					<ProtectedString name="Source"><![CDATA[--!nocheck
+-- LaunchMath.lua  (ModuleScript, ReplicatedStorage/CrashLab/LaunchMath)
+-- Shared by server (real launch) and client (trajectory preview) so both agree.
+-- Lane-local space: forward = -Z, right = +X, up = +Y. Yaw + = right, pitch + = up.
+
+local Config = require(script.Parent.Config)
+
+local LaunchMath = {}
+
+local function isNum(v)
+	return type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge
+end
+LaunchMath.isNumber = isNum
+
+function LaunchMath.sanitizeAim(yaw, pitch, fallbackYaw, fallbackPitch)
+	local A = Config.Aim
+	if not isNum(yaw) then
+		yaw = fallbackYaw or A.defaultYaw
+	end
+	if not isNum(pitch) then
+		pitch = fallbackPitch or A.defaultPitch
+	end
+	return math.clamp(yaw, A.yawMin, A.yawMax), math.clamp(pitch, A.pitchMin, A.pitchMax)
+end
+
+function LaunchMath.aimRotation(yawDeg, pitchDeg)
+	return CFrame.Angles(0, -math.rad(yawDeg), 0) * CFrame.Angles(math.rad(pitchDeg), 0, 0)
+end
+
+function LaunchMath.speed(springTier)
+	return Config.Launch.baseSpeed * (1 + Config.Launch.springBonusPerTier * (springTier or 0))
+end
+
+function LaunchMath.pivotCFrame(laneCF, yaw, pitch)
+	return laneCF * CFrame.new(0, Config.Launcher.pivotHeight, 0) * LaunchMath.aimRotation(yaw, pitch)
+end
+
+-- Returns: world start position of the torso, world launch velocity, world pose CFrame for the dummy torso.
+-- The dummy is posed head-first along the barrel axis, starting muzzleClearance ahead of the muzzle.
+function LaunchMath.launchState(laneCF, yaw, pitch, springTier)
+	local L = Config.Launcher
+	local rot = LaunchMath.aimRotation(yaw, pitch)
+	local dir = rot.LookVector
+	local startLocal = Vector3.new(0, L.pivotHeight, 0) + dir * (L.barrelLength + L.muzzleClearance)
+	local poseLocal = CFrame.new(startLocal) * rot * CFrame.Angles(-math.pi / 2, 0, 0)
+	local velocity = laneCF:VectorToWorldSpace(dir * LaunchMath.speed(springTier))
+	return laneCF:PointToWorldSpace(startLocal), velocity, laneCF * poseLocal
+end
+
+-- forward distance (studs), lateral offset, height, all relative to the lane origin
+function LaunchMath.toLane(laneCF, worldPos)
+	local p = laneCF:PointToObjectSpace(worldPos)
+	return -p.Z, p.X, p.Y
+end
+
+-- Ballistic arc (no drag, no bounces) from startPos until it drops to groundY.
+function LaunchMath.trajectory(startPos, velocity, groundY, maxPoints, dt)
+	local g = workspace.Gravity
+	local pts = {}
+	for i = 0, maxPoints do
+		local t = i * dt
+		local p = startPos + velocity * t + Vector3.new(0, -0.5 * g * t * t, 0)
+		if i > 0 and p.Y <= groundY then
+			local prev = pts[#pts]
+			local denom = prev.Y - p.Y
+			local a = denom > 1e-6 and (prev.Y - groundY) / denom or 1
+			pts[#pts + 1] = prev:Lerp(p, math.clamp(a, 0, 1))
+			return pts, true
+		end
+		pts[#pts + 1] = p
+	end
+	return pts, false
+end
+
+return LaunchMath
+]]></ProtectedString>
+					<string name="ScriptGuid">{E98DDAE5-0B32-4AB1-844A-AB4B6AC8173B}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">LaunchMath</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae0000003e2</UniqueId>
+				</Properties>
+			</Item>
+			<Item class="ModuleScript" referent="RBX2">
+				<Properties>
+					<Content name="LinkedSource"><null></null></Content>
+					<ProtectedString name="Source"><![CDATA[--!nocheck
+-- Remotes.lua  (ModuleScript, ReplicatedStorage/CrashLab/Remotes)
+-- Server creates the RemoteEvents once; the client waits for them.
+--   Client -> Server: SetAim(yaw, pitch), Launch(yaw, pitch), Reset(), Buy(upgradeId), ClientReady()
+--   Server -> Client: State(snapshot), RunEvent(payload)
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Remotes = {}
+
+local NAMES = { "SetAim", "Launch", "Reset", "Buy", "ClientReady", "State", "RunEvent" }
+local cache = nil
+
+function Remotes.server()
+	if cache then
+		return cache
+	end
+	local folder = ReplicatedStorage:FindFirstChild("CrashLabRemotes")
+	if not folder then
+		folder = Instance.new("Folder")
+		folder.Name = "CrashLabRemotes"
+		folder.Parent = ReplicatedStorage
+	end
+	local t = {}
+	for _, name in ipairs(NAMES) do
+		local e = folder:FindFirstChild(name)
+		if not e then
+			e = Instance.new("RemoteEvent")
+			e.Name = name
+			e.Parent = folder
+		end
+		t[name] = e
+	end
+	cache = t
+	return t
+end
+
+function Remotes.client()
+	local folder = ReplicatedStorage:WaitForChild("CrashLabRemotes")
+	local t = {}
+	for _, name in ipairs(NAMES) do
+		t[name] = folder:WaitForChild(name)
+	end
+	return t
+end
+
+return Remotes
+]]></ProtectedString>
+					<string name="ScriptGuid">{31F2EF54-5E0A-4B55-935D-DE00BFB2C1A3}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">Remotes</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae0000003e3</UniqueId>
+				</Properties>
+			</Item>
+			<Item class="ModuleScript" referent="RBX3">
+				<Properties>
+					<Content name="LinkedSource"><null></null></Content>
+					<ProtectedString name="Source"><![CDATA[--!nocheck
+-- Scoring.lua  (ModuleScript, ReplicatedStorage/CrashLab/Scoring)
+-- The single source of truth for score and coins.
+--   Score = floor(distance * 2) + crates*50 + pins*100 + landingBonus + signBonus
+--   Coins = ceil(score / 10)
+-- Server uses it to pay out; client uses it for live score, results and examples.
+
+local Config = require(script.Parent.Config)
+
+local Scoring = {}
+
+local function count(n, max)
+	n = tonumber(n) or 0
+	if n ~= n then
+		n = 0
+	end
+	return math.clamp(math.floor(n), 0, max)
+end
+
+-- distance: max forward horizontal studs from the launch origin
+-- landing: nil | "Bronze" | "Silver" | "Gold"
+function Scoring.compute(distance, crates, pins, landing, signBroken)
+	local S = Config.Scoring
+	distance = tonumber(distance) or 0
+	if distance ~= distance or distance < 0 then
+		distance = 0
+	end
+	-- distance is floored to 0.1 stud once, so what the UI shows is what is scored.
+	distance = math.floor(distance * 10 + 1e-6) / 10
+
+	local r = {}
+	r.distance = distance
+	r.distancePoints = math.floor(distance * S.distanceMultiplier + 1e-6)
+	r.crates = count(crates, 15)
+	r.pins = count(pins, 10)
+	r.cratePoints = r.crates * S.crate
+	r.pinPoints = r.pins * S.pin
+	r.landing = S.landing[landing] and landing or nil
+	r.landingBonus = r.landing and S.landing[r.landing] or 0
+	r.signBroken = signBroken == true
+	r.signBonus = r.signBroken and S.sign or 0
+	r.props = r.crates + r.pins + (r.signBroken and 1 or 0)
+	r.total = r.distancePoints + r.cratePoints + r.pinPoints + r.landingBonus + r.signBonus
+	r.coins = math.ceil(r.total / S.coinDivisor)
+	return r
+end
+
+-- The two worked examples from the design brief (used by the in-game help panel).
+function Scoring.examples()
+	return {
+		{ text = "100 studs + 3 crates", result = Scoring.compute(100, 3, 0, nil, false) },
+		{ text = "180 studs + 8 pins", result = Scoring.compute(180, 0, 8, nil, false) },
+	}
+end
+
+return Scoring
+]]></ProtectedString>
+					<string name="ScriptGuid">{EDC89151-ED81-4C24-9D94-06DFD05FD188}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">Scoring</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae0000003e4</UniqueId>
+				</Properties>
+			</Item>
+		</Item>
+	</Item>
+	<Item class="ServerScriptService" referent="RBX16">
+		<Properties>
+			<bool name="LoadStringEnabled">false</bool>
+			<BinaryString name="AttributesSerialize"></BinaryString>
+			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+			<bool name="DefinesCapabilities">false</bool>
+			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+			<string name="Name">ServerScriptService</string>
+			<BinaryString name="SerializedOverrides"></BinaryString>
+			<int64 name="SourceAssetId">-1</int64>
+			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae0000003ce</UniqueId>
+		</Properties>
+		<Item class="Folder" referent="RBX15">
+			<Properties>
+				<Content name="ExplorerIconContent">
+					<null></null>
+				</Content>
+				<Color3 name="IconTint">
+					<R>0</R>
+					<G>0</G>
+					<B>0</B>
+				</Color3>
+				<BinaryString name="AttributesSerialize"></BinaryString>
+				<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+				<bool name="DefinesCapabilities">false</bool>
+				<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+				<string name="Name">CrashLabServer</string>
+				<BinaryString name="SerializedOverrides"></BinaryString>
+				<int64 name="SourceAssetId">-1</int64>
+				<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+				<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae0000003e5</UniqueId>
+			</Properties>
+			<Item class="ModuleScript" referent="RBX6">
+				<Properties>
+					<Content name="LinkedSource"><null></null></Content>
+					<ProtectedString name="Source"><![CDATA[--!nocheck
+-- Build.lua (ModuleScript) - small helpers for creating parts, labels, debris and collision groups.
+
+local PhysicsService = game:GetService("PhysicsService")
+local Debris = game:GetService("Debris")
+local TweenService = game:GetService("TweenService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("CrashLab"):WaitForChild("Config"))
+
+local Build = {}
+
+Build.Colors = {
+	Blue = Color3.fromRGB(0, 110, 255),
+	DarkBlue = Color3.fromRGB(12, 48, 130),
+	Yellow = Color3.fromRGB(255, 205, 0),
+	Orange = Color3.fromRGB(255, 120, 10),
+	Concrete = Color3.fromRGB(165, 165, 170),
+	White = Color3.fromRGB(245, 245, 245),
+	Black = Color3.fromRGB(25, 25, 28),
+	Red = Color3.fromRGB(230, 55, 50),
+	Green = Color3.fromRGB(60, 195, 95),
+	Purple = Color3.fromRGB(155, 85, 215),
+	Teal = Color3.fromRGB(30, 190, 200),
+}
+
+local GROUPS = { "Dummy", "Launcher", "Debris" }
+
+function Build.registerGroups()
+	for _, name in ipairs(GROUPS) do
+		pcall(function()
+			PhysicsService:RegisterCollisionGroup(name)
+		end)
+	end
+	local function set(a, b)
+		local ok, err = pcall(function()
+			PhysicsService:CollisionGroupSetCollidable(a, b, false)
+		end)
+		if not ok then
+			warn("[CrashLab] collision group setup failed: " .. tostring(err))
+		end
+	end
+	set("Dummy", "Dummy") -- limbs never fight each other
+	set("Dummy", "Launcher") -- Buster never snags on the barrel
+	set("Debris", "Dummy")
+	set("Debris", "Debris")
+	set("Debris", "Launcher")
+end
+
+function Build.part(parent, name, size, cf, color, material, extra)
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Size = size
+	p.CFrame = cf
+	p.Anchored = true
+	p.Color = color
+	p.Material = material or Enum.Material.SmoothPlastic
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	if extra then
+		for k, v in pairs(extra) do
+			p[k] = v
+		end
+	end
+	p.Parent = parent
+	return p
+end
+
+-- Cylinder whose axis is the part's X axis (Roblox default). Good for wheels.
+function Build.cylinder(parent, name, length, diameter, cf, color, material, extra)
+	local e = { Shape = Enum.PartType.Cylinder }
+	if extra then
+		for k, v in pairs(extra) do
+			e[k] = v
+		end
+	end
+	return Build.part(parent, name, Vector3.new(length, diameter, diameter), cf, color, material, e)
+end
+
+-- Cylinder standing upright (axis = Y)
+function Build.upright(parent, name, height, diameter, cf, color, material, extra)
+	return Build.cylinder(parent, name, height, diameter, cf * CFrame.Angles(0, 0, math.pi / 2), color, material, extra)
+end
+
+-- Cylinder lying along the Z axis (barrel-like)
+function Build.alongZ(parent, name, length, diameter, cf, color, material, extra)
+	return Build.cylinder(parent, name, length, diameter, cf * CFrame.Angles(0, math.pi / 2, 0), color, material, extra)
+end
+
+function Build.ball(parent, name, diameter, cf, color, material, extra)
+	local e = { Shape = Enum.PartType.Ball }
+	if extra then
+		for k, v in pairs(extra) do
+			e[k] = v
+		end
+	end
+	return Build.part(parent, name, Vector3.new(diameter, diameter, diameter), cf, color, material, e)
+end
+
+function Build.weld(a, b)
+	local w = Instance.new("WeldConstraint")
+	w.Part0 = a
+	w.Part1 = b
+	w.Parent = b
+	return w
+end
+
+function Build.decor(extra)
+	extra = extra or {}
+	extra.CanCollide = false
+	extra.CanTouch = false
+	extra.CanQuery = false
+	return extra
+end
+
+-- Text printed on one face of a part. Returns the TextLabel.
+function Build.surfaceText(part, face, text, pixelsPerStud, textColor, font)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = face
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = pixelsPerStud or 30
+	gui.LightInfluence = 0
+	gui.Parent = part
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 1)
+	label.Text = text
+	label.TextColor3 = textColor or Color3.new(1, 1, 1)
+	label.Font = font or Enum.Font.FredokaOne
+	label.TextScaled = true
+	label.TextWrapped = true
+	label.Parent = gui
+	return label
+end
+
+-- Big floating label (size measured in studs) so targets stay readable from the launcher.
+function Build.floatingLabel(parent, name, position, sizeStuds, text, textColor)
+	local anchor = Build.part(
+		parent,
+		name,
+		Vector3.new(1, 1, 1),
+		CFrame.new(position),
+		Build.Colors.White,
+		Enum.Material.SmoothPlastic,
+		Build.decor({ Transparency = 1 })
+	)
+	local bb = Instance.new("BillboardGui")
+	bb.Size = UDim2.new(sizeStuds.X, 0, sizeStuds.Y, 0)
+	bb.AlwaysOnTop = true
+	bb.LightInfluence = 0
+	bb.MaxDistance = 2000
+	bb.Parent = anchor
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 1)
+	label.Text = text
+	label.TextColor3 = textColor or Build.Colors.White
+	label.TextStrokeTransparency = 0
+	label.TextStrokeColor3 = Build.Colors.Black
+	label.Font = Enum.Font.FredokaOne
+	label.TextScaled = true
+	label.Parent = bb
+	return anchor, label
+end
+
+-- Limited debris: silently skipped once the lane's debris budget is full.
+function Build.debrisPiece(lane, position, color, velocity)
+	local folder = lane.debris
+	if not folder or #folder:GetChildren() >= Config.Limits.maxDebris then
+		return nil
+	end
+	local p = Instance.new("Part")
+	p.Name = "DebrisPiece"
+	p.Size = Vector3.new(1.6, 0.5, 0.9)
+	p.CFrame = CFrame.new(position) * CFrame.Angles(math.random() * 6, math.random() * 6, math.random() * 6)
+	p.Color = color
+	p.Material = Enum.Material.SmoothPlastic
+	p.CollisionGroup = "Debris"
+	p.CanQuery = false
+	p.CustomPhysicalProperties = PhysicalProperties.new(0.4, 0.5, 0.3, 1, 1)
+	p.Parent = folder
+	p.AssemblyLinearVelocity = velocity
+	p.AssemblyAngularVelocity = Vector3.new(math.random() * 20 - 10, math.random() * 20 - 10, math.random() * 20 - 10)
+	Debris:AddItem(p, Config.Limits.debrisLifetime)
+	return p
+end
+
+-- Expanding smoke puff (cosmetic, non-colliding)
+function Build.puff(lane, position, color, startSize, endSize)
+	local folder = lane.debris
+	if not folder or #folder:GetChildren() >= Config.Limits.maxDebris + 8 then
+		return
+	end
+	local p = Build.ball(
+		folder,
+		"Puff",
+		startSize,
+		CFrame.new(position),
+		color or Build.Colors.White,
+		Enum.Material.SmoothPlastic,
+		Build.decor({ Transparency = 0.2, CollisionGroup = "Debris" })
+	)
+	TweenService:Create(p, TweenInfo.new(0.45), {
+		Size = Vector3.new(endSize, endSize, endSize),
+		Transparency = 1,
+	}):Play()
+	Debris:AddItem(p, 0.6)
+end
+
+return Build
+]]></ProtectedString>
+					<string name="ScriptGuid">{7A72310C-6C4E-4596-92B6-2844004EF8AD}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">Build</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae0000003e6</UniqueId>
+				</Properties>
+			</Item>
+			<Item class="ModuleScript" referent="RBX7">
+				<Properties>
+					<Content name="LinkedSource"><null></null></Content>
+					<ProtectedString name="Source"><![CDATA[--!nocheck
+-- CourseBuilder.lua (ModuleScript)
+-- Programmatically builds one lane of CRASHYARD from primitives (no paid assets):
+--   buildStatic(lane)  : floor, walls, launcher, spawn, boards, arches, cones, pads, labels (built once per lane)
+--   buildProps(lane)   : the breakable stuff (15 crates, 10 pins, the sign) - rebuilt on every reset
+-- All distances are "d" = studs forward of the launch origin; lane-local forward is -Z.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local CrashLab = ReplicatedStorage:WaitForChild("CrashLab")
+local Config = require(CrashLab:WaitForChild("Config"))
+local LaunchMath = require(CrashLab:WaitForChild("LaunchMath"))
+local Build = require(script.Parent.Build)
+
+local C = Build.Colors
+local CourseBuilder = {}
+
+local function at(lane, x, y, d)
+	return lane.cf * CFrame.new(x, y, -d)
+end
+
+local function physProps(p)
+	return PhysicalProperties.new(p.density, p.friction, p.elasticity, 1, 1)
+end
+
+---------------------------------------------------------------------
+-- Cones, arches, boards
+---------------------------------------------------------------------
+local function buildCone(parent, lane, x, d)
+	local deco = Build.decor
+	Build.part(parent, "ConeBase", Vector3.new(2.6, 0.3, 2.6), at(lane, x, 0.15, d), C.Orange, Enum.Material.SmoothPlastic, deco())
+	Build.upright(parent, "ConeLow", 1.3, 2.0, at(lane, x, 0.95, d), C.Orange, Enum.Material.SmoothPlastic, deco())
+	Build.upright(parent, "ConeBand", 0.6, 1.6, at(lane, x, 1.9, d), C.White, Enum.Material.SmoothPlastic, deco())
+	Build.upright(parent, "ConeTop", 1.2, 1.1, at(lane, x, 2.8, d), C.Orange, Enum.Material.SmoothPlastic, deco())
+end
+
+local function buildArch(parent, lane, d, text)
+	local hw = Config.Course.halfWidth - 5
+	local height = 26
+	for _, side in ipairs({ -1, 1 }) do
+		Build.part(parent, "ArchPost", Vector3.new(3, height, 3), at(lane, side * hw, height / 2, d), C.Blue, Enum.Material.Metal)
+		Build.part(parent, "ArchFoot", Vector3.new(5, 1, 5), at(lane, side * hw, 0.5, d), C.Yellow, Enum.Material.Metal)
+	end
+	local beam = Build.part(
+		parent,
+		"ArchBeam",
+		Vector3.new(hw * 2 + 3, 7, 2),
+		at(lane, 0, height + 1, d),
+		C.DarkBlue,
+		Enum.Material.Metal,
+		Build.decor()
+	)
+	Build.part(parent, "ArchTrim", Vector3.new(hw * 2 + 3, 1, 2.2), at(lane, 0, height - 3, d), C.Yellow, Enum.Material.Metal, Build.decor())
+	Build.surfaceText(beam, Enum.NormalId.Back, text, 14, C.Yellow)
+end
+
+local function buildBoard(parent, lane, name, x, d, title)
+	Build.part(parent, name .. "Post1", Vector3.new(1.2, 8, 1.2), at(lane, x - 6, 4, d + 1), C.DarkBlue, Enum.Material.Metal)
+	Build.part(parent, name .. "Post2", Vector3.new(1.2, 8, 1.2), at(lane, x + 6, 4, d + 1), C.DarkBlue, Enum.Material.Metal)
+	Build.part(parent, name .. "Frame", Vector3.new(17.4, 11.4, 0.6), at(lane, x, 11, d + 0.5), C.Yellow, Enum.Material.Metal)
+	local face = Build.part(parent, name, Vector3.new(16, 10, 0.8), at(lane, x, 11, d), C.DarkBlue, Enum.Material.SmoothPlastic)
+	local label = Build.surfaceText(face, Enum.NormalId.Back, title, 40, C.White, Enum.Font.GothamBold)
+	label.TextXAlignment = Enum.TextXAlignment.Left
+	label.TextYAlignment = Enum.TextYAlignment.Top
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0, 24)
+	pad.PaddingTop = UDim.new(0, 18)
+	pad.PaddingRight = UDim.new(0, 18)
+	pad.PaddingBottom = UDim.new(0, 12)
+	pad.Parent = label
+	return label
+end
+
+---------------------------------------------------------------------
+-- Launcher
+---------------------------------------------------------------------
+local function buildLauncher(root, lane)
+	local L = Config.Launcher
+	local launcher = Instance.new("Model")
+	launcher.Name = "Launcher"
+	launcher.Parent = root
+	local solid = { CollisionGroup = "Launcher" }
+
+	-- static base
+	Build.part(launcher, "Plinth", Vector3.new(16, 2, 16), at(lane, 0, 1, 0), C.Blue, Enum.Material.Metal, solid)
+	Build.part(launcher, "PlinthTrim", Vector3.new(16.4, 0.4, 16.4), at(lane, 0, 1.9, 0), C.Yellow, Enum.Material.Metal, solid)
+	Build.upright(launcher, "TurretRing", 1.4, 10, at(lane, 0, 2.7, 0), C.DarkBlue, Enum.Material.Metal, solid)
+	for _, side in ipairs({ -1, 1 }) do
+		Build.part(launcher, "Yoke", Vector3.new(1.4, 6, 4), at(lane, side * 3.8, 5.4, 0), C.Blue, Enum.Material.Metal, solid)
+		Build.part(launcher, "YokeCap", Vector3.new(1.6, 1, 4.4), at(lane, side * 3.8, 8.4, 0), C.Yellow, Enum.Material.Metal, solid)
+	end
+	-- air tank, gauge and hose (pneumatic look)
+	Build.alongZ(launcher, "AirTank", 9, 4.2, at(lane, 0, 4.6, -5.5), C.Teal, Enum.Material.Metal, solid)
+	for i = 0, 2 do
+		Build.alongZ(launcher, "TankBand", 0.7, 4.5, at(lane, 0, 4.6, -2.5 - i * 2.8), C.Yellow, Enum.Material.Metal, solid)
+	end
+	Build.alongZ(launcher, "Gauge", 0.5, 2, at(lane, 0, 7.1, -8.3), C.White, Enum.Material.SmoothPlastic, solid)
+	Build.alongZ(launcher, "GaugeRim", 0.3, 2.3, at(lane, 0, 7.1, -8.5), C.Red, Enum.Material.SmoothPlastic, solid)
+	Build.part(launcher, "Hose", Vector3.new(0.9, 0.9, 5), at(lane, 2.6, 5.2, -2.5), C.Red, Enum.Material.SmoothPlastic, Build.decor())
+
+	lane.launcherUpgrades = Instance.new("Folder")
+	lane.launcherUpgrades.Name = "LauncherUpgrades"
+	lane.launcherUpgrades.Parent = launcher
+
+	-- the moving barrel (a separate model, aimed with PivotTo)
+	local barrel = Instance.new("Model")
+	barrel.Name = "Barrel"
+	barrel.Parent = launcher
+	local pivotCF = at(lane, 0, L.pivotHeight, 0)
+	local pivot = Build.ball(barrel, "Pivot", 3.4, pivotCF, C.Yellow, Enum.Material.Metal, solid)
+	Build.alongZ(barrel, "Breech", 2.2, 7.2, pivotCF * CFrame.new(0, 0, 0.6), C.DarkBlue, Enum.Material.Metal, solid)
+	Build.alongZ(barrel, "Tube", L.barrelLength, L.barrelDiameter, pivotCF * CFrame.new(0, 0, -L.barrelLength / 2), C.Blue, Enum.Material.Metal, solid)
+	Build.alongZ(barrel, "StripeA", 0.6, L.barrelDiameter + 0.3, pivotCF * CFrame.new(0, 0, -3), C.Yellow, Enum.Material.Metal, solid)
+	Build.alongZ(barrel, "StripeB", 0.6, L.barrelDiameter + 0.3, pivotCF * CFrame.new(0, 0, -7), C.Yellow, Enum.Material.Metal, solid)
+	Build.alongZ(barrel, "MuzzleRing", 1, L.barrelDiameter + 1, pivotCF * CFrame.new(0, 0, -L.barrelLength + 0.5), C.Yellow, Enum.Material.Metal, solid)
+	Build.alongZ(barrel, "MuzzleHole", 0.2, L.barrelDiameter - 1.4, pivotCF * CFrame.new(0, 0, -L.barrelLength - 0.1), C.Black, Enum.Material.SmoothPlastic, solid)
+	barrel.PrimaryPart = pivot
+	lane.barrel = barrel
+end
+
+function CourseBuilder.aimLauncher(lane, yaw, pitch)
+	if lane.barrel and lane.barrel.Parent then
+		lane.barrel:PivotTo(LaunchMath.pivotCFrame(lane.cf, yaw, pitch))
+	end
+end
+
+-- Upgrades visibly change the launcher: orange spring coils, red bumpers, yellow gears.
+function CourseBuilder.updateLauncherVisuals(lane, tiers)
+	if not lane.barrel or not lane.barrel.Parent then
+		return
+	end
+	for _, child in ipairs(lane.barrel:GetChildren()) do
+		if string.sub(child.Name, 1, 4) == "Upg_" then
+			child:Destroy()
+		end
+	end
+	lane.launcherUpgrades:ClearAllChildren()
+
+	local pivotCF = lane.barrel.PrimaryPart.CFrame
+	for i = 1, (tiers.spring or 0) * 3 do
+		Build.alongZ(
+			lane.barrel,
+			"Upg_Coil" .. i,
+			0.55,
+			6.9,
+			pivotCF * CFrame.new(0, 0, -1.2 - i * 0.85),
+			C.Orange,
+			Enum.Material.Metal,
+			{ CollisionGroup = "Launcher" }
+		)
+	end
+	for i = 1, (tiers.rubber or 0) do
+		for _, side in ipairs({ -1, 1 }) do
+			Build.ball(
+				lane.launcherUpgrades,
+				"RubberBumper",
+				3,
+				at(lane, side * 9.8, 1.5, 2.5 + (i - 1) * 3.3),
+				C.Red,
+				Enum.Material.SmoothPlastic,
+				{ CollisionGroup = "Launcher" }
+			)
+		end
+	end
+	for i = 1, (tiers.bearings or 0) do
+		for _, side in ipairs({ -1, 1 }) do
+			Build.cylinder(
+				lane.launcherUpgrades,
+				"BearingGear",
+				1,
+				3.2,
+				at(lane, side * 8.5, 1.8, -6.5 + (i - 1) * 3.4),
+				C.Yellow,
+				Enum.Material.Metal,
+				{ CollisionGroup = "Launcher" }
+			)
+		end
+	end
+end
+
+---------------------------------------------------------------------
+-- Boards (text updated from player state)
+---------------------------------------------------------------------
+function CourseBuilder.updateBoards(lane, snap)
+	if not lane.boards or not snap then
+		return
+	end
+	local lines = { "UPGRADE BOARD   Coins: " .. snap.coins }
+	for _, id in ipairs(Config.Upgrades.order) do
+		local item = Config.Upgrades.items[id]
+		local tier = snap.tiers[id] or 0
+		local nextCost = item.costs[tier + 1]
+		lines[#lines + 1] = string.format("%s  T%d/%d  %s", item.name, tier, Config.Upgrades.maxTier, nextCost and ("next: " .. nextCost) or "MAX")
+	end
+	lines[#lines + 1] = "(open UPGRADES on your screen to buy)"
+	lane.boards.upgrade.Text = table.concat(lines, "\n")
+
+	local b = snap.best
+	lane.boards.best.Text = table.concat({
+		"PERSONAL BESTS",
+		string.format("Distance: %.1f studs", b.distance),
+		string.format("Props hit: %d", b.props),
+		string.format("Score: %d", b.score),
+		snap.hat and "Golden Hardhat: UNLOCKED" or "Break the sign for a Golden Hardhat",
+	}, "\n")
+end
+
+---------------------------------------------------------------------
+-- Static course
+---------------------------------------------------------------------
+function CourseBuilder.buildStatic(lane)
+	local course = Config.Course
+	local hw = course.halfWidth
+	local root = Instance.new("Folder")
+	root.Name = "Static"
+	root.Parent = lane.folder
+	lane.static = root
+
+	local g = Config.Physics.ground
+	local groundProps = PhysicalProperties.new(g.density, g.friction, g.elasticity, 1, 1)
+	local decor = Build.decor
+
+	-- floor segments (top surface at y = 0)
+	for i, seg in ipairs(course.floorSegments) do
+		Build.part(
+			root,
+			"Floor" .. i,
+			Vector3.new(hw * 2, 2, seg.to - seg.from),
+			at(lane, 0, -1, (seg.from + seg.to) / 2),
+			seg.color,
+			seg.material,
+			{ CustomPhysicalProperties = groundProps }
+		)
+	end
+
+	-- side walls with yellow caps, back walls
+	local length = course.endD - course.startD
+	local midD = (course.startD + course.endD) / 2
+	for _, side in ipairs({ -1, 1 }) do
+		Build.part(root, "Wall", Vector3.new(2, course.wallHeight, length), at(lane, side * (hw + 1), course.wallHeight / 2, midD), C.Blue, Enum.Material.Metal)
+		Build.part(root, "WallCap", Vector3.new(2.4, 1, length), at(lane, side * (hw + 1), course.wallHeight + 0.5, midD), C.Yellow, Enum.Material.Metal)
+		-- painted yellow edge line + dashed centre line segments
+		Build.part(root, "EdgeLine", Vector3.new(1, 0.1, length - 2), at(lane, side * (hw - 3), 0.05, midD), C.Yellow, Enum.Material.SmoothPlastic, decor())
+	end
+	Build.part(root, "EndWall", Vector3.new(hw * 2 + 4, 16, 2), at(lane, 0, 8, course.endD + 2), C.Blue, Enum.Material.Metal)
+	Build.part(root, "EndWallCap", Vector3.new(hw * 2 + 4, 1, 2.4), at(lane, 0, 16.5, course.endD + 2), C.Yellow, Enum.Material.Metal)
+	Build.part(root, "DeckBackWall", Vector3.new(hw * 2 + 4, 10, 2), at(lane, 0, 5, course.startD - 1), C.Blue, Enum.Material.Metal)
+	for d = 48, 330, 14 do
+		Build.part(root, "CentreDash", Vector3.new(0.8, 0.1, 6), at(lane, 0, 0.06, d), C.Yellow, Enum.Material.SmoothPlastic, decor())
+	end
+
+	-- control deck: launcher, spawn, console, boards
+	buildLauncher(root, lane)
+
+	local L = Config.Launcher
+	local spawn = Instance.new("SpawnLocation")
+	spawn.Name = "ControlSpawn"
+	spawn.Size = Vector3.new(10, 1, 10)
+	spawn.CFrame = at(lane, L.spawnX, 0.5, L.spawnD)
+	spawn.Anchored = true
+	spawn.Neutral = true
+	spawn.Duration = 0
+	spawn.Color = C.Yellow
+	spawn.Material = Enum.Material.Metal
+	spawn.TopSurface = Enum.SurfaceType.Smooth
+	for _, child in ipairs(spawn:GetChildren()) do
+		if child:IsA("Decal") or child:IsA("Texture") then
+			child:Destroy()
+		end
+	end
+	spawn.Parent = root
+	lane.spawnPart = spawn
+	lane.spawnCF = spawn.CFrame * CFrame.new(0, 3.5, 0)
+
+	Build.part(root, "ConsoleBody", Vector3.new(8, 3, 3.5), at(lane, L.spawnX, 2.5, 1.5), C.Blue, Enum.Material.Metal)
+	local screen = Build.part(root, "ConsoleScreen", Vector3.new(7, 3.2, 0.4), at(lane, L.spawnX, 5, 1.2), C.Black, Enum.Material.SmoothPlastic, decor())
+	local hint = Build.surfaceText(screen, Enum.NormalId.Back, "BUSTER CONTROLS\nAim, then LAUNCH!", 40, C.Green, Enum.Font.GothamBold)
+	hint.TextWrapped = true
+
+	lane.boards = {
+		upgrade = buildBoard(root, lane, "UpgradeBoard", -26, 18, "UPGRADE BOARD"),
+		best = buildBoard(root, lane, "BestBoard", 26, 18, "PERSONAL BESTS"),
+	}
+	local safety = Build.part(root, "SafetyThird", Vector3.new(24, 6, 0.6), at(lane, 0, 4, course.startD + 1), C.Yellow, Enum.Material.Metal, decor())
+	Build.surfaceText(safety, Enum.NormalId.Front, "SAFETY THIRD!", 30, C.Black)
+
+	-- arches over each zone
+	for _, arch in ipairs(course.arches) do
+		buildArch(root, lane, arch.d, arch.text)
+	end
+
+	-- cones along both sides
+	for _, side in ipairs({ -1, 1 }) do
+		for d = 10, 330, 30 do
+			buildCone(root, lane, side * (hw - 6), d)
+		end
+	end
+
+	-- floating zone labels (readable from the launcher)
+	Build.floatingLabel(root, "CrateLabel", lane.cf:PointToWorldSpace(Vector3.new(0, 20, -100)), Vector2.new(40, 8), "CRATE ALLEY  -  CRATE = 50", C.Yellow)
+	Build.floatingLabel(root, "PinLabel", lane.cf:PointToWorldSpace(Vector3.new(0, 24, -186)), Vector2.new(46, 9), "BOWLING YARD  -  PIN = 100", C.White)
+
+	-- Bowling Yard: painted lane
+	Build.part(root, "PinLane", Vector3.new(30, 0.1, 80), at(lane, 0, 0.06, 196), Color3.fromRGB(235, 195, 135), Enum.Material.SmoothPlastic, decor())
+	for i = 0, 3 do
+		Build.part(root, "PinLaneArrow", Vector3.new(1.2, 0.1, 8), at(lane, 0, 0.08, 158 + i * 5) , C.Red, Enum.Material.SmoothPlastic, decor())
+	end
+
+	-- Bullseye Basin: landing pads + beacons
+	for _, pad in ipairs(course.pads) do
+		local bonus = Config.Scoring.landing[pad.name]
+		Build.upright(root, pad.name .. "Pad", 0.5, pad.radius * 2, at(lane, 0, 0.25, pad.d), pad.color, Enum.Material.SmoothPlastic)
+		Build.upright(root, pad.name .. "PadRing", 0.6, pad.radius * 1.1, at(lane, 0, 0.3, pad.d), C.White, Enum.Material.SmoothPlastic, decor())
+		Build.upright(root, pad.name .. "PadCore", 0.7, pad.radius * 0.45, at(lane, 0, 0.35, pad.d), pad.color, Enum.Material.SmoothPlastic, decor())
+		local poleX = pad.radius + 3
+		Build.part(root, pad.name .. "Pole", Vector3.new(1, 30, 1), at(lane, poleX, 15, pad.d), C.Concrete, Enum.Material.Metal, decor())
+		Build.part(root, pad.name .. "Flag", Vector3.new(8, 4, 0.4), at(lane, poleX - 4.5, 28, pad.d), pad.color, Enum.Material.Fabric, decor())
+		Build.floatingLabel(
+			root,
+			pad.name .. "Label",
+			lane.cf:PointToWorldSpace(Vector3.new(0, 20, -pad.d)),
+			Vector2.new(28, 6),
+			string.upper(pad.name) .. "  +" .. bonus,
+			pad.color
+		)
+	end
+end
+
+---------------------------------------------------------------------
+-- Breakable props (rebuilt each reset). Everything starts anchored so the lane is perfectly still
+-- until a launch; crates and pins are released at launch, the sign stays put until it is broken.
+---------------------------------------------------------------------
+local CRATE_COLORS = { C.Red, C.Green, C.Purple, C.Orange, C.Teal }
+
+function CourseBuilder.buildProps(lane)
+	local P = Config.Props
+	local folder = lane.propsFolder
+	lane.props = {}
+
+	-- 15 crates in three pyramid stacks (3 + 2 each)
+	local size = P.crateSize
+	local layout = { { -1, 0 }, { 0, 0 }, { 1, 0 }, { -0.5, 1 }, { 0.5, 1 } }
+	local n = 0
+	for si, stack in ipairs(Config.Course.crateStacks) do
+		for _, slot in ipairs(layout) do
+			n = n + 1
+			local id = string.format("Crate_%d_%d", si, n)
+			local x = stack.x + slot[1] * (size + 0.04)
+			local y = size / 2 + 0.02 + slot[2] * (size + 0.04)
+			local cf = at(lane, x, y, stack.d)
+			local model = Instance.new("Model")
+			model.Name = id
+			local body = Build.part(
+				model,
+				"Body",
+				Vector3.new(size, size, size),
+				cf,
+				CRATE_COLORS[(n % #CRATE_COLORS) + 1],
+				Enum.Material.SmoothPlastic,
+				{ CustomPhysicalProperties = physProps(P.crate) }
+			)
+			local band = Build.part(model, "Band", Vector3.new(size + 0.1, size * 0.22, size + 0.1), cf, C.Yellow, Enum.Material.SmoothPlastic, { CanCollide = false, Massless = true })
+			Build.weld(body, band)
+			model.PrimaryPart = body
+			model:SetAttribute("PropId", id)
+			model.Parent = folder
+			lane.props[#lane.props + 1] = { id = id, kind = "Crate", model = model, minSpeed = P.crateMinHitSpeed, scored = false }
+		end
+	end
+
+	-- 10 oversized pins (4-3-2-1)
+	local pins = Config.Course.pins
+	local pn = 0
+	for row = 0, pins.rows - 1 do
+		local count = row + 1
+		for i = 0, count - 1 do
+			pn = pn + 1
+			local id = "Pin_" .. pn
+			local x = (i - (count - 1) / 2) * pins.lateralSpacing
+			local d = pins.frontD + row * pins.rowSpacing
+			local model = Instance.new("Model")
+			model.Name = id
+			local props = { CustomPhysicalProperties = physProps(P.pin) }
+			local base = Build.upright(model, "Base", 4, 4.4, at(lane, x, 2, d), C.White, Enum.Material.SmoothPlastic, props)
+			local neck = Build.upright(model, "Neck", 3, 2.4, at(lane, x, 5.5, d), C.White, Enum.Material.SmoothPlastic, props)
+			local head = Build.ball(model, "Head", 2.8, at(lane, x, 8, d), C.White, Enum.Material.SmoothPlastic, props)
+			local stripe = Build.upright(model, "Stripe", 0.7, 2.6, at(lane, x, 5.5, d), C.Red, Enum.Material.SmoothPlastic, { CanCollide = false, Massless = true })
+			local stripe2 = Build.upright(model, "Stripe2", 0.5, 4.5, at(lane, x, 3, d), C.Red, Enum.Material.SmoothPlastic, { CanCollide = false, Massless = true })
+			Build.weld(base, neck)
+			Build.weld(base, head)
+			Build.weld(base, stripe)
+			Build.weld(base, stripe2)
+			model.PrimaryPart = base
+			model:SetAttribute("PropId", id)
+			model.Parent = folder
+			lane.props[#lane.props + 1] = { id = id, kind = "Pin", model = model, minSpeed = P.pinMinHitSpeed, scored = false }
+		end
+	end
+
+	-- The giant sign: "CERTIFIED / UNBREAKABLE" (anchored until broken)
+	local S = Config.Course.sign
+	local sign = Instance.new("Model")
+	sign.Name = "Sign"
+	local panelProps = { CustomPhysicalProperties = PhysicalProperties.new(0.3, 0.5, 0.2, 1, 1) }
+	local lower = Build.part(sign, "PanelLower", Vector3.new(S.width, S.panelHeight, S.thickness), at(lane, 0, 6 + S.panelHeight / 2, S.d), C.Yellow, Enum.Material.SmoothPlastic, panelProps)
+	local upper = Build.part(sign, "PanelUpper", Vector3.new(S.width, S.panelHeight, S.thickness), at(lane, 0, 6 + S.panelHeight * 1.5, S.d), C.Yellow, Enum.Material.SmoothPlastic, panelProps)
+	Build.surfaceText(upper, Enum.NormalId.Back, "CERTIFIED", 28, C.Black)
+	Build.surfaceText(lower, Enum.NormalId.Back, "UNBREAKABLE", 28, C.Red)
+	local postH = 6 + S.panelHeight * 2
+	for _, side in ipairs({ -1, 1 }) do
+		local px = side * (S.width / 2 - 2)
+		local post = Build.part(sign, "Post", Vector3.new(2.4, postH, 2.4), at(lane, px, postH / 2, S.d + S.thickness / 2 + 1.3), C.Blue, Enum.Material.Metal, panelProps)
+		local foot = Build.part(sign, "Foot", Vector3.new(6, 1, 8), at(lane, px, 0.5, S.d + 2), C.Yellow, Enum.Material.Metal, panelProps)
+		Build.weld(lower, post)
+		Build.weld(lower, foot)
+	end
+	Build.weld(lower, upper)
+	sign.PrimaryPart = lower
+	sign:SetAttribute("PropId", "Sign")
+	sign.Parent = folder
+	lane.props[#lane.props + 1] = { id = "Sign", kind = "Sign", model = sign, minSpeed = P.signBreakSpeed, scored = false }
+end
+
+function CourseBuilder.clearProps(lane)
+	if lane.propsFolder then
+		for _, child in ipairs(lane.propsFolder:GetChildren()) do
+			child:Destroy()
+		end
+	end
+	lane.props = {}
+end
+
+-- Called at launch: crates and pins become dynamic and are simulated by the server.
+function CourseBuilder.releaseProps(lane)
+	for _, entry in ipairs(lane.props) do
+		if entry.kind ~= "Sign" and entry.model.Parent then
+			for _, d in ipairs(entry.model:GetDescendants()) do
+				if d:IsA("BasePart") then
+					d.Anchored = false
+				end
+			end
+			pcall(function()
+				entry.model.PrimaryPart:SetNetworkOwner(nil)
+			end)
+		end
+	end
+end
+
+return CourseBuilder
+]]></ProtectedString>
+					<string name="ScriptGuid">{69865A0C-4F11-4AC8-B307-0DE254039091}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">CourseBuilder</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae0000003e7</UniqueId>
+				</Properties>
+			</Item>
+			<Item class="ModuleScript" referent="RBX8">
+				<Properties>
+					<Content name="LinkedSource"><null></null></Content>
+					<ProtectedString name="Source"><![CDATA[--!nocheck
+-- DataService.lua (ModuleScript)
+-- Saves coins, upgrades, personal bests and the Golden Hardhat in a DataStore.
+-- SAFETY RULES:
+--   * If loading fails after all retries the profile becomes "session only": it can be played with,
+--     the client is told clearly, and it is NEVER written to the DataStore (saved progress cannot be overwritten).
+--   * Only a successfully loaded (or confirmed-new) profile is ever saved.
+
+local DataStoreService = game:GetService("DataStoreService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("CrashLab"):WaitForChild("Config"))
+
+local DataService = {}
+
+local profiles = {}
+local store = nil
+do
+	local ok, result = pcall(function()
+		return DataStoreService:GetDataStore(Config.Data.storeName)
+	end)
+	if ok then
+		store = result
+	else
+		warn("[CrashLab] DataStore unavailable: " .. tostring(result))
+	end
+end
+
+local function defaultData()
+	return {
+		version = 1,
+		coins = 0,
+		tiers = { spring = 0, rubber = 0, bearings = 0 },
+		best = { distance = 0, props = 0, score = 0 },
+		hat = false,
+		runs = 0,
+	}
+end
+
+local function num(v, lo, hi, fallback)
+	if type(v) ~= "number" or v ~= v then
+		return fallback
+	end
+	return math.clamp(v, lo, hi)
+end
+
+-- Never trust stored data blindly: rebuild a clean table from known fields only.
+local function sanitize(raw)
+	local d = defaultData()
+	if type(raw) ~= "table" then
+		return d
+	end
+	d.coins = math.floor(num(raw.coins, 0, Config.Data.maxCoins, 0))
+	if type(raw.tiers) == "table" then
+		for _, id in ipairs(Config.Upgrades.order) do
+			d.tiers[id] = math.floor(num(raw.tiers[id], 0, Config.Upgrades.maxTier, 0))
+		end
+	end
+	if type(raw.best) == "table" then
+		d.best.distance = num(raw.best.distance, 0, 100000, 0)
+		d.best.props = math.floor(num(raw.best.props, 0, 1000, 0))
+		d.best.score = math.floor(num(raw.best.score, 0, 1e9, 0))
+	end
+	d.hat = raw.hat == true
+	d.runs = math.floor(num(raw.runs, 0, 1e9, 0))
+	return d
+end
+
+local function deepCopy(t)
+	local c = {}
+	for k, v in pairs(t) do
+		c[k] = type(v) == "table" and deepCopy(v) or v
+	end
+	return c
+end
+
+local function keyFor(player)
+	return "Player_" .. player.UserId
+end
+
+-- Yields. Always returns a profile with ready = true when finished.
+function DataService.load(player)
+	local profile = {
+		player = player,
+		data = defaultData(),
+		loaded = false, -- true only if we really read (or confirmed absence of) saved data
+		sessionOnly = false,
+		ready = false,
+		dirty = false,
+		saving = false,
+		status = "loading", -- "loading" | "saved" | "session"
+	}
+	profiles[player] = profile
+
+	local ok, result = false, nil
+	if store then
+		for attempt = 1, Config.Data.loadAttempts do
+			ok, result = pcall(function()
+				return store:GetAsync(keyFor(player))
+			end)
+			if ok then
+				break
+			end
+			warn(string.format("[CrashLab] load attempt %d failed for %s: %s", attempt, player.Name, tostring(result)))
+			if attempt < Config.Data.loadAttempts then
+				task.wait(Config.Data.retryDelay * attempt)
+			end
+		end
+	end
+
+	if profiles[player] ~= profile then
+		return profile -- player left while loading
+	end
+
+	if ok then
+		profile.data = sanitize(result)
+		profile.loaded = true
+		profile.status = "saved"
+	else
+		profile.sessionOnly = true
+		profile.status = "session"
+		warn("[CrashLab] " .. player.Name .. " is on a TEMPORARY SESSION (data failed to load). Nothing will be saved.")
+	end
+	profile.ready = true
+	return profile
+end
+
+function DataService.get(player)
+	return profiles[player]
+end
+
+function DataService.markDirty(profile)
+	if profile then
+		profile.dirty = true
+	end
+end
+
+-- Yields. Returns true on success.
+function DataService.save(profile)
+	if not profile or not profile.loaded or profile.sessionOnly or not store then
+		return false
+	end
+	if profile.saving then
+		return false
+	end
+	profile.saving = true
+	local snapshot = deepCopy(profile.data)
+	profile.dirty = false
+	local ok, err = false, nil
+	for attempt = 1, Config.Data.saveAttempts do
+		ok, err = pcall(function()
+			store:UpdateAsync(keyFor(profile.player), function()
+				return snapshot
+			end)
+		end)
+		if ok then
+			break
+		end
+		warn(string.format("[CrashLab] save attempt %d failed for %s: %s", attempt, profile.player.Name, tostring(err)))
+		if attempt < Config.Data.saveAttempts then
+			task.wait(1.5 * attempt)
+		end
+	end
+	profile.saving = false
+	if not ok then
+		profile.dirty = true
+	end
+	return ok
+end
+
+-- Yields. Final save when a player leaves, then forget the profile.
+function DataService.release(player)
+	local profile = profiles[player]
+	if not profile then
+		return
+	end
+	local waited = 0
+	while profile.saving and waited < 8 do
+		task.wait(0.25)
+		waited = waited + 0.25
+	end
+	if profile.loaded and not profile.sessionOnly then
+		DataService.save(profile)
+	end
+	profiles[player] = nil
+end
+
+function DataService.autosaveAll()
+	for _, profile in pairs(profiles) do
+		if profile.dirty and profile.loaded and not profile.sessionOnly then
+			task.spawn(DataService.save, profile)
+		end
+	end
+end
+
+-- Yields until every dirty profile has been written (used by BindToClose).
+function DataService.saveAllBlocking()
+	local pending = 0
+	for _, profile in pairs(profiles) do
+		if profile.loaded and not profile.sessionOnly then
+			pending = pending + 1
+			task.spawn(function()
+				local waited = 0
+				while profile.saving and waited < 6 do
+					task.wait(0.25)
+					waited = waited + 0.25
+				end
+				DataService.save(profile)
+				pending = pending - 1
+			end)
+		end
+	end
+	local waited = 0
+	while pending > 0 and waited < 25 do
+		task.wait(0.25)
+		waited = waited + 0.25
+	end
+end
+
+return DataService
+]]></ProtectedString>
+					<string name="ScriptGuid">{C4C6CABF-D035-4056-A404-526ACC737C8B}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">DataService</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae0000003e8</UniqueId>
+				</Properties>
+			</Item>
+			<Item class="ModuleScript" referent="RBX9">
+				<Properties>
+					<Content name="LinkedSource"><null></null></Content>
+					<ProtectedString name="Source"><![CDATA[--!nocheck
+-- DummyBuilder.lua (ModuleScript)
+-- Builds "Buster", the crash-test dummy: 6 blocky body parts joined by BallSocketConstraints.
+-- There is NO Humanoid: the ragdoll is the constraint rig itself (nothing fights the physics).
+-- All parts start Anchored (loaded in the launcher) and are released by RunController.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("CrashLab"):WaitForChild("Config"))
+local Build = require(script.Parent.Build)
+
+local C = Build.Colors
+local DummyBuilder = {}
+
+local GOLD = Color3.fromRGB(255, 205, 45)
+DummyBuilder.MAIN_PARTS = { "Torso", "Head", "LeftArm", "RightArm", "LeftLeg", "RightLeg" }
+
+-- pos = centre relative to the torso; joint = shoulder/hip/neck point relative to the torso.
+-- axis orients the attachment X axis (the BallSocket cone axis) along the limb's rest direction.
+local LIMBS = {
+	{ name = "Head", size = Vector3.new(2.4, 2.4, 2.4), pos = Vector3.new(0, 2.6, 0), joint = Vector3.new(0, 1.4, 0), axis = Vector3.new(0, 0, 90), cone = 50, twist = 35, ball = true },
+	{ name = "LeftArm", size = Vector3.new(1.4, 2.8, 1.4), pos = Vector3.new(-2.1, 0, 0), joint = Vector3.new(-1.4, 1.0, 0), axis = Vector3.new(0, 0, -90), cone = 110, twist = 45 },
+	{ name = "RightArm", size = Vector3.new(1.4, 2.8, 1.4), pos = Vector3.new(2.1, 0, 0), joint = Vector3.new(1.4, 1.0, 0), axis = Vector3.new(0, 0, -90), cone = 110, twist = 45 },
+	{ name = "LeftLeg", size = Vector3.new(1.4, 2.8, 1.4), pos = Vector3.new(-0.7, -2.8, 0), joint = Vector3.new(-0.7, -1.4, 0), axis = Vector3.new(0, 0, -90), cone = 70, twist = 25 },
+	{ name = "RightLeg", size = Vector3.new(1.4, 2.8, 1.4), pos = Vector3.new(0.7, -2.8, 0), joint = Vector3.new(0.7, -1.4, 0), axis = Vector3.new(0, 0, -90), cone = 70, twist = 25 },
+}
+
+local function tierValue(list, tier)
+	return list[math.clamp(tier or 0, 0, #list - 1) + 1]
+end
+
+function DummyBuilder.build(parent, cf, tiers, hasHat)
+	tiers = tiers or {}
+	local P = Config.Physics.dummy
+	local phys = PhysicalProperties.new(
+		P.density,
+		tierValue(P.frictionByTier, tiers.bearings),
+		tierValue(P.elasticityByTier, tiers.rubber),
+		1,
+		1
+	)
+
+	local model = Instance.new("Model")
+	model.Name = "Buster"
+
+	local function main(name, size, offset, color, ball)
+		local extra = { CustomPhysicalProperties = phys, CollisionGroup = "Dummy" }
+		local p
+		if ball then
+			p = Build.ball(model, name, size.X, cf * CFrame.new(offset), color, Enum.Material.SmoothPlastic, extra)
+		else
+			p = Build.part(model, name, size, cf * CFrame.new(offset), color, Enum.Material.SmoothPlastic, extra)
+		end
+		return p
+	end
+
+	local function detail(name, size, rel, color, base, shape, material)
+		local extra = Build.decor({ Massless = true, CollisionGroup = "Dummy" })
+		local p
+		if shape == "ball" then
+			p = Build.ball(model, name, size.X, cf * rel, color, material or Enum.Material.SmoothPlastic, extra)
+		elseif shape == "cylinder" then
+			p = Build.cylinder(model, name, size.X, size.Y, cf * rel, color, material or Enum.Material.SmoothPlastic, extra)
+		else
+			p = Build.part(model, name, size, cf * rel, color, material or Enum.Material.SmoothPlastic, extra)
+		end
+		Build.weld(base, p)
+		return p
+	end
+
+	local torso = main("Torso", Vector3.new(2.8, 2.8, 1.4), Vector3.zero, C.Yellow, false)
+	model.PrimaryPart = torso
+	local parts = { Torso = torso }
+
+	for _, limb in ipairs(LIMBS) do
+		local color = limb.ball and C.Yellow or C.Yellow
+		local p = main(limb.name, limb.size, limb.pos, color, limb.ball)
+		parts[limb.name] = p
+
+		local a0 = Instance.new("Attachment")
+		a0.Name = limb.name .. "_A0"
+		a0.Position = limb.joint
+		a0.Orientation = limb.axis
+		a0.Parent = torso
+		local a1 = Instance.new("Attachment")
+		a1.Name = limb.name .. "_A1"
+		a1.Position = limb.joint - limb.pos
+		a1.Orientation = limb.axis
+		a1.Parent = p
+
+		local bs = Instance.new("BallSocketConstraint")
+		bs.Name = limb.name .. "_Joint"
+		bs.Attachment0 = a0
+		bs.Attachment1 = a1
+		bs.LimitsEnabled = true
+		bs.UpperAngle = limb.cone
+		bs.TwistLimitsEnabled = true
+		bs.TwistLowerAngle = -limb.twist
+		bs.TwistUpperAngle = limb.twist
+		bs.Restitution = 0
+		pcall(function()
+			bs.MaxFrictionTorque = 4 -- a little joint drag so limbs flop but do not jitter forever
+		end)
+		bs.Parent = torso
+	end
+
+	-- crash-test markings: black bands on limbs, target on the chest, face
+	for _, limb in ipairs(LIMBS) do
+		if not limb.ball then
+			detail(limb.name .. "Band", Vector3.new(1.5, 0.45, 1.5), CFrame.new(limb.pos + Vector3.new(0, 0.2, 0)), C.Black, parts[limb.name], "part")
+		end
+	end
+	local chestRot = CFrame.Angles(0, math.pi / 2, 0)
+	detail("ChestTarget", Vector3.new(0.15, 1.9, 1.9), CFrame.new(0, 0.1, -0.72) * chestRot, C.Black, torso, "cylinder")
+	detail("ChestTargetCore", Vector3.new(0.17, 1.1, 1.1), CFrame.new(0, 0.1, -0.74) * chestRot, C.Yellow, torso, "cylinder")
+	for _, sx in ipairs({ -0.55, 0.55 }) do
+		detail("Eye", Vector3.new(0.45, 0.45, 0.45), CFrame.new(sx, 2.85, -1.12), C.Black, parts.Head, "ball")
+	end
+	detail("Mouth", Vector3.new(1.1, 0.18, 0.15), CFrame.new(0, 2.25, -1.17), C.Black, parts.Head, "part")
+
+	-- Superball Rubber: red rubber bumpers (hands -> feet -> helmet)
+	local rubber = tiers.rubber or 0
+	if rubber >= 1 then
+		for _, sx in ipairs({ -2.1, 2.1 }) do
+			detail("RubberHand", Vector3.new(2.2, 2.2, 2.2), CFrame.new(sx, -1.7, 0), C.Red, parts[sx < 0 and "LeftArm" or "RightArm"], "ball")
+		end
+	end
+	if rubber >= 2 then
+		for _, sx in ipairs({ -0.7, 0.7 }) do
+			detail("RubberFoot", Vector3.new(2.3, 2.3, 2.3), CFrame.new(sx, -4.3, 0), C.Red, parts[sx < 0 and "LeftLeg" or "RightLeg"], "ball")
+		end
+	end
+	if rubber >= 3 then
+		local helmet = detail("RubberHelmet", Vector3.new(3.3, 3.3, 3.3), CFrame.new(0, 2.6, 0), C.Red, parts.Head, "ball")
+		helmet.Transparency = 0.45
+	end
+
+	-- Greased Bearings: roller-skate wheels, one more row per tier
+	local bearings = tiers.bearings or 0
+	if bearings >= 1 then
+		local zs = { { 0 }, { -0.45, 0.45 }, { -0.6, 0, 0.6 } }
+		for _, sx in ipairs({ -0.7, 0.7 }) do
+			for i, z in ipairs(zs[bearings]) do
+				detail("SkateWheel", Vector3.new(1.2, 0.7, 0.7), CFrame.new(sx, -4.5, z), C.Black, parts[sx < 0 and "LeftLeg" or "RightLeg"], "cylinder")
+				detail("SkateHub", Vector3.new(1.3, 0.3, 0.3), CFrame.new(sx, -4.5, z), C.Yellow, parts[sx < 0 and "LeftLeg" or "RightLeg"], "cylinder")
+			end
+		end
+	end
+
+	-- Golden Hardhat cosmetic (unlocked by breaking the sign)
+	if hasHat then
+		DummyBuilder.addHat(model, parts.Head, cf * CFrame.new(0, 2.6, 0), 2.4, true)
+	end
+
+	-- name tag
+	local tag = Instance.new("BillboardGui")
+	tag.Name = "NameTag"
+	tag.Size = UDim2.fromOffset(110, 30)
+	tag.StudsOffset = Vector3.new(0, 3.2, 0)
+	tag.AlwaysOnTop = false
+	tag.MaxDistance = 250
+	tag.Adornee = parts.Head
+	tag.Parent = parts.Head
+	local text = Instance.new("TextLabel")
+	text.Size = UDim2.fromScale(1, 1)
+	text.BackgroundTransparency = 1
+	text.Text = "BUSTER"
+	text.TextColor3 = C.White
+	text.TextStrokeTransparency = 0
+	text.Font = Enum.Font.FredokaOne
+	text.TextScaled = true
+	text.Parent = tag
+
+	model.Parent = parent
+	return model
+end
+
+-- Dome + brim welded to a head part. headCF is the head centre, width its approximate width.
+function DummyBuilder.addHat(model, head, headCF, width, anchored)
+	local k = width / 2.4
+	local extra = Build.decor({ Massless = true, Anchored = anchored and true or false })
+	local domeCF = headCF * CFrame.new(0, 1.0 * k, 0)
+	local dome = Build.ball(model, "HardhatDome", 2.5 * k, domeCF, GOLD, Enum.Material.Metal, extra)
+	local brim = Build.upright(model, "HardhatBrim", 0.2 * k, 3.2 * k, headCF * CFrame.new(0, 0.55 * k, 0), GOLD, Enum.Material.Metal, extra)
+	dome.Reflectance = 0.25
+	brim.Reflectance = 0.25
+	Build.weld(head, dome)
+	Build.weld(head, brim)
+	if model:IsA("Model") and model.Name ~= "Buster" then
+		dome.Name = "GoldenHardhatPart"
+		brim.Name = "GoldenHardhatPart"
+	end
+	return dome, brim
+end
+
+-- Golden Hardhat on a player's avatar (R6/R15 Head). Idempotent.
+function DummyBuilder.attachHatToCharacter(character)
+	if not character or character:FindFirstChild("GoldenHardhat") then
+		return
+	end
+	local head = character:FindFirstChild("Head")
+	if not head then
+		return
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "GoldenHardhat"
+	local width = math.max(head.Size.X, 1.2) * 1.15
+	local k = width / 2.4
+	local headCF = head.CFrame * CFrame.new(0, 0.1, 0)
+	local extra = Build.decor({ Massless = true, Anchored = false })
+	local dome = Build.ball(folder, "Dome", 2.5 * k, headCF * CFrame.new(0, 0.7 * k, 0), GOLD, Enum.Material.Metal, extra)
+	local brim = Build.upright(folder, "Brim", 0.2 * k, 3.2 * k, headCF * CFrame.new(0, 0.35 * k, 0), GOLD, Enum.Material.Metal, extra)
+	dome.Reflectance = 0.25
+	brim.Reflectance = 0.25
+	Build.weld(head, dome)
+	Build.weld(head, brim)
+	folder.Parent = character
+end
+
+function DummyBuilder.mainParts(model)
+	local list = {}
+	for _, name in ipairs(DummyBuilder.MAIN_PARTS) do
+		local p = model:FindFirstChild(name)
+		if p then
+			list[#list + 1] = p
+		end
+	end
+	return list
+end
+
+function DummyBuilder.setAnchored(model, anchored)
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.Anchored = anchored
+		end
+	end
+end
+
+return DummyBuilder
+]]></ProtectedString>
+					<string name="ScriptGuid">{E5791A3A-9B0B-4463-A172-8296E334E974}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">DummyBuilder</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae0000003e9</UniqueId>
+				</Properties>
+			</Item>
+			<Item class="ModuleScript" referent="RBX10">
+				<Properties>
+					<Content name="LinkedSource"><null></null></Content>
+					<ProtectedString name="Source"><![CDATA[--!nocheck
+-- LaneService.lua (ModuleScript)
+-- Gives every player a private copy of CRASHYARD (max 4 lanes) and releases it on leave.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("CrashLab"):WaitForChild("Config"))
+local CourseBuilder = require(script.Parent.CourseBuilder)
+
+local LaneService = {}
+
+local byIndex = {}
+local byPlayer = {}
+local lanesRoot = nil
+
+local function getRoot()
+	if lanesRoot and lanesRoot.Parent then
+		return lanesRoot
+	end
+	lanesRoot = workspace:FindFirstChild("CrashLabLanes")
+	if not lanesRoot then
+		lanesRoot = Instance.new("Folder")
+		lanesRoot.Name = "CrashLabLanes"
+		lanesRoot.Parent = workspace
+	end
+	return lanesRoot
+end
+
+function LaneService.get(player)
+	return byPlayer[player]
+end
+
+function LaneService.all()
+	return byIndex
+end
+
+-- Returns a lane, or nil when all lanes are taken.
+function LaneService.assign(player)
+	if byPlayer[player] then
+		return byPlayer[player]
+	end
+	local index = nil
+	for i = 1, Config.Lanes.max do
+		if not byIndex[i] then
+			index = i
+			break
+		end
+	end
+	if not index then
+		return nil
+	end
+
+	local L = Config.Lanes
+	local lane = {
+		index = index,
+		player = player,
+		cf = CFrame.new(L.originX + (index - 1) * L.spacing, L.originY, L.originZ),
+		state = "Loading", -- Loading | Ready | Flying | Resolved
+		yaw = Config.Aim.defaultYaw,
+		pitch = Config.Aim.defaultPitch,
+		props = {},
+		propConns = {},
+		lastAim = 0,
+		lastLaunch = 0,
+	}
+
+	local folder = Instance.new("Folder")
+	folder.Name = "Lane" .. index
+	folder:SetAttribute("Origin", lane.cf)
+	folder:SetAttribute("OwnerUserId", player.UserId)
+	lane.folder = folder
+
+	lane.propsFolder = Instance.new("Folder")
+	lane.propsFolder.Name = "Props"
+	lane.propsFolder.Parent = folder
+	lane.dummyFolder = Instance.new("Folder")
+	lane.dummyFolder.Name = "Dummy"
+	lane.dummyFolder.Parent = folder
+	lane.debris = Instance.new("Folder")
+	lane.debris.Name = "Debris"
+	lane.debris.Parent = folder
+
+	CourseBuilder.buildStatic(lane)
+	folder.Parent = getRoot()
+
+	byIndex[index] = lane
+	byPlayer[player] = lane
+	player:SetAttribute("LaneIndex", index)
+	pcall(function()
+		player.RespawnLocation = lane.spawnPart
+	end)
+	return lane
+end
+
+-- Frees the lane index and destroys everything in it.
+function LaneService.release(player)
+	local lane = byPlayer[player]
+	if not lane then
+		return
+	end
+	byPlayer[player] = nil
+	byIndex[lane.index] = nil
+	lane.state = "Released"
+	if lane.folder then
+		lane.folder:Destroy()
+	end
+end
+
+return LaneService
+]]></ProtectedString>
+					<string name="ScriptGuid">{5984FBA4-0E04-4D00-9652-820E9DD09793}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">LaneService</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae0000003ea</UniqueId>
+				</Properties>
+			</Item>
+			<Item class="Script" referent="RBX11">
+				<Properties>
+					<ProtectedString name="Source"><![CDATA[--!nocheck
+-- Main.server.lua (Script, ServerScriptService/CrashLabServer/Main)
+-- Entry point: wires players, lanes, remotes, the run monitor and saving together.
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local CrashLab = ReplicatedStorage:WaitForChild("CrashLab")
+local Config = require(CrashLab:WaitForChild("Config"))
+local Remotes = require(CrashLab:WaitForChild("Remotes")).server()
+
+local Build = require(script.Parent.Build)
+local DataService = require(script.Parent.DataService)
+local LaneService = require(script.Parent.LaneService)
+local DummyBuilder = require(script.Parent.DummyBuilder)
+local RunController = require(script.Parent.RunController)
+local UpgradeService = require(script.Parent.UpgradeService)
+local PlayerState = require(script.Parent.PlayerState)
+
+Build.registerGroups()
+
+-- cheerful daylight
+Lighting.ClockTime = 14
+Lighting.Brightness = 3
+Lighting.Ambient = Color3.fromRGB(110, 120, 140)
+Lighting.OutdoorAmbient = Color3.fromRGB(130, 140, 160)
+
+local connections = {} -- per-player connections, cleaned on leave
+
+local function placeCharacter(player, lane, character)
+	local root = character:WaitForChild("HumanoidRootPart", 10)
+	if root and lane.spawnCF and LaneService.get(player) == lane then
+		character:PivotTo(lane.spawnCF)
+	end
+	local profile = DataService.get(player)
+	if profile and profile.data.hat then
+		DummyBuilder.attachHatToCharacter(character)
+	end
+	-- tell the client where we are so it restores camera/controls (or re-follows a run in progress)
+	PlayerState.event(player, { t = "state", state = lane.state, yaw = lane.yaw, pitch = lane.pitch, respawn = true })
+	PlayerState.push(player)
+end
+
+local function onPlayerAdded(player)
+	if LaneService.get(player) then
+		return
+	end
+	local lane = LaneService.assign(player)
+	if not lane then
+		player:Kick("CRASHYARD is full (4 lanes max). Please join another server.")
+		return
+	end
+	RunController.initLane(lane)
+
+	local conns = {}
+	connections[player] = conns
+	conns[#conns + 1] = player.CharacterAdded:Connect(function(character)
+		placeCharacter(player, lane, character)
+	end)
+	if player.Character then
+		task.spawn(placeCharacter, player, lane, player.Character)
+	end
+
+	-- load saved data (yields; the lane is already playable visually, launching waits for data)
+	task.spawn(function()
+		DataService.load(player)
+		if LaneService.get(player) ~= lane then
+			return
+		end
+		RunController.refreshEquipment(lane)
+		if player.Character then
+			local profile = DataService.get(player)
+			if profile and profile.data.hat then
+				DummyBuilder.attachHatToCharacter(player.Character)
+			end
+		end
+		PlayerState.push(player)
+	end)
+	PlayerState.push(player)
+end
+
+local function onPlayerRemoving(player)
+	local conns = connections[player]
+	if conns then
+		for _, c in ipairs(conns) do
+			c:Disconnect()
+		end
+		connections[player] = nil
+	end
+	local lane = LaneService.get(player)
+	if lane then
+		RunController.dispose(lane)
+		LaneService.release(player) -- destroys lane, dummy, props, debris and frees the lane index
+	end
+	DataService.release(player) -- final save (skipped for temporary sessions)
+end
+
+---------------------------------------------------------------------
+-- Remotes (every handler validates the sender and the arguments)
+---------------------------------------------------------------------
+Remotes.SetAim.OnServerEvent:Connect(function(player, yaw, pitch)
+	RunController.setAim(player, yaw, pitch)
+end)
+
+Remotes.Launch.OnServerEvent:Connect(function(player, yaw, pitch)
+	RunController.launch(player, yaw, pitch)
+end)
+
+Remotes.Reset.OnServerEvent:Connect(function(player)
+	local lane = LaneService.get(player)
+	if lane and os.clock() - (lane.lastReset or 0) > 0.25 then
+		lane.lastReset = os.clock()
+		RunController.reset(player)
+	end
+end)
+
+Remotes.Buy.OnServerEvent:Connect(function(player, id)
+	UpgradeService.buy(player, id)
+end)
+
+Remotes.ClientReady.OnServerEvent:Connect(function(player)
+	local lane = LaneService.get(player)
+	if lane then
+		PlayerState.event(player, { t = "state", state = lane.state, yaw = lane.yaw, pitch = lane.pitch })
+		PlayerState.push(player)
+	end
+end)
+
+---------------------------------------------------------------------
+-- Run monitor + autosave
+---------------------------------------------------------------------
+RunService.Heartbeat:Connect(function(dt)
+	RunController.step(dt)
+end)
+
+task.spawn(function()
+	while true do
+		task.wait(Config.Data.autosaveInterval)
+		DataService.autosaveAll()
+	end
+end)
+
+Players.PlayerAdded:Connect(onPlayerAdded)
+Players.PlayerRemoving:Connect(onPlayerRemoving)
+for _, player in ipairs(Players:GetPlayers()) do
+	task.spawn(onPlayerAdded, player)
+end
+
+game:BindToClose(function()
+	DataService.saveAllBlocking()
+end)
+]]></ProtectedString>
+					<bool name="Disabled">false</bool>
+					<Content name="LinkedSource"><null></null></Content>
+					<token name="RunContext">0</token>
+					<string name="ScriptGuid">{88AF88D1-0585-4819-9FDC-295EAB8C1939}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">Main</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae0000003eb</UniqueId>
+				</Properties>
+			</Item>
+			<Item class="ModuleScript" referent="RBX12">
+				<Properties>
+					<Content name="LinkedSource"><null></null></Content>
+					<ProtectedString name="Source"><![CDATA[--!nocheck
+-- PlayerState.lua (ModuleScript) - builds and pushes the per-player snapshot (coins, tiers, bests, save status).
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local CrashLab = ReplicatedStorage:WaitForChild("CrashLab")
+local Remotes = require(CrashLab:WaitForChild("Remotes")).server()
+
+local DataService = require(script.Parent.DataService)
+local LaneService = require(script.Parent.LaneService)
+local CourseBuilder = require(script.Parent.CourseBuilder)
+
+local PlayerState = {}
+
+function PlayerState.snapshot(player)
+	local lane = LaneService.get(player)
+	local profile = DataService.get(player)
+	if not lane then
+		return nil
+	end
+	local data = profile and profile.data
+	return {
+		lane = lane.index,
+		ready = profile ~= nil and profile.ready,
+		status = profile and profile.status or "loading", -- loading | saved | session
+		coins = data and data.coins or 0,
+		tiers = data and { spring = data.tiers.spring, rubber = data.tiers.rubber, bearings = data.tiers.bearings } or { spring = 0, rubber = 0, bearings = 0 },
+		best = data and { distance = data.best.distance, props = data.best.props, score = data.best.score } or { distance = 0, props = 0, score = 0 },
+		hat = data and data.hat or false,
+		state = lane.state,
+		yaw = lane.yaw,
+		pitch = lane.pitch,
+	}
+end
+
+function PlayerState.push(player)
+	if not player.Parent then
+		return
+	end
+	local snap = PlayerState.snapshot(player)
+	if not snap then
+		return
+	end
+	Remotes.State:FireClient(player, snap)
+	local lane = LaneService.get(player)
+	if lane then
+		CourseBuilder.updateBoards(lane, snap)
+	end
+end
+
+function PlayerState.event(player, payload)
+	if player.Parent then
+		Remotes.RunEvent:FireClient(player, payload)
+	end
+end
+
+return PlayerState
+]]></ProtectedString>
+					<string name="ScriptGuid">{22E5E6E6-62C8-4151-90F6-C17A07A444B3}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">PlayerState</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae0000003ec</UniqueId>
+				</Properties>
+			</Item>
+			<Item class="ModuleScript" referent="RBX13">
+				<Properties>
+					<Content name="LinkedSource"><null></null></Content>
+					<ProtectedString name="Source"><![CDATA[--!nocheck
+-- RunController.lua (ModuleScript)
+-- Server-authoritative run state machine, per lane:
+--   Ready (dummy loaded in launcher) -> Flying (launched, monitored) -> Resolved (rewards paid ONCE, result shown)
+--   -> reset -> Ready.  Manual reset during flight resolves the run early (no landing bonus) then resets.
+-- Score is computed ONLY through Scoring.compute (single source of truth).
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local CrashLab = ReplicatedStorage:WaitForChild("CrashLab")
+local Config = require(CrashLab:WaitForChild("Config"))
+local Scoring = require(CrashLab:WaitForChild("Scoring"))
+local LaunchMath = require(CrashLab:WaitForChild("LaunchMath"))
+
+local Build = require(script.Parent.Build)
+local DataService = require(script.Parent.DataService)
+local LaneService = require(script.Parent.LaneService)
+local CourseBuilder = require(script.Parent.CourseBuilder)
+local DummyBuilder = require(script.Parent.DummyBuilder)
+local PlayerState = require(script.Parent.PlayerState)
+
+local C = Build.Colors
+local RunController = {}
+
+local function pick(list)
+	return list[math.random(#list)]
+end
+
+local function tiersOf(player)
+	local profile = DataService.get(player)
+	if profile then
+		return profile.data.tiers, profile
+	end
+	return { spring = 0, rubber = 0, bearings = 0 }, nil
+end
+
+---------------------------------------------------------------------
+-- Dummy lifecycle
+---------------------------------------------------------------------
+local function destroyDummy(lane)
+	if lane.dummy then
+		lane.dummy:Destroy()
+		lane.dummy = nil
+	end
+	lane.dummyFolder:ClearAllChildren()
+end
+
+function RunController.loadDummy(lane)
+	destroyDummy(lane)
+	local tiers, profile = tiersOf(lane.player)
+	local _, _, cf = LaunchMath.launchState(lane.cf, lane.yaw, lane.pitch, tiers.spring)
+	lane.dummy = DummyBuilder.build(lane.dummyFolder, cf, tiers, profile and profile.data.hat)
+end
+
+-- Called after upgrades change or data finishes loading.
+function RunController.refreshEquipment(lane)
+	local tiers = tiersOf(lane.player)
+	CourseBuilder.updateLauncherVisuals(lane, tiers)
+	CourseBuilder.aimLauncher(lane, lane.yaw, lane.pitch)
+	if lane.state == "Ready" then
+		RunController.loadDummy(lane)
+	end
+end
+
+---------------------------------------------------------------------
+-- Prop hits
+---------------------------------------------------------------------
+local function fireHit(lane, kind, pos, points, text)
+	PlayerState.event(lane.player, { t = "hit", kind = kind, pos = pos, points = points, text = text })
+end
+
+local function breakCrate(lane, entry)
+	local body = entry.model.PrimaryPart
+	if not body or not entry.model.Parent then
+		return
+	end
+	local pos, color = body.Position, body.Color
+	local vel = body.AssemblyLinearVelocity
+	for _ = 1, Config.Limits.crateDebrisPieces do
+		Build.debrisPiece(
+			lane,
+			pos + Vector3.new(math.random() * 2 - 1, math.random() * 2, math.random() * 2 - 1),
+			color,
+			vel * 0.4 + Vector3.new(math.random() * 20 - 10, 15 + math.random() * 15, math.random() * 20 - 10)
+		)
+	end
+	Build.puff(lane, pos, C.White, 2, 9)
+	entry.model:Destroy()
+end
+
+local function breakSign(lane, entry, dummyVelocity)
+	local model = entry.model
+	if not model.Parent then
+		return
+	end
+	local parts = {}
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") then
+			parts[#parts + 1] = d
+		end
+	end
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("WeldConstraint") then
+			d:Destroy()
+		end
+	end
+	for _, p in ipairs(parts) do
+		p.Anchored = false
+	end
+	for _, p in ipairs(parts) do
+		pcall(function()
+			p:SetNetworkOwner(nil)
+		end)
+		p.AssemblyLinearVelocity = dummyVelocity * 0.6 + Vector3.new(math.random() * 24 - 12, 25 + math.random() * 20, math.random() * 10 - 5)
+		p.AssemblyAngularVelocity = Vector3.new(math.random() * 6 - 3, math.random() * 6 - 3, math.random() * 6 - 3)
+	end
+	local pos = model.PrimaryPart and model.PrimaryPart.Position or lane.cf.Position
+	for _ = 1, 6 do
+		Build.debrisPiece(lane, pos + Vector3.new(math.random() * 16 - 8, 4 + math.random() * 8, 0), C.Yellow, Vector3.new(math.random() * 40 - 20, 20 + math.random() * 25, math.random() * 30 - 15))
+	end
+	Build.puff(lane, pos, C.Yellow, 4, 24)
+end
+
+local function onTouched(lane, entry, other)
+	local run = lane.run
+	if not run or run.resolved or lane.state ~= "Flying" or entry.scored then
+		return
+	end
+	if other.Parent ~= lane.dummy then
+		return -- only direct hits from Buster count
+	end
+	local speed = math.max(run.speedNow or 0, run.speedPrev or 0)
+	if speed < entry.minSpeed then
+		return
+	end
+	entry.scored = true -- each prop scores at most once per run
+
+	local S = Config.Scoring
+	local pos = other.Position
+	if entry.kind == "Crate" then
+		run.crates = run.crates + 1
+		fireHit(lane, "Crate", pos, S.crate, pick(Config.Text.crate))
+		task.defer(breakCrate, lane, entry)
+	elseif entry.kind == "Pin" then
+		run.pins = run.pins + 1
+		fireHit(lane, "Pin", pos, S.pin, pick(Config.Text.pin))
+		Build.puff(lane, pos, C.Yellow, 2, 8)
+	elseif entry.kind == "Sign" then
+		run.signBroken = true
+		fireHit(lane, "Sign", pos, S.sign, pick(Config.Text.sign))
+		local vel = other.AssemblyLinearVelocity
+		task.defer(breakSign, lane, entry, vel)
+	end
+end
+
+local function disconnectProps(lane)
+	for _, c in ipairs(lane.propConns) do
+		c:Disconnect()
+	end
+	lane.propConns = {}
+end
+
+local function bindProps(lane)
+	disconnectProps(lane)
+	for _, entry in ipairs(lane.props) do
+		for _, d in ipairs(entry.model:GetDescendants()) do
+			if d:IsA("BasePart") then
+				lane.propConns[#lane.propConns + 1] = d.Touched:Connect(function(other)
+					onTouched(lane, entry, other)
+				end)
+			end
+		end
+	end
+end
+
+local function rebuildProps(lane)
+	disconnectProps(lane)
+	CourseBuilder.clearProps(lane)
+	CourseBuilder.buildProps(lane)
+	bindProps(lane)
+end
+
+---------------------------------------------------------------------
+-- Resolving a run (pays out exactly once)
+---------------------------------------------------------------------
+local function isGrounded(lane, run)
+	if not run.torso or not run.torso.Parent then
+		return false
+	end
+	local hit = workspace:Raycast(run.torso.Position, Vector3.new(0, -Config.Run.groundRay, 0), lane.rayParams)
+	return hit ~= nil
+end
+
+local function landingPad(lane, run)
+	local d, x = LaunchMath.toLane(lane.cf, run.torso.Position)
+	for _, pad in ipairs(Config.Course.pads) do
+		local dd = d - pad.d
+		if dd * dd + x * x <= pad.radius * pad.radius then
+			return pad.name
+		end
+	end
+	return nil
+end
+
+local function resolve(lane, reason)
+	local run = lane.run
+	if not run or run.resolved then
+		return
+	end
+	run.resolved = true -- guard: rewards below can only ever run once for this run table
+
+	local landing = nil
+	if (reason == "settled" or reason == "timeout") and run.torso and run.torso.Parent and isGrounded(lane, run) then
+		landing = landingPad(lane, run)
+	end
+	local result = Scoring.compute(run.maxDist, run.crates, run.pins, landing, run.signBroken)
+
+	local profile = DataService.get(lane.player)
+	local newBest = { distance = false, props = false, score = false }
+	local hatUnlocked = false
+	local coinsTotal = 0
+	if profile and profile.ready then
+		local data = profile.data
+		data.coins = math.min(data.coins + result.coins, Config.Data.maxCoins)
+		data.runs = data.runs + 1
+		if result.distance > data.best.distance then
+			data.best.distance = result.distance
+			newBest.distance = true
+		end
+		if result.props > data.best.props then
+			data.best.props = result.props
+			newBest.props = true
+		end
+		if result.total > data.best.score then
+			data.best.score = result.total
+			newBest.score = true
+		end
+		if result.signBroken and not data.hat then
+			data.hat = true
+			hatUnlocked = true
+			DummyBuilder.attachHatToCharacter(lane.player.Character)
+		end
+		coinsTotal = data.coins
+		DataService.markDirty(profile)
+	end
+
+	local phrase
+	if hatUnlocked then
+		phrase = Config.Text.hat
+	elseif landing then
+		phrase = Config.Text.landing[landing]
+	else
+		phrase = pick(Config.Text.reset)
+	end
+
+	lane.state = "Resolved"
+	lane.autoResetAt = os.clock() + Config.Run.autoResetDelay
+	PlayerState.event(lane.player, {
+		t = "result",
+		reason = reason,
+		result = result,
+		coinsTotal = coinsTotal,
+		newBest = newBest,
+		hatUnlocked = hatUnlocked,
+		phrase = phrase,
+		resetIn = Config.Run.autoResetDelay,
+	})
+	PlayerState.push(lane.player)
+end
+
+---------------------------------------------------------------------
+-- Per-frame monitoring of the flying dummy
+---------------------------------------------------------------------
+local function updateRun(lane, dt)
+	local run = lane.run
+	local torso = run.torso
+	if not torso or not torso.Parent then
+		resolve(lane, "lost")
+		return
+	end
+
+	local pos = torso.Position
+	local d, x, y = LaunchMath.toLane(lane.cf, pos)
+	if d > run.maxDist then
+		run.maxDist = d -- MAX forward horizontal distance, not path length
+	end
+	run.speedPrev = run.speedNow
+	run.speedNow = torso.AssemblyLinearVelocity.Magnitude
+
+	run.acc = run.acc + dt
+	if run.acc < Config.Run.tick then
+		return
+	end
+	local step = run.acc
+	run.acc = 0
+	local age = os.clock() - run.t0
+	local R = Config.Run
+	local C2 = Config.Course
+
+	-- bounds: fell out, flew over a wall, or otherwise lost
+	if y < -40 or math.abs(x) > C2.halfWidth + R.boundsMargin or d > C2.endD + R.boundsMargin or d < C2.startD - R.boundsMargin then
+		resolve(lane, "bounds")
+		return
+	end
+
+	-- live progress for the HUD
+	run.progressTimer = run.progressTimer + step
+	if run.progressTimer >= R.progressInterval then
+		run.progressTimer = 0
+		local live = Scoring.compute(run.maxDist, run.crates, run.pins, nil, run.signBroken)
+		PlayerState.event(lane.player, {
+			t = "progress",
+			distance = live.distance,
+			score = live.total,
+			crates = live.crates,
+			pins = live.pins,
+			sign = live.signBroken,
+		})
+	end
+
+	-- grounded AND slow for a continuous interval => settled. Slow moments in the air never count.
+	local grounded = isGrounded(lane, run)
+	local slow = run.speedNow < R.settleSpeed and torso.AssemblyAngularVelocity.Magnitude < R.settleAngular
+	if grounded then
+		run.groundTime = run.groundTime + step
+	else
+		run.groundTime = 0
+	end
+	if grounded and slow then
+		run.settleTimer = run.settleTimer + step
+	else
+		run.settleTimer = 0
+	end
+
+	-- after resting on the ground for a while, bleed off residual jitter so runs end promptly
+	if run.groundTime > R.settleAssistDelay and run.speedNow < R.settleSpeed * 3 then
+		for _, p in ipairs(run.mainParts) do
+			p.AssemblyLinearVelocity = p.AssemblyLinearVelocity * R.settleAssistDrag
+			p.AssemblyAngularVelocity = p.AssemblyAngularVelocity * R.settleAssistDrag
+		end
+	end
+
+	if age >= R.minRunTime and run.settleTimer >= R.settleTime then
+		resolve(lane, "settled")
+	elseif age >= R.timeout then
+		resolve(lane, "timeout")
+	end
+end
+
+function RunController.step(dt)
+	for _, lane in pairs(LaneService.all()) do
+		if lane.state == "Flying" and lane.run then
+			local ok, err = pcall(updateRun, lane, dt)
+			if not ok then
+				warn("[CrashLab] run monitor error: " .. tostring(err))
+				pcall(resolve, lane, "abort")
+				if lane.state == "Flying" then
+					pcall(RunController.reset, lane.player)
+				end
+			end
+		elseif lane.state == "Resolved" and lane.autoResetAt and os.clock() >= lane.autoResetAt then
+			RunController.reset(lane.player)
+		end
+	end
+end
+
+---------------------------------------------------------------------
+-- Player actions (all validated)
+---------------------------------------------------------------------
+function RunController.initLane(lane)
+	rebuildProps(lane)
+	lane.rayParams = RaycastParams.new()
+	lane.rayParams.FilterType = Enum.RaycastFilterType.Exclude
+	lane.rayParams.FilterDescendantsInstances = { lane.dummyFolder, lane.debris }
+	lane.state = "Ready"
+	RunController.refreshEquipment(lane)
+end
+
+function RunController.setAim(player, yaw, pitch)
+	local lane = LaneService.get(player)
+	if not lane or lane.state ~= "Ready" then
+		return
+	end
+	if not LaunchMath.isNumber(yaw) or not LaunchMath.isNumber(pitch) then
+		return
+	end
+	local now = os.clock()
+	if now - lane.lastAim < Config.Aim.serverMinInterval then
+		return
+	end
+	lane.lastAim = now
+	lane.yaw, lane.pitch = LaunchMath.sanitizeAim(yaw, pitch, lane.yaw, lane.pitch)
+	CourseBuilder.aimLauncher(lane, lane.yaw, lane.pitch)
+	if lane.dummy then
+		local tiers = tiersOf(player)
+		local _, _, cf = LaunchMath.launchState(lane.cf, lane.yaw, lane.pitch, tiers.spring)
+		lane.dummy:PivotTo(cf)
+	end
+end
+
+function RunController.launch(player, yaw, pitch)
+	local lane = LaneService.get(player)
+	local profile = DataService.get(player)
+	if not lane or not profile or not profile.ready then
+		return
+	end
+	if lane.state ~= "Ready" or not lane.dummy or not lane.dummy.Parent then
+		return
+	end
+	local now = os.clock()
+	if now - lane.lastLaunch < Config.Launch.minInterval then
+		return
+	end
+	lane.lastLaunch = now
+
+	lane.yaw, lane.pitch = LaunchMath.sanitizeAim(yaw, pitch, lane.yaw, lane.pitch)
+	local tiers = profile.data.tiers
+	local _, velocity, poseCF = LaunchMath.launchState(lane.cf, lane.yaw, lane.pitch, tiers.spring)
+
+	CourseBuilder.aimLauncher(lane, lane.yaw, lane.pitch)
+	lane.dummy:PivotTo(poseCF)
+	CourseBuilder.releaseProps(lane)
+
+	local mainParts = DummyBuilder.mainParts(lane.dummy)
+	DummyBuilder.setAnchored(lane.dummy, false)
+	for _, p in ipairs(mainParts) do
+		pcall(function()
+			p:SetNetworkOwner(nil) -- server simulates Buster: no client can fake a result
+		end)
+	end
+	for _, p in ipairs(mainParts) do
+		p.AssemblyLinearVelocity = velocity
+		p.AssemblyAngularVelocity = Vector3.zero
+	end
+	local torso = lane.dummy:FindFirstChild("Torso")
+	if torso then
+		torso.AssemblyAngularVelocity = lane.cf:VectorToWorldSpace(Vector3.new(Config.Launch.spin, 0, 0))
+	end
+
+	lane.run = {
+		t0 = os.clock(),
+		torso = torso,
+		mainParts = mainParts,
+		maxDist = 0,
+		crates = 0,
+		pins = 0,
+		signBroken = false,
+		resolved = false,
+		speedNow = velocity.Magnitude,
+		speedPrev = velocity.Magnitude,
+		acc = 0,
+		progressTimer = 0,
+		groundTime = 0,
+		settleTimer = 0,
+	}
+	lane.state = "Flying"
+	lane.autoResetAt = nil
+
+	-- launcher puff at the muzzle
+	local barrelPart = lane.barrel.PrimaryPart
+	local muzzle = barrelPart.Position + barrelPart.CFrame.LookVector * Config.Launcher.barrelLength
+	Build.puff(lane, muzzle, C.White, 3, 16)
+
+	PlayerState.event(player, { t = "state", state = "Flying", yaw = lane.yaw, pitch = lane.pitch })
+	PlayerState.push(player)
+end
+
+-- Manual or automatic reset. Safe in any state; fully synchronous so it cannot half-complete.
+function RunController.reset(player)
+	local lane = LaneService.get(player)
+	if not lane or lane.state == "Loading" or lane.state == "Released" then
+		return
+	end
+	if lane.state == "Flying" and lane.run and not lane.run.resolved then
+		resolve(lane, "abort") -- ends the run early: earned points still pay once, no landing bonus
+	end
+	if lane.run then
+		lane.run.resolved = true
+	end
+	lane.run = nil
+	lane.autoResetAt = nil
+	lane.debris:ClearAllChildren()
+	destroyDummy(lane)
+	rebuildProps(lane)
+	lane.state = "Ready"
+	RunController.loadDummy(lane)
+	CourseBuilder.aimLauncher(lane, lane.yaw, lane.pitch)
+	PlayerState.event(player, { t = "state", state = "Ready", yaw = lane.yaw, pitch = lane.pitch, phrase = pick(Config.Text.reset) })
+	PlayerState.push(player)
+end
+
+-- Called when a lane is being torn down (player left).
+function RunController.dispose(lane)
+	if lane.run then
+		lane.run.resolved = true
+		lane.run = nil
+	end
+	disconnectProps(lane)
+end
+
+return RunController
+]]></ProtectedString>
+					<string name="ScriptGuid">{DE8B50F0-E3ED-4A86-A109-0FB49080C79E}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">RunController</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae0000003ed</UniqueId>
+				</Properties>
+			</Item>
+			<Item class="ModuleScript" referent="RBX14">
+				<Properties>
+					<Content name="LinkedSource"><null></null></Content>
+					<ProtectedString name="Source"><![CDATA[--!nocheck
+-- UpgradeService.lua (ModuleScript) - server-validated coin purchases.
+-- The whole purchase runs without yielding, so two quick clicks cannot both succeed.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local CrashLab = ReplicatedStorage:WaitForChild("CrashLab")
+local Config = require(CrashLab:WaitForChild("Config"))
+
+local DataService = require(script.Parent.DataService)
+local LaneService = require(script.Parent.LaneService)
+local RunController = require(script.Parent.RunController)
+local PlayerState = require(script.Parent.PlayerState)
+
+local UpgradeService = {}
+
+local function toast(player, text)
+	PlayerState.event(player, { t = "toast", text = text })
+end
+
+function UpgradeService.buy(player, id)
+	if type(id) ~= "string" then
+		return false
+	end
+	local item = Config.Upgrades.items[id]
+	local profile = DataService.get(player)
+	local lane = LaneService.get(player)
+	if not item or not profile or not profile.ready or not lane then
+		return false
+	end
+	local data = profile.data
+	local tier = data.tiers[id]
+	if type(tier) ~= "number" or tier >= Config.Upgrades.maxTier then
+		toast(player, item.name .. " is already maxed")
+		return false
+	end
+	local cost = item.costs[tier + 1]
+	if not cost or data.coins < cost then
+		toast(player, "Not enough coins for " .. item.name)
+		return false
+	end
+
+	data.coins = data.coins - cost
+	data.tiers[id] = tier + 1
+	DataService.markDirty(profile)
+
+	RunController.refreshEquipment(lane) -- visuals + (if loaded) a new Buster with the new gear
+	PlayerState.push(player)
+	toast(player, string.format("%s tier %d installed!", item.name, tier + 1))
+	return true
+end
+
+return UpgradeService
+]]></ProtectedString>
+					<string name="ScriptGuid">{F52E6A1B-0935-41F6-964E-3582220AE268}</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">UpgradeService</string>
+					<BinaryString name="SerializedOverrides"></BinaryString>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae0000003ee</UniqueId>
+				</Properties>
+			</Item>
+		</Item>
+	</Item>
+	<Item class="ServerStorage" referent="RBX6C162B48E01442339CFFC289F24C59AB">
+		<Properties>
+			<BinaryString name="AttributesSerialize"></BinaryString>
+			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+			<bool name="DefinesCapabilities">false</bool>
+			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+			<string name="Name">ServerStorage</string>
+			<BinaryString name="SerializedOverrides"></BinaryString>
+			<int64 name="SourceAssetId">-1</int64>
+			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae0000003cf</UniqueId>
+		</Properties>
+	</Item>
+	<Item class="ServiceVisibilityService" referent="RBXE0864E87108B4B3E811B1C0004C4B64C">
+		<Properties>
+			<BinaryString name="HiddenServices">AAAAAA==</BinaryString>
+			<BinaryString name="VisibleServices">AAAAAA==</BinaryString>
+			<BinaryString name="AttributesSerialize"></BinaryString>
+			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+			<bool name="DefinesCapabilities">false</bool>
+			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+			<string name="Name">ServiceVisibilityService</string>
+			<BinaryString name="SerializedOverrides"></BinaryString>
+			<int64 name="SourceAssetId">-1</int64>
+			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae0000003d4</UniqueId>
+		</Properties>
+	</Item>
+	<Item class="VideoService" referent="RBX13DF7D25ABB84A98954ACFB9AC0BD055">
+		<Properties>
+			<BinaryString name="AttributesSerialize"></BinaryString>
+			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+			<bool name="DefinesCapabilities">false</bool>
+			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+			<string name="Name">VideoService</string>
+			<BinaryString name="SerializedOverrides"></BinaryString>
+			<int64 name="SourceAssetId">-1</int64>
+			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae0000003dc</UniqueId>
+		</Properties>
+	</Item>
+	<Item class="HttpService" referent="RBXB2ECD27BEA5D4E399E416376E9319B23">
+		<Properties>
+			<bool name="HttpEnabled">false</bool>
+			<BinaryString name="AttributesSerialize"></BinaryString>
+			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+			<bool name="DefinesCapabilities">false</bool>
+			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+			<string name="Name">HttpService</string>
+			<BinaryString name="SerializedOverrides"></BinaryString>
+			<int64 name="SourceAssetId">-1</int64>
+			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae0000003dd</UniqueId>
+		</Properties>
+	</Item>
+	<Item class="Lighting" referent="RBX44A3B06BFAD8432CBA8B9C7194FC138A">
+		<Properties>
+			<Color3 name="Ambient">
+				<R>0.5</R>
+				<G>0.5</G>
+				<B>0.5</B>
+			</Color3>
+			<float name="Brightness">1</float>
+			<Color3 name="ColorShift_Bottom">
+				<R>0</R>
+				<G>0</G>
+				<B>0</B>
+			</Color3>
+			<Color3 name="ColorShift_Top">
+				<R>0</R>
+				<G>0</G>
+				<B>0</B>
+			</Color3>
+			<float name="EnvironmentDiffuseScale">0</float>
+			<float name="EnvironmentSpecularScale">0</float>
+			<float name="ExposureCompensation">0</float>
+			<token name="ExtendLightRangeTo120">0</token>
+			<Color3 name="FogColor">
+				<R>0.75</R>
+				<G>0.75</G>
+				<B>0.75</B>
+			</Color3>
+			<float name="FogEnd">100000</float>
+			<float name="FogStart">0</float>
+			<float name="GeographicLatitude">41.7332993</float>
+			<bool name="GlobalShadows">false</bool>
+			<token name="LightAttenuationMode">0</token>
+			<token name="LightingStyle">0</token>
+			<Color3 name="OutdoorAmbient">
+				<R>0.5</R>
+				<G>0.5</G>
+				<B>0.5</B>
+			</Color3>
+			<bool name="Outlines">true</bool>
+			<bool name="PrioritizeLightingQuality">true</bool>
+			<float name="ShadowSoftness">0.5</float>
+			<token name="Technology">4</token>
+			<string name="TimeOfDay">14:00:00</string>
+			<BinaryString name="AttributesSerialize">AQAAACYAAABSQlhfTGlnaHRpbmdUZWNobm9sb2d5VW5pZmllZE1pZ3JhdGlvbgMB</BinaryString>
+			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+			<bool name="DefinesCapabilities">false</bool>
+			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+			<string name="Name">Lighting</string>
+			<BinaryString name="SerializedOverrides"></BinaryString>
+			<int64 name="SourceAssetId">-1</int64>
+			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae000000419</UniqueId>
+		</Properties>
+	</Item>
+	<Item class="LodDataService" referent="RBX87DAF68696AA4F5EB8619F163498DE6A">
+		<Properties>
+			<BinaryString name="AttributesSerialize"></BinaryString>
+			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+			<bool name="DefinesCapabilities">false</bool>
+			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+			<string name="Name">LodDataService</string>
+			<BinaryString name="SerializedOverrides"></BinaryString>
+			<int64 name="SourceAssetId">-1</int64>
+			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae00000041c</UniqueId>
+		</Properties>
+	</Item>
+	<Item class="VideoScreenCaptureService" referent="RBX1ED05E82DAB14D0F8CEA733B2639357C">
+		<Properties>
+			<BinaryString name="AttributesSerialize"></BinaryString>
+			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+			<bool name="DefinesCapabilities">false</bool>
+			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+			<string name="Name">VideoScreenCaptureService</string>
+			<BinaryString name="SerializedOverrides"></BinaryString>
+			<int64 name="SourceAssetId">-1</int64>
+			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae00000041e</UniqueId>
+		</Properties>
+	</Item>
+	<Item class="TestService" referent="RBX769514294B8942EDBA01024BBADC6FFC">
+		<Properties>
+			<bool name="AutoRuns">true</bool>
+			<string name="Description"></string>
+			<bool name="ExecuteWithStudioRun">false</bool>
+			<bool name="IsPhysicsEnvironmentalThrottled">true</bool>
+			<bool name="IsSleepAllowed">true</bool>
+			<int name="NumberOfPlayers">0</int>
+			<double name="SimulateSecondsLag">0</double>
+			<bool name="ThrottlePhysicsToRealtime">true</bool>
+			<double name="Timeout">10</double>
+			<BinaryString name="AttributesSerialize"></BinaryString>
+			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+			<bool name="DefinesCapabilities">false</bool>
+			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+			<string name="Name">TestService</string>
+			<BinaryString name="SerializedOverrides"></BinaryString>
+			<int64 name="SourceAssetId">-1</int64>
+			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae0000004a2</UniqueId>
+		</Properties>
+	</Item>
+	<Item class="SerializationService" referent="RBX386258A3A31D4DC492B98DECADC1F608">
+		<Properties>
+			<BinaryString name="AttributesSerialize"></BinaryString>
+			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+			<bool name="DefinesCapabilities">false</bool>
+			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+			<string name="Name">SerializationService</string>
+			<BinaryString name="SerializedOverrides"></BinaryString>
+			<int64 name="SourceAssetId">-1</int64>
+			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae00000065c</UniqueId>
+		</Properties>
+	</Item>
+	<Item class="VirtualInputManager" referent="RBX2061245017684415B3FFA60AC422924B">
+		<Properties>
+			<BinaryString name="AttributesSerialize"></BinaryString>
+			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+			<bool name="DefinesCapabilities">false</bool>
+			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+			<string name="Name">VirtualInputManager</string>
+			<BinaryString name="SerializedOverrides"></BinaryString>
+			<int64 name="SourceAssetId">-1</int64>
+			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<UniqueId name="UniqueId">0bcca6d4185803bd0b2a6ae0000006a4</UniqueId>
+		</Properties>
+	</Item>
+	<SharedStrings>
+		<SharedString md5="leDEa27wHRPaBssaK0OoqQ==">AQAAABUAAAACAAAAan8/AAUAAAAAAAADAAAAP39rIAMAAAAAAAAEAAAAf2Y/MAMAAAAAAAAF
+AAAAilY+UAMAAAAAAAAGAAAAj35fEAUAAAAAAAAHAAAAi21PEAIAAAAAAAAIAAAAZmxvgAMA
+AAAAAAAJAAAAZbDqEAYAAAAAAAAKAAAAw8faMAUAAAAAAAALAAAAiVpHkAMAAAAAAAAMAAAA
+Oi4kQAUAAAAAAAANAAAAHh4lFAMAAAAAAAAOAAAAZlw7UAUAAAAAAAAPAAAA6JxKJAMAAAAA
+AAAQAAAAc3trYAUAAAAAAAARAAAAhHtacAMAAAAAAAASAAAAgcLgAAYAAAAAAAATAAAAc4RK
+BAUAAAAAAAAUAAAAxr21cAUAAAAAAAAVAAAAzq2UNAMAAAAAAAAWAAAAlJSMRAMAAAAAAAA=</SharedString>
+		<SharedString md5="yuZpQdnvvUBOTYh1jqZ2cA=="></SharedString>
+	</SharedStrings>
+</roblox>
