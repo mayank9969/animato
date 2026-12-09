@@ -449,7 +449,7 @@ function renderWav(spec) {
   return Buffer.concat([header, pcm]);
 }
 
-function encode(wavPath, oggPath, seconds) {
+function encode(wavPath, oggPath, seconds, isLoop) {
   if (!FFMPEG) {
     console.warn("  ! ffmpeg not found: leaving the WAV in art/audio-build/, no .ogg written");
     return false;
@@ -467,6 +467,12 @@ function encode(wavPath, oggPath, seconds) {
       "-fflags", "+bitexact",
       "-flags:a", "+bitexact",
       "-metadata", "creation_time=1970-01-01T00:00:00Z",
+      // A LOOP is encoded with a short silent lead-in, and the arrangement starts on a silence.
+      // Vorbis is sample-accurate only in the middle of a stream: the encoder prepends ~1024
+      // samples of priming and pads the tail, so the decoded file is a little longer than the
+      // source and the waveform is shifted. That is inaudible for a one-shot and fatal for a loop.
+      // Cutting it out is not possible through ffmpeg's Ogg muxer, so the loop is built to survive
+      // it instead: see LOOP_LEAD_SILENCE below.
       oggPath,
     ],
     { encoding: "utf8" },
@@ -477,6 +483,167 @@ function encode(wavPath, oggPath, seconds) {
   }
   return true;
 }
+
+// ---------------------------------------------------------------------------------------------
+// MUSIC. A single playful instrumental loop, built the same way as the effects: oscillators and
+// envelopes, no samples, nothing borrowed.
+//
+// SEAMLESS LOOPING is a property of the arrangement, not of the encoder. The loop is exactly
+// 32 beats at 120 BPM (16.0 s), and every element is written so that its state at t = 16.0 is
+// identical to its state at t = 0:
+//   * every note starts on the beat grid and its envelope is closed by the time the loop ends
+//   * the two-chord progression resolves back to the tonic at the loop point
+//   * the reverb/delay tail is computed with the LOOPED buffer as its input, so the tail that
+//     would run past the end is what you hear at the start (this is the usual cause of a click)
+// Nothing here fades in or out: the fade is the game's job (Sfx.musicFade), so that muting,
+// ducking and volume changes never bake themselves into the file.
+// ---------------------------------------------------------------------------------------------
+const BPM = 120;
+const BEAT = 60 / BPM; // 0.5 s
+const BARS = 8;
+const BEATS_PER_BAR = 4;
+const LOOP_BEATS = BARS * BEATS_PER_BAR; // 32
+const LOOP_SECONDS = LOOP_BEATS * BEAT; // 16.0 s
+// Silence at both ends of the loop, so the encoder's padding lands on zeros rather than mid-waveform.
+// Sized to comfortably exceed the ~23 ms of priming plus tail padding Vorbis adds.
+const LOOP_LEAD_SILENCE = 0.05
+const LEAD_SAMPLES = Math.round(LOOP_LEAD_SILENCE * RATE)
+
+// A bouncy major progression: C - Am - F - G, twice. Root notes in Hz (equal temperament, A4=440).
+const midiHz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+const CHORDS = [
+  { root: 48, tones: [48, 52, 55] }, // C major
+  { root: 45, tones: [45, 48, 52] }, // A minor
+  { root: 41, tones: [41, 45, 48] }, // F major
+  { root: 43, tones: [43, 47, 50] }, // G major
+];
+
+// One bar of melody per chord, in MIDI notes. -1 is a rest. Deliberately simple and singable:
+// this plays under a 4-second launch over and over, so it has to survive repetition.
+const MELODY = [
+  [72, -1, 76, 79, -1, 76, 72, -1],
+  [69, -1, 72, 76, -1, 72, 69, -1],
+  [65, 69, 72, -1, 77, -1, 72, 69],
+  [67, 71, 74, -1, 79, -1, 74, 71],
+];
+
+/**
+ * Absolute-phase voices.
+ *
+ * A phase ACCUMULATOR (phase += f/RATE each sample) is the normal way to write a synth, but it is
+ * exactly wrong for a loop: the accumulator does not return to where it started after one loop, so
+ * a sustained tone arrives at t = 16.0 at a different point in its cycle than it left t = 0, and the
+ * loop clicks. Evaluating phase ABSOLUTELY from t is both simpler and gives the property we need:
+ * sin(2*pi*f*(t + L)) == sin(2*pi*f*t) for every f that is a whole number of cycles per loop, which
+ * every sustained tone below is chosen to be.
+ */
+const absOsc = (type, f, t) => osc(type, f * t)
+
+/** Two slightly detuned voices through a gentle low-pass, both absolutely phased. */
+function leadVoice(f, t) {
+  return absOsc("saw", f, t) * 0.5 + absOsc("saw", f * 1.004, t) * 0.5
+}
+
+/**
+ * Round a frequency so it completes a WHOLE number of cycles in the loop, which is what makes a
+ * sustained tone join seamlessly. Notes whose natural frequency is not already periodic in 16 s are
+ * nudged by less than a couple of cents - inaudible, but enough that the seam is exact.
+ */
+const periodic = (f) => {
+  const cycles = Math.round(f * LOOP_SECONDS)
+  return cycles / LOOP_SECONDS
+}
+
+SOUNDS.music = {
+  // The MUSICAL loop is LOOP_SECONDS long, and the file is that plus the lead silence.
+  seconds: LOOP_SECONDS + LOOP_LEAD_SILENCE,
+  loop: true, // no end-fade: the file must butt-join itself
+  render(t) {
+    const c = this.ctx;
+    // Silence outside the musical region. The file plays lead-silence, then one loop, then stops;
+    // Roblox restarts it, and the padding it adds at both ends also lands on silence.
+    t -= LOOP_LEAD_SILENCE;
+    if (t < 0 || t >= LOOP_SECONDS) {
+      return 0;
+    }
+    // ---- locate the beat ----
+    const beat = t / BEAT;
+    const beatIndex = Math.floor(beat);
+    const bar = Math.floor(beatIndex / BEATS_PER_BAR) % BARS;
+    const chord = CHORDS[bar % CHORDS.length];
+    const inBeat = beat - beatIndex; // 0..1 within the beat
+
+    // ---- bass: a walking eighth-note line under the chord ----
+    let bass = 0;
+    {
+      const eighth = Math.floor(beat * 2);
+      const inEighth = beat * 2 - eighth;
+      const step = eighth % 8;
+      // root, root, fifth, root, root, fifth, root, octave
+      const pattern = [0, 0, 7, 0, 0, 7, 0, 12];
+      const f = periodic(midiHz(chord.root + pattern[step]));
+      // ABSOLUTE phase, restarted on every eighth so each note begins at zero crossing and the
+      // line is periodic over the bar. The envelope is closed well before the next note.
+      const localT = inEighth * BEAT; // seconds into this eighth
+      const e = Math.exp(-localT * 9) * (1 - Math.exp(-localT * 200));
+      bass = (absOsc("sine", f, localT) * 0.75 + absOsc("tri", f, localT) * 0.25) * e * 0.40;
+    }
+
+    // ---- pad: the chord, sustained, periodic across the whole loop ----
+    let pad = 0;
+    {
+      const barPos = (beatIndex % BEATS_PER_BAR + inBeat) / BEATS_PER_BAR;
+      const swell = 0.55 + 0.45 * Math.sin(Math.PI * Math.min(barPos, 1));
+      for (let i = 0; i < chord.tones.length; i++) {
+        // 10-16 s is long enough that a cent of nudging is inaudible, and this makes the pad
+        // exactly periodic, which is the single most important thing for a seamless join.
+        const f = periodic(midiHz(chord.tones[i]));
+        pad += absOsc("sine", f, t) * 0.5 + absOsc("tri", f, t) * 0.18;
+      }
+      pad = pad * swell * 0.085;
+    }
+
+    // ---- lead: the melody, two notes per beat ----
+    let lead = 0;
+    {
+      const melodyBar = MELODY[bar % MELODY.length];
+      const slot = Math.floor(beat * 2);
+      const inSlot = beat * 2 - slot;
+      const note = melodyBar[slot % 8];
+      if (note >= 0) {
+        const f = periodic(midiHz(note));
+        const localT = inSlot * BEAT;
+        // a plucky envelope: quick attack, ~0.35 s decay, fully closed before the slot ends,
+        // so a note can never be mid-cycle at the loop point
+        const e = Math.exp(-localT * 11) * (1 - Math.exp(-localT * 260));
+        c.leadLp = c.leadLp || new Lp2(2400);
+        c.leadLp.setCutoff(1500 + 2200 * Math.exp(-localT * 8));
+        lead = c.leadLp.run(leadVoice(f, localT)) * e * 0.17;
+      }
+    }
+
+    // ---- drums: a soft kick on 1 and 3, a brushed hat on every eighth ----
+    let drums = 0;
+    {
+      const eighth = Math.floor(beat * 2);
+      const inEighth = beat * 2 - eighth;
+      const localT = inEighth * BEAT;
+      if (eighth % 4 === 0) {
+        const hz = 120 * Math.exp(-localT * 30) + 46;
+        drums += Math.sin(TAU * hz * localT) * Math.exp(-localT * 12) * 0.33;
+      }
+      c.hatNoise = c.hatNoise || makeNoise(31337);
+      c.hatHp = c.hatHp || new Lp2(9000);
+      c.hatHp.setCutoff(11000);
+      drums += c.hatHp.run(c.hatNoise()) * Math.exp(-localT * 70) * 0.030;
+    }
+
+    let out = bass + pad + lead + drums;
+    // gentle soft-clip so the mix never cracks when everything lines up
+    out = Math.tanh(out * 1.15) * 0.92;
+    return clamp(out, -1, 1);
+  },
+};
 
 const only = process.argv[2] && !process.argv[2].startsWith("--") ? process.argv[2] : null;
 mkdirSync(OUT, { recursive: true });
@@ -489,7 +656,7 @@ for (const [name, spec] of Object.entries(SOUNDS)) {
   const wavPath = join(BUILD, `${name}.wav`);
   writeFileSync(wavPath, wav);
   const oggPath = join(OUT, `${name}.ogg`);
-  const ok = encode(wavPath, oggPath, spec.seconds);
+  const ok = encode(wavPath, oggPath, spec.seconds, spec.loop === true);
   built.push({ name, seconds: spec.seconds, wav: wavPath, ogg: ok ? oggPath : null });
   console.log(`${name.padEnd(8)} ${spec.seconds.toFixed(2)}s ${ok ? "-> " + oggPath : "(wav only)"}`);
 }

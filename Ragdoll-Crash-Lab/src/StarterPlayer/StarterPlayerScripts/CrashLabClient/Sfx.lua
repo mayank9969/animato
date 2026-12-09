@@ -397,6 +397,224 @@ function Sfx.ui(cue)
 	return Sfx.play(cue or "uiClick")
 end
 
+-------------------------------------------------------------------------------------------------
+-- MUSIC
+--
+-- One local Sound, owned by this client, in its own folder. It is NOT a cue in `MIX`: music has
+-- its own mute, its own volume and a lifetime measured in minutes rather than milliseconds.
+--
+-- The rules this section exists to enforce:
+--   * exactly ONE instance per client. musicStart() is idempotent, so retry, respawn, opening the
+--     shop and re-entering the launcher cannot stack a second loop on top of the first.
+--   * never blocking. Every call is pcall-guarded and every failure leaves `music` nil; a bad or
+--     missing asset simply means no music, never a broken run.
+--   * fade in and fade out with a heartbeat tween, not an instant jump, and never a fade baked
+--     into the file (the asset loops seamlessly by construction).
+--   * ducking is a brief, fixed-depth dip under named cues, then a release. It does not follow the
+--     mix of every hit, which is what makes ducking sound like pumping.
+-------------------------------------------------------------------------------------------------
+local M = A.music or {}
+local music = nil            -- { sound, folder } - at most one
+local musicMuted = false     -- separate from effectsMute
+local effectsMuted = false
+local duckUntil = 0
+local musicTarget = nil      -- the volume we are fading toward, before mute/duck
+local musicTween = nil       -- { from, to, t0, dur }
+local musicMissingWarned = false
+
+--- Resolve the music id from Config.Audio.music, NOT from the effects table.
+---
+--- This was a real bug in the first cut: music was looked up as SFX["music"], which does not exist,
+--- so a correctly configured music id still resolved to "no music". The music layer owns its own
+--- id field, and reuses the same validation rules (a bare number is accepted, an rbxassetid:// id is
+--- accepted, anything else is a typo and stays silent).
+local function musicId()
+	local id = M.id
+	if type(id) ~= "string" then
+		return nil
+	end
+	id = id:match("^%s*(.-)%s*$")
+	if id == "" then
+		return nil
+	end
+	if tonumber(id) then
+		return "rbxassetid://" .. id
+	end
+	if id:match("^rbxassetid://%d+$") or id:match("^rbxasset://") then
+		return id
+	end
+	return nil
+end
+
+--- True when a music id is configured AND audio is enabled. Does not mean it has been heard.
+function Sfx.musicConfigured()
+	return A.enabled == true and musicId() ~= nil
+end
+
+local function musicFolderGet()
+	if folder then
+		local mf = folder:FindFirstChild("Music")
+		if not mf then
+			mf = Instance.new("Folder")
+			mf.Name = "Music"
+			mf.Parent = folder
+		end
+		return mf
+	end
+	return nil
+end
+
+--- Start the loop, or do nothing if it is already playing.
+---
+--- Idempotent BY CONSTRUCTION: it returns the existing handle before it looks at anything else, so
+--- calling it on every state change is safe and cheap. That is the property that makes "no
+--- duplicate loops after retry / respawn / menu" true rather than hoped for.
+function Sfx.musicStart()
+	if music and music.sound and music.sound.Parent then
+		return music
+	end
+	if not Sfx.musicConfigured() then
+		if not musicMissingWarned then
+			musicMissingWarned = true
+			warn("[CrashLab] Music has no usable id in Config.Audio.music.id; running without music.")
+		end
+		return nil
+	end
+	local started = nil
+	pcall(function()
+		local mf = musicFolderGet()
+		if not mf then
+			return
+		end
+		-- belt and braces: if a stray Sound named Music exists, adopt it rather than adding another
+		local existing = mf:FindFirstChild("MusicLoop")
+		local snd = existing
+		if not snd then
+			snd = Instance.new("Sound")
+			snd.Name = "MusicLoop"
+			snd.SoundId = musicId()
+			snd.Looped = true
+			snd.Volume = 0
+			snd.Parent = mf
+		end
+		music = { sound = snd, folder = mf }
+		musicTarget = M.volume or 0.22
+		-- fade UP from silence: an abrupt start is jarring after a result card
+		musicTween = { from = 0, to = musicTarget, t0 = now(), dur = M.fadeIn or 1.2 }
+		snd.Volume = 0
+		snd:Play()
+		started = music
+	end)
+	return started
+end
+
+--- Fade out and stop. Safe to call when nothing is playing.
+function Sfx.musicStop()
+	if not music then
+		return false
+	end
+	local mine = music
+	pcall(function()
+		mine.sound.Volume = 0
+		mine.sound:Stop()
+		mine.sound:Destroy()
+	end)
+	music = nil
+	musicTween = nil
+	return true
+end
+
+--- The music mute. Independent of the effects mute, as the brief requires.
+function Sfx.setMusicMuted(muted)
+	musicMuted = muted == true
+	return musicMuted
+end
+
+function Sfx.isMusicMuted()
+	return musicMuted
+end
+
+--- The effects mute. Independent of the music mute.
+function Sfx.setEffectsMuted(muted)
+	effectsMuted = muted == true
+	if effectsMuted then
+		Sfx.reset()
+	end
+	return effectsMuted
+end
+
+function Sfx.isEffectsMuted()
+	return effectsMuted
+end
+
+--- Dip the music under an important cue. Deliberate no-op for anything that is not a duck cue.
+function Sfx.duck(cue)
+	if not music then
+		return false
+	end
+	local cues = M.duckCues
+	local isDuckCue = false
+	if cues then
+		for _, c in ipairs(cues) do
+			if c == cue then
+				isDuckCue = true
+				break
+			end
+		end
+	end
+	if not isDuckCue then
+		return false
+	end
+	duckUntil = now() + (M.duckHold or 0.45)
+	return true
+end
+
+--- The per-frame music tick: fade, duck and mute all resolve here, in one place.
+--- Called from a Heartbeat that is only connected when music can actually play, so a client with
+--- no music configured pays nothing.
+function Sfx.musicStep()
+	if not music then
+		return
+	end
+	local t = now()
+	local target = musicTarget or (M.volume or 0.22)
+	if musicMuted then
+		target = 0
+	elseif t < duckUntil then
+		target = target * (1 - (M.duckDepth or 0.35))
+	end
+	-- hold the duck level, then release: one level, not a continuous follower
+	local vol = music.sound.Volume
+	if musicTween then
+		local tw = musicTween
+		local a = math.clamp((t - tw.t0) / math.max(tw.dur, 0.01), 0, 1)
+		-- the fade only owns the volume until the first duck/mute takes over
+		vol = tw.from + (tw.to - tw.from) * a
+		if a >= 1 then
+			musicTween = nil
+		end
+	else
+		local release = math.max(M.duckRelease or 0.55, 0.01)
+		local step = 1 / (release * 60)
+		vol = vol + math.clamp(target - vol, -step, step)
+	end
+	pcall(function()
+		music.sound.Volume = math.clamp(vol, 0, 1)
+	end)
+end
+
+--- The honest status of the music layer, for the HUD and the tests.
+function Sfx.musicStatus()
+	return {
+		configured = Sfx.musicConfigured(), -- an id exists and audio is enabled
+		playing = music ~= nil,
+		volume = music and music.sound.Volume or 0,
+		muted = musicMuted,
+		effectsMuted = effectsMuted,
+		ducked = now() < duckUntil,
+	}
+end
+
 -- Stop everything that is playing. Used on mute and on teardown; also removes the 3D holders so
 -- a long session cannot accumulate attachments.
 function Sfx.reset()

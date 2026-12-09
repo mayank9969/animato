@@ -270,7 +270,130 @@ check("muted audio still creates a silent instance", SOUND_COUNT() - beforeMute,
 check("muted instance has zero volume", SOUNDS_MADE[#SOUNDS_MADE].Volume, 0)
 Sfx.masterVolume = 1
 
+-------------------------------------------------------------------------------------------------
+-- STAGE 4: MUSIC. One loop per client, independent mute, no duplicates, and failure isolation.
+-------------------------------------------------------------------------------------------------
+do
+	-- start from a clean, CONFIGURED music state so the layer actually runs
+	Config.Audio.enabled = true
+	Config.Audio.music = Config.Audio.music or {}
+	Config.Audio.music.id = "rbxassetid://777"
+	Sfx.musicStop()
+
+	check("music reports configured when an id exists", Sfx.musicConfigured(), true)
+
+	-- 1. one instance, started once
+	local m1 = Sfx.musicStart()
+	truthy("musicStart returns a handle", m1 ~= nil)
+	check("musicStatus says playing", Sfx.musicStatus().playing, true)
+	check("fades in from zero", SOUNDS_MADE[#SOUNDS_MADE].Volume, 0)
+	check("the loop is Looped", SOUNDS_MADE[#SOUNDS_MADE].Looped, true)
+	check("the loop has the configured id", SOUNDS_MADE[#SOUNDS_MADE].SoundId, "rbxassetid://777")
+
+	-- 2. idempotent: this is what makes retry / respawn / menu safe
+	local countBefore = SOUND_COUNT()
+	local m2 = Sfx.musicStart()
+	local m3 = Sfx.musicStart()
+	check("a second musicStart creates no second Sound", SOUND_COUNT(), countBefore)
+	truthy("a second musicStart returns the SAME handle", m2 == m1 and m3 == m1)
+
+	-- 3. the fade actually advances toward the target
+	for _ = 1, 200 do
+		Sfx.musicStep()
+		ADVANCE_TIME()
+	end
+	local vol = Sfx.musicStatus().volume
+	truthy("the fade reaches a positive volume", vol > 0)
+	truthy("the fade does not exceed the configured volume", vol <= (Config.Audio.music.volume or 0.22) + 0.001)
+
+	-- 4. the MUSIC mute is independent of the effects mute
+	Sfx.setMusicMuted(true)
+	check("music mute is reported", Sfx.isMusicMuted(), true)
+	check("effects are NOT muted by the music mute", Sfx.isEffectsMuted(), false)
+	for _ = 1, 120 do
+		Sfx.musicStep()
+		ADVANCE_TIME()
+	end
+	check("a muted loop reaches zero volume", Sfx.musicStatus().volume, 0)
+	truthy("a muted loop is still playing (not destroyed)", Sfx.musicStatus().playing)
+
+	Sfx.setMusicMuted(false)
+	for _ = 1, 120 do
+		Sfx.musicStep()
+		ADVANCE_TIME()
+	end
+	truthy("unmuting brings the music back", Sfx.musicStatus().volume > 0)
+
+	-- 5. the EFFECTS mute must not touch the music
+	Sfx.setEffectsMuted(true)
+	check("effects mute is reported", Sfx.isEffectsMuted(), true)
+	check("music mute is unaffected", Sfx.isMusicMuted(), false)
+	for _ = 1, 60 do
+		Sfx.musicStep()
+		ADVANCE_TIME()
+	end
+	truthy("muting effects leaves music audible", Sfx.musicStatus().volume > 0)
+	Sfx.setEffectsMuted(false)
+
+	-- 6. ducking: only the named cues, a brief fixed dip, then a release
+	local full = Sfx.musicStatus().volume
+	check("duck ignores a cue that is not a duck cue", Sfx.duck("crateHit"), false)
+	local ducked = Sfx.duck("newBest")
+	check("duck accepts a configured cue", ducked, true)
+	Sfx.musicStep()
+	truthy("a ducked step is quieter", Sfx.musicStatus().volume < full)
+	Sfx.duck("landing")
+	Sfx.musicStep()
+	local duckVol = Sfx.musicStatus().volume
+	truthy("ducking has a fixed floor, not a follower", duckVol > 0 and duckVol < full)
+
+	-- 7. failure isolation: no id => no music, no error, and gameplay is untouched
+	Sfx.musicStop()
+	check("musicStop clears the handle", Sfx.musicStatus().playing, false)
+	Config.Audio.music.id = ""
+	check("music is not configured without an id", Sfx.musicConfigured(), false)
+	local none = Sfx.musicStart()
+	check("starting unconfigured music returns nil", none, nil)
+	check("and creates no Sound", Sfx.musicStatus().playing, false)
+	Sfx.musicStep() -- must not raise
+	truthy("musicStep is safe with no music", true)
+
+	-- 8. a disabled master switch also blocks music
+	Config.Audio.music.id = "rbxassetid://777"
+	Config.Audio.enabled = false
+	check("disabled audio reports music unconfigured", Sfx.musicConfigured(), false)
+	check("disabled audio will not start music", Sfx.musicStart(), nil)
+
+	-- 9. teardown leaves nothing behind
+	Config.Audio.enabled = true
+	Sfx.musicStart()
+	Sfx.musicStop()
+	check("stop leaves no playing music", Sfx.musicStatus().playing, false)
+	for _ = 1, 5 do
+		Sfx.musicStep()
+	end
+	truthy("stepping a stopped layer is safe", true)
+end
+
+-- the music asset itself must exist in the repository, with provenance
+do
+	local has = (function()
+		for _, f in ipairs(script.Parent.AssetList or {}) do
+			if f == "music.ogg" then
+				return true
+			end
+		end
+		return false
+	end)()
+	-- AssetList is optional: the Node runner supplies it. When it does, assert the file is there.
+	if script.Parent.AssetList then
+		truthy("assets/audio/music.ogg exists (source audio, stage A)", has)
+	end
+end
+
 -- restored for any later suite
+Config.Audio.enabled = false
+Config.Audio.music.id = ""
 for _, cue in ipairs(CUES) do
 	Config.Audio.sfx[cue] = original[cue]
 end

@@ -307,6 +307,23 @@ Config.Audio = {
 		upgrade = "", --   upgrade.ogg an upgrade is installed
 		newBest = "", --   best.ogg    a new personal best
 	},
+	-- MUSIC is configured separately from the effects above, because it has its own mute and its
+	-- own volume. An empty id means "no music", which is the honest state until the loop is
+	-- uploaded and its id pasted here. See TESTING.md for the provenance of assets/audio/music.ogg.
+	music = {
+		id = "", -- music.ogg, uploaded by the owner
+		volume = 0.22, -- modest: impacts and the announcer must stay clear over it
+		fadeIn = 1.2, -- seconds
+		fadeOut = 0.8, -- seconds
+		-- Ducking: the music dips briefly under the important cues and comes back. A fixed `level`
+		-- plus a short hold and release is deliberate - continuous ducking is the "pumping" the
+		-- brief calls out, and it sounds broken.
+		duckLevel = 0.55, -- multiplier while ducked
+		duckDepth = 0.35, -- how far to dip (0 = no ducking)
+		duckHold = 0.45, -- seconds held down after the cue
+		duckRelease = 0.55, -- seconds to come back up
+		duckCues = { "newBest", "landing", "signBreak", "upgrade" },
+	},
 }
 
 return Config

@@ -679,7 +679,7 @@ function UI.create(cb)
 	cb = cb or {}
 	for _, name in ipairs({
 		"onLaunch", "onReset", "onExitLauncher", "onEnterLauncher", "onNudge", "onBuy",
-		"onClick", "onReducedMotion", "onMuteAudio",
+		"onClick", "onReducedMotion", "onMuteAudio", "onMuteMusic",
 	}) do
 		if cb[name] == nil then
 			cb[name] = function() end
@@ -1115,29 +1115,44 @@ function UI.create(cb)
 		helpLines[#helpLines + 1] = line
 	end
 	helpLabel.Text = table.concat(helpLines, "\n")
-	local reducedBtn = button(info, "REDUCED MOTION: OFF", GREY, 15)
+	local reducedBtn = button(info, "MOTION: ON", GREY, 15)
 	local reduced = false
 	reducedBtn.Activated:Connect(function()
 		reduced = not reduced
-		reducedBtn.Text = reduced and "REDUCED MOTION: ON" or "REDUCED MOTION: OFF"
+		reducedBtn.Text = reduced and "MOTION: OFF" or "MOTION: ON"
 		reducedBtn.BackgroundColor3 = reduced and GREEN or GREY
 		cb.onReducedMotion(reduced)
 	end)
 
-	-- Sound: one honest status line plus a mute toggle. The status line is filled from
-	-- Sfx.summary(), so this panel can never claim the game has audio it does not have.
+	-- Sound: one honest status line plus TWO INDEPENDENT mutes - effects and music. The status
+	-- line is filled from Sfx.summary(), so this panel can never claim the game has audio it does
+	-- not have, and the music button reports the music layer's own state.
 	local audioLabel = label(info, "", 12, MUTED, TEXT_FONT, Enum.TextXAlignment.Left)
 	audioLabel.TextWrapped = false
 	local audioBtn = button(info, "SOUND: ON", GREY, 15)
+	local musicBtn = button(info, "MUSIC: ON", GREY, 15)
 	local muted = false
+	local musicMuted = false
 	audioBtn.Activated:Connect(function()
 		muted = not muted
-		audioBtn.Text = muted and "SOUND: MUTED" or "SOUND: ON"
+		audioBtn.Text = muted and "SOUND: OFF" or "SOUND: ON"
 		audioBtn.BackgroundColor3 = muted and GREY or GREEN
 		if cb.onMuteAudio then
 			cb.onMuteAudio(muted)
 		end
 	end)
+	musicBtn.Activated:Connect(function()
+		musicMuted = not musicMuted
+		musicBtn.Text = musicMuted and "MUSIC: OFF" or "MUSIC: ON"
+		musicBtn.BackgroundColor3 = musicMuted and GREY or GREEN
+		if cb.onMuteMusic then
+			cb.onMuteMusic(musicMuted)
+		end
+	end)
+	-- Both buttons live in the info panel; layoutInfoModal positions them.
+	ui.musicButton = musicBtn
+	ui.audioButton = audioBtn
+	ui.audioLabel = audioLabel
 
 	-------------------------------------------------------------------------------------------------
 	-- result card
@@ -1294,15 +1309,27 @@ function UI.create(cb)
 		audioLabel.Position = UDim2.fromOffset(16, audioY)
 		audioLabel.Size = UDim2.fromOffset(m.w - 32, audioLineH)
 		audioLabel.TextSize = rect.font(12)
-		local halfW = math.floor((m.w - 32 - px(8)) / 2)
+		-- THREE controls on one row: reduced motion, sound, music. Each needs a real tap target,
+		-- so the row is split in thirds rather than halves - and on a narrow modal the text is
+		-- shortened rather than the buttons being shrunk below usability.
+		local thirdW = math.floor((m.w - 32 - px(8) * 2) / 3)
+		local rowY = m.h - reducedH - px(10)
 		reducedBtn.AnchorPoint = Vector2.new(0, 0)
-		reducedBtn.Position = UDim2.fromOffset(16, m.h - reducedH - px(10))
-		reducedBtn.Size = UDim2.fromOffset(halfW, reducedH)
+		reducedBtn.Position = UDim2.fromOffset(16, rowY)
+		reducedBtn.Size = UDim2.fromOffset(thirdW, reducedH)
 		reducedBtn.TextSize = rect.font(13)
 		audioBtn.AnchorPoint = Vector2.new(0, 0)
-		audioBtn.Position = UDim2.fromOffset(16 + halfW + px(8), m.h - reducedH - px(10))
-		audioBtn.Size = UDim2.fromOffset(halfW, reducedH)
+		audioBtn.Position = UDim2.fromOffset(16 + thirdW + px(8), rowY)
+		audioBtn.Size = UDim2.fromOffset(thirdW, reducedH)
 		audioBtn.TextSize = rect.font(13)
+		musicBtn.AnchorPoint = Vector2.new(0, 0)
+		musicBtn.Position = UDim2.fromOffset(16 + (thirdW + px(8)) * 2, rowY)
+		musicBtn.Size = UDim2.fromOffset(thirdW, reducedH)
+		musicBtn.TextSize = rect.font(13)
+		-- the labels have to fit a third of the width, so shorten them in place
+		reducedBtn.Text = reduced and "MOTION: OFF" or "MOTION: ON"
+		audioBtn.Text = muted and "SOUND: OFF" or "SOUND: ON"
+		musicBtn.Text = musicMuted and "MUSIC: OFF" or "MUSIC: ON"
 	end
 
 	local function layoutResult(rect, r)

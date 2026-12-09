@@ -28,6 +28,34 @@ Effects.init()
 Announcer.init(Config.Audio and Config.Audio.sounds or {})
 Sfx.init()
 
+-------------------------------------------------------------------------------------------------
+-- MUSIC
+--
+-- One owner for the loop, started once and never restarted. Sfx.musicStart() is idempotent, but it
+-- is still only ever called from here, so "one local music instance per client" holds by
+-- construction rather than by everyone remembering to check first.
+--
+-- The per-frame tick is connected ONCE and only does work while a sound exists, so a client with
+-- no music configured pays nothing at all.
+-------------------------------------------------------------------------------------------------
+local musicTicked = false
+local function startMusic()
+	if musicTicked then
+		-- already running: do not start a second loop, do not connect a second heartbeat
+		return
+	end
+	local handle = Sfx.musicStart()
+	if not handle then
+		return -- no id configured: stay silent, stay honest
+	end
+	musicTicked = true
+	pcall(function()
+		RunService.Heartbeat:Connect(function()
+			Sfx.musicStep()
+		end)
+	end)
+end
+
 local S = {
 	yaw = Config.Aim.defaultYaw,
 	pitch = Config.Aim.defaultPitch,
@@ -363,11 +391,19 @@ ui = UI.create({
 		Sfx.reducedMotion = on
 	end,
 	onMuteAudio = function(muted)
+		-- Two INDEPENDENT mutes, as the brief requires. The old single switch is kept as the
+		-- effects mute so existing call sites and saved settings keep working, and the music is
+		-- muted through its own path.
 		Sfx.masterVolume = muted and 0 or 1
+		Sfx.setEffectsMuted(muted)
 		-- Muting must silence what is ALREADY playing, not just the next cue.
 		if muted then
 			Sfx.reset()
 		end
+	end,
+	onMuteMusic = function(muted)
+		Sfx.setMusicMuted(muted)
+		return Sfx.isMusicMuted()
 	end,
 	onNudge = function(axis, amount)
 		if S.state ~= "Ready" then
@@ -386,6 +422,9 @@ ui.setState("Loading", false)
 if ui.setAudioStatus then
 	ui.setAudioStatus(Sfx.summary())
 end
+-- One loop, started once, as soon as the HUD exists. Called behind the idempotent guard so a
+-- reconnect or a re-entry cannot add a second.
+startMusic()
 
 remotes.State.OnClientEvent:Connect(function(snap)
 	S.snap = snap
@@ -489,7 +528,11 @@ remotes.RunEvent.OnClientEvent:Connect(function(ev)
 			else
 				Sfx.play("missThud", resultPos)
 			end
+			-- The music dips briefly under the important reward cue and comes back. Sfx.duck only
+			-- reacts to the cues named in Config.Audio.music.duckCues, so nothing else pumps it.
+			Sfx.duck(landed and "landing" or "")
 			if ev.newBest and (ev.newBest.distance or ev.newBest.score) then
+				Sfx.duck("newBest")
 				Announcer.say("BST-01")
 				Sfx.play("newBest")
 				Sfx.play("coinTally")
@@ -507,6 +550,7 @@ remotes.RunEvent.OnClientEvent:Connect(function(ev)
 		end
 	elseif ev.t == "upgraded" then
 		-- server-confirmed purchase: play the "(installed)" presentation beat
+		Sfx.duck("upgrade")
 		Announcer.say("UPG-01")
 		Sfx.play("upgrade")
 		ui.toast("Upgrade installed!", Color3.fromRGB(140, 255, 170))

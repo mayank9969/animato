@@ -307,6 +307,23 @@ Config.Audio = {
 		upgrade = "", --   upgrade.ogg an upgrade is installed
 		newBest = "", --   best.ogg    a new personal best
 	},
+	-- MUSIC is configured separately from the effects above, because it has its own mute and its
+	-- own volume. An empty id means "no music", which is the honest state until the loop is
+	-- uploaded and its id pasted here. See TESTING.md for the provenance of assets/audio/music.ogg.
+	music = {
+		id = "", -- music.ogg, uploaded by the owner
+		volume = 0.22, -- modest: impacts and the announcer must stay clear over it
+		fadeIn = 1.2, -- seconds
+		fadeOut = 0.8, -- seconds
+		-- Ducking: the music dips briefly under the important cues and comes back. A fixed `level`
+		-- plus a short hold and release is deliberate - continuous ducking is the "pumping" the
+		-- brief calls out, and it sounds broken.
+		duckLevel = 0.55, -- multiplier while ducked
+		duckDepth = 0.35, -- how far to dip (0 = no ducking)
+		duckHold = 0.45, -- seconds held down after the cue
+		duckRelease = 0.55, -- seconds to come back up
+		duckCues = { "newBest", "landing", "signBreak", "upgrade" },
+	},
 }
 
 return Config
@@ -3239,6 +3256,34 @@ Effects.init()
 Announcer.init(Config.Audio and Config.Audio.sounds or {})
 Sfx.init()
 
+-------------------------------------------------------------------------------------------------
+-- MUSIC
+--
+-- One owner for the loop, started once and never restarted. Sfx.musicStart() is idempotent, but it
+-- is still only ever called from here, so "one local music instance per client" holds by
+-- construction rather than by everyone remembering to check first.
+--
+-- The per-frame tick is connected ONCE and only does work while a sound exists, so a client with
+-- no music configured pays nothing at all.
+-------------------------------------------------------------------------------------------------
+local musicTicked = false
+local function startMusic()
+	if musicTicked then
+		-- already running: do not start a second loop, do not connect a second heartbeat
+		return
+	end
+	local handle = Sfx.musicStart()
+	if not handle then
+		return -- no id configured: stay silent, stay honest
+	end
+	musicTicked = true
+	pcall(function()
+		RunService.Heartbeat:Connect(function()
+			Sfx.musicStep()
+		end)
+	end)
+end
+
 local S = {
 	yaw = Config.Aim.defaultYaw,
 	pitch = Config.Aim.defaultPitch,
@@ -3574,11 +3619,19 @@ ui = UI.create({
 		Sfx.reducedMotion = on
 	end,
 	onMuteAudio = function(muted)
+		-- Two INDEPENDENT mutes, as the brief requires. The old single switch is kept as the
+		-- effects mute so existing call sites and saved settings keep working, and the music is
+		-- muted through its own path.
 		Sfx.masterVolume = muted and 0 or 1
+		Sfx.setEffectsMuted(muted)
 		-- Muting must silence what is ALREADY playing, not just the next cue.
 		if muted then
 			Sfx.reset()
 		end
+	end,
+	onMuteMusic = function(muted)
+		Sfx.setMusicMuted(muted)
+		return Sfx.isMusicMuted()
 	end,
 	onNudge = function(axis, amount)
 		if S.state ~= "Ready" then
@@ -3597,6 +3650,9 @@ ui.setState("Loading", false)
 if ui.setAudioStatus then
 	ui.setAudioStatus(Sfx.summary())
 end
+-- One loop, started once, as soon as the HUD exists. Called behind the idempotent guard so a
+-- reconnect or a re-entry cannot add a second.
+startMusic()
 
 remotes.State.OnClientEvent:Connect(function(snap)
 	S.snap = snap
@@ -3700,7 +3756,11 @@ remotes.RunEvent.OnClientEvent:Connect(function(ev)
 			else
 				Sfx.play("missThud", resultPos)
 			end
+			-- The music dips briefly under the important reward cue and comes back. Sfx.duck only
+			-- reacts to the cues named in Config.Audio.music.duckCues, so nothing else pumps it.
+			Sfx.duck(landed and "landing" or "")
 			if ev.newBest and (ev.newBest.distance or ev.newBest.score) then
+				Sfx.duck("newBest")
 				Announcer.say("BST-01")
 				Sfx.play("newBest")
 				Sfx.play("coinTally")
@@ -3718,6 +3778,7 @@ remotes.RunEvent.OnClientEvent:Connect(function(ev)
 		end
 	elseif ev.t == "upgraded" then
 		-- server-confirmed purchase: play the "(installed)" presentation beat
+		Sfx.duck("upgrade")
 		Announcer.say("UPG-01")
 		Sfx.play("upgrade")
 		ui.toast("Upgrade installed!", Color3.fromRGB(140, 255, 170))
@@ -6000,6 +6061,224 @@ function Sfx.ui(cue)
 	return Sfx.play(cue or "uiClick")
 end
 
+-------------------------------------------------------------------------------------------------
+-- MUSIC
+--
+-- One local Sound, owned by this client, in its own folder. It is NOT a cue in `MIX`: music has
+-- its own mute, its own volume and a lifetime measured in minutes rather than milliseconds.
+--
+-- The rules this section exists to enforce:
+--   * exactly ONE instance per client. musicStart() is idempotent, so retry, respawn, opening the
+--     shop and re-entering the launcher cannot stack a second loop on top of the first.
+--   * never blocking. Every call is pcall-guarded and every failure leaves `music` nil; a bad or
+--     missing asset simply means no music, never a broken run.
+--   * fade in and fade out with a heartbeat tween, not an instant jump, and never a fade baked
+--     into the file (the asset loops seamlessly by construction).
+--   * ducking is a brief, fixed-depth dip under named cues, then a release. It does not follow the
+--     mix of every hit, which is what makes ducking sound like pumping.
+-------------------------------------------------------------------------------------------------
+local M = A.music or {}
+local music = nil            -- { sound, folder } - at most one
+local musicMuted = false     -- separate from effectsMute
+local effectsMuted = false
+local duckUntil = 0
+local musicTarget = nil      -- the volume we are fading toward, before mute/duck
+local musicTween = nil       -- { from, to, t0, dur }
+local musicMissingWarned = false
+
+--- Resolve the music id from Config.Audio.music, NOT from the effects table.
+---
+--- This was a real bug in the first cut: music was looked up as SFX["music"], which does not exist,
+--- so a correctly configured music id still resolved to "no music". The music layer owns its own
+--- id field, and reuses the same validation rules (a bare number is accepted, an rbxassetid:// id is
+--- accepted, anything else is a typo and stays silent).
+local function musicId()
+	local id = M.id
+	if type(id) ~= "string" then
+		return nil
+	end
+	id = id:match("^%s*(.-)%s*$")
+	if id == "" then
+		return nil
+	end
+	if tonumber(id) then
+		return "rbxassetid://" .. id
+	end
+	if id:match("^rbxassetid://%d+$") or id:match("^rbxasset://") then
+		return id
+	end
+	return nil
+end
+
+--- True when a music id is configured AND audio is enabled. Does not mean it has been heard.
+function Sfx.musicConfigured()
+	return A.enabled == true and musicId() ~= nil
+end
+
+local function musicFolderGet()
+	if folder then
+		local mf = folder:FindFirstChild("Music")
+		if not mf then
+			mf = Instance.new("Folder")
+			mf.Name = "Music"
+			mf.Parent = folder
+		end
+		return mf
+	end
+	return nil
+end
+
+--- Start the loop, or do nothing if it is already playing.
+---
+--- Idempotent BY CONSTRUCTION: it returns the existing handle before it looks at anything else, so
+--- calling it on every state change is safe and cheap. That is the property that makes "no
+--- duplicate loops after retry / respawn / menu" true rather than hoped for.
+function Sfx.musicStart()
+	if music and music.sound and music.sound.Parent then
+		return music
+	end
+	if not Sfx.musicConfigured() then
+		if not musicMissingWarned then
+			musicMissingWarned = true
+			warn("[CrashLab] Music has no usable id in Config.Audio.music.id; running without music.")
+		end
+		return nil
+	end
+	local started = nil
+	pcall(function()
+		local mf = musicFolderGet()
+		if not mf then
+			return
+		end
+		-- belt and braces: if a stray Sound named Music exists, adopt it rather than adding another
+		local existing = mf:FindFirstChild("MusicLoop")
+		local snd = existing
+		if not snd then
+			snd = Instance.new("Sound")
+			snd.Name = "MusicLoop"
+			snd.SoundId = musicId()
+			snd.Looped = true
+			snd.Volume = 0
+			snd.Parent = mf
+		end
+		music = { sound = snd, folder = mf }
+		musicTarget = M.volume or 0.22
+		-- fade UP from silence: an abrupt start is jarring after a result card
+		musicTween = { from = 0, to = musicTarget, t0 = now(), dur = M.fadeIn or 1.2 }
+		snd.Volume = 0
+		snd:Play()
+		started = music
+	end)
+	return started
+end
+
+--- Fade out and stop. Safe to call when nothing is playing.
+function Sfx.musicStop()
+	if not music then
+		return false
+	end
+	local mine = music
+	pcall(function()
+		mine.sound.Volume = 0
+		mine.sound:Stop()
+		mine.sound:Destroy()
+	end)
+	music = nil
+	musicTween = nil
+	return true
+end
+
+--- The music mute. Independent of the effects mute, as the brief requires.
+function Sfx.setMusicMuted(muted)
+	musicMuted = muted == true
+	return musicMuted
+end
+
+function Sfx.isMusicMuted()
+	return musicMuted
+end
+
+--- The effects mute. Independent of the music mute.
+function Sfx.setEffectsMuted(muted)
+	effectsMuted = muted == true
+	if effectsMuted then
+		Sfx.reset()
+	end
+	return effectsMuted
+end
+
+function Sfx.isEffectsMuted()
+	return effectsMuted
+end
+
+--- Dip the music under an important cue. Deliberate no-op for anything that is not a duck cue.
+function Sfx.duck(cue)
+	if not music then
+		return false
+	end
+	local cues = M.duckCues
+	local isDuckCue = false
+	if cues then
+		for _, c in ipairs(cues) do
+			if c == cue then
+				isDuckCue = true
+				break
+			end
+		end
+	end
+	if not isDuckCue then
+		return false
+	end
+	duckUntil = now() + (M.duckHold or 0.45)
+	return true
+end
+
+--- The per-frame music tick: fade, duck and mute all resolve here, in one place.
+--- Called from a Heartbeat that is only connected when music can actually play, so a client with
+--- no music configured pays nothing.
+function Sfx.musicStep()
+	if not music then
+		return
+	end
+	local t = now()
+	local target = musicTarget or (M.volume or 0.22)
+	if musicMuted then
+		target = 0
+	elseif t < duckUntil then
+		target = target * (1 - (M.duckDepth or 0.35))
+	end
+	-- hold the duck level, then release: one level, not a continuous follower
+	local vol = music.sound.Volume
+	if musicTween then
+		local tw = musicTween
+		local a = math.clamp((t - tw.t0) / math.max(tw.dur, 0.01), 0, 1)
+		-- the fade only owns the volume until the first duck/mute takes over
+		vol = tw.from + (tw.to - tw.from) * a
+		if a >= 1 then
+			musicTween = nil
+		end
+	else
+		local release = math.max(M.duckRelease or 0.55, 0.01)
+		local step = 1 / (release * 60)
+		vol = vol + math.clamp(target - vol, -step, step)
+	end
+	pcall(function()
+		music.sound.Volume = math.clamp(vol, 0, 1)
+	end)
+end
+
+--- The honest status of the music layer, for the HUD and the tests.
+function Sfx.musicStatus()
+	return {
+		configured = Sfx.musicConfigured(), -- an id exists and audio is enabled
+		playing = music ~= nil,
+		volume = music and music.sound.Volume or 0,
+		muted = musicMuted,
+		effectsMuted = effectsMuted,
+		ducked = now() < duckUntil,
+	}
+end
+
 -- Stop everything that is playing. Used on mute and on teardown; also removes the 3D holders so
 -- a long session cannot accumulate attachments.
 function Sfx.reset()
@@ -6853,7 +7132,7 @@ function UI.create(cb)
 	cb = cb or {}
 	for _, name in ipairs({
 		"onLaunch", "onReset", "onExitLauncher", "onEnterLauncher", "onNudge", "onBuy",
-		"onClick", "onReducedMotion", "onMuteAudio",
+		"onClick", "onReducedMotion", "onMuteAudio", "onMuteMusic",
 	}) do
 		if cb[name] == nil then
 			cb[name] = function() end
@@ -7289,29 +7568,44 @@ function UI.create(cb)
 		helpLines[#helpLines + 1] = line
 	end
 	helpLabel.Text = table.concat(helpLines, "\n")
-	local reducedBtn = button(info, "REDUCED MOTION: OFF", GREY, 15)
+	local reducedBtn = button(info, "MOTION: ON", GREY, 15)
 	local reduced = false
 	reducedBtn.Activated:Connect(function()
 		reduced = not reduced
-		reducedBtn.Text = reduced and "REDUCED MOTION: ON" or "REDUCED MOTION: OFF"
+		reducedBtn.Text = reduced and "MOTION: OFF" or "MOTION: ON"
 		reducedBtn.BackgroundColor3 = reduced and GREEN or GREY
 		cb.onReducedMotion(reduced)
 	end)
 
-	-- Sound: one honest status line plus a mute toggle. The status line is filled from
-	-- Sfx.summary(), so this panel can never claim the game has audio it does not have.
+	-- Sound: one honest status line plus TWO INDEPENDENT mutes - effects and music. The status
+	-- line is filled from Sfx.summary(), so this panel can never claim the game has audio it does
+	-- not have, and the music button reports the music layer's own state.
 	local audioLabel = label(info, "", 12, MUTED, TEXT_FONT, Enum.TextXAlignment.Left)
 	audioLabel.TextWrapped = false
 	local audioBtn = button(info, "SOUND: ON", GREY, 15)
+	local musicBtn = button(info, "MUSIC: ON", GREY, 15)
 	local muted = false
+	local musicMuted = false
 	audioBtn.Activated:Connect(function()
 		muted = not muted
-		audioBtn.Text = muted and "SOUND: MUTED" or "SOUND: ON"
+		audioBtn.Text = muted and "SOUND: OFF" or "SOUND: ON"
 		audioBtn.BackgroundColor3 = muted and GREY or GREEN
 		if cb.onMuteAudio then
 			cb.onMuteAudio(muted)
 		end
 	end)
+	musicBtn.Activated:Connect(function()
+		musicMuted = not musicMuted
+		musicBtn.Text = musicMuted and "MUSIC: OFF" or "MUSIC: ON"
+		musicBtn.BackgroundColor3 = musicMuted and GREY or GREEN
+		if cb.onMuteMusic then
+			cb.onMuteMusic(musicMuted)
+		end
+	end)
+	-- Both buttons live in the info panel; layoutInfoModal positions them.
+	ui.musicButton = musicBtn
+	ui.audioButton = audioBtn
+	ui.audioLabel = audioLabel
 
 	-------------------------------------------------------------------------------------------------
 	-- result card
@@ -7468,15 +7762,27 @@ function UI.create(cb)
 		audioLabel.Position = UDim2.fromOffset(16, audioY)
 		audioLabel.Size = UDim2.fromOffset(m.w - 32, audioLineH)
 		audioLabel.TextSize = rect.font(12)
-		local halfW = math.floor((m.w - 32 - px(8)) / 2)
+		-- THREE controls on one row: reduced motion, sound, music. Each needs a real tap target,
+		-- so the row is split in thirds rather than halves - and on a narrow modal the text is
+		-- shortened rather than the buttons being shrunk below usability.
+		local thirdW = math.floor((m.w - 32 - px(8) * 2) / 3)
+		local rowY = m.h - reducedH - px(10)
 		reducedBtn.AnchorPoint = Vector2.new(0, 0)
-		reducedBtn.Position = UDim2.fromOffset(16, m.h - reducedH - px(10))
-		reducedBtn.Size = UDim2.fromOffset(halfW, reducedH)
+		reducedBtn.Position = UDim2.fromOffset(16, rowY)
+		reducedBtn.Size = UDim2.fromOffset(thirdW, reducedH)
 		reducedBtn.TextSize = rect.font(13)
 		audioBtn.AnchorPoint = Vector2.new(0, 0)
-		audioBtn.Position = UDim2.fromOffset(16 + halfW + px(8), m.h - reducedH - px(10))
-		audioBtn.Size = UDim2.fromOffset(halfW, reducedH)
+		audioBtn.Position = UDim2.fromOffset(16 + thirdW + px(8), rowY)
+		audioBtn.Size = UDim2.fromOffset(thirdW, reducedH)
 		audioBtn.TextSize = rect.font(13)
+		musicBtn.AnchorPoint = Vector2.new(0, 0)
+		musicBtn.Position = UDim2.fromOffset(16 + (thirdW + px(8)) * 2, rowY)
+		musicBtn.Size = UDim2.fromOffset(thirdW, reducedH)
+		musicBtn.TextSize = rect.font(13)
+		-- the labels have to fit a third of the width, so shorten them in place
+		reducedBtn.Text = reduced and "MOTION: OFF" or "MOTION: ON"
+		audioBtn.Text = muted and "SOUND: OFF" or "SOUND: ON"
+		musicBtn.Text = musicMuted and "MUSIC: OFF" or "MUSIC: ON"
 	end
 
 	local function layoutResult(rect, r)

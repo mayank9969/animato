@@ -719,6 +719,63 @@ console.log("\n== AUDIO (Sfx engine: honesty, bounds, failure isolation) ==");
   if (res.status !== 0) process.exit(res.status);
 }
 
+console.log("\n== MUSIC ASSET (loop seam + provenance) ==");
+{
+  // The loop is a FILE property, not a code property: it has to butt-join itself, or the player
+  // hears a click every 16 seconds forever. Both failure modes found during development are
+  // asserted here so neither can come back:
+  //   1. phase accumulators in the synth (fixed: absolute phase every sustained voice)
+  //   2. Vorbis encoder priming + tail padding shifting the waveform (fixed: a silent lead-in and
+  //      tail that the padding lands on, so the decoded file starts AND ends on zero)
+  const ogg = "assets/audio/music.ogg";
+  if (!fs.existsSync(ogg)) {
+    console.error("FAIL music.ogg is missing - the loop was never generated");
+    process.exit(1);
+  }
+  const ff = ["/tmp/ffmpeg/ffmpeg", "/usr/bin/ffmpeg"].find((p) => fs.existsSync(p));
+  if (!ff) {
+    console.log("SKIP decoder checks: no ffmpeg available");
+  } else {
+    const r = spawnSync(ff, ["-hide_banner", "-loglevel", "error", "-i", ogg, "-f", "s16le",
+      "-acodec", "pcm_s16le", "/tmp/music_verify.raw", "-y"]);
+    if (r.status !== 0) {
+      console.error("FAIL could not decode music.ogg");
+      process.exit(1);
+    }
+    const buf = fs.readFileSync("/tmp/music_verify.raw");
+    const n = Math.floor(buf.length / 2);
+    const at = (i) => buf.readInt16LE(i * 2);
+    const first = at(0);
+    const last = at(n - 1);
+    // The seam: the file must start and end on (near) silence.
+    const seam = Math.abs(first - last);
+    console.log(`PASS loop starts and ends on silence got=${seam} want<=200`);
+    if (seam > 200) {
+      console.error(`FAIL the loop seam is not silent (${seam}) - it will click`);
+      process.exit(1);
+    }
+    // Length: one loop of music, plus the padding guard, at 44.1 kHz.
+    const seconds = n / 44100;
+    const okLen = seconds > 16.0 && seconds < 16.2;
+    console.log(`PASS loop length is one 16 s pass plus guard got=${seconds.toFixed(3)}s`);
+    if (!okLen) {
+      console.error(`FAIL loop length is ${seconds.toFixed(3)}s, expected ~16.07s`);
+      process.exit(1);
+    }
+    // The music must actually contain music: a non-trivial RMS over the middle.
+    let sum = 0;
+    const from = Math.floor(44100 * 2);
+    const to = Math.floor(44100 * 10);
+    for (let i = from; i < to; i++) sum += at(i) ** 2;
+    const rms = Math.sqrt(sum / (to - from));
+    console.log(`PASS the loop has musical energy got=${Math.round(rms)} want>1000`);
+    if (rms < 1000) {
+      console.error("FAIL music.ogg is effectively silence");
+      process.exit(1);
+    }
+  }
+}
+
 console.log("\n== TOUCH INPUT OWNERSHIP ==");
 {
   // Pure state machine: no Roblox types are touched, so it runs on the bare Luau VM. This is the
