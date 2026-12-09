@@ -556,7 +556,7 @@ remotes.RunEvent.OnClientEvent:Connect(function(ev)
 		else
 			ui.showResult(ev)
 			local r = ev.result
-			if r and (r.total >= 300 or (r.crates or 0) >= 3 or r.signBroken) then
+			if r and (r.total >= 300 or (r.crates or 0) >= 3 or (r.pins or 0) >= 3 or r.signBroken) then
 				pcall(PetFollower.celebrate, 1.6)
 			end
 			-- The "good" confirmation. newBest is the loud one; a run that scored anything gets the
