@@ -1,0 +1,12 @@
+# frame cache written by tools/render-animatic.mjs (reproducible, ~176 MB)
+.hyperframes/frames/
+node_modules/
+
+# HyperFrames scratch state (locks, caches, local preview state)
+.hyperframes/cache/
+.hyperframes/*-lock
+.hyperframes/video-state.json
+.hyperframes/render-outputs.json
+
+# blank/in-progress snapshot frames; check reports are kept
+.hyperframes/artifacts/snapshots/

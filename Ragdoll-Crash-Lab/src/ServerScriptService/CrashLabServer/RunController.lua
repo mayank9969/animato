@@ -1,0 +1,501 @@
+--!nocheck
+-- RunController.lua (ModuleScript)
+-- Server-authoritative run state machine, per lane:
+--   Ready (dummy loaded in launcher) -> Flying (launched, monitored) -> Resolved (rewards paid ONCE, result shown)
+--   -> reset -> Ready.  Manual reset during flight resolves the run early (no landing bonus) then resets.
+-- Score is computed ONLY through Scoring.compute (single source of truth).
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local CrashLab = ReplicatedStorage:WaitForChild("CrashLab")
+local Config = require(CrashLab:WaitForChild("Config"))
+local Scoring = require(CrashLab:WaitForChild("Scoring"))
+local LaunchMath = require(CrashLab:WaitForChild("LaunchMath"))
+
+local Build = require(script.Parent.Build)
+local DataService = require(script.Parent.DataService)
+local LaneService = require(script.Parent.LaneService)
+local CourseBuilder = require(script.Parent.CourseBuilder)
+local DummyBuilder = require(script.Parent.DummyBuilder)
+local PlayerState = require(script.Parent.PlayerState)
+
+local C = Build.Colors
+local RunController = {}
+
+local function pick(list)
+	return list[math.random(#list)]
+end
+
+local function tiersOf(player)
+	local profile = DataService.get(player)
+	if profile then
+		return profile.data.tiers, profile
+	end
+	return { spring = 0, rubber = 0, bearings = 0 }, nil
+end
+
+---------------------------------------------------------------------
+-- Dummy lifecycle
+---------------------------------------------------------------------
+local function destroyDummy(lane)
+	if lane.dummy then
+		lane.dummy:Destroy()
+		lane.dummy = nil
+	end
+	lane.dummyFolder:ClearAllChildren()
+end
+
+function RunController.loadDummy(lane)
+	destroyDummy(lane)
+	local tiers, profile = tiersOf(lane.player)
+	local _, _, cf = LaunchMath.launchState(lane.cf, lane.yaw, lane.pitch, tiers.spring)
+	lane.dummy = DummyBuilder.build(lane.dummyFolder, cf, tiers, profile and profile.data.hat)
+end
+
+-- Called after upgrades change or data finishes loading.
+function RunController.refreshEquipment(lane)
+	local tiers = tiersOf(lane.player)
+	CourseBuilder.updateLauncherVisuals(lane, tiers)
+	CourseBuilder.aimLauncher(lane, lane.yaw, lane.pitch)
+	if lane.state == "Ready" then
+		RunController.loadDummy(lane)
+	end
+end
+
+---------------------------------------------------------------------
+-- Prop hits
+---------------------------------------------------------------------
+local function fireHit(lane, kind, pos, points, text)
+	PlayerState.event(lane.player, { t = "hit", kind = kind, pos = pos, points = points, text = text })
+end
+
+local function breakCrate(lane, entry)
+	local body = entry.model.PrimaryPart
+	if not body or not entry.model.Parent then
+		return
+	end
+	local pos, color = body.Position, body.Color
+	local vel = body.AssemblyLinearVelocity
+	for _ = 1, Config.Limits.crateDebrisPieces do
+		Build.debrisPiece(
+			lane,
+			pos + Vector3.new(math.random() * 2 - 1, math.random() * 2, math.random() * 2 - 1),
+			color,
+			vel * 0.4 + Vector3.new(math.random() * 20 - 10, 15 + math.random() * 15, math.random() * 20 - 10)
+		)
+	end
+	Build.puff(lane, pos, C.White, 2, 9)
+	entry.model:Destroy()
+end
+
+local function breakSign(lane, entry, dummyVelocity)
+	local model = entry.model
+	if not model.Parent then
+		return
+	end
+	local parts = {}
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") then
+			parts[#parts + 1] = d
+		end
+	end
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("WeldConstraint") then
+			d:Destroy()
+		end
+	end
+	for _, p in ipairs(parts) do
+		p.Anchored = false
+	end
+	for _, p in ipairs(parts) do
+		pcall(function()
+			p:SetNetworkOwner(nil)
+		end)
+		p.AssemblyLinearVelocity = dummyVelocity * 0.6 + Vector3.new(math.random() * 24 - 12, 25 + math.random() * 20, math.random() * 10 - 5)
+		p.AssemblyAngularVelocity = Vector3.new(math.random() * 6 - 3, math.random() * 6 - 3, math.random() * 6 - 3)
+	end
+	local pos = model.PrimaryPart and model.PrimaryPart.Position or lane.cf.Position
+	for _ = 1, 6 do
+		Build.debrisPiece(lane, pos + Vector3.new(math.random() * 16 - 8, 4 + math.random() * 8, 0), C.Yellow, Vector3.new(math.random() * 40 - 20, 20 + math.random() * 25, math.random() * 30 - 15))
+	end
+	Build.puff(lane, pos, C.Yellow, 4, 24)
+end
+
+local function onTouched(lane, entry, other)
+	local run = lane.run
+	if not run or run.resolved or lane.state ~= "Flying" or entry.scored then
+		return
+	end
+	if other.Parent ~= lane.dummy then
+		return -- only direct hits from Buster count
+	end
+	local speed = math.max(run.speedNow or 0, run.speedPrev or 0)
+	if speed < entry.minSpeed then
+		return
+	end
+	entry.scored = true -- each prop scores at most once per run
+
+	local S = Config.Scoring
+	local pos = other.Position
+	if entry.kind == "Crate" then
+		run.crates = run.crates + 1
+		fireHit(lane, "Crate", pos, S.crate, pick(Config.Text.crate))
+		task.defer(breakCrate, lane, entry)
+	elseif entry.kind == "Pin" then
+		run.pins = run.pins + 1
+		fireHit(lane, "Pin", pos, S.pin, pick(Config.Text.pin))
+		Build.puff(lane, pos, C.Yellow, 2, 8)
+	elseif entry.kind == "Sign" then
+		run.signBroken = true
+		fireHit(lane, "Sign", pos, S.sign, pick(Config.Text.sign))
+		local vel = other.AssemblyLinearVelocity
+		task.defer(breakSign, lane, entry, vel)
+	end
+end
+
+local function disconnectProps(lane)
+	for _, c in ipairs(lane.propConns) do
+		c:Disconnect()
+	end
+	lane.propConns = {}
+end
+
+local function bindProps(lane)
+	disconnectProps(lane)
+	for _, entry in ipairs(lane.props) do
+		for _, d in ipairs(entry.model:GetDescendants()) do
+			if d:IsA("BasePart") then
+				lane.propConns[#lane.propConns + 1] = d.Touched:Connect(function(other)
+					onTouched(lane, entry, other)
+				end)
+			end
+		end
+	end
+end
+
+local function rebuildProps(lane)
+	disconnectProps(lane)
+	CourseBuilder.clearProps(lane)
+	CourseBuilder.buildProps(lane)
+	bindProps(lane)
+end
+
+---------------------------------------------------------------------
+-- Resolving a run (pays out exactly once)
+---------------------------------------------------------------------
+local function isGrounded(lane, run)
+	if not run.torso or not run.torso.Parent then
+		return false
+	end
+	local hit = workspace:Raycast(run.torso.Position, Vector3.new(0, -Config.Run.groundRay, 0), lane.rayParams)
+	return hit ~= nil
+end
+
+local function landingPad(lane, run)
+	local d, x = LaunchMath.toLane(lane.cf, run.torso.Position)
+	for _, pad in ipairs(Config.Course.pads) do
+		local dd = d - pad.d
+		if dd * dd + x * x <= pad.radius * pad.radius then
+			return pad.name
+		end
+	end
+	return nil
+end
+
+local function resolve(lane, reason)
+	local run = lane.run
+	if not run or run.resolved then
+		return
+	end
+	run.resolved = true -- guard: rewards below can only ever run once for this run table
+
+	local landing = nil
+	if (reason == "settled" or reason == "timeout") and run.torso and run.torso.Parent and isGrounded(lane, run) then
+		landing = landingPad(lane, run)
+	end
+	local result = Scoring.compute(run.maxDist, run.crates, run.pins, landing, run.signBroken)
+
+	local profile = DataService.get(lane.player)
+	local newBest = { distance = false, props = false, score = false }
+	local hatUnlocked = false
+	local coinsTotal = 0
+	if profile and profile.ready then
+		local data = profile.data
+		data.coins = math.min(data.coins + result.coins, Config.Data.maxCoins)
+		data.runs = data.runs + 1
+		if result.distance > data.best.distance then
+			data.best.distance = result.distance
+			newBest.distance = true
+		end
+		if result.props > data.best.props then
+			data.best.props = result.props
+			newBest.props = true
+		end
+		if result.total > data.best.score then
+			data.best.score = result.total
+			newBest.score = true
+		end
+		if result.signBroken and not data.hat then
+			data.hat = true
+			hatUnlocked = true
+			DummyBuilder.attachHatToCharacter(lane.player.Character)
+		end
+		coinsTotal = data.coins
+		DataService.markDirty(profile)
+	end
+
+	local phrase
+	if hatUnlocked then
+		phrase = Config.Text.hat
+	elseif landing then
+		phrase = Config.Text.landing[landing]
+	else
+		phrase = pick(Config.Text.reset)
+	end
+
+	lane.state = "Resolved"
+	lane.autoResetAt = os.clock() + Config.Run.autoResetDelay
+	PlayerState.event(lane.player, {
+		t = "result",
+		reason = reason,
+		result = result,
+		coinsTotal = coinsTotal,
+		newBest = newBest,
+		hatUnlocked = hatUnlocked,
+		phrase = phrase,
+		resetIn = Config.Run.autoResetDelay,
+	})
+	PlayerState.push(lane.player)
+end
+
+---------------------------------------------------------------------
+-- Per-frame monitoring of the flying dummy
+---------------------------------------------------------------------
+local function updateRun(lane, dt)
+	local run = lane.run
+	local torso = run.torso
+	if not torso or not torso.Parent then
+		resolve(lane, "lost")
+		return
+	end
+
+	local pos = torso.Position
+	local d, x, y = LaunchMath.toLane(lane.cf, pos)
+	if d > run.maxDist then
+		run.maxDist = d -- MAX forward horizontal distance, not path length
+	end
+	run.speedPrev = run.speedNow
+	run.speedNow = torso.AssemblyLinearVelocity.Magnitude
+
+	run.acc = run.acc + dt
+	if run.acc < Config.Run.tick then
+		return
+	end
+	local step = run.acc
+	run.acc = 0
+	local age = os.clock() - run.t0
+	local R = Config.Run
+	local C2 = Config.Course
+
+	-- bounds: fell out, flew over a wall, or otherwise lost
+	if y < -40 or math.abs(x) > C2.halfWidth + R.boundsMargin or d > C2.endD + R.boundsMargin or d < C2.startD - R.boundsMargin then
+		resolve(lane, "bounds")
+		return
+	end
+
+	-- live progress for the HUD
+	run.progressTimer = run.progressTimer + step
+	if run.progressTimer >= R.progressInterval then
+		run.progressTimer = 0
+		local live = Scoring.compute(run.maxDist, run.crates, run.pins, nil, run.signBroken)
+		PlayerState.event(lane.player, {
+			t = "progress",
+			distance = live.distance,
+			score = live.total,
+			crates = live.crates,
+			pins = live.pins,
+			sign = live.signBroken,
+		})
+	end
+
+	-- grounded AND slow for a continuous interval => settled. Slow moments in the air never count.
+	local grounded = isGrounded(lane, run)
+	local slow = run.speedNow < R.settleSpeed and torso.AssemblyAngularVelocity.Magnitude < R.settleAngular
+	if grounded then
+		run.groundTime = run.groundTime + step
+	else
+		run.groundTime = 0
+	end
+	if grounded and slow then
+		run.settleTimer = run.settleTimer + step
+	else
+		run.settleTimer = 0
+	end
+
+	-- after resting on the ground for a while, bleed off residual jitter so runs end promptly
+	if run.groundTime > R.settleAssistDelay and run.speedNow < R.settleSpeed * 3 then
+		for _, p in ipairs(run.mainParts) do
+			p.AssemblyLinearVelocity = p.AssemblyLinearVelocity * R.settleAssistDrag
+			p.AssemblyAngularVelocity = p.AssemblyAngularVelocity * R.settleAssistDrag
+		end
+	end
+
+	if age >= R.minRunTime and run.settleTimer >= R.settleTime then
+		resolve(lane, "settled")
+	elseif age >= R.timeout then
+		resolve(lane, "timeout")
+	end
+end
+
+function RunController.step(dt)
+	for _, lane in pairs(LaneService.all()) do
+		if lane.state == "Flying" and lane.run then
+			local ok, err = pcall(updateRun, lane, dt)
+			if not ok then
+				warn("[CrashLab] run monitor error: " .. tostring(err))
+				pcall(resolve, lane, "abort")
+				if lane.state == "Flying" then
+					pcall(RunController.reset, lane.player)
+				end
+			end
+		elseif lane.state == "Resolved" and lane.autoResetAt and os.clock() >= lane.autoResetAt then
+			RunController.reset(lane.player)
+		end
+	end
+end
+
+---------------------------------------------------------------------
+-- Player actions (all validated)
+---------------------------------------------------------------------
+function RunController.initLane(lane)
+	rebuildProps(lane)
+	lane.rayParams = RaycastParams.new()
+	lane.rayParams.FilterType = Enum.RaycastFilterType.Exclude
+	lane.rayParams.FilterDescendantsInstances = { lane.dummyFolder, lane.debris }
+	lane.state = "Ready"
+	RunController.refreshEquipment(lane)
+end
+
+function RunController.setAim(player, yaw, pitch)
+	local lane = LaneService.get(player)
+	if not lane or lane.state ~= "Ready" then
+		return
+	end
+	if not LaunchMath.isNumber(yaw) or not LaunchMath.isNumber(pitch) then
+		return
+	end
+	local now = os.clock()
+	if now - lane.lastAim < Config.Aim.serverMinInterval then
+		return
+	end
+	lane.lastAim = now
+	lane.yaw, lane.pitch = LaunchMath.sanitizeAim(yaw, pitch, lane.yaw, lane.pitch)
+	CourseBuilder.aimLauncher(lane, lane.yaw, lane.pitch)
+	if lane.dummy then
+		local tiers = tiersOf(player)
+		local _, _, cf = LaunchMath.launchState(lane.cf, lane.yaw, lane.pitch, tiers.spring)
+		lane.dummy:PivotTo(cf)
+	end
+end
+
+function RunController.launch(player, yaw, pitch)
+	local lane = LaneService.get(player)
+	local profile = DataService.get(player)
+	if not lane or not profile or not profile.ready then
+		return
+	end
+	if lane.state ~= "Ready" or not lane.dummy or not lane.dummy.Parent then
+		return
+	end
+	local now = os.clock()
+	if now - lane.lastLaunch < Config.Launch.minInterval then
+		return
+	end
+	lane.lastLaunch = now
+
+	lane.yaw, lane.pitch = LaunchMath.sanitizeAim(yaw, pitch, lane.yaw, lane.pitch)
+	local tiers = profile.data.tiers
+	local _, velocity, poseCF = LaunchMath.launchState(lane.cf, lane.yaw, lane.pitch, tiers.spring)
+
+	CourseBuilder.aimLauncher(lane, lane.yaw, lane.pitch)
+	lane.dummy:PivotTo(poseCF)
+	CourseBuilder.releaseProps(lane)
+
+	local mainParts = DummyBuilder.mainParts(lane.dummy)
+	DummyBuilder.setAnchored(lane.dummy, false)
+	for _, p in ipairs(mainParts) do
+		pcall(function()
+			p:SetNetworkOwner(nil) -- server simulates Buster: no client can fake a result
+		end)
+	end
+	for _, p in ipairs(mainParts) do
+		p.AssemblyLinearVelocity = velocity
+		p.AssemblyAngularVelocity = Vector3.zero
+	end
+	local torso = lane.dummy:FindFirstChild("Torso")
+	if torso then
+		torso.AssemblyAngularVelocity = lane.cf:VectorToWorldSpace(Vector3.new(Config.Launch.spin, 0, 0))
+	end
+
+	lane.run = {
+		t0 = os.clock(),
+		torso = torso,
+		mainParts = mainParts,
+		maxDist = 0,
+		crates = 0,
+		pins = 0,
+		signBroken = false,
+		resolved = false,
+		speedNow = velocity.Magnitude,
+		speedPrev = velocity.Magnitude,
+		acc = 0,
+		progressTimer = 0,
+		groundTime = 0,
+		settleTimer = 0,
+	}
+	lane.state = "Flying"
+	lane.autoResetAt = nil
+
+	-- launcher puff at the muzzle
+	local barrelPart = lane.barrel.PrimaryPart
+	local muzzle = barrelPart.Position + barrelPart.CFrame.LookVector * Config.Launcher.barrelLength
+	Build.puff(lane, muzzle, C.White, 3, 16)
+
+	PlayerState.event(player, { t = "state", state = "Flying", yaw = lane.yaw, pitch = lane.pitch })
+	PlayerState.push(player)
+end
+
+-- Manual or automatic reset. Safe in any state; fully synchronous so it cannot half-complete.
+function RunController.reset(player)
+	local lane = LaneService.get(player)
+	if not lane or lane.state == "Loading" or lane.state == "Released" then
+		return
+	end
+	if lane.state == "Flying" and lane.run and not lane.run.resolved then
+		resolve(lane, "abort") -- ends the run early: earned points still pay once, no landing bonus
+	end
+	if lane.run then
+		lane.run.resolved = true
+	end
+	lane.run = nil
+	lane.autoResetAt = nil
+	lane.debris:ClearAllChildren()
+	destroyDummy(lane)
+	rebuildProps(lane)
+	lane.state = "Ready"
+	RunController.loadDummy(lane)
+	CourseBuilder.aimLauncher(lane, lane.yaw, lane.pitch)
+	PlayerState.event(player, { t = "state", state = "Ready", yaw = lane.yaw, pitch = lane.pitch, phrase = pick(Config.Text.reset) })
+	PlayerState.push(player)
+end
+
+-- Called when a lane is being torn down (player left).
+function RunController.dispose(lane)
+	if lane.run then
+		lane.run.resolved = true
+		lane.run = nil
+	end
+	disconnectProps(lane)
+end
+
+return RunController

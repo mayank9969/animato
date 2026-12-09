@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <title>Ragdoll Crash Lab — cutscene animatics</title>
+    <script src="/vendor/gsap.min.js"></script>
+    <style>
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: #05080f; }
+      #root { position: relative; width: 1920px; height: 1080px; }
+      .scene { position: absolute; inset: 0; width: 1920px; height: 1080px; }
+      iframe.scene { border: 0; }
+      .gap {
+        position: absolute; inset: 0; display: flex; flex-direction: column;
+        align-items: center; justify-content: center; gap: 18px;
+        background: radial-gradient(900px 400px at 50% 40%, #12244a 0%, #05080f 75%);
+        color: #fff; font-family: "Inter", system-ui, sans-serif;
+      }
+      .gap .num { font-size: 92px; font-weight: 800; letter-spacing: -0.02em; color: #ffcd00; }
+      .gap .name { font-size: 40px; font-weight: 700; letter-spacing: 0.02em; }
+      .gap .sub { font-size: 18px; letter-spacing: 0.22em; color: #8ea3c4; }
+    </style>
+  </head>
+  <body>
+    <div
+      id="root"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="22"
+      data-width="1920"
+      data-height="1080"
+    >
+      <!-- A: Welcome to the Lab (0.0 – 6.0) -->
+      <iframe
+        class="scene clip"
+        data-start="0"
+        data-duration="6"
+        data-track-index="0"
+        data-composition-id="scene-a"
+        data-composition-src="compositions/scene-a.html"
+        id="scene-a"
+        title="Cutscene A"
+      ></iframe>
+
+      <!-- B: Heavy Spring fitted (6.5 – 13.5) -->
+      <iframe
+        class="scene clip"
+        data-start="6.5"
+        data-duration="7"
+        data-track-index="0"
+        data-composition-id="scene-b"
+        data-composition-src="compositions/scene-b.html"
+        id="scene-b"
+        title="Cutscene B"
+      ></iframe>
+
+      <!-- C: Sign shattered / Golden Hardhat (14.0 – 22.0) -->
+      <iframe
+        class="scene clip"
+        data-start="14"
+        data-duration="8"
+        data-track-index="0"
+        data-composition-id="scene-c"
+        data-composition-src="compositions/scene-c.html"
+        id="scene-c"
+        title="Cutscene C"
+      ></iframe>
+
+      <!--
+        Voiceover: three distinct speakers, one per beat. These are synthetic (TTS) voices --
+        NOT human voice actors. The script and timing are authored; the performance is not.
+      -->
+      <audio
+        class="clip"
+        data-start="0.45"
+        data-duration="3.4"
+        data-track-index="3"
+        data-has-audio="true"
+        src="audio/vo-tech-a.mp3"
+        id="vo-tech"
+      ></audio>
+
+      <audio
+        class="clip"
+        data-start="6.8"
+        data-duration="2.0"
+        data-track-index="3"
+        data-has-audio="true"
+        src="audio/vo-announcer-b.mp3"
+        id="vo-pa-b"
+      ></audio>
+
+      <audio
+        class="clip"
+        data-start="14.9"
+        data-duration="3.5"
+        data-track-index="3"
+        data-has-audio="true"
+        src="audio/vo-announcer-c.mp3"
+        id="vo-pa-c"
+      ></audio>
+
+      <!-- title cards in the gaps, so the three cuts read as one film -->
+      <iframe
+        class="scene clip"
+        data-start="6.0"
+        data-duration="0.5"
+        data-track-index="1"
+        data-composition-id="gap-b"
+        data-composition-src="compositions/gap-b.html"
+        id="card-b"
+        title="A to B"
+      ></iframe>
+
+      <iframe
+        class="scene clip"
+        data-start="13.5"
+        data-duration="0.5"
+        data-track-index="1"
+        data-composition-id="gap-c"
+        data-composition-src="compositions/gap-c.html"
+        id="card-c"
+        title="B to C"
+      ></iframe>
+    </div>
+
+    <script>
+      window.__timelines = window.__timelines || {};
+      const tl = gsap.timeline({ paused: true });
+      // The three scenes and the two transition cards are independent sub-compositions.
+      tl.to({}, { duration: 0.1 }, 21.9);
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>

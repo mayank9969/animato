@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <title>Crash Lab — Cutscene A: Welcome to the Lab (animatic)</title>
+    <link rel="stylesheet" href="/compositions/base.css" />
+    <script src="/vendor/gsap.min.js"></script>
+    <style>
+      /* A: the ready camera sits 20 back / 8 up, looking down the course. */
+      #stage {
+        perspective: 1400px;
+      }
+      .ready-frame {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 0;
+        height: 100%;
+        transform-origin: 50% 70%;
+      }
+      .camera-badge {
+        position: absolute;
+        right: 60px;
+        top: 150px;
+        padding: 14px 20px;
+        border: 2px solid #2a4a86;
+        border-radius: 8px;
+        background: rgba(10, 24, 56, 0.9);
+        font-size: 19px;
+        line-height: 1.5;
+        color: var(--muted);
+        letter-spacing: 0.04em;
+        opacity: 0;
+      }
+      .camera-badge b {
+        color: var(--cyan);
+      }
+      .aim-tip {
+        position: absolute;
+        left: 50%;
+        top: 168px;
+        transform: translateX(-50%);
+        padding: 12px 26px;
+        background: rgba(255, 205, 0, 0.14);
+        border: 2px solid var(--yellow);
+        border-radius: 8px;
+        font-size: 26px;
+        font-weight: 800;
+        letter-spacing: 0.12em;
+        color: var(--yellow);
+        opacity: 0;
+      }
+      .aim-dots {
+        position: absolute;
+        height: 6px;
+        left: 0;
+        top: 0;
+        opacity: 0;
+      }
+      .aim-dot {
+        position: absolute;
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: var(--yellow);
+        box-shadow: 0 0 12px rgba(255, 205, 0, 0.7);
+      }
+    </style>
+  </head>
+  <body>
+    <div
+      id="root"
+      data-composition-id="sceneA"
+      data-start="0"
+      data-duration="6"
+      data-width="1920"
+      data-height="1080"
+    >
+      <div id="stage" class="clip" data-start="0" data-duration="6" data-track-index="0"></div>
+    </div>
+
+    <script type="module">
+      import { buildCourse, buildBuster, buildLauncher, buildVoCaption, setVoText, buildDisclaimer, xOf } from "/compositions/scene.js";
+
+      // The runtime can measure a composition by loading it on its own, so never assume a
+      // richer host DOM; if the stage node is absent, build one rather than crashing the frame.
+      const stage = document.getElementById("stage") || (() => {
+        const el = document.createElement("div");
+        el.id = "stage";
+        (document.body || document.documentElement).appendChild(el);
+        return el;
+      })();
+      const band = { x: 130, width: 1400, groundY: 760, height: 460, maxStuds: 340, maxHeight: 46 };
+
+      // ---- data straight from the game ----
+      // Resolve the data file relative to this document so the composition works both when
+      // served from the project root and when the preview serves it under a nested path.
+      const DATA_URL = new URL("../data/scene-data.json", import.meta.url);
+      const res = await fetch(DATA_URL);
+      const data = await res.json();
+      const T = data.timings;
+
+      const skyline = document.createElement("div");
+      skyline.className = "skyline";
+      stage.appendChild(skyline);
+
+      const { road } = buildCourse(stage, data, band);
+
+      // launcher at the deck, Buster resting in the cradle just beyond the muzzle
+      const launcherX = xOf(4, band);
+      stage.appendChild(buildLauncher(launcherX, band.groundY));
+      // Buster stands in front of the muzzle, not on top of it
+      const buster = buildBuster(launcherX + 190, band.groundY - 2, 1.7);
+      stage.appendChild(buster);
+
+      // the aim arc the client draws (dashed beads)
+      const dots = document.createElement("div");
+      dots.className = "aim-dots";
+      stage.appendChild(dots);
+      const arcGuide = document.createElement("div");
+      arcGuide.className = "arc-guide";
+      stage.appendChild(arcGuide);
+      const PX_PER_STUD = 8;
+      data.defaultArc.forEach((p, i) => {
+        if (i % 2 !== 0) return;
+        const dot = document.createElement("div");
+        dot.className = "aim-dot";
+        dot.style.left = `${xOf(p.d, band)}px`;
+        dot.style.top = `${band.groundY - (p.y - 1.6) * PX_PER_STUD - 30}px`;
+        dots.appendChild(dot);
+      });
+
+      const hero = document.createElement("div");
+      hero.className = "hero";
+      hero.innerHTML = `<div class="hero-kicker">CUTSCENE A · FIRST SESSION</div>
+        <div class="hero-title">Welcome to<br/>the Lab</div>
+        <div class="hero-line">One technician. One pneumatic cannon. One very compliant test subject.</div>`;
+      stage.appendChild(hero);
+
+      const badge = document.createElement("div");
+      badge.className = "camera-badge";
+      badge.innerHTML = `<b>CAMERA</b> ${data.camera.back.toFixed(0)} back · ${data.camera.up.toFixed(0)} up · FOV ${data.camera.fov.toFixed(0)}<br/>
+        <b>CONTROLS</b> live the whole time · LAUNCH never blocked`;
+      stage.appendChild(badge);
+      const aimTip = document.createElement("div");
+      aimTip.className = "aim-tip";
+      aimTip.textContent = "READY TO LAUNCH";
+      stage.appendChild(aimTip);
+      const VO_LINE = "Test subject prepped. Point him at something breakable.";
+      const vo = buildVoCaption(stage, VO_LINE);
+      const voWords = [...vo.querySelectorAll(".vo-word")];
+      buildDisclaimer(stage);
+
+      // ---- the beat sheet from the brief: 0.0 / 0.5 / 1.2 / 2.5 s ----
+      const tl = gsap.timeline({ paused: true });
+
+      // established at full opacity on frame 0: the first frame is the thumbnail, so it must
+      // already contain the title rather than fading in from black
+      tl.fromTo(hero, { opacity: 0.35, y: 10 }, { opacity: 1, y: 0, duration: 0.6, ease: "power2.out" }, 0.0);
+      tl.to(hero, { opacity: 0.25, duration: 0.6 }, 3.0);
+
+      // 0.5 s: Buster's head tilts 15 degrees, then straightens
+      tl.to(buster.querySelector(".head"), { rotation: -15, duration: 0.35, ease: "sine.inOut" }, 0.5);
+      tl.to(buster.querySelector(".head"), { rotation: 0, duration: 0.45, ease: "sine.inOut" }, 1.0);
+
+      // 1.2 s: aim UI indicator flashes
+      tl.to(aimTip, { opacity: 1, duration: 0.18 }, 1.2);
+      tl.to(aimTip, { opacity: 0.25, duration: 0.25, yoyo: true, repeat: 2 }, 1.4);
+
+      // the PA line enters word by word (per-word opacity survives timeline seeking)
+      tl.set(vo, { opacity: 1 }, 0.44);
+      tl.to(voWords, { opacity: 1, duration: 0.12, stagger: 0.075, ease: "none" }, 0.45);
+      tl.to(vo, { opacity: 0, duration: 0.3 }, 2.6);
+
+      tl.to(dots.children.length ? ".aim-dots" : road, { opacity: 1, duration: 0.3 }, 0.2);
+      tl.fromTo(".aim-dot", { opacity: 0 }, { opacity: 0.9, duration: 0.4, stagger: 0.01 }, 0.3);
+
+      tl.to(badge, { opacity: 1, duration: 0.3 }, 3.2);
+      tl.to({}, { duration: 0.1 }, 5.9); // hold to the end
+
+      window.__timelines = window.__timelines || {};
+      window.__timelines["sceneA"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>

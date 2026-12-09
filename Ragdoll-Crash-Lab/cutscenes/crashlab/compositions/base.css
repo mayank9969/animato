@@ -1,0 +1,426 @@
+/* Crash Lab animatics — shared look. Navy UI, blue equipment, yellow hazard, grey road. */
+:root {
+  --navy: #0a1838;
+  --navy-light: #162e60;
+  --blue: #006eff;
+  --cyan: #8ce1ff;
+  --yellow: #ffcd00;
+  --green: #28be5a;
+  --grey: #5f6470;
+  --road: #3a3f4a;
+  --ink: #ffffff;
+  --muted: #aab6cd;
+}
+
+html,
+body {
+  margin: 0;
+  width: 1920px;
+  height: 1080px;
+  overflow: hidden;
+  background: #05080f;
+  font-family: "Inter", system-ui, sans-serif;
+  color: var(--ink);
+}
+
+#stage {
+  position: relative;
+  width: 1920px;
+  height: 1080px;
+  overflow: hidden;
+  background:
+    radial-gradient(1200px 500px at 50% 0%, #16305e 0%, rgba(10, 24, 56, 0) 70%),
+    linear-gradient(180deg, #071022 0%, #04070d 100%);
+}
+
+.skyline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 300px;
+  height: 260px;
+  background:
+    repeating-linear-gradient(90deg, rgba(60, 90, 150, 0.16) 0 40px, rgba(0, 0, 0, 0) 40px 90px),
+    linear-gradient(180deg, rgba(24, 44, 84, 0.5), rgba(10, 24, 56, 0));
+}
+
+/* ---------------- course ---------------- */
+.ground-mass {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(180deg, #1b2130 0%, #0b0f18 100%);
+}
+
+.road {
+  position: absolute;
+  background: linear-gradient(180deg, #4a505c, #2b3039);
+  border-top: 3px solid #6b7280;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+}
+
+.zone-strip {
+  position: absolute;
+  height: 4px;
+  opacity: 0.85;
+  border-radius: 2px;
+}
+
+.zone-label {
+  position: absolute;
+  font-size: 17px;
+  letter-spacing: 0.13em;
+  text-align: center;
+  font-weight: 700;
+  opacity: 0.9;
+  white-space: nowrap;
+}
+
+.crate-stack {
+  position: absolute;
+  border-radius: 3px;
+  transform-origin: 50% 100%;
+  background:
+    repeating-linear-gradient(0deg, #c99b4a 0 8px, #a97c31 8px 9px),
+    repeating-linear-gradient(90deg, #c99b4a 0 8px, #a97c31 8px 9px);
+  border: 2px solid #7d5a20;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.4);
+}
+
+.pins {
+  position: absolute;
+  width: 80px;
+  height: 22px;
+  background:
+    radial-gradient(5px 9px at 8px 6px, #fff 62%, transparent 64%),
+    radial-gradient(5px 9px at 24px 6px, #fff 62%, transparent 64%),
+    radial-gradient(5px 9px at 40px 6px, #fff 62%, transparent 64%),
+    radial-gradient(5px 9px at 56px 6px, #fff 62%, transparent 64%),
+    radial-gradient(5px 9px at 72px 6px, #fff 62%, transparent 64%);
+  opacity: 0.95;
+}
+
+.pad {
+  position: absolute;
+  width: 28px;
+  height: 8px;
+  border-radius: 50%;
+  opacity: 0.9;
+}
+
+.sign {
+  position: absolute;
+  z-index: 5;
+  width: 76px;
+  height: 96px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 2px;
+  overflow: hidden;
+  background: var(--yellow);
+  border: 2px solid #7a5c00;
+  font-size: 8.5px;
+  letter-spacing: 0;
+  font-weight: 800;
+  color: #111;
+  text-align: center;
+  line-height: 1.05;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.5);
+}
+
+.sign-posts {
+  position: absolute;
+  z-index: 2;
+  width: 56px;
+  height: 38px;
+  border-left: 6px solid var(--blue);
+  border-right: 6px solid var(--blue);
+  box-sizing: border-box;
+  opacity: 0.85;
+}
+
+.sign .unbreak {
+  color: #b31b12;
+}
+
+/* ---------------- Buster ---------------- */
+.buster {
+  position: absolute;
+  transform-origin: 50% 100%;
+  z-index: 4;
+  width: 54px;
+  height: 92px;
+  transform-origin: 50% 100%;
+}
+
+.buster .head {
+  position: absolute;
+  left: 15px;
+  top: 6px;
+  width: 24px;
+  height: 22px;
+  border-radius: 6px;
+  background: #e9e4d8;
+  border: 2px solid #b8b2a4;
+}
+
+.buster .visor {
+  position: absolute;
+  left: 3px;
+  top: 13px;
+  width: 18px;
+  height: 3px;
+  background: #22303f;
+  opacity: 0.6;
+}
+
+.buster .hardhat {
+  position: absolute;
+  left: 11px;
+  top: 0;
+  width: 32px;
+  height: 13px;
+  border-radius: 16px 16px 4px 4px;
+  background: linear-gradient(180deg, #ffd84d, #d99b00);
+  border: 2px solid #8a6200;
+  opacity: 0;
+}
+
+.buster .torso {
+  position: absolute;
+  left: 12px;
+  top: 28px;
+  width: 30px;
+  height: 36px;
+  border-radius: 8px;
+  background: #f2c33c;
+  border: 2px solid #a8862a;
+}
+
+.buster .target {
+  position: absolute;
+  left: 7px;
+  top: 12px;
+  font-size: 13px;
+  color: #b3271c;
+}
+
+.buster .arm {
+  position: absolute;
+  width: 9px;
+  height: 30px;
+  border-radius: 5px;
+  background: #e9e4d8;
+  border: 2px solid #b8b2a4;
+  transform-origin: 50% 0%;
+}
+
+.buster .arm-l {
+  left: 2px;
+  top: 32px;
+}
+
+.buster .arm-r {
+  right: 2px;
+  top: 32px;
+}
+
+.buster .leg {
+  position: absolute;
+  width: 10px;
+  height: 28px;
+  border-radius: 5px;
+  background: #2f3a4a;
+  border: 2px solid #1b232e;
+}
+
+.buster .leg-l {
+  left: 14px;
+  top: 62px;
+}
+
+.buster .leg-r {
+  right: 14px;
+  top: 62px;
+}
+
+/* ---------------- launcher ---------------- */
+.launcher {
+  position: absolute;
+  width: 170px;
+  height: 120px;
+  z-index: 3;
+  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.5));
+}
+
+.launcher .barrel {
+  position: absolute;
+  left: 0;
+  top: 16px;
+  width: 128px;
+  height: 34px;
+  border-radius: 13px;
+  background: linear-gradient(180deg, #2f7dff, #0b3fa8);
+  border: 3px solid #062a6e;
+  transform-origin: 90% 50%;
+}
+
+.launcher .base {
+  position: absolute;
+  left: 86px;
+  top: 46px;
+  width: 74px;
+  height: 58px;
+  border-radius: 6px 6px 3px 3px;
+  background: linear-gradient(180deg, #ffcd00, #c79a00);
+  border: 3px solid #6d5300;
+}
+
+.launcher .coil {
+  position: absolute;
+  left: 40px;
+  top: 4px;
+  width: 44px;
+  height: 12px;
+  border-radius: 5px;
+  background: repeating-linear-gradient(90deg, #ffcd00 0 4px, #8a6200 4px 7px);
+  opacity: 0;
+}
+
+/* ---------------- HUD + text ---------------- */
+.hud {
+  position: absolute;
+  left: 50%;
+  top: 28px;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 2px;
+  background: rgba(10, 24, 56, 0.94);
+  border: 2px solid #2a4a86;
+  border-radius: 10px;
+  padding: 8px 0;
+  width: 620px;
+}
+
+.hud-cell {
+  flex: 1;
+  text-align: center;
+  border-left: 1px solid #22386a;
+}
+
+.hud-cell:first-child {
+  border-left: 0;
+}
+
+.hud-cell b {
+  display: block;
+  font-size: 14px;
+  letter-spacing: 0.14em;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.hud-cell span {
+  font-size: 34px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.vo-caption {
+  position: absolute;
+  z-index: 8;
+  left: 50%;
+  bottom: 108px;
+  transform: translateX(-50%);
+  min-width: 900px;
+  max-width: 1400px;
+  padding: 16px 28px;
+  background: rgba(6, 12, 26, 0.88);
+  border-left: 6px solid var(--yellow);
+  border-radius: 4px;
+  font-size: 30px;
+  line-height: 1.3;
+  color: #ffeeb0;
+  opacity: 0;
+}
+
+.vo-word {
+  opacity: 0;
+  display: inline-block;
+}
+
+.vo-caption::before {
+  content: "PA · ANNOUNCER";
+  display: block;
+  font-size: 14px;
+  letter-spacing: 0.2em;
+  color: var(--yellow);
+  margin-bottom: 6px;
+  font-weight: 700;
+}
+
+.hero {
+  position: absolute;
+  left: 110px;
+  top: 120px;
+  max-width: 1100px;
+  z-index: 6;
+}
+
+.hero-kicker {
+  font-size: 22px;
+  letter-spacing: 0.34em;
+  color: var(--yellow);
+  font-weight: 800;
+}
+
+.hero-title {
+  margin-top: 10px;
+  font-size: 96px;
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+  font-weight: 800;
+}
+
+.hero-line {
+  margin-top: 18px;
+  font-size: 28px;
+  color: var(--muted);
+  max-width: 780px;
+  line-height: 1.35;
+}
+
+.title {
+  position: absolute;
+  left: 96px;
+  top: 74px;
+  opacity: 0;
+}
+
+.title .kicker {
+  font-size: 20px;
+  letter-spacing: 0.34em;
+  color: var(--yellow);
+  font-weight: 700;
+}
+
+.title h1 {
+  margin: 6px 0 0;
+  font-size: 72px;
+  line-height: 0.98;
+  letter-spacing: -0.02em;
+  font-weight: 800;
+}
+
+.disclaimer {
+  position: absolute;
+  left: 40px;
+  bottom: 26px;
+  font-size: 16px;
+  letter-spacing: 0.06em;
+  color: #6f7f9c;
+}

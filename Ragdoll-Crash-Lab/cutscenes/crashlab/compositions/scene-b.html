@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <link rel="stylesheet" href="/compositions/base.css" />
+    <script src="/vendor/gsap.min.js"></script>
+    <style>
+      .shop {
+        position: absolute;
+        right: 90px;
+        top: 210px;
+        width: 470px;
+        padding: 22px 24px;
+        background: rgba(10, 24, 56, 0.96);
+        border: 2px solid #2a4a86;
+        border-radius: 12px;
+        opacity: 0;
+      }
+      .shop h2 {
+        margin: 0 0 4px;
+        font-size: 26px;
+        letter-spacing: 0.1em;
+        color: var(--yellow);
+      }
+      .shop .coins {
+        font-size: 18px;
+        color: var(--muted);
+        margin-bottom: 16px;
+      }
+      .shop-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        background: var(--navy-light);
+        border-radius: 8px;
+        padding: 12px 14px;
+        margin-bottom: 10px;
+        font-size: 19px;
+      }
+      .shop-row.hot {
+        outline: 2px solid var(--green);
+      }
+      .buy {
+        background: var(--green);
+        border-radius: 6px;
+        padding: 8px 14px;
+        font-weight: 800;
+        font-size: 17px;
+      }
+      .toast {
+        position: absolute;
+        left: 50%;
+        bottom: 250px;
+        transform: translateX(-50%);
+        background: rgba(10, 24, 56, 0.95);
+        border: 2px solid var(--yellow);
+        border-radius: 8px;
+        padding: 12px 22px;
+        font-size: 24px;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        color: #ffeeb0;
+        opacity: 0;
+      }
+      .steam {
+        position: absolute;
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.85);
+        opacity: 0;
+      }
+      .launch-live {
+        position: absolute;
+        right: 90px;
+        bottom: 90px;
+        width: 210px;
+        padding: 18px;
+        text-align: center;
+        background: var(--green);
+        border-radius: 10px;
+        font-size: 30px;
+        font-weight: 800;
+        letter-spacing: 0.06em;
+        box-shadow: 0 10px 30px rgba(40, 190, 90, 0.35);
+      }
+      .launch-live::after {
+        content: "STAYS CLICKABLE";
+        display: block;
+        margin-top: 6px;
+        font-size: 13px;
+        letter-spacing: 0.16em;
+        color: #06331a;
+      }
+    </style>
+  </head>
+  <body>
+    <div
+      id="root"
+      data-composition-id="sceneB"
+      data-start="0"
+      data-duration="7"
+      data-width="1920"
+      data-height="1080"
+    >
+      <div id="stage" class="clip" data-start="0" data-duration="7" data-track-index="0"></div>
+    </div>
+
+    <script type="module">
+      import { buildCourse, buildBuster, buildLauncher, buildVoCaption, buildTitle, buildDisclaimer, xOf } from "/compositions/scene.js";
+
+      // The runtime can measure a composition by loading it on its own, so never assume a
+      // richer host DOM; if the stage node is absent, build one rather than crashing the frame.
+      const stage = document.getElementById("stage") || (() => {
+        const el = document.createElement("div");
+        el.id = "stage";
+        (document.body || document.documentElement).appendChild(el);
+        return el;
+      })();
+      const band = { x: 120, width: 1400, groundY: 760, height: 420, maxStuds: 340, maxHeight: 46 };
+
+      // Resolve the data file relative to this document so the composition works both when
+      // served from the project root and when the preview serves it under a nested path.
+      const DATA_URL = new URL("../data/scene-data.json", import.meta.url);
+      const data = await (await fetch(DATA_URL)).json();
+      const T = data.timings;
+
+      const skyline = document.createElement("div");
+      skyline.className = "skyline";
+      stage.appendChild(skyline);
+
+      buildCourse(stage, data, band);
+      // pull the camera back a little for B: we stay at the launcher, no cuts
+      const launcherX = xOf(10, band);
+      const launcher = buildLauncher(launcherX, band.groundY);
+      stage.appendChild(launcher);
+      const buster = buildBuster(launcherX + 210, band.groundY - 2, 1.6);
+      stage.appendChild(buster);
+
+      const title = buildTitle(stage, { kicker: "CUTSCENE B · MILESTONE UNLOCK", title: "Heavy Spring Fitted" });
+
+      // the shop row that is being bought, styled from the real HUD rules
+      const shop = document.createElement("div");
+      shop.className = "shop";
+      shop.innerHTML = `
+        <h2>UPGRADE BAY</h2>
+        <div class="coins">20 coins · tier 1 of 3</div>
+        <div class="shop-row hot"><span>Heavy Spring<br /><small style="color:#ffcd00">Launch speed +15%</small></span><span class="buy">BUY 20</span></div>
+        <div class="shop-row"><span>Superball Rubber</span><span class="buy" style="background:#5f6470">BUY 70</span></div>
+        <div class="shop-row"><span>Greased Bearings</span><span class="buy" style="background:#5f6470">BUY 90</span></div>
+      `;
+      stage.appendChild(shop);
+
+      const toast = document.createElement("div");
+      toast.className = "toast";
+      toast.textContent = "HEAVY SPRING INSTALLED";
+      stage.appendChild(toast);
+
+      const launch = document.createElement("div");
+      launch.className = "launch-live";
+      launch.textContent = "LAUNCH!";
+      stage.appendChild(launch);
+
+      const steam = document.createElement("div");
+      steam.className = "steam";
+      steam.style.left = `${launcherX + 90}px`;
+      steam.style.top = `${band.groundY - 40}px`;
+      stage.appendChild(steam);
+
+      const vo = buildVoCaption(stage, "Spring installed. Stand clear.");
+      const voWords = [...vo.querySelectorAll(".vo-word")];
+      buildDisclaimer(stage);
+
+      const tl = gsap.timeline({ paused: true });
+
+      // 0.0 shop is open, the buy lands
+      tl.to(shop, { opacity: 1, duration: 0.3 }, 0.0);
+      tl.fromTo(".buy", { scale: 1 }, { scale: 1.12, duration: 0.12, yoyo: true, repeat: 1 }, 0.45);
+      tl.to(shop, { opacity: 0.35, duration: 0.4 }, 1.4);
+
+      // 0.2 the coil snaps onto the housing (the real game adds a visible coil model)
+      tl.to("#coil", { opacity: 1, duration: 0.1 }, 0.2);
+      tl.fromTo("#coil", { x: -120, rotation: -40 }, { x: 0, rotation: 0, duration: 0.22, ease: "back.out(2)" }, 0.2);
+
+      // 0.4 steam puff at the launcher base
+      tl.to(steam, { opacity: 0.9, scale: 1.6, duration: 0.25 }, 0.4);
+      tl.to(steam, { opacity: 0, scale: 3.4, duration: 0.5 }, 0.6);
+
+      // 0.4 Buster's right arm raises 30 degrees for 0.4 s, then drops
+      tl.to(buster.querySelector(".arm-r"), { rotation: -30, duration: 0.2, ease: "power2.out" }, 0.4);
+      tl.to(buster.querySelector(".arm-r"), { rotation: 0, duration: 0.4, ease: "sine.inOut" }, 0.8);
+
+      // 1.0 the cannon settles into its new rest pose
+      tl.to(".barrel", { rotation: -6, duration: 0.4, ease: "sine.inOut" }, 1.0);
+
+      // 1.5 the beat ends; LAUNCH was never blocked
+      tl.to(toast, { opacity: 1, duration: 0.2 }, 1.5);
+      tl.to(toast, { opacity: 0, duration: 0.3 }, 3.0);
+      tl.to(launch, { scale: 1.06, duration: 0.18, yoyo: true, repeat: 3 }, 2.0);
+
+      tl.to(title, { opacity: 1, duration: 0.35 }, 2.6);
+
+      // PA line
+      tl.set(vo, { opacity: 1 }, 0.29);
+      tl.to(voWords, { opacity: 1, duration: 0.12, stagger: 0.09, ease: "none" }, 0.3);
+      tl.to(vo, { opacity: 0, duration: 0.3 }, 3.0);
+
+      // interrupt note
+      const note = document.createElement("div");
+      note.className = "disclaimer";
+      note.style.left = "auto";
+      note.style.right = "90px";
+      note.style.bottom = "40px";
+      note.style.fontSize = "17px";
+      note.style.color = "#8ea3c4";
+      note.textContent = "Pressing LAUNCH here cuts the gesture and fires immediately — +15% speed";
+      stage.appendChild(note);
+      tl.to(note, { opacity: 1, duration: 0.3 }, 3.8);
+
+      tl.to({}, { duration: 0.1 }, 6.9);
+
+      window.__timelines = window.__timelines || {};
+      window.__timelines["sceneB"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>

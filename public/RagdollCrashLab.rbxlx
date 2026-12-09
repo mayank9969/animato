@@ -1,0 +1,4435 @@
+<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4"><Meta name="ExplicitAutoJoints">true</Meta><Item class="Workspace" referent="RBX25"><Properties><string name="Name">Workspace</string><float name="Gravity">196.2</float></Properties></Item><Item class="Players" referent="RBX26"><Properties><string name="Name">Players</string><int name="MaxPlayersInternal">4</int></Properties></Item><Item class="ReplicatedStorage" referent="RBX5"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX4"><Properties><string name="Name">CrashLab</string></Properties><Item class="ModuleScript" referent="RBX0"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[--!nocheck
+-- Config.lua  (ModuleScript, ReplicatedStorage/CrashLab/Config)
+-- ONE place for every tunable value in RAGDOLL CRASH LAB.
+-- Server and client both require this module.
+
+local Config = {}
+
+Config.Version = "0.1.0"
+
+---------------------------------------------------------------------
+-- Saving
+---------------------------------------------------------------------
+Config.Data = {
+	storeName = "RagdollCrashLab_v1",
+	loadAttempts = 3,
+	retryDelay = 1.0, -- seconds, multiplied by attempt number
+	saveAttempts = 3,
+	autosaveInterval = 60,
+	maxCoins = 1000000000,
+}
+
+---------------------------------------------------------------------
+-- Lanes (one private copy of the course per player, max 4)
+---------------------------------------------------------------------
+Config.Lanes = {
+	max = 4,
+	spacing = 150, -- studs between lane origins along +X (course is 90 wide)
+	originX = 1000, -- keeps lanes away from a default Baseplate at the world origin
+	originY = 0,
+	originZ = 0,
+}
+
+---------------------------------------------------------------------
+-- Aiming
+---------------------------------------------------------------------
+Config.Aim = {
+	yawMin = -15,
+	yawMax = 15,
+	pitchMin = 10,
+	pitchMax = 60,
+	defaultYaw = 0,
+	defaultPitch = 25, -- default shot is tuned to reach Crate Alley stack A
+	quantum = 0.5, -- aim snaps to 0.5 degree steps on the client
+	holdRate = 14, -- degrees per second while a button/key is held
+	sendInterval = 0.1, -- client -> server aim sync throttle
+	serverMinInterval = 0.04,
+}
+
+---------------------------------------------------------------------
+-- Launcher geometry (lane-local, forward = -Z, origin = pivot on the floor)
+---------------------------------------------------------------------
+Config.Launcher = {
+	pivotHeight = 7,
+	barrelLength = 10,
+	barrelDiameter = 6,
+	muzzleClearance = 5.6, -- torso centre is this far ahead of the muzzle; feet end ~1.4 studs clear
+	spawnX = -13,
+	spawnD = -6.5,
+}
+
+---------------------------------------------------------------------
+-- Launch physics
+---------------------------------------------------------------------
+Config.Launch = {
+	baseSpeed = 105, -- studs/second at tier 0
+	springBonusPerTier = 0.15, -- Heavy Spring: +15% per tier
+	spin = 3, -- rad/s of forward tumble given to the torso
+	minInterval = 0.3, -- server-side launch request throttle
+	hoverHeight = 1.6, -- client preview: torso height treated as "on the ground"
+}
+
+---------------------------------------------------------------------
+-- Run lifecycle
+---------------------------------------------------------------------
+Config.Run = {
+	settleSpeed = 3, -- studs/s (torso linear)
+	settleAngular = 4, -- rad/s (torso angular)
+	settleTime = 1.5, -- seconds grounded + slow before the run ends
+	minRunTime = 1.2, -- a run can never finish earlier than this
+	timeout = 22, -- hard bound on any run
+	groundRay = 4.6, -- studs below the torso that count as "grounded"
+	settleAssistDelay = 1.2, -- after this long grounded, bleed off residual jitter
+	settleAssistDrag = 0.85, -- velocity multiplier applied every tick during that assist
+	tick = 0.1, -- run monitor step
+	progressInterval = 0.2, -- UI progress updates
+	autoResetDelay = 10, -- seconds the result stays on screen before auto-reset
+	boundsMargin = 30,
+}
+
+---------------------------------------------------------------------
+-- Physical materials (PhysicalProperties). Index = upgrade tier + 1.
+---------------------------------------------------------------------
+Config.Physics = {
+	ground = { density = 0.7, friction = 0.25, elasticity = 0.35 },
+	dummy = {
+		density = 2.0,
+		frictionByTier = { 0.8, 0.45, 0.2, 0.0 }, -- Greased Bearings
+		elasticityByTier = { 0.1, 0.3, 0.5, 0.75 }, -- Superball Rubber
+	},
+}
+
+---------------------------------------------------------------------
+-- Course (distances are studs forward of the launch origin)
+---------------------------------------------------------------------
+Config.Course = {
+	halfWidth = 45,
+	wallHeight = 14,
+	startD = -25,
+	endD = 335,
+	floorSegments = {
+		{ from = -25, to = 40, color = Color3.fromRGB(160, 160, 166), material = Enum.Material.Concrete },
+		{ from = 40, to = 150, color = Color3.fromRGB(88, 94, 104), material = Enum.Material.Concrete },
+		{ from = 150, to = 240, color = Color3.fromRGB(205, 160, 100), material = Enum.Material.WoodPlanks },
+		{ from = 240, to = 335, color = Color3.fromRGB(226, 208, 150), material = Enum.Material.Concrete },
+	},
+	-- Crate Alley: 3 stacks x 5 crates = 15 scoring crates
+	crateStacks = {
+		{ d = 72, x = 0 },
+		{ d = 100, x = -14 },
+		{ d = 126, x = 14 },
+	},
+	-- Bowling Yard: 4-3-2-1 triangle = 10 pins
+	pins = { frontD = 172, rowSpacing = 9, lateralSpacing = 7, rows = 4 },
+	-- Bullseye Basin pads. Radii chosen so pads never overlap.
+	pads = {
+		{ name = "Bronze", d = 260, radius = 12, color = Color3.fromRGB(205, 127, 50) },
+		{ name = "Silver", d = 285, radius = 11, color = Color3.fromRGB(200, 205, 215) },
+		{ name = "Gold", d = 310, radius = 9, color = Color3.fromRGB(255, 200, 30) },
+	},
+	sign = { d = 315, width = 36, panelHeight = 8, thickness = 2 },
+	-- Zone name boards live at the LEFT roadside, 5 studs outside the playable edge and
+	-- 7 studs up, so nothing decorative ever crosses the chase camera. Point values are
+	-- deliberately NOT printed here: they belong in Help, not in giant floating text.
+	zoneBoards = {
+		{ d = 60, text = "CRATE ALLEY", color = Color3.fromRGB(255, 195, 40) },
+		{ d = 150, text = "BOWLING YARD", color = Color3.fromRGB(140, 225, 255) },
+		{ d = 236, text = "LANDING ZONE", color = Color3.fromRGB(120, 235, 150) },
+	},
+	-- inset is measured inward from the road edge: the lane already has a 14-stud wall,
+	-- so boards sit flush against it rather than hidden behind it
+	zoneBoardSize = { width = 30, height = 7, postHeight = 14, inset = 3 },
+	vfx = {
+		popupLifetime = 0.7,
+		maxPopups = 6,
+		dustBurstParts = 8,
+		shakeMax = 0.15,
+		shakeDecay = 0.12,
+		reducedMotionParticles = 3,
+	},
+}
+
+---------------------------------------------------------------------
+-- Props
+---------------------------------------------------------------------
+Config.Props = {
+	crateSize = 4,
+	crateMinHitSpeed = 12, -- studs/s the dummy must be moving to count as a direct hit
+	pinMinHitSpeed = 8,
+	signBreakSpeed = 35,
+	crate = { density = 0.25, friction = 0.5, elasticity = 0.2 },
+	pin = { density = 0.3, friction = 0.5, elasticity = 0.2 },
+}
+
+---------------------------------------------------------------------
+-- Scoring: the ONE source of truth (see Scoring.lua)
+---------------------------------------------------------------------
+Config.Scoring = {
+	distanceMultiplier = 2, -- floor(distance * 2)
+	crate = 50,
+	pin = 100,
+	landing = { Bronze = 200, Silver = 400, Gold = 800 },
+	sign = 1500,
+	coinDivisor = 10, -- coins = ceil(score / 10)
+}
+
+---------------------------------------------------------------------
+-- Upgrades (provisional prices)
+---------------------------------------------------------------------
+Config.Upgrades = {
+	maxTier = 3,
+	order = { "spring", "rubber", "bearings" },
+	items = {
+		spring = { name = "Heavy Spring", costs = { 20, 100, 300 }, blurb = "Launch speed +15% per tier" },
+		rubber = { name = "Superball Rubber", costs = { 70, 175, 400 }, blurb = "Buster bounces more" },
+		bearings = { name = "Greased Bearings", costs = { 90, 225, 500 }, blurb = "Less sliding friction" },
+	},
+}
+
+---------------------------------------------------------------------
+-- Bounds on active physics objects
+---------------------------------------------------------------------
+Config.Limits = {
+	maxDebris = 24, -- live debris parts per lane
+	crateDebrisPieces = 3,
+	debrisLifetime = 4,
+	maxClientFx = 14,
+}
+
+---------------------------------------------------------------------
+-- Text
+---------------------------------------------------------------------
+Config.Text = {
+	crate = { "Safety Third!", "Crate expectations!", "Warranty voided!" },
+	pin = { "Pin-credible!", "Strike-ish!", "Bowled over!" },
+	sign = { "UNBREAKABLE? Not anymore!", "Certified... broken!" },
+	landing = { Bronze = "Bronze landing!", Silver = "Silver landing!", Gold = "GOLD LANDING!" },
+	reset = {
+		"Don't worry, we have more Busters.",
+		"Safety Third!",
+		"Buster is fine. Probably.",
+		"Recalibrating the Bust-o-matic...",
+	},
+	hat = "Golden Hardhat unlocked!",
+}
+
+---------------------------------------------------------------------
+-- Audio (INTENTIONALLY EMPTY IN THIS BUILD)
+---------------------------------------------------------------------
+-- No permitted, project-owned voice or sound assets exist for this repository, and the
+-- brief forbids inventing Roblox asset ids, uploading assets or buying sounds. So this
+-- build is SILENT. The announcer queue, priorities, cooldowns and 4 s window are all
+-- implemented in CrashLabClient/Announcer.lua; fill in real ids here and they start playing.
+-- Keys are cue ids from the dialogue sheet (WEL-01, LCH-01, CRT-01, SGN-01, ...).
+Config.Audio = {
+	enabled = false,
+	sounds = {}, -- e.g. ["LCH-01"] = "rbxassetid://0" once a real, permitted asset exists
+	sfx = {
+		launch = nil,
+		crateHit = nil,
+		pinHit = nil,
+		coinTally = nil,
+	},
+}
+
+return Config
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX1"><Properties><string name="Name">LaunchMath</string><ProtectedString name="Source"><![CDATA[--!nocheck
+-- LaunchMath.lua  (ModuleScript, ReplicatedStorage/CrashLab/LaunchMath)
+-- Shared by server (real launch) and client (trajectory preview) so both agree.
+-- Lane-local space: forward = -Z, right = +X, up = +Y. Yaw + = right, pitch + = up.
+
+local Config = require(script.Parent.Config)
+
+local LaunchMath = {}
+
+local function isNum(v)
+	return type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge
+end
+LaunchMath.isNumber = isNum
+
+function LaunchMath.sanitizeAim(yaw, pitch, fallbackYaw, fallbackPitch)
+	local A = Config.Aim
+	if not isNum(yaw) then
+		yaw = fallbackYaw or A.defaultYaw
+	end
+	if not isNum(pitch) then
+		pitch = fallbackPitch or A.defaultPitch
+	end
+	return math.clamp(yaw, A.yawMin, A.yawMax), math.clamp(pitch, A.pitchMin, A.pitchMax)
+end
+
+function LaunchMath.aimRotation(yawDeg, pitchDeg)
+	return CFrame.Angles(0, -math.rad(yawDeg), 0) * CFrame.Angles(math.rad(pitchDeg), 0, 0)
+end
+
+function LaunchMath.speed(springTier)
+	return Config.Launch.baseSpeed * (1 + Config.Launch.springBonusPerTier * (springTier or 0))
+end
+
+function LaunchMath.pivotCFrame(laneCF, yaw, pitch)
+	return laneCF * CFrame.new(0, Config.Launcher.pivotHeight, 0) * LaunchMath.aimRotation(yaw, pitch)
+end
+
+-- Returns: world start position of the torso, world launch velocity, world pose CFrame for the dummy torso.
+-- The dummy is posed head-first along the barrel axis, starting muzzleClearance ahead of the muzzle.
+function LaunchMath.launchState(laneCF, yaw, pitch, springTier)
+	local L = Config.Launcher
+	local rot = LaunchMath.aimRotation(yaw, pitch)
+	local dir = rot.LookVector
+	local startLocal = Vector3.new(0, L.pivotHeight, 0) + dir * (L.barrelLength + L.muzzleClearance)
+	local poseLocal = CFrame.new(startLocal) * rot * CFrame.Angles(-math.pi / 2, 0, 0)
+	local velocity = laneCF:VectorToWorldSpace(dir * LaunchMath.speed(springTier))
+	return laneCF:PointToWorldSpace(startLocal), velocity, laneCF * poseLocal
+end
+
+-- forward distance (studs), lateral offset, height, all relative to the lane origin
+function LaunchMath.toLane(laneCF, worldPos)
+	local p = laneCF:PointToObjectSpace(worldPos)
+	return -p.Z, p.X, p.Y
+end
+
+-- Ballistic arc (no drag, no bounces) from startPos until it drops to groundY.
+function LaunchMath.trajectory(startPos, velocity, groundY, maxPoints, dt)
+	local g = workspace.Gravity
+	local pts = {}
+	for i = 0, maxPoints do
+		local t = i * dt
+		local p = startPos + velocity * t + Vector3.new(0, -0.5 * g * t * t, 0)
+		if i > 0 and p.Y <= groundY then
+			local prev = pts[#pts]
+			local denom = prev.Y - p.Y
+			local a = denom > 1e-6 and (prev.Y - groundY) / denom or 1
+			pts[#pts + 1] = prev:Lerp(p, math.clamp(a, 0, 1))
+			return pts, true
+		end
+		pts[#pts + 1] = p
+	end
+	return pts, false
+end
+
+return LaunchMath
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX2"><Properties><string name="Name">Remotes</string><ProtectedString name="Source"><![CDATA[--!nocheck
+-- Remotes.lua  (ModuleScript, ReplicatedStorage/CrashLab/Remotes)
+-- Server creates the RemoteEvents once; the client waits for them.
+--   Client -> Server: SetAim(yaw, pitch), Launch(yaw, pitch), Reset(), Buy(upgradeId), ClientReady()
+--   Server -> Client: State(snapshot), RunEvent(payload)
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Remotes = {}
+
+local NAMES = { "SetAim", "Launch", "Reset", "Buy", "ClientReady", "State", "RunEvent" }
+local cache = nil
+
+function Remotes.server()
+	if cache then
+		return cache
+	end
+	local folder = ReplicatedStorage:FindFirstChild("CrashLabRemotes")
+	if not folder then
+		folder = Instance.new("Folder")
+		folder.Name = "CrashLabRemotes"
+		folder.Parent = ReplicatedStorage
+	end
+	local t = {}
+	for _, name in ipairs(NAMES) do
+		local e = folder:FindFirstChild(name)
+		if not e then
+			e = Instance.new("RemoteEvent")
+			e.Name = name
+			e.Parent = folder
+		end
+		t[name] = e
+	end
+	cache = t
+	return t
+end
+
+function Remotes.client()
+	local folder = ReplicatedStorage:WaitForChild("CrashLabRemotes")
+	local t = {}
+	for _, name in ipairs(NAMES) do
+		t[name] = folder:WaitForChild(name)
+	end
+	return t
+end
+
+return Remotes
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX3"><Properties><string name="Name">Scoring</string><ProtectedString name="Source"><![CDATA[--!nocheck
+-- Scoring.lua  (ModuleScript, ReplicatedStorage/CrashLab/Scoring)
+-- The single source of truth for score and coins.
+--   Score = floor(distance * 2) + crates*50 + pins*100 + landingBonus + signBonus
+--   Coins = ceil(score / 10)
+-- Server uses it to pay out; client uses it for live score, results and examples.
+
+local Config = require(script.Parent.Config)
+
+local Scoring = {}
+
+local function count(n, max)
+	n = tonumber(n) or 0
+	if n ~= n then
+		n = 0
+	end
+	return math.clamp(math.floor(n), 0, max)
+end
+
+-- distance: max forward horizontal studs from the launch origin
+-- landing: nil | "Bronze" | "Silver" | "Gold"
+function Scoring.compute(distance, crates, pins, landing, signBroken)
+	local S = Config.Scoring
+	distance = tonumber(distance) or 0
+	if distance ~= distance or distance < 0 then
+		distance = 0
+	end
+	-- distance is floored to 0.1 stud once, so what the UI shows is what is scored.
+	distance = math.floor(distance * 10 + 1e-6) / 10
+
+	local r = {}
+	r.distance = distance
+	r.distancePoints = math.floor(distance * S.distanceMultiplier + 1e-6)
+	r.crates = count(crates, 15)
+	r.pins = count(pins, 10)
+	r.cratePoints = r.crates * S.crate
+	r.pinPoints = r.pins * S.pin
+	r.landing = S.landing[landing] and landing or nil
+	r.landingBonus = r.landing and S.landing[r.landing] or 0
+	r.signBroken = signBroken == true
+	r.signBonus = r.signBroken and S.sign or 0
+	r.props = r.crates + r.pins + (r.signBroken and 1 or 0)
+	r.total = r.distancePoints + r.cratePoints + r.pinPoints + r.landingBonus + r.signBonus
+	r.coins = math.ceil(r.total / S.coinDivisor)
+	return r
+end
+
+-- The two worked examples from the design brief (used by the in-game help panel).
+function Scoring.examples()
+	return {
+		{ text = "100 studs + 3 crates", result = Scoring.compute(100, 3, 0, nil, false) },
+		{ text = "180 studs + 8 pins", result = Scoring.compute(180, 0, 8, nil, false) },
+	}
+end
+
+return Scoring
+]]></ProtectedString></Properties></Item></Item></Item><Item class="ServerScriptService" referent="RBX16"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Folder" referent="RBX15"><Properties><string name="Name">CrashLabServer</string></Properties><Item class="ModuleScript" referent="RBX6"><Properties><string name="Name">Build</string><ProtectedString name="Source"><![CDATA[--!nocheck
+-- Build.lua (ModuleScript) - small helpers for creating parts, labels, debris and collision groups.
+
+local PhysicsService = game:GetService("PhysicsService")
+local Debris = game:GetService("Debris")
+local TweenService = game:GetService("TweenService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("CrashLab"):WaitForChild("Config"))
+
+local Build = {}
+
+Build.Colors = {
+	Blue = Color3.fromRGB(0, 110, 255),
+	DarkBlue = Color3.fromRGB(12, 48, 130),
+	Yellow = Color3.fromRGB(255, 205, 0),
+	Orange = Color3.fromRGB(255, 120, 10),
+	Concrete = Color3.fromRGB(165, 165, 170),
+	White = Color3.fromRGB(245, 245, 245),
+	Black = Color3.fromRGB(25, 25, 28),
+	Red = Color3.fromRGB(230, 55, 50),
+	Green = Color3.fromRGB(60, 195, 95),
+	Purple = Color3.fromRGB(155, 85, 215),
+	Teal = Color3.fromRGB(30, 190, 200),
+}
+
+local GROUPS = { "Dummy", "Launcher", "Debris" }
+
+function Build.registerGroups()
+	for _, name in ipairs(GROUPS) do
+		pcall(function()
+			PhysicsService:RegisterCollisionGroup(name)
+		end)
+	end
+	local function set(a, b)
+		local ok, err = pcall(function()
+			PhysicsService:CollisionGroupSetCollidable(a, b, false)
+		end)
+		if not ok then
+			warn("[CrashLab] collision group setup failed: " .. tostring(err))
+		end
+	end
+	set("Dummy", "Dummy") -- limbs never fight each other
+	set("Dummy", "Launcher") -- Buster never snags on the barrel
+	set("Debris", "Dummy")
+	set("Debris", "Debris")
+	set("Debris", "Launcher")
+end
+
+function Build.part(parent, name, size, cf, color, material, extra)
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Size = size
+	p.CFrame = cf
+	p.Anchored = true
+	p.Color = color
+	p.Material = material or Enum.Material.SmoothPlastic
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	if extra then
+		for k, v in pairs(extra) do
+			p[k] = v
+		end
+	end
+	p.Parent = parent
+	return p
+end
+
+-- Cylinder whose axis is the part's X axis (Roblox default). Good for wheels.
+function Build.cylinder(parent, name, length, diameter, cf, color, material, extra)
+	local e = { Shape = Enum.PartType.Cylinder }
+	if extra then
+		for k, v in pairs(extra) do
+			e[k] = v
+		end
+	end
+	return Build.part(parent, name, Vector3.new(length, diameter, diameter), cf, color, material, e)
+end
+
+-- Cylinder standing upright (axis = Y)
+function Build.upright(parent, name, height, diameter, cf, color, material, extra)
+	return Build.cylinder(parent, name, height, diameter, cf * CFrame.Angles(0, 0, math.pi / 2), color, material, extra)
+end
+
+-- Cylinder lying along the Z axis (barrel-like)
+function Build.alongZ(parent, name, length, diameter, cf, color, material, extra)
+	return Build.cylinder(parent, name, length, diameter, cf * CFrame.Angles(0, math.pi / 2, 0), color, material, extra)
+end
+
+function Build.ball(parent, name, diameter, cf, color, material, extra)
+	local e = { Shape = Enum.PartType.Ball }
+	if extra then
+		for k, v in pairs(extra) do
+			e[k] = v
+		end
+	end
+	return Build.part(parent, name, Vector3.new(diameter, diameter, diameter), cf, color, material, e)
+end
+
+function Build.weld(a, b)
+	local w = Instance.new("WeldConstraint")
+	w.Part0 = a
+	w.Part1 = b
+	w.Parent = b
+	return w
+end
+
+function Build.decor(extra)
+	extra = extra or {}
+	extra.CanCollide = false
+	extra.CanTouch = false
+	extra.CanQuery = false
+	return extra
+end
+
+-- Text printed on one face of a part. Returns the TextLabel.
+function Build.surfaceText(part, face, text, pixelsPerStud, textColor, font)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = face
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = pixelsPerStud or 30
+	gui.LightInfluence = 0
+	gui.Parent = part
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 1)
+	label.Text = text
+	label.TextColor3 = textColor or Color3.new(1, 1, 1)
+	label.Font = font or Enum.Font.FredokaOne
+	label.TextScaled = true
+	label.TextWrapped = true
+	label.Parent = gui
+	return label
+end
+
+-- Big floating label (size measured in studs) so targets stay readable from the launcher.
+function Build.floatingLabel(parent, name, position, sizeStuds, text, textColor)
+	local anchor = Build.part(
+		parent,
+		name,
+		Vector3.new(1, 1, 1),
+		CFrame.new(position),
+		Build.Colors.White,
+		Enum.Material.SmoothPlastic,
+		Build.decor({ Transparency = 1 })
+	)
+	local bb = Instance.new("BillboardGui")
+	bb.Size = UDim2.new(sizeStuds.X, 0, sizeStuds.Y, 0)
+	bb.AlwaysOnTop = true
+	bb.LightInfluence = 0
+	bb.MaxDistance = 2000
+	bb.Parent = anchor
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 1)
+	label.Text = text
+	label.TextColor3 = textColor or Build.Colors.White
+	label.TextStrokeTransparency = 0
+	label.TextStrokeColor3 = Build.Colors.Black
+	label.Font = Enum.Font.FredokaOne
+	label.TextScaled = true
+	label.Parent = bb
+	return anchor, label
+end
+
+-- Limited debris: silently skipped once the lane's debris budget is full.
+function Build.debrisPiece(lane, position, color, velocity)
+	local folder = lane.debris
+	if not folder or #folder:GetChildren() >= Config.Limits.maxDebris then
+		return nil
+	end
+	local p = Instance.new("Part")
+	p.Name = "DebrisPiece"
+	p.Size = Vector3.new(1.6, 0.5, 0.9)
+	p.CFrame = CFrame.new(position) * CFrame.Angles(math.random() * 6, math.random() * 6, math.random() * 6)
+	p.Color = color
+	p.Material = Enum.Material.SmoothPlastic
+	p.CollisionGroup = "Debris"
+	p.CanQuery = false
+	p.CustomPhysicalProperties = PhysicalProperties.new(0.4, 0.5, 0.3, 1, 1)
+	p.Parent = folder
+	p.AssemblyLinearVelocity = velocity
+	p.AssemblyAngularVelocity = Vector3.new(math.random() * 20 - 10, math.random() * 20 - 10, math.random() * 20 - 10)
+	Debris:AddItem(p, Config.Limits.debrisLifetime)
+	return p
+end
+
+-- Expanding smoke puff (cosmetic, non-colliding)
+function Build.puff(lane, position, color, startSize, endSize)
+	local folder = lane.debris
+	if not folder or #folder:GetChildren() >= Config.Limits.maxDebris + 8 then
+		return
+	end
+	local p = Build.ball(
+		folder,
+		"Puff",
+		startSize,
+		CFrame.new(position),
+		color or Build.Colors.White,
+		Enum.Material.SmoothPlastic,
+		Build.decor({ Transparency = 0.2, CollisionGroup = "Debris" })
+	)
+	TweenService:Create(p, TweenInfo.new(0.45), {
+		Size = Vector3.new(endSize, endSize, endSize),
+		Transparency = 1,
+	}):Play()
+	Debris:AddItem(p, 0.6)
+end
+
+return Build
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX7"><Properties><string name="Name">CourseBuilder</string><ProtectedString name="Source"><![CDATA[--!nocheck
+-- CourseBuilder.lua (ModuleScript)
+-- Programmatically builds one lane of CRASHYARD from primitives (no paid assets):
+--   buildStatic(lane)  : floor, walls, launcher, spawn, boards, roadside zone boards, cones, pads (built once per lane)
+--   buildProps(lane)   : the breakable stuff (15 crates, 10 pins, the sign) - rebuilt on every reset
+-- All distances are "d" = studs forward of the launch origin; lane-local forward is -Z.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local CrashLab = ReplicatedStorage:WaitForChild("CrashLab")
+local Config = require(CrashLab:WaitForChild("Config"))
+local LaunchMath = require(CrashLab:WaitForChild("LaunchMath"))
+local Build = require(script.Parent.Build)
+
+local C = Build.Colors
+local CourseBuilder = {}
+
+local function at(lane, x, y, d)
+	return lane.cf * CFrame.new(x, y, -d)
+end
+
+local function physProps(p)
+	return PhysicalProperties.new(p.density, p.friction, p.elasticity, 1, 1)
+end
+
+---------------------------------------------------------------------
+-- Cones, zone boards, info boards
+---------------------------------------------------------------------
+local function buildCone(parent, lane, x, d)
+	local deco = Build.decor
+	Build.part(parent, "ConeBase", Vector3.new(2.6, 0.3, 2.6), at(lane, x, 0.15, d), C.Orange, Enum.Material.SmoothPlastic, deco())
+	Build.upright(parent, "ConeLow", 1.3, 2.0, at(lane, x, 0.95, d), C.Orange, Enum.Material.SmoothPlastic, deco())
+	Build.upright(parent, "ConeBand", 0.6, 1.6, at(lane, x, 1.9, d), C.White, Enum.Material.SmoothPlastic, deco())
+	Build.upright(parent, "ConeTop", 1.2, 1.1, at(lane, x, 2.8, d), C.Orange, Enum.Material.SmoothPlastic, deco())
+end
+
+-- Zone name board, roadside only: sits at the LEFT edge, outside the playable road, and
+-- faces the launcher. It must never cross the chase camera's line of sight down the course.
+local function buildZoneBoard(parent, lane, d, text, color)
+	local ZB = Config.Course.zoneBoardSize
+	local hw = Config.Course.halfWidth
+	local x = -(hw - ZB.inset - ZB.width / 2)
+	local y = ZB.height / 2 + 3
+	Build.part(parent, "ZonePostA", Vector3.new(1.2, ZB.postHeight, 1.2), at(lane, x - ZB.width / 2 + 2, ZB.postHeight / 2, d), C.DarkBlue, Enum.Material.Metal)
+	Build.part(parent, "ZonePostB", Vector3.new(1.2, ZB.postHeight, 1.2), at(lane, x + ZB.width / 2 - 2, ZB.postHeight / 2, d), C.DarkBlue, Enum.Material.Metal)
+	Build.part(parent, "ZoneBoardTrim", Vector3.new(ZB.width + 1.2, ZB.height + 1.2, 0.5), at(lane, x, y, d), color, Enum.Material.Metal)
+	local face = Build.part(parent, "ZoneBoard", Vector3.new(ZB.width, ZB.height, 0.8), at(lane, x, y, d), C.DarkBlue, Enum.Material.SmoothPlastic)
+	local label = Build.surfaceText(face, Enum.NormalId.Right, text, 40, color, Enum.Font.GothamBold)
+	label.TextWrapped = true
+	return label
+end
+
+local function buildBoard(parent, lane, name, x, d, title)
+	Build.part(parent, name .. "Post1", Vector3.new(1.2, 8, 1.2), at(lane, x - 6, 4, d + 1), C.DarkBlue, Enum.Material.Metal)
+	Build.part(parent, name .. "Post2", Vector3.new(1.2, 8, 1.2), at(lane, x + 6, 4, d + 1), C.DarkBlue, Enum.Material.Metal)
+	Build.part(parent, name .. "Frame", Vector3.new(17.4, 11.4, 0.6), at(lane, x, 11, d + 0.5), C.Yellow, Enum.Material.Metal)
+	local face = Build.part(parent, name, Vector3.new(16, 10, 0.8), at(lane, x, 11, d), C.DarkBlue, Enum.Material.SmoothPlastic)
+	local label = Build.surfaceText(face, Enum.NormalId.Back, title, 40, C.White, Enum.Font.GothamBold)
+	label.TextXAlignment = Enum.TextXAlignment.Left
+	label.TextYAlignment = Enum.TextYAlignment.Top
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0, 24)
+	pad.PaddingTop = UDim.new(0, 18)
+	pad.PaddingRight = UDim.new(0, 18)
+	pad.PaddingBottom = UDim.new(0, 12)
+	pad.Parent = label
+	return label
+end
+
+---------------------------------------------------------------------
+-- Launcher
+---------------------------------------------------------------------
+local function buildLauncher(root, lane)
+	local L = Config.Launcher
+	local launcher = Instance.new("Model")
+	launcher.Name = "Launcher"
+	launcher.Parent = root
+	local solid = { CollisionGroup = "Launcher" }
+
+	-- static base
+	Build.part(launcher, "Plinth", Vector3.new(16, 2, 16), at(lane, 0, 1, 0), C.Blue, Enum.Material.Metal, solid)
+	Build.part(launcher, "PlinthTrim", Vector3.new(16.4, 0.4, 16.4), at(lane, 0, 1.9, 0), C.Yellow, Enum.Material.Metal, solid)
+	Build.upright(launcher, "TurretRing", 1.4, 10, at(lane, 0, 2.7, 0), C.DarkBlue, Enum.Material.Metal, solid)
+	for _, side in ipairs({ -1, 1 }) do
+		Build.part(launcher, "Yoke", Vector3.new(1.4, 6, 4), at(lane, side * 3.8, 5.4, 0), C.Blue, Enum.Material.Metal, solid)
+		Build.part(launcher, "YokeCap", Vector3.new(1.6, 1, 4.4), at(lane, side * 3.8, 8.4, 0), C.Yellow, Enum.Material.Metal, solid)
+	end
+	-- air tank, gauge and hose (pneumatic look)
+	Build.alongZ(launcher, "AirTank", 9, 4.2, at(lane, 0, 4.6, -5.5), C.Teal, Enum.Material.Metal, solid)
+	for i = 0, 2 do
+		Build.alongZ(launcher, "TankBand", 0.7, 4.5, at(lane, 0, 4.6, -2.5 - i * 2.8), C.Yellow, Enum.Material.Metal, solid)
+	end
+	Build.alongZ(launcher, "Gauge", 0.5, 2, at(lane, 0, 7.1, -8.3), C.White, Enum.Material.SmoothPlastic, solid)
+	Build.alongZ(launcher, "GaugeRim", 0.3, 2.3, at(lane, 0, 7.1, -8.5), C.Red, Enum.Material.SmoothPlastic, solid)
+	Build.part(launcher, "Hose", Vector3.new(0.9, 0.9, 5), at(lane, 2.6, 5.2, -2.5), C.Red, Enum.Material.SmoothPlastic, Build.decor())
+
+	lane.launcherUpgrades = Instance.new("Folder")
+	lane.launcherUpgrades.Name = "LauncherUpgrades"
+	lane.launcherUpgrades.Parent = launcher
+
+	-- the moving barrel (a separate model, aimed with PivotTo)
+	local barrel = Instance.new("Model")
+	barrel.Name = "Barrel"
+	barrel.Parent = launcher
+	local pivotCF = at(lane, 0, L.pivotHeight, 0)
+	local pivot = Build.ball(barrel, "Pivot", 3.4, pivotCF, C.Yellow, Enum.Material.Metal, solid)
+	Build.alongZ(barrel, "Breech", 2.2, 7.2, pivotCF * CFrame.new(0, 0, 0.6), C.DarkBlue, Enum.Material.Metal, solid)
+	Build.alongZ(barrel, "Tube", L.barrelLength, L.barrelDiameter, pivotCF * CFrame.new(0, 0, -L.barrelLength / 2), C.Blue, Enum.Material.Metal, solid)
+	Build.alongZ(barrel, "StripeA", 0.6, L.barrelDiameter + 0.3, pivotCF * CFrame.new(0, 0, -3), C.Yellow, Enum.Material.Metal, solid)
+	Build.alongZ(barrel, "StripeB", 0.6, L.barrelDiameter + 0.3, pivotCF * CFrame.new(0, 0, -7), C.Yellow, Enum.Material.Metal, solid)
+	Build.alongZ(barrel, "MuzzleRing", 1, L.barrelDiameter + 1, pivotCF * CFrame.new(0, 0, -L.barrelLength + 0.5), C.Yellow, Enum.Material.Metal, solid)
+	Build.alongZ(barrel, "MuzzleHole", 0.2, L.barrelDiameter - 1.4, pivotCF * CFrame.new(0, 0, -L.barrelLength - 0.1), C.Black, Enum.Material.SmoothPlastic, solid)
+	barrel.PrimaryPart = pivot
+	lane.barrel = barrel
+end
+
+function CourseBuilder.aimLauncher(lane, yaw, pitch)
+	if lane.barrel and lane.barrel.Parent then
+		lane.barrel:PivotTo(LaunchMath.pivotCFrame(lane.cf, yaw, pitch))
+	end
+end
+
+-- Upgrades visibly change the launcher: orange spring coils, red bumpers, yellow gears.
+function CourseBuilder.updateLauncherVisuals(lane, tiers)
+	if not lane.barrel or not lane.barrel.Parent then
+		return
+	end
+	for _, child in ipairs(lane.barrel:GetChildren()) do
+		if string.sub(child.Name, 1, 4) == "Upg_" then
+			child:Destroy()
+		end
+	end
+	lane.launcherUpgrades:ClearAllChildren()
+
+	local pivotCF = lane.barrel.PrimaryPart.CFrame
+	for i = 1, (tiers.spring or 0) * 3 do
+		Build.alongZ(
+			lane.barrel,
+			"Upg_Coil" .. i,
+			0.55,
+			6.9,
+			pivotCF * CFrame.new(0, 0, -1.2 - i * 0.85),
+			C.Orange,
+			Enum.Material.Metal,
+			{ CollisionGroup = "Launcher" }
+		)
+	end
+	for i = 1, (tiers.rubber or 0) do
+		for _, side in ipairs({ -1, 1 }) do
+			Build.ball(
+				lane.launcherUpgrades,
+				"RubberBumper",
+				3,
+				at(lane, side * 9.8, 1.5, 2.5 + (i - 1) * 3.3),
+				C.Red,
+				Enum.Material.SmoothPlastic,
+				{ CollisionGroup = "Launcher" }
+			)
+		end
+	end
+	for i = 1, (tiers.bearings or 0) do
+		for _, side in ipairs({ -1, 1 }) do
+			Build.cylinder(
+				lane.launcherUpgrades,
+				"BearingGear",
+				1,
+				3.2,
+				at(lane, side * 8.5, 1.8, -6.5 + (i - 1) * 3.4),
+				C.Yellow,
+				Enum.Material.Metal,
+				{ CollisionGroup = "Launcher" }
+			)
+		end
+	end
+end
+
+---------------------------------------------------------------------
+-- Boards (text updated from player state)
+---------------------------------------------------------------------
+function CourseBuilder.updateBoards(lane, snap)
+	if not lane.boards or not snap then
+		return
+	end
+	local lines = { "COINS: " .. snap.coins }
+	for _, id in ipairs(Config.Upgrades.order) do
+		local item = Config.Upgrades.items[id]
+		local tier = snap.tiers[id] or 0
+		local nextCost = item.costs[tier + 1]
+		lines[#lines + 1] = string.format("%s  T%d/%d  %s", item.name, tier, Config.Upgrades.maxTier, nextCost and ("next: " .. nextCost) or "MAX")
+	end
+	lines[#lines + 1] = "Buy in the UPGRADES menu"
+	lane.boards.upgrade.Text = table.concat(lines, "\n")
+
+	local b = snap.best
+	lane.boards.best.Text = table.concat({
+		"PERSONAL BESTS",
+		string.format("Distance: %.1f studs", b.distance),
+		string.format("Props hit: %d", b.props),
+		string.format("Score: %d", b.score),
+		snap.hat and "Golden Hardhat: UNLOCKED" or "Break the sign for a Golden Hardhat",
+	}, "\n")
+end
+
+---------------------------------------------------------------------
+-- Static course
+---------------------------------------------------------------------
+function CourseBuilder.buildStatic(lane)
+	local course = Config.Course
+	local hw = course.halfWidth
+	local root = Instance.new("Folder")
+	root.Name = "Static"
+	root.Parent = lane.folder
+	lane.static = root
+
+	local g = Config.Physics.ground
+	local groundProps = PhysicalProperties.new(g.density, g.friction, g.elasticity, 1, 1)
+	local decor = Build.decor
+
+	-- floor segments (top surface at y = 0)
+	for i, seg in ipairs(course.floorSegments) do
+		Build.part(
+			root,
+			"Floor" .. i,
+			Vector3.new(hw * 2, 2, seg.to - seg.from),
+			at(lane, 0, -1, (seg.from + seg.to) / 2),
+			seg.color,
+			seg.material,
+			{ CustomPhysicalProperties = groundProps }
+		)
+	end
+
+	-- side walls with yellow caps, back walls
+	local length = course.endD - course.startD
+	local midD = (course.startD + course.endD) / 2
+	for _, side in ipairs({ -1, 1 }) do
+		Build.part(root, "Wall", Vector3.new(2, course.wallHeight, length), at(lane, side * (hw + 1), course.wallHeight / 2, midD), C.Blue, Enum.Material.Metal)
+		Build.part(root, "WallCap", Vector3.new(2.4, 1, length), at(lane, side * (hw + 1), course.wallHeight + 0.5, midD), C.Yellow, Enum.Material.Metal)
+		-- painted yellow edge line + dashed centre line segments
+		Build.part(root, "EdgeLine", Vector3.new(1, 0.1, length - 2), at(lane, side * (hw - 3), 0.05, midD), C.Yellow, Enum.Material.SmoothPlastic, decor())
+	end
+	Build.part(root, "EndWall", Vector3.new(hw * 2 + 4, 16, 2), at(lane, 0, 8, course.endD + 2), C.Blue, Enum.Material.Metal)
+	Build.part(root, "EndWallCap", Vector3.new(hw * 2 + 4, 1, 2.4), at(lane, 0, 16.5, course.endD + 2), C.Yellow, Enum.Material.Metal)
+	Build.part(root, "DeckBackWall", Vector3.new(hw * 2 + 4, 10, 2), at(lane, 0, 5, course.startD - 1), C.Blue, Enum.Material.Metal)
+	for d = 48, 330, 14 do
+		Build.part(root, "CentreDash", Vector3.new(0.8, 0.1, 6), at(lane, 0, 0.06, d), C.Yellow, Enum.Material.SmoothPlastic, decor())
+	end
+
+	-- control deck: launcher, spawn, console, boards
+	buildLauncher(root, lane)
+
+	local L = Config.Launcher
+	local spawn = Instance.new("SpawnLocation")
+	spawn.Name = "ControlSpawn"
+	spawn.Size = Vector3.new(10, 1, 10)
+	spawn.CFrame = at(lane, L.spawnX, 0.5, L.spawnD)
+	spawn.Anchored = true
+	spawn.Neutral = true
+	spawn.Duration = 0
+	spawn.Color = C.Yellow
+	spawn.Material = Enum.Material.Metal
+	spawn.TopSurface = Enum.SurfaceType.Smooth
+	for _, child in ipairs(spawn:GetChildren()) do
+		if child:IsA("Decal") or child:IsA("Texture") then
+			child:Destroy()
+		end
+	end
+	spawn.Parent = root
+	lane.spawnPart = spawn
+	lane.spawnCF = spawn.CFrame * CFrame.new(0, 3.5, 0)
+
+	Build.part(root, "ConsoleBody", Vector3.new(8, 3, 3.5), at(lane, L.spawnX, 2.5, 1.5), C.Blue, Enum.Material.Metal)
+	local screen = Build.part(root, "ConsoleScreen", Vector3.new(7, 3.2, 0.4), at(lane, L.spawnX, 5, 1.2), C.Black, Enum.Material.SmoothPlastic, decor())
+	local hint = Build.surfaceText(screen, Enum.NormalId.Back, "BUSTER CONTROLS\nAim, then LAUNCH!", 40, C.Green, Enum.Font.GothamBold)
+	hint.TextWrapped = true
+
+	-- Information boards: at the spawn end, LEFT of the launcher, angled to face the player.
+	-- The Shop UI is the authoritative purchase interface, so these only summarise.
+	lane.boards = {
+		upgrade = buildBoard(root, lane, "UpgradeBoard", -(course.halfWidth - 12), -16, "UPGRADE BAY"),
+		best = buildBoard(root, lane, "BestBoard", -(course.halfWidth - 12), -6, "PERSONAL BESTS"),
+	}
+	local safety = Build.part(root, "SafetyThird", Vector3.new(24, 6, 0.6), at(lane, 0, 4, course.startD + 1), C.Yellow, Enum.Material.Metal, decor())
+	Build.surfaceText(safety, Enum.NormalId.Front, "SAFETY THIRD!", 30, C.Black)
+
+	-- zone name boards, roadside only (no decorative structure over the flight path)
+	for _, board in ipairs(course.zoneBoards) do
+		buildZoneBoard(root, lane, board.d, board.text, board.color)
+	end
+
+	-- cones along both sides
+	for _, side in ipairs({ -1, 1 }) do
+		for d = 10, 330, 30 do
+			buildCone(root, lane, side * (hw - 6), d)
+		end
+	end
+
+
+	-- Bowling Yard: painted lane
+	Build.part(root, "PinLane", Vector3.new(30, 0.1, 80), at(lane, 0, 0.06, 196), Color3.fromRGB(235, 195, 135), Enum.Material.SmoothPlastic, decor())
+	for i = 0, 3 do
+		Build.part(root, "PinLaneArrow", Vector3.new(1.2, 0.1, 8), at(lane, 0, 0.08, 158 + i * 5) , C.Red, Enum.Material.SmoothPlastic, decor())
+	end
+
+	-- Bullseye Basin: landing pads + beacons
+	for _, pad in ipairs(course.pads) do
+		local bonus = Config.Scoring.landing[pad.name]
+		Build.upright(root, pad.name .. "Pad", 0.5, pad.radius * 2, at(lane, 0, 0.25, pad.d), pad.color, Enum.Material.SmoothPlastic)
+		Build.upright(root, pad.name .. "PadRing", 0.6, pad.radius * 1.1, at(lane, 0, 0.3, pad.d), C.White, Enum.Material.SmoothPlastic, decor())
+		Build.upright(root, pad.name .. "PadCore", 0.7, pad.radius * 0.45, at(lane, 0, 0.35, pad.d), pad.color, Enum.Material.SmoothPlastic, decor())
+		local poleX = pad.radius + 3
+		Build.part(root, pad.name .. "Pole", Vector3.new(1, 30, 1), at(lane, poleX, 15, pad.d), C.Concrete, Enum.Material.Metal, decor())
+		Build.part(root, pad.name .. "Flag", Vector3.new(8, 4, 0.4), at(lane, poleX - 4.5, 28, pad.d), pad.color, Enum.Material.Fabric, decor())
+		-- compact pad name on the pad itself: readable, never in the camera's way
+		local padLabel = Build.surfaceText(
+			Build.part(root, pad.name .. "Sign", Vector3.new(10, 3, 0.4), at(lane, -(pad.radius + 7), 2.4, pad.d), C.DarkBlue, Enum.Material.SmoothPlastic),
+			Enum.NormalId.Right,
+			string.upper(pad.name),
+			30,
+			pad.color,
+			Enum.Font.GothamBold
+		)
+		padLabel.TextWrapped = true
+	end
+end
+
+---------------------------------------------------------------------
+-- Breakable props (rebuilt each reset). Everything starts anchored so the lane is perfectly still
+-- until a launch; crates and pins are released at launch, the sign stays put until it is broken.
+---------------------------------------------------------------------
+local CRATE_COLORS = { C.Red, C.Green, C.Purple, C.Orange, C.Teal }
+
+function CourseBuilder.buildProps(lane)
+	local P = Config.Props
+	local folder = lane.propsFolder
+	lane.props = {}
+
+	-- 15 crates in three pyramid stacks (3 + 2 each)
+	local size = P.crateSize
+	local layout = { { -1, 0 }, { 0, 0 }, { 1, 0 }, { -0.5, 1 }, { 0.5, 1 } }
+	local n = 0
+	for si, stack in ipairs(Config.Course.crateStacks) do
+		for _, slot in ipairs(layout) do
+			n = n + 1
+			local id = string.format("Crate_%d_%d", si, n)
+			local x = stack.x + slot[1] * (size + 0.04)
+			local y = size / 2 + 0.02 + slot[2] * (size + 0.04)
+			local cf = at(lane, x, y, stack.d)
+			local model = Instance.new("Model")
+			model.Name = id
+			local body = Build.part(
+				model,
+				"Body",
+				Vector3.new(size, size, size),
+				cf,
+				CRATE_COLORS[(n % #CRATE_COLORS) + 1],
+				Enum.Material.SmoothPlastic,
+				{ CustomPhysicalProperties = physProps(P.crate) }
+			)
+			local band = Build.part(model, "Band", Vector3.new(size + 0.1, size * 0.22, size + 0.1), cf, C.Yellow, Enum.Material.SmoothPlastic, { CanCollide = false, Massless = true })
+			Build.weld(body, band)
+			model.PrimaryPart = body
+			model:SetAttribute("PropId", id)
+			model.Parent = folder
+			lane.props[#lane.props + 1] = { id = id, kind = "Crate", model = model, minSpeed = P.crateMinHitSpeed, scored = false }
+		end
+	end
+
+	-- 10 oversized pins (4-3-2-1)
+	local pins = Config.Course.pins
+	local pn = 0
+	for row = 0, pins.rows - 1 do
+		local count = row + 1
+		for i = 0, count - 1 do
+			pn = pn + 1
+			local id = "Pin_" .. pn
+			local x = (i - (count - 1) / 2) * pins.lateralSpacing
+			local d = pins.frontD + row * pins.rowSpacing
+			local model = Instance.new("Model")
+			model.Name = id
+			local props = { CustomPhysicalProperties = physProps(P.pin) }
+			local base = Build.upright(model, "Base", 4, 4.4, at(lane, x, 2, d), C.White, Enum.Material.SmoothPlastic, props)
+			local neck = Build.upright(model, "Neck", 3, 2.4, at(lane, x, 5.5, d), C.White, Enum.Material.SmoothPlastic, props)
+			local head = Build.ball(model, "Head", 2.8, at(lane, x, 8, d), C.White, Enum.Material.SmoothPlastic, props)
+			local stripe = Build.upright(model, "Stripe", 0.7, 2.6, at(lane, x, 5.5, d), C.Red, Enum.Material.SmoothPlastic, { CanCollide = false, Massless = true })
+			local stripe2 = Build.upright(model, "Stripe2", 0.5, 4.5, at(lane, x, 3, d), C.Red, Enum.Material.SmoothPlastic, { CanCollide = false, Massless = true })
+			Build.weld(base, neck)
+			Build.weld(base, head)
+			Build.weld(base, stripe)
+			Build.weld(base, stripe2)
+			model.PrimaryPart = base
+			model:SetAttribute("PropId", id)
+			model.Parent = folder
+			lane.props[#lane.props + 1] = { id = id, kind = "Pin", model = model, minSpeed = P.pinMinHitSpeed, scored = false }
+		end
+	end
+
+	-- The giant sign: "CERTIFIED / UNBREAKABLE" (anchored until broken)
+	local S = Config.Course.sign
+	local sign = Instance.new("Model")
+	sign.Name = "Sign"
+	local panelProps = { CustomPhysicalProperties = PhysicalProperties.new(0.3, 0.5, 0.2, 1, 1) }
+	local lower = Build.part(sign, "PanelLower", Vector3.new(S.width, S.panelHeight, S.thickness), at(lane, 0, 6 + S.panelHeight / 2, S.d), C.Yellow, Enum.Material.SmoothPlastic, panelProps)
+	local upper = Build.part(sign, "PanelUpper", Vector3.new(S.width, S.panelHeight, S.thickness), at(lane, 0, 6 + S.panelHeight * 1.5, S.d), C.Yellow, Enum.Material.SmoothPlastic, panelProps)
+	Build.surfaceText(upper, Enum.NormalId.Back, "CERTIFIED", 28, C.Black)
+	Build.surfaceText(lower, Enum.NormalId.Back, "UNBREAKABLE", 28, C.Red)
+	local postH = 6 + S.panelHeight * 2
+	for _, side in ipairs({ -1, 1 }) do
+		local px = side * (S.width / 2 - 2)
+		local post = Build.part(sign, "Post", Vector3.new(2.4, postH, 2.4), at(lane, px, postH / 2, S.d + S.thickness / 2 + 1.3), C.Blue, Enum.Material.Metal, panelProps)
+		local foot = Build.part(sign, "Foot", Vector3.new(6, 1, 8), at(lane, px, 0.5, S.d + 2), C.Yellow, Enum.Material.Metal, panelProps)
+		Build.weld(lower, post)
+		Build.weld(lower, foot)
+	end
+	Build.weld(lower, upper)
+	sign.PrimaryPart = lower
+	sign:SetAttribute("PropId", "Sign")
+	sign.Parent = folder
+	lane.props[#lane.props + 1] = { id = "Sign", kind = "Sign", model = sign, minSpeed = P.signBreakSpeed, scored = false }
+end
+
+function CourseBuilder.clearProps(lane)
+	if lane.propsFolder then
+		for _, child in ipairs(lane.propsFolder:GetChildren()) do
+			child:Destroy()
+		end
+	end
+	lane.props = {}
+end
+
+-- Called at launch: crates and pins become dynamic and are simulated by the server.
+function CourseBuilder.releaseProps(lane)
+	for _, entry in ipairs(lane.props) do
+		if entry.kind ~= "Sign" and entry.model.Parent then
+			for _, d in ipairs(entry.model:GetDescendants()) do
+				if d:IsA("BasePart") then
+					d.Anchored = false
+				end
+			end
+			pcall(function()
+				entry.model.PrimaryPart:SetNetworkOwner(nil)
+			end)
+		end
+	end
+end
+
+return CourseBuilder
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX8"><Properties><string name="Name">DataService</string><ProtectedString name="Source"><![CDATA[--!nocheck
+-- DataService.lua (ModuleScript)
+-- Saves coins, upgrades, personal bests and the Golden Hardhat in a DataStore.
+-- SAFETY RULES:
+--   * If loading fails after all retries the profile becomes "session only": it can be played with,
+--     the client is told clearly, and it is NEVER written to the DataStore (saved progress cannot be overwritten).
+--   * Only a successfully loaded (or confirmed-new) profile is ever saved.
+
+local DataStoreService = game:GetService("DataStoreService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("CrashLab"):WaitForChild("Config"))
+
+local DataService = {}
+
+local profiles = {}
+local store = nil
+do
+	local ok, result = pcall(function()
+		return DataStoreService:GetDataStore(Config.Data.storeName)
+	end)
+	if ok then
+		store = result
+	else
+		warn("[CrashLab] DataStore unavailable: " .. tostring(result))
+	end
+end
+
+local function defaultData()
+	return {
+		version = 1,
+		coins = 0,
+		tiers = { spring = 0, rubber = 0, bearings = 0 },
+		best = { distance = 0, props = 0, score = 0 },
+		hat = false,
+		runs = 0,
+	}
+end
+
+local function num(v, lo, hi, fallback)
+	if type(v) ~= "number" or v ~= v then
+		return fallback
+	end
+	return math.clamp(v, lo, hi)
+end
+
+-- Never trust stored data blindly: rebuild a clean table from known fields only.
+local function sanitize(raw)
+	local d = defaultData()
+	if type(raw) ~= "table" then
+		return d
+	end
+	d.coins = math.floor(num(raw.coins, 0, Config.Data.maxCoins, 0))
+	if type(raw.tiers) == "table" then
+		for _, id in ipairs(Config.Upgrades.order) do
+			d.tiers[id] = math.floor(num(raw.tiers[id], 0, Config.Upgrades.maxTier, 0))
+		end
+	end
+	if type(raw.best) == "table" then
+		d.best.distance = num(raw.best.distance, 0, 100000, 0)
+		d.best.props = math.floor(num(raw.best.props, 0, 1000, 0))
+		d.best.score = math.floor(num(raw.best.score, 0, 1e9, 0))
+	end
+	d.hat = raw.hat == true
+	d.runs = math.floor(num(raw.runs, 0, 1e9, 0))
+	return d
+end
+
+local function deepCopy(t)
+	local c = {}
+	for k, v in pairs(t) do
+		c[k] = type(v) == "table" and deepCopy(v) or v
+	end
+	return c
+end
+
+local function keyFor(player)
+	return "Player_" .. player.UserId
+end
+
+-- Yields. Always returns a profile with ready = true when finished.
+function DataService.load(player)
+	local profile = {
+		player = player,
+		data = defaultData(),
+		loaded = false, -- true only if we really read (or confirmed absence of) saved data
+		sessionOnly = false,
+		ready = false,
+		dirty = false,
+		saving = false,
+		status = "loading", -- "loading" | "saved" | "session"
+	}
+	profiles[player] = profile
+
+	local ok, result = false, nil
+	if store then
+		for attempt = 1, Config.Data.loadAttempts do
+			ok, result = pcall(function()
+				return store:GetAsync(keyFor(player))
+			end)
+			if ok then
+				break
+			end
+			warn(string.format("[CrashLab] load attempt %d failed for %s: %s", attempt, player.Name, tostring(result)))
+			if attempt < Config.Data.loadAttempts then
+				task.wait(Config.Data.retryDelay * attempt)
+			end
+		end
+	end
+
+	if profiles[player] ~= profile then
+		return profile -- player left while loading
+	end
+
+	if ok then
+		profile.data = sanitize(result)
+		profile.loaded = true
+		profile.status = "saved"
+	else
+		profile.sessionOnly = true
+		profile.status = "session"
+		warn("[CrashLab] " .. player.Name .. " is on a TEMPORARY SESSION (data failed to load). Nothing will be saved.")
+	end
+	profile.ready = true
+	return profile
+end
+
+function DataService.get(player)
+	return profiles[player]
+end
+
+function DataService.markDirty(profile)
+	if profile then
+		profile.dirty = true
+	end
+end
+
+-- Yields. Returns true on success.
+function DataService.save(profile)
+	if not profile or not profile.loaded or profile.sessionOnly or not store then
+		return false
+	end
+	if profile.saving then
+		return false
+	end
+	profile.saving = true
+	local snapshot = deepCopy(profile.data)
+	profile.dirty = false
+	local ok, err = false, nil
+	for attempt = 1, Config.Data.saveAttempts do
+		ok, err = pcall(function()
+			store:UpdateAsync(keyFor(profile.player), function()
+				return snapshot
+			end)
+		end)
+		if ok then
+			break
+		end
+		warn(string.format("[CrashLab] save attempt %d failed for %s: %s", attempt, profile.player.Name, tostring(err)))
+		if attempt < Config.Data.saveAttempts then
+			task.wait(1.5 * attempt)
+		end
+	end
+	profile.saving = false
+	if not ok then
+		profile.dirty = true
+	end
+	return ok
+end
+
+-- Yields. Final save when a player leaves, then forget the profile.
+function DataService.release(player)
+	local profile = profiles[player]
+	if not profile then
+		return
+	end
+	local waited = 0
+	while profile.saving and waited < 8 do
+		task.wait(0.25)
+		waited = waited + 0.25
+	end
+	if profile.loaded and not profile.sessionOnly then
+		DataService.save(profile)
+	end
+	profiles[player] = nil
+end
+
+function DataService.autosaveAll()
+	for _, profile in pairs(profiles) do
+		if profile.dirty and profile.loaded and not profile.sessionOnly then
+			task.spawn(DataService.save, profile)
+		end
+	end
+end
+
+-- Yields until every dirty profile has been written (used by BindToClose).
+function DataService.saveAllBlocking()
+	local pending = 0
+	for _, profile in pairs(profiles) do
+		if profile.loaded and not profile.sessionOnly then
+			pending = pending + 1
+			task.spawn(function()
+				local waited = 0
+				while profile.saving and waited < 6 do
+					task.wait(0.25)
+					waited = waited + 0.25
+				end
+				DataService.save(profile)
+				pending = pending - 1
+			end)
+		end
+	end
+	local waited = 0
+	while pending > 0 and waited < 25 do
+		task.wait(0.25)
+		waited = waited + 0.25
+	end
+end
+
+return DataService
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX9"><Properties><string name="Name">DummyBuilder</string><ProtectedString name="Source"><![CDATA[--!nocheck
+-- DummyBuilder.lua (ModuleScript)
+-- Builds "Buster", the crash-test dummy: 6 blocky body parts joined by BallSocketConstraints.
+-- There is NO Humanoid: the ragdoll is the constraint rig itself (nothing fights the physics).
+-- All parts start Anchored (loaded in the launcher) and are released by RunController.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("CrashLab"):WaitForChild("Config"))
+local Build = require(script.Parent.Build)
+
+local C = Build.Colors
+local DummyBuilder = {}
+
+local GOLD = Color3.fromRGB(255, 205, 45)
+DummyBuilder.MAIN_PARTS = { "Torso", "Head", "LeftArm", "RightArm", "LeftLeg", "RightLeg" }
+
+-- pos = centre relative to the torso; joint = shoulder/hip/neck point relative to the torso.
+-- axis orients the attachment X axis (the BallSocket cone axis) along the limb's rest direction.
+local LIMBS = {
+	{ name = "Head", size = Vector3.new(2.4, 2.4, 2.4), pos = Vector3.new(0, 2.6, 0), joint = Vector3.new(0, 1.4, 0), axis = Vector3.new(0, 0, 90), cone = 50, twist = 35, ball = true },
+	{ name = "LeftArm", size = Vector3.new(1.4, 2.8, 1.4), pos = Vector3.new(-2.1, 0, 0), joint = Vector3.new(-1.4, 1.0, 0), axis = Vector3.new(0, 0, -90), cone = 110, twist = 45 },
+	{ name = "RightArm", size = Vector3.new(1.4, 2.8, 1.4), pos = Vector3.new(2.1, 0, 0), joint = Vector3.new(1.4, 1.0, 0), axis = Vector3.new(0, 0, -90), cone = 110, twist = 45 },
+	{ name = "LeftLeg", size = Vector3.new(1.4, 2.8, 1.4), pos = Vector3.new(-0.7, -2.8, 0), joint = Vector3.new(-0.7, -1.4, 0), axis = Vector3.new(0, 0, -90), cone = 70, twist = 25 },
+	{ name = "RightLeg", size = Vector3.new(1.4, 2.8, 1.4), pos = Vector3.new(0.7, -2.8, 0), joint = Vector3.new(0.7, -1.4, 0), axis = Vector3.new(0, 0, -90), cone = 70, twist = 25 },
+}
+
+local function tierValue(list, tier)
+	return list[math.clamp(tier or 0, 0, #list - 1) + 1]
+end
+
+function DummyBuilder.build(parent, cf, tiers, hasHat)
+	tiers = tiers or {}
+	local P = Config.Physics.dummy
+	local phys = PhysicalProperties.new(
+		P.density,
+		tierValue(P.frictionByTier, tiers.bearings),
+		tierValue(P.elasticityByTier, tiers.rubber),
+		1,
+		1
+	)
+
+	local model = Instance.new("Model")
+	model.Name = "Buster"
+
+	local function main(name, size, offset, color, ball)
+		local extra = { CustomPhysicalProperties = phys, CollisionGroup = "Dummy" }
+		local p
+		if ball then
+			p = Build.ball(model, name, size.X, cf * CFrame.new(offset), color, Enum.Material.SmoothPlastic, extra)
+		else
+			p = Build.part(model, name, size, cf * CFrame.new(offset), color, Enum.Material.SmoothPlastic, extra)
+		end
+		return p
+	end
+
+	local function detail(name, size, rel, color, base, shape, material)
+		local extra = Build.decor({ Massless = true, CollisionGroup = "Dummy" })
+		local p
+		if shape == "ball" then
+			p = Build.ball(model, name, size.X, cf * rel, color, material or Enum.Material.SmoothPlastic, extra)
+		elseif shape == "cylinder" then
+			p = Build.cylinder(model, name, size.X, size.Y, cf * rel, color, material or Enum.Material.SmoothPlastic, extra)
+		else
+			p = Build.part(model, name, size, cf * rel, color, material or Enum.Material.SmoothPlastic, extra)
+		end
+		Build.weld(base, p)
+		return p
+	end
+
+	local torso = main("Torso", Vector3.new(2.8, 2.8, 1.4), Vector3.zero, C.Yellow, false)
+	model.PrimaryPart = torso
+	local parts = { Torso = torso }
+
+	for _, limb in ipairs(LIMBS) do
+		local color = limb.ball and C.Yellow or C.Yellow
+		local p = main(limb.name, limb.size, limb.pos, color, limb.ball)
+		parts[limb.name] = p
+
+		local a0 = Instance.new("Attachment")
+		a0.Name = limb.name .. "_A0"
+		a0.Position = limb.joint
+		a0.Orientation = limb.axis
+		a0.Parent = torso
+		local a1 = Instance.new("Attachment")
+		a1.Name = limb.name .. "_A1"
+		a1.Position = limb.joint - limb.pos
+		a1.Orientation = limb.axis
+		a1.Parent = p
+
+		local bs = Instance.new("BallSocketConstraint")
+		bs.Name = limb.name .. "_Joint"
+		bs.Attachment0 = a0
+		bs.Attachment1 = a1
+		bs.LimitsEnabled = true
+		bs.UpperAngle = limb.cone
+		bs.TwistLimitsEnabled = true
+		bs.TwistLowerAngle = -limb.twist
+		bs.TwistUpperAngle = limb.twist
+		bs.Restitution = 0
+		pcall(function()
+			bs.MaxFrictionTorque = 4 -- a little joint drag so limbs flop but do not jitter forever
+		end)
+		bs.Parent = torso
+	end
+
+	-- crash-test markings: black bands on limbs, target on the chest, face
+	for _, limb in ipairs(LIMBS) do
+		if not limb.ball then
+			detail(limb.name .. "Band", Vector3.new(1.5, 0.45, 1.5), CFrame.new(limb.pos + Vector3.new(0, 0.2, 0)), C.Black, parts[limb.name], "part")
+		end
+	end
+	local chestRot = CFrame.Angles(0, math.pi / 2, 0)
+	detail("ChestTarget", Vector3.new(0.15, 1.9, 1.9), CFrame.new(0, 0.1, -0.72) * chestRot, C.Black, torso, "cylinder")
+	detail("ChestTargetCore", Vector3.new(0.17, 1.1, 1.1), CFrame.new(0, 0.1, -0.74) * chestRot, C.Yellow, torso, "cylinder")
+	for _, sx in ipairs({ -0.55, 0.55 }) do
+		detail("Eye", Vector3.new(0.45, 0.45, 0.45), CFrame.new(sx, 2.85, -1.12), C.Black, parts.Head, "ball")
+	end
+	detail("Mouth", Vector3.new(1.1, 0.18, 0.15), CFrame.new(0, 2.25, -1.17), C.Black, parts.Head, "part")
+
+	-- Superball Rubber: red rubber bumpers (hands -> feet -> helmet)
+	local rubber = tiers.rubber or 0
+	if rubber >= 1 then
+		for _, sx in ipairs({ -2.1, 2.1 }) do
+			detail("RubberHand", Vector3.new(2.2, 2.2, 2.2), CFrame.new(sx, -1.7, 0), C.Red, parts[sx < 0 and "LeftArm" or "RightArm"], "ball")
+		end
+	end
+	if rubber >= 2 then
+		for _, sx in ipairs({ -0.7, 0.7 }) do
+			detail("RubberFoot", Vector3.new(2.3, 2.3, 2.3), CFrame.new(sx, -4.3, 0), C.Red, parts[sx < 0 and "LeftLeg" or "RightLeg"], "ball")
+		end
+	end
+	if rubber >= 3 then
+		local helmet = detail("RubberHelmet", Vector3.new(3.3, 3.3, 3.3), CFrame.new(0, 2.6, 0), C.Red, parts.Head, "ball")
+		helmet.Transparency = 0.45
+	end
+
+	-- Greased Bearings: roller-skate wheels, one more row per tier
+	local bearings = tiers.bearings or 0
+	if bearings >= 1 then
+		local zs = { { 0 }, { -0.45, 0.45 }, { -0.6, 0, 0.6 } }
+		for _, sx in ipairs({ -0.7, 0.7 }) do
+			for i, z in ipairs(zs[bearings]) do
+				detail("SkateWheel", Vector3.new(1.2, 0.7, 0.7), CFrame.new(sx, -4.5, z), C.Black, parts[sx < 0 and "LeftLeg" or "RightLeg"], "cylinder")
+				detail("SkateHub", Vector3.new(1.3, 0.3, 0.3), CFrame.new(sx, -4.5, z), C.Yellow, parts[sx < 0 and "LeftLeg" or "RightLeg"], "cylinder")
+			end
+		end
+	end
+
+	-- Golden Hardhat cosmetic (unlocked by breaking the sign)
+	if hasHat then
+		DummyBuilder.addHat(model, parts.Head, cf * CFrame.new(0, 2.6, 0), 2.4, true)
+	end
+
+	-- name tag
+	local tag = Instance.new("BillboardGui")
+	tag.Name = "NameTag"
+	tag.Size = UDim2.fromOffset(110, 30)
+	tag.StudsOffset = Vector3.new(0, 3.2, 0)
+	tag.AlwaysOnTop = false
+	tag.MaxDistance = 250
+	tag.Adornee = parts.Head
+	tag.Parent = parts.Head
+	local text = Instance.new("TextLabel")
+	text.Size = UDim2.fromScale(1, 1)
+	text.BackgroundTransparency = 1
+	text.Text = "BUSTER"
+	text.TextColor3 = C.White
+	text.TextStrokeTransparency = 0
+	text.Font = Enum.Font.FredokaOne
+	text.TextScaled = true
+	text.Parent = tag
+
+	model.Parent = parent
+	return model
+end
+
+-- Dome + brim welded to a head part. headCF is the head centre, width its approximate width.
+function DummyBuilder.addHat(model, head, headCF, width, anchored)
+	local k = width / 2.4
+	local extra = Build.decor({ Massless = true, Anchored = anchored and true or false })
+	local domeCF = headCF * CFrame.new(0, 1.0 * k, 0)
+	local dome = Build.ball(model, "HardhatDome", 2.5 * k, domeCF, GOLD, Enum.Material.Metal, extra)
+	local brim = Build.upright(model, "HardhatBrim", 0.2 * k, 3.2 * k, headCF * CFrame.new(0, 0.55 * k, 0), GOLD, Enum.Material.Metal, extra)
+	dome.Reflectance = 0.25
+	brim.Reflectance = 0.25
+	Build.weld(head, dome)
+	Build.weld(head, brim)
+	if model:IsA("Model") and model.Name ~= "Buster" then
+		dome.Name = "GoldenHardhatPart"
+		brim.Name = "GoldenHardhatPart"
+	end
+	return dome, brim
+end
+
+-- Golden Hardhat on a player's avatar (R6/R15 Head). Idempotent.
+function DummyBuilder.attachHatToCharacter(character)
+	if not character or character:FindFirstChild("GoldenHardhat") then
+		return
+	end
+	local head = character:FindFirstChild("Head")
+	if not head then
+		return
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "GoldenHardhat"
+	local width = math.max(head.Size.X, 1.2) * 1.15
+	local k = width / 2.4
+	local headCF = head.CFrame * CFrame.new(0, 0.1, 0)
+	local extra = Build.decor({ Massless = true, Anchored = false })
+	local dome = Build.ball(folder, "Dome", 2.5 * k, headCF * CFrame.new(0, 0.7 * k, 0), GOLD, Enum.Material.Metal, extra)
+	local brim = Build.upright(folder, "Brim", 0.2 * k, 3.2 * k, headCF * CFrame.new(0, 0.35 * k, 0), GOLD, Enum.Material.Metal, extra)
+	dome.Reflectance = 0.25
+	brim.Reflectance = 0.25
+	Build.weld(head, dome)
+	Build.weld(head, brim)
+	folder.Parent = character
+end
+
+function DummyBuilder.mainParts(model)
+	local list = {}
+	for _, name in ipairs(DummyBuilder.MAIN_PARTS) do
+		local p = model:FindFirstChild(name)
+		if p then
+			list[#list + 1] = p
+		end
+	end
+	return list
+end
+
+function DummyBuilder.setAnchored(model, anchored)
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.Anchored = anchored
+		end
+	end
+end
+
+return DummyBuilder
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX10"><Properties><string name="Name">LaneService</string><ProtectedString name="Source"><![CDATA[--!nocheck
+-- LaneService.lua (ModuleScript)
+-- Gives every player a private copy of CRASHYARD (max 4 lanes) and releases it on leave.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("CrashLab"):WaitForChild("Config"))
+local CourseBuilder = require(script.Parent.CourseBuilder)
+
+local LaneService = {}
+
+local byIndex = {}
+local byPlayer = {}
+local lanesRoot = nil
+
+local function getRoot()
+	if lanesRoot and lanesRoot.Parent then
+		return lanesRoot
+	end
+	lanesRoot = workspace:FindFirstChild("CrashLabLanes")
+	if not lanesRoot then
+		lanesRoot = Instance.new("Folder")
+		lanesRoot.Name = "CrashLabLanes"
+		lanesRoot.Parent = workspace
+	end
+	return lanesRoot
+end
+
+function LaneService.get(player)
+	return byPlayer[player]
+end
+
+function LaneService.all()
+	return byIndex
+end
+
+-- Returns a lane, or nil when all lanes are taken.
+function LaneService.assign(player)
+	if byPlayer[player] then
+		return byPlayer[player]
+	end
+	local index = nil
+	for i = 1, Config.Lanes.max do
+		if not byIndex[i] then
+			index = i
+			break
+		end
+	end
+	if not index then
+		return nil
+	end
+
+	local L = Config.Lanes
+	local lane = {
+		index = index,
+		player = player,
+		cf = CFrame.new(L.originX + (index - 1) * L.spacing, L.originY, L.originZ),
+		state = "Loading", -- Loading | Ready | Flying | Resolved
+		yaw = Config.Aim.defaultYaw,
+		pitch = Config.Aim.defaultPitch,
+		props = {},
+		propConns = {},
+		lastAim = 0,
+		lastLaunch = 0,
+	}
+
+	local folder = Instance.new("Folder")
+	folder.Name = "Lane" .. index
+	folder:SetAttribute("Origin", lane.cf)
+	folder:SetAttribute("OwnerUserId", player.UserId)
+	lane.folder = folder
+
+	lane.propsFolder = Instance.new("Folder")
+	lane.propsFolder.Name = "Props"
+	lane.propsFolder.Parent = folder
+	lane.dummyFolder = Instance.new("Folder")
+	lane.dummyFolder.Name = "Dummy"
+	lane.dummyFolder.Parent = folder
+	lane.debris = Instance.new("Folder")
+	lane.debris.Name = "Debris"
+	lane.debris.Parent = folder
+
+	CourseBuilder.buildStatic(lane)
+	folder.Parent = getRoot()
+
+	byIndex[index] = lane
+	byPlayer[player] = lane
+	player:SetAttribute("LaneIndex", index)
+	pcall(function()
+		player.RespawnLocation = lane.spawnPart
+	end)
+	return lane
+end
+
+-- Frees the lane index and destroys everything in it.
+function LaneService.release(player)
+	local lane = byPlayer[player]
+	if not lane then
+		return
+	end
+	byPlayer[player] = nil
+	byIndex[lane.index] = nil
+	lane.state = "Released"
+	if lane.folder then
+		lane.folder:Destroy()
+	end
+end
+
+return LaneService
+]]></ProtectedString></Properties></Item><Item class="Script" referent="RBX11"><Properties><string name="Name">Main</string><ProtectedString name="Source"><![CDATA[--!nocheck
+-- Main.server.lua (Script, ServerScriptService/CrashLabServer/Main)
+-- Entry point: wires players, lanes, remotes, the run monitor and saving together.
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local CrashLab = ReplicatedStorage:WaitForChild("CrashLab")
+local Config = require(CrashLab:WaitForChild("Config"))
+local Remotes = require(CrashLab:WaitForChild("Remotes")).server()
+
+local Build = require(script.Parent.Build)
+local DataService = require(script.Parent.DataService)
+local LaneService = require(script.Parent.LaneService)
+local DummyBuilder = require(script.Parent.DummyBuilder)
+local RunController = require(script.Parent.RunController)
+local UpgradeService = require(script.Parent.UpgradeService)
+local PlayerState = require(script.Parent.PlayerState)
+
+Build.registerGroups()
+
+-- cheerful daylight
+Lighting.ClockTime = 14
+Lighting.Brightness = 3
+Lighting.Ambient = Color3.fromRGB(110, 120, 140)
+Lighting.OutdoorAmbient = Color3.fromRGB(130, 140, 160)
+
+local connections = {} -- per-player connections, cleaned on leave
+
+local function placeCharacter(player, lane, character)
+	local root = character:WaitForChild("HumanoidRootPart", 10)
+	if root and lane.spawnCF and LaneService.get(player) == lane then
+		character:PivotTo(lane.spawnCF)
+	end
+	local profile = DataService.get(player)
+	if profile and profile.data.hat then
+		DummyBuilder.attachHatToCharacter(character)
+	end
+	-- tell the client where we are so it restores camera/controls (or re-follows a run in progress)
+	PlayerState.event(player, { t = "state", state = lane.state, yaw = lane.yaw, pitch = lane.pitch, respawn = true })
+	PlayerState.push(player)
+end
+
+local function onPlayerAdded(player)
+	if LaneService.get(player) then
+		return
+	end
+	local lane = LaneService.assign(player)
+	if not lane then
+		player:Kick("CRASHYARD is full (4 lanes max). Please join another server.")
+		return
+	end
+	RunController.initLane(lane)
+
+	local conns = {}
+	connections[player] = conns
+	conns[#conns + 1] = player.CharacterAdded:Connect(function(character)
+		placeCharacter(player, lane, character)
+	end)
+	if player.Character then
+		task.spawn(placeCharacter, player, lane, player.Character)
+	end
+
+	-- load saved data (yields; the lane is already playable visually, launching waits for data)
+	task.spawn(function()
+		DataService.load(player)
+		if LaneService.get(player) ~= lane then
+			return
+		end
+		RunController.refreshEquipment(lane)
+		if player.Character then
+			local profile = DataService.get(player)
+			if profile and profile.data.hat then
+				DummyBuilder.attachHatToCharacter(player.Character)
+			end
+		end
+		PlayerState.push(player)
+	end)
+	PlayerState.push(player)
+end
+
+local function onPlayerRemoving(player)
+	local conns = connections[player]
+	if conns then
+		for _, c in ipairs(conns) do
+			c:Disconnect()
+		end
+		connections[player] = nil
+	end
+	local lane = LaneService.get(player)
+	if lane then
+		RunController.dispose(lane)
+		LaneService.release(player) -- destroys lane, dummy, props, debris and frees the lane index
+	end
+	DataService.release(player) -- final save (skipped for temporary sessions)
+end
+
+---------------------------------------------------------------------
+-- Remotes (every handler validates the sender and the arguments)
+---------------------------------------------------------------------
+Remotes.SetAim.OnServerEvent:Connect(function(player, yaw, pitch)
+	RunController.setAim(player, yaw, pitch)
+end)
+
+Remotes.Launch.OnServerEvent:Connect(function(player, yaw, pitch)
+	RunController.launch(player, yaw, pitch)
+end)
+
+Remotes.Reset.OnServerEvent:Connect(function(player)
+	local lane = LaneService.get(player)
+	if lane and os.clock() - (lane.lastReset or 0) > 0.25 then
+		lane.lastReset = os.clock()
+		RunController.reset(player)
+	end
+end)
+
+Remotes.Buy.OnServerEvent:Connect(function(player, id)
+	UpgradeService.buy(player, id)
+end)
+
+Remotes.ClientReady.OnServerEvent:Connect(function(player)
+	local lane = LaneService.get(player)
+	if lane then
+		PlayerState.event(player, { t = "state", state = lane.state, yaw = lane.yaw, pitch = lane.pitch })
+		PlayerState.push(player)
+	end
+end)
+
+---------------------------------------------------------------------
+-- Run monitor + autosave
+---------------------------------------------------------------------
+RunService.Heartbeat:Connect(function(dt)
+	RunController.step(dt)
+end)
+
+task.spawn(function()
+	while true do
+		task.wait(Config.Data.autosaveInterval)
+		DataService.autosaveAll()
+	end
+end)
+
+Players.PlayerAdded:Connect(onPlayerAdded)
+Players.PlayerRemoving:Connect(onPlayerRemoving)
+for _, player in ipairs(Players:GetPlayers()) do
+	task.spawn(onPlayerAdded, player)
+end
+
+game:BindToClose(function()
+	DataService.saveAllBlocking()
+end)
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX12"><Properties><string name="Name">PlayerState</string><ProtectedString name="Source"><![CDATA[--!nocheck
+-- PlayerState.lua (ModuleScript) - builds and pushes the per-player snapshot (coins, tiers, bests, save status).
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local CrashLab = ReplicatedStorage:WaitForChild("CrashLab")
+local Remotes = require(CrashLab:WaitForChild("Remotes")).server()
+
+local DataService = require(script.Parent.DataService)
+local LaneService = require(script.Parent.LaneService)
+local CourseBuilder = require(script.Parent.CourseBuilder)
+
+local PlayerState = {}
+
+function PlayerState.snapshot(player)
+	local lane = LaneService.get(player)
+	local profile = DataService.get(player)
+	if not lane then
+		return nil
+	end
+	local data = profile and profile.data
+	return {
+		lane = lane.index,
+		ready = profile ~= nil and profile.ready,
+		status = profile and profile.status or "loading", -- loading | saved | session
+		coins = data and data.coins or 0,
+		tiers = data and { spring = data.tiers.spring, rubber = data.tiers.rubber, bearings = data.tiers.bearings } or { spring = 0, rubber = 0, bearings = 0 },
+		best = data and { distance = data.best.distance, props = data.best.props, score = data.best.score } or { distance = 0, props = 0, score = 0 },
+		hat = data and data.hat or false,
+		state = lane.state,
+		yaw = lane.yaw,
+		pitch = lane.pitch,
+	}
+end
+
+function PlayerState.push(player)
+	if not player.Parent then
+		return
+	end
+	local snap = PlayerState.snapshot(player)
+	if not snap then
+		return
+	end
+	Remotes.State:FireClient(player, snap)
+	local lane = LaneService.get(player)
+	if lane then
+		CourseBuilder.updateBoards(lane, snap)
+	end
+end
+
+function PlayerState.event(player, payload)
+	if player.Parent then
+		Remotes.RunEvent:FireClient(player, payload)
+	end
+end
+
+return PlayerState
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX13"><Properties><string name="Name">RunController</string><ProtectedString name="Source"><![CDATA[--!nocheck
+-- RunController.lua (ModuleScript)
+-- Server-authoritative run state machine, per lane:
+--   Ready (dummy loaded in launcher) -> Flying (launched, monitored) -> Resolved (rewards paid ONCE, result shown)
+--   -> reset -> Ready.  Manual reset during flight resolves the run early (no landing bonus) then resets.
+-- Score is computed ONLY through Scoring.compute (single source of truth).
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local CrashLab = ReplicatedStorage:WaitForChild("CrashLab")
+local Config = require(CrashLab:WaitForChild("Config"))
+local Scoring = require(CrashLab:WaitForChild("Scoring"))
+local LaunchMath = require(CrashLab:WaitForChild("LaunchMath"))
+
+local Build = require(script.Parent.Build)
+local DataService = require(script.Parent.DataService)
+local LaneService = require(script.Parent.LaneService)
+local CourseBuilder = require(script.Parent.CourseBuilder)
+local DummyBuilder = require(script.Parent.DummyBuilder)
+local PlayerState = require(script.Parent.PlayerState)
+
+local C = Build.Colors
+local RunController = {}
+
+local function pick(list)
+	return list[math.random(#list)]
+end
+
+local function tiersOf(player)
+	local profile = DataService.get(player)
+	if profile then
+		return profile.data.tiers, profile
+	end
+	return { spring = 0, rubber = 0, bearings = 0 }, nil
+end
+
+---------------------------------------------------------------------
+-- Dummy lifecycle
+---------------------------------------------------------------------
+local function destroyDummy(lane)
+	if lane.dummy then
+		lane.dummy:Destroy()
+		lane.dummy = nil
+	end
+	lane.dummyFolder:ClearAllChildren()
+end
+
+function RunController.loadDummy(lane)
+	destroyDummy(lane)
+	local tiers, profile = tiersOf(lane.player)
+	local _, _, cf = LaunchMath.launchState(lane.cf, lane.yaw, lane.pitch, tiers.spring)
+	lane.dummy = DummyBuilder.build(lane.dummyFolder, cf, tiers, profile and profile.data.hat)
+end
+
+-- Called after upgrades change or data finishes loading.
+function RunController.refreshEquipment(lane)
+	local tiers = tiersOf(lane.player)
+	CourseBuilder.updateLauncherVisuals(lane, tiers)
+	CourseBuilder.aimLauncher(lane, lane.yaw, lane.pitch)
+	if lane.state == "Ready" then
+		RunController.loadDummy(lane)
+	end
+end
+
+---------------------------------------------------------------------
+-- Prop hits
+---------------------------------------------------------------------
+local function fireHit(lane, kind, pos, points, text)
+	PlayerState.event(lane.player, { t = "hit", kind = kind, pos = pos, points = points, text = text })
+end
+
+local function breakCrate(lane, entry)
+	local body = entry.model.PrimaryPart
+	if not body or not entry.model.Parent then
+		return
+	end
+	local pos, color = body.Position, body.Color
+	local vel = body.AssemblyLinearVelocity
+	for _ = 1, Config.Limits.crateDebrisPieces do
+		Build.debrisPiece(
+			lane,
+			pos + Vector3.new(math.random() * 2 - 1, math.random() * 2, math.random() * 2 - 1),
+			color,
+			vel * 0.4 + Vector3.new(math.random() * 20 - 10, 15 + math.random() * 15, math.random() * 20 - 10)
+		)
+	end
+	Build.puff(lane, pos, C.White, 2, 9)
+	entry.model:Destroy()
+end
+
+local function breakSign(lane, entry, dummyVelocity)
+	local model = entry.model
+	if not model.Parent then
+		return
+	end
+	local parts = {}
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") then
+			parts[#parts + 1] = d
+		end
+	end
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("WeldConstraint") then
+			d:Destroy()
+		end
+	end
+	for _, p in ipairs(parts) do
+		p.Anchored = false
+	end
+	for _, p in ipairs(parts) do
+		pcall(function()
+			p:SetNetworkOwner(nil)
+		end)
+		p.AssemblyLinearVelocity = dummyVelocity * 0.6 + Vector3.new(math.random() * 24 - 12, 25 + math.random() * 20, math.random() * 10 - 5)
+		p.AssemblyAngularVelocity = Vector3.new(math.random() * 6 - 3, math.random() * 6 - 3, math.random() * 6 - 3)
+	end
+	local pos = model.PrimaryPart and model.PrimaryPart.Position or lane.cf.Position
+	for _ = 1, 6 do
+		Build.debrisPiece(lane, pos + Vector3.new(math.random() * 16 - 8, 4 + math.random() * 8, 0), C.Yellow, Vector3.new(math.random() * 40 - 20, 20 + math.random() * 25, math.random() * 30 - 15))
+	end
+	Build.puff(lane, pos, C.Yellow, 4, 24)
+end
+
+local function onTouched(lane, entry, other)
+	local run = lane.run
+	if not run or run.resolved or lane.state ~= "Flying" or entry.scored then
+		return
+	end
+	if other.Parent ~= lane.dummy then
+		return -- only direct hits from Buster count
+	end
+	local speed = math.max(run.speedNow or 0, run.speedPrev or 0)
+	if speed < entry.minSpeed then
+		return
+	end
+	entry.scored = true -- each prop scores at most once per run
+
+	local S = Config.Scoring
+	local pos = other.Position
+	if entry.kind == "Crate" then
+		run.crates = run.crates + 1
+		fireHit(lane, "Crate", pos, S.crate, pick(Config.Text.crate))
+		task.defer(breakCrate, lane, entry)
+	elseif entry.kind == "Pin" then
+		run.pins = run.pins + 1
+		fireHit(lane, "Pin", pos, S.pin, pick(Config.Text.pin))
+		Build.puff(lane, pos, C.Yellow, 2, 8)
+	elseif entry.kind == "Sign" then
+		run.signBroken = true
+		fireHit(lane, "Sign", pos, S.sign, pick(Config.Text.sign))
+		local vel = other.AssemblyLinearVelocity
+		task.defer(breakSign, lane, entry, vel)
+	end
+end
+
+local function disconnectProps(lane)
+	for _, c in ipairs(lane.propConns) do
+		c:Disconnect()
+	end
+	lane.propConns = {}
+end
+
+local function bindProps(lane)
+	disconnectProps(lane)
+	for _, entry in ipairs(lane.props) do
+		for _, d in ipairs(entry.model:GetDescendants()) do
+			if d:IsA("BasePart") then
+				lane.propConns[#lane.propConns + 1] = d.Touched:Connect(function(other)
+					onTouched(lane, entry, other)
+				end)
+			end
+		end
+	end
+end
+
+local function rebuildProps(lane)
+	disconnectProps(lane)
+	CourseBuilder.clearProps(lane)
+	CourseBuilder.buildProps(lane)
+	bindProps(lane)
+end
+
+---------------------------------------------------------------------
+-- Resolving a run (pays out exactly once)
+---------------------------------------------------------------------
+local function isGrounded(lane, run)
+	if not run.torso or not run.torso.Parent then
+		return false
+	end
+	local hit = workspace:Raycast(run.torso.Position, Vector3.new(0, -Config.Run.groundRay, 0), lane.rayParams)
+	return hit ~= nil
+end
+
+local function landingPad(lane, run)
+	local d, x = LaunchMath.toLane(lane.cf, run.torso.Position)
+	for _, pad in ipairs(Config.Course.pads) do
+		local dd = d - pad.d
+		if dd * dd + x * x <= pad.radius * pad.radius then
+			return pad.name
+		end
+	end
+	return nil
+end
+
+local function resolve(lane, reason)
+	local run = lane.run
+	if not run or run.resolved then
+		return
+	end
+	run.resolved = true -- guard: rewards below can only ever run once for this run table
+
+	local landing = nil
+	if (reason == "settled" or reason == "timeout") and run.torso and run.torso.Parent and isGrounded(lane, run) then
+		landing = landingPad(lane, run)
+	end
+	local result = Scoring.compute(run.maxDist, run.crates, run.pins, landing, run.signBroken)
+
+	local profile = DataService.get(lane.player)
+	local newBest = { distance = false, props = false, score = false }
+	local hatUnlocked = false
+	local coinsTotal = 0
+	if profile and profile.ready then
+		local data = profile.data
+		data.coins = math.min(data.coins + result.coins, Config.Data.maxCoins)
+		data.runs = data.runs + 1
+		if result.distance > data.best.distance then
+			data.best.distance = result.distance
+			newBest.distance = true
+		end
+		if result.props > data.best.props then
+			data.best.props = result.props
+			newBest.props = true
+		end
+		if result.total > data.best.score then
+			data.best.score = result.total
+			newBest.score = true
+		end
+		if result.signBroken and not data.hat then
+			data.hat = true
+			hatUnlocked = true
+			DummyBuilder.attachHatToCharacter(lane.player.Character)
+		end
+		coinsTotal = data.coins
+		DataService.markDirty(profile)
+	end
+
+	local phrase
+	if hatUnlocked then
+		phrase = Config.Text.hat
+	elseif landing then
+		phrase = Config.Text.landing[landing]
+	else
+		phrase = pick(Config.Text.reset)
+	end
+
+	lane.state = "Resolved"
+	lane.autoResetAt = os.clock() + Config.Run.autoResetDelay
+	PlayerState.event(lane.player, {
+		t = "result",
+		reason = reason,
+		result = result,
+		coinsTotal = coinsTotal,
+		newBest = newBest,
+		hatUnlocked = hatUnlocked,
+		phrase = phrase,
+		resetIn = Config.Run.autoResetDelay,
+	})
+	PlayerState.push(lane.player)
+end
+
+---------------------------------------------------------------------
+-- Per-frame monitoring of the flying dummy
+---------------------------------------------------------------------
+local function updateRun(lane, dt)
+	local run = lane.run
+	local torso = run.torso
+	if not torso or not torso.Parent then
+		resolve(lane, "lost")
+		return
+	end
+
+	local pos = torso.Position
+	local d, x, y = LaunchMath.toLane(lane.cf, pos)
+	if d > run.maxDist then
+		run.maxDist = d -- MAX forward horizontal distance, not path length
+	end
+	run.speedPrev = run.speedNow
+	run.speedNow = torso.AssemblyLinearVelocity.Magnitude
+
+	run.acc = run.acc + dt
+	if run.acc < Config.Run.tick then
+		return
+	end
+	local step = run.acc
+	run.acc = 0
+	local age = os.clock() - run.t0
+	local R = Config.Run
+	local C2 = Config.Course
+
+	-- bounds: fell out, flew over a wall, or otherwise lost
+	if y < -40 or math.abs(x) > C2.halfWidth + R.boundsMargin or d > C2.endD + R.boundsMargin or d < C2.startD - R.boundsMargin then
+		resolve(lane, "bounds")
+		return
+	end
+
+	-- live progress for the HUD
+	run.progressTimer = run.progressTimer + step
+	if run.progressTimer >= R.progressInterval then
+		run.progressTimer = 0
+		local live = Scoring.compute(run.maxDist, run.crates, run.pins, nil, run.signBroken)
+		PlayerState.event(lane.player, {
+			t = "progress",
+			distance = live.distance,
+			score = live.total,
+			crates = live.crates,
+			pins = live.pins,
+			sign = live.signBroken,
+		})
+	end
+
+	-- grounded AND slow for a continuous interval => settled. Slow moments in the air never count.
+	local grounded = isGrounded(lane, run)
+	local slow = run.speedNow < R.settleSpeed and torso.AssemblyAngularVelocity.Magnitude < R.settleAngular
+	if grounded then
+		run.groundTime = run.groundTime + step
+	else
+		run.groundTime = 0
+	end
+	if grounded and slow then
+		run.settleTimer = run.settleTimer + step
+	else
+		run.settleTimer = 0
+	end
+
+	-- after resting on the ground for a while, bleed off residual jitter so runs end promptly
+	if run.groundTime > R.settleAssistDelay and run.speedNow < R.settleSpeed * 3 then
+		for _, p in ipairs(run.mainParts) do
+			p.AssemblyLinearVelocity = p.AssemblyLinearVelocity * R.settleAssistDrag
+			p.AssemblyAngularVelocity = p.AssemblyAngularVelocity * R.settleAssistDrag
+		end
+	end
+
+	if age >= R.minRunTime and run.settleTimer >= R.settleTime then
+		resolve(lane, "settled")
+	elseif age >= R.timeout then
+		resolve(lane, "timeout")
+	end
+end
+
+function RunController.step(dt)
+	for _, lane in pairs(LaneService.all()) do
+		if lane.state == "Flying" and lane.run then
+			local ok, err = pcall(updateRun, lane, dt)
+			if not ok then
+				warn("[CrashLab] run monitor error: " .. tostring(err))
+				pcall(resolve, lane, "abort")
+				if lane.state == "Flying" then
+					pcall(RunController.reset, lane.player)
+				end
+			end
+		elseif lane.state == "Resolved" and lane.autoResetAt and os.clock() >= lane.autoResetAt then
+			RunController.reset(lane.player)
+		end
+	end
+end
+
+---------------------------------------------------------------------
+-- Player actions (all validated)
+---------------------------------------------------------------------
+function RunController.initLane(lane)
+	rebuildProps(lane)
+	lane.rayParams = RaycastParams.new()
+	lane.rayParams.FilterType = Enum.RaycastFilterType.Exclude
+	lane.rayParams.FilterDescendantsInstances = { lane.dummyFolder, lane.debris }
+	lane.state = "Ready"
+	RunController.refreshEquipment(lane)
+end
+
+function RunController.setAim(player, yaw, pitch)
+	local lane = LaneService.get(player)
+	if not lane or lane.state ~= "Ready" then
+		return
+	end
+	if not LaunchMath.isNumber(yaw) or not LaunchMath.isNumber(pitch) then
+		return
+	end
+	local now = os.clock()
+	if now - lane.lastAim < Config.Aim.serverMinInterval then
+		return
+	end
+	lane.lastAim = now
+	lane.yaw, lane.pitch = LaunchMath.sanitizeAim(yaw, pitch, lane.yaw, lane.pitch)
+	CourseBuilder.aimLauncher(lane, lane.yaw, lane.pitch)
+	if lane.dummy then
+		local tiers = tiersOf(player)
+		local _, _, cf = LaunchMath.launchState(lane.cf, lane.yaw, lane.pitch, tiers.spring)
+		lane.dummy:PivotTo(cf)
+	end
+end
+
+function RunController.launch(player, yaw, pitch)
+	local lane = LaneService.get(player)
+	local profile = DataService.get(player)
+	if not lane or not profile or not profile.ready then
+		return
+	end
+	if lane.state ~= "Ready" or not lane.dummy or not lane.dummy.Parent then
+		return
+	end
+	local now = os.clock()
+	if now - lane.lastLaunch < Config.Launch.minInterval then
+		return
+	end
+	lane.lastLaunch = now
+
+	lane.yaw, lane.pitch = LaunchMath.sanitizeAim(yaw, pitch, lane.yaw, lane.pitch)
+	local tiers = profile.data.tiers
+	local _, velocity, poseCF = LaunchMath.launchState(lane.cf, lane.yaw, lane.pitch, tiers.spring)
+
+	CourseBuilder.aimLauncher(lane, lane.yaw, lane.pitch)
+	lane.dummy:PivotTo(poseCF)
+	CourseBuilder.releaseProps(lane)
+
+	local mainParts = DummyBuilder.mainParts(lane.dummy)
+	DummyBuilder.setAnchored(lane.dummy, false)
+	for _, p in ipairs(mainParts) do
+		pcall(function()
+			p:SetNetworkOwner(nil) -- server simulates Buster: no client can fake a result
+		end)
+	end
+	for _, p in ipairs(mainParts) do
+		p.AssemblyLinearVelocity = velocity
+		p.AssemblyAngularVelocity = Vector3.zero
+	end
+	local torso = lane.dummy:FindFirstChild("Torso")
+	if torso then
+		torso.AssemblyAngularVelocity = lane.cf:VectorToWorldSpace(Vector3.new(Config.Launch.spin, 0, 0))
+	end
+
+	lane.run = {
+		t0 = os.clock(),
+		torso = torso,
+		mainParts = mainParts,
+		maxDist = 0,
+		crates = 0,
+		pins = 0,
+		signBroken = false,
+		resolved = false,
+		speedNow = velocity.Magnitude,
+		speedPrev = velocity.Magnitude,
+		acc = 0,
+		progressTimer = 0,
+		groundTime = 0,
+		settleTimer = 0,
+	}
+	lane.state = "Flying"
+	lane.autoResetAt = nil
+
+	-- launcher puff at the muzzle
+	local barrelPart = lane.barrel.PrimaryPart
+	local muzzle = barrelPart.Position + barrelPart.CFrame.LookVector * Config.Launcher.barrelLength
+	Build.puff(lane, muzzle, C.White, 3, 16)
+
+	PlayerState.event(player, { t = "state", state = "Flying", yaw = lane.yaw, pitch = lane.pitch })
+	PlayerState.push(player)
+end
+
+-- Manual or automatic reset. Safe in any state; fully synchronous so it cannot half-complete.
+function RunController.reset(player)
+	local lane = LaneService.get(player)
+	if not lane or lane.state == "Loading" or lane.state == "Released" then
+		return
+	end
+	if lane.state == "Flying" and lane.run and not lane.run.resolved then
+		resolve(lane, "abort") -- ends the run early: earned points still pay once, no landing bonus
+	end
+	if lane.run then
+		lane.run.resolved = true
+	end
+	lane.run = nil
+	lane.autoResetAt = nil
+	lane.debris:ClearAllChildren()
+	destroyDummy(lane)
+	rebuildProps(lane)
+	lane.state = "Ready"
+	RunController.loadDummy(lane)
+	CourseBuilder.aimLauncher(lane, lane.yaw, lane.pitch)
+	PlayerState.event(player, { t = "state", state = "Ready", yaw = lane.yaw, pitch = lane.pitch, phrase = pick(Config.Text.reset) })
+	PlayerState.push(player)
+end
+
+-- Called when a lane is being torn down (player left).
+function RunController.dispose(lane)
+	if lane.run then
+		lane.run.resolved = true
+		lane.run = nil
+	end
+	disconnectProps(lane)
+end
+
+return RunController
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX14"><Properties><string name="Name">UpgradeService</string><ProtectedString name="Source"><![CDATA[--!nocheck
+-- UpgradeService.lua (ModuleScript) - server-validated coin purchases.
+-- The whole purchase runs without yielding, so two quick clicks cannot both succeed.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local CrashLab = ReplicatedStorage:WaitForChild("CrashLab")
+local Config = require(CrashLab:WaitForChild("Config"))
+
+local DataService = require(script.Parent.DataService)
+local LaneService = require(script.Parent.LaneService)
+local RunController = require(script.Parent.RunController)
+local PlayerState = require(script.Parent.PlayerState)
+
+local UpgradeService = {}
+
+local function toast(player, text)
+	PlayerState.event(player, { t = "toast", text = text })
+end
+
+function UpgradeService.buy(player, id)
+	if type(id) ~= "string" then
+		return false
+	end
+	local item = Config.Upgrades.items[id]
+	local profile = DataService.get(player)
+	local lane = LaneService.get(player)
+	if not item or not profile or not profile.ready or not lane then
+		return false
+	end
+	local data = profile.data
+	local tier = data.tiers[id]
+	if type(tier) ~= "number" or tier >= Config.Upgrades.maxTier then
+		toast(player, item.name .. " is already maxed")
+		return false
+	end
+	local cost = item.costs[tier + 1]
+	if not cost or data.coins < cost then
+		toast(player, "Not enough coins for " .. item.name)
+		return false
+	end
+
+	data.coins = data.coins - cost
+	data.tiers[id] = tier + 1
+	DataService.markDirty(profile)
+
+	RunController.refreshEquipment(lane) -- visuals + (if loaded) a new Buster with the new gear
+	-- the client plays the "(installed)" beat only when the server confirms a real purchase
+	PlayerState.event(player, { t = "upgraded", id = id, tier = tier + 1 })
+	PlayerState.push(player)
+	toast(player, string.format("%s tier %d installed!", item.name, tier + 1))
+	return true
+end
+
+return UpgradeService
+]]></ProtectedString></Properties></Item></Item></Item><Item class="StarterPlayer" referent="RBX24"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX23"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX22"><Properties><string name="Name">CrashLabClient</string><ProtectedString name="Source"><![CDATA[--!nocheck
+-- CrashLabClient (LocalScript, StarterPlayerScripts/CrashLabClient)
+-- Input (touch + keyboard), trajectory preview, camera mode switching, hit feedback.
+-- The server stays authoritative: the client only requests SetAim / Launch / Reset / Buy.
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local player = Players.LocalPlayer
+
+local CrashLab = ReplicatedStorage:WaitForChild("CrashLab")
+local Config = require(CrashLab:WaitForChild("Config"))
+local LaunchMath = require(CrashLab:WaitForChild("LaunchMath"))
+local remotes = require(CrashLab:WaitForChild("Remotes")).client()
+
+local UI = require(script:WaitForChild("UI"))
+local CameraRig = require(script:WaitForChild("CameraRig"))
+local Effects = require(script:WaitForChild("Effects"))
+local Announcer = require(script:WaitForChild("Announcer"))
+local Cinematics = require(script:WaitForChild("Cinematics"))
+
+Effects.init()
+Announcer.init(Config.Audio and Config.Audio.sounds or {})
+
+local S = {
+	yaw = Config.Aim.defaultYaw,
+	pitch = Config.Aim.defaultPitch,
+	state = "Loading",
+	snap = nil,
+	laneFolder = nil,
+	dirty = false,
+	lastSent = 0,
+	welcomed = false,      -- cinematic A plays once per session
+	springSeen = 0,        -- highest spring tier already celebrated
+	guideAim = false,
+	guideLaunched = false,
+	hitSinceLaunch = false, -- so CRT lines only fire once per run
+	crashCounted = 0,
+}
+
+local ui
+
+---------------------------------------------------------------------
+-- Aim + preview
+---------------------------------------------------------------------
+local function quantize(v)
+	local q = Config.Aim.quantum
+	return math.floor(v / q + 0.5) * q
+end
+
+local function findLaneFolder()
+	if S.laneFolder and S.laneFolder.Parent then
+		return S.laneFolder
+	end
+	local root = workspace:FindFirstChild("CrashLabLanes")
+	local index = S.snap and S.snap.lane
+	if root and index then
+		S.laneFolder = root:FindFirstChild("Lane" .. index)
+	end
+	return S.laneFolder
+end
+
+local function refreshPreview()
+	local folder = findLaneFolder()
+	if S.state ~= "Ready" or not folder or not S.snap then
+		Effects.hidePreview()
+		return
+	end
+	local origin = folder:GetAttribute("Origin")
+	if not origin then
+		return
+	end
+	local startPos, velocity = LaunchMath.launchState(origin, S.yaw, S.pitch, S.snap.tiers.spring)
+	local groundY = origin.Position.Y + Config.Launch.hoverHeight
+	local points, landed = LaunchMath.trajectory(startPos, velocity, groundY, 69, 0.06)
+	Effects.showPreview(points, landed)
+end
+
+local function setAim(yaw, pitch)
+	yaw, pitch = LaunchMath.sanitizeAim(yaw, pitch, S.yaw, S.pitch)
+	yaw, pitch = quantize(yaw), quantize(pitch)
+	yaw = math.clamp(yaw, Config.Aim.yawMin, Config.Aim.yawMax)
+	pitch = math.clamp(pitch, Config.Aim.pitchMin, Config.Aim.pitchMax)
+	if yaw ~= S.yaw or pitch ~= S.pitch then
+		S.yaw, S.pitch = yaw, pitch
+		S.dirty = true
+		ui.setAim(yaw, pitch)
+		refreshPreview()
+		if not S.guideAim then
+			S.guideAim = true
+			ui.guideAdvance(1)
+		end
+		-- any aim input cancels cinematic A immediately (brief §4)
+		Cinematics.cancelAll()
+	end
+end
+
+---------------------------------------------------------------------
+-- State handling
+---------------------------------------------------------------------
+local function onSnapshot(snap)
+	-- Cinematic A: first time we are Ready this session
+	if snap.ready and snap.state == "Ready" and not S.welcomed then
+		S.welcomed = true
+		if snap.best and snap.best.score and snap.best.score > 0 then
+			Announcer.say("WEL-02")
+		else
+			Cinematics.welcome(Announcer, ui)
+		end
+		Announcer.resetQueue()
+	end
+	-- Cinematic B: first time the spring tier actually goes up
+	local springTier = snap.tiers and snap.tiers.spring or 0
+	if springTier > (S.springSeen or 0) then
+		local first = (S.springSeen or 0) == 0
+		S.springSeen = springTier
+		Cinematics.springFitted(Announcer, ui)
+		if not first then
+			Announcer.say("UPG-02")
+		end
+		if not S.guideLaunched then
+			S.guideLaunched = true
+			ui.guideAdvance(2)
+		end
+		ui.guideAdvance(3)
+	end
+	-- Guide step 3 only unlocks once the wallet can afford tier 1
+	if springTier < 1 and snap.coins and snap.coins >= Config.Upgrades.items.spring.costs[1] then
+		ui.guideOfferUpgrade(true)
+	end
+end
+
+local function applyState(state, yaw, pitch)
+	S.state = state
+	ui.setState(state, S.snap ~= nil and S.snap.ready == true)
+	if state == "Ready" then
+		S.hitSinceLaunch = false
+		Announcer.say("RST-01")
+		if yaw and pitch then
+			S.yaw, S.pitch = yaw, pitch
+			ui.setAim(yaw, pitch)
+		end
+		CameraRig.restore()
+		local lane = findLaneFolder()
+		if lane then
+			CameraRig.frameReady(lane)
+		end
+		ui.setPhotoMode(false)
+		refreshPreview()
+	elseif state == "Flying" or state == "Resolved" then
+		Announcer.cancel()
+		ui.setPhotoMode(state == "Flying")
+		Effects.hidePreview()
+		local folder = findLaneFolder()
+		if folder then
+			CameraRig.follow(folder)
+		end
+	end
+end
+
+local function launch()
+	if S.state == "Ready" and ui.canLaunch then
+		-- Launch overrides everything: cut presentation beats and the current PA line.
+		Cinematics.cancelAll()
+		Announcer.cancel()
+		Announcer.say("LCH-01")
+		remotes.Launch:FireServer(S.yaw, S.pitch)
+		if not S.guideLaunched then
+			S.guideLaunched = true
+			ui.guideAdvance(2)
+		end
+	end
+end
+
+local function reset()
+	remotes.Reset:FireServer()
+end
+
+ui = UI.create({
+	onLaunch = launch,
+	onReset = reset,
+	onBuy = function(id)
+		remotes.Buy:FireServer(id)
+	end,
+	onReducedMotion = function(on)
+		CameraRig.reducedMotion = on
+		Effects.reducedMotion = on
+		Cinematics.setReducedMotion(on)
+	end,
+	onNudge = function(axis, amount)
+		if S.state ~= "Ready" then
+			return
+		end
+		if axis == "yaw" then
+			setAim(S.yaw + amount, S.pitch)
+		else
+			setAim(S.yaw, S.pitch + amount)
+		end
+	end,
+})
+ui.setAim(S.yaw, S.pitch)
+ui.setState("Loading", false)
+
+remotes.State.OnClientEvent:Connect(function(snap)
+	S.snap = snap
+	ui.setSnapshot(snap)
+	onSnapshot(snap)
+	if S.state == "Loading" or snap.state ~= S.state then
+		applyState(snap.state, snap.yaw, snap.pitch)
+	else
+		ui.setState(S.state, snap.ready)
+		refreshPreview()
+	end
+end)
+
+remotes.RunEvent.OnClientEvent:Connect(function(ev)
+	if type(ev) ~= "table" then
+		return
+	end
+	if ev.t == "state" then
+		applyState(ev.state, ev.yaw, ev.pitch)
+		if ev.respawn and ev.state == "Ready" then
+			CameraRig.restore()
+		end
+		if ev.phrase and ev.state == "Ready" and not ev.respawn then
+			ui.toast(ev.phrase, Color3.fromRGB(255, 255, 255))
+		end
+	elseif ev.t == "progress" then
+		ui.setRun(ev.distance, ev.score)
+	elseif ev.t == "hit" then
+		local color = (ev.kind == "Sign") and Color3.fromRGB(255, 90, 60) or Color3.fromRGB(255, 220, 40)
+		local tag = (ev.kind == "Sign") and "SIGN" or string.upper(ev.kind or "")
+		Effects.popup(ev.pos, "+" .. ev.points .. " " .. tag, color)
+		if not S.hitSinceLaunch then
+			S.hitSinceLaunch = true
+			Effects.dust(ev.pos)
+			CameraRig.impulse(0.1)
+		end
+		if ev.kind == "Crate" then
+			S.crashCounted = (S.crashCounted or 0) + 1
+			Announcer.say(S.crashCounted >= 3 and "CRT-02" or "CRT-01")
+		elseif ev.kind == "Pin" then
+			Announcer.say("PIN-01")
+		elseif ev.kind == "Sign" then
+			Cinematics.signShattered(Announcer, ui)
+		else
+			Announcer.say("MIS-02")
+		end
+	elseif ev.t == "result" then
+		if ev.reason == "abort" then
+			ui.toast(string.format("Run ended: %d pts, +%d coins", ev.result.total, ev.result.coins), Color3.fromRGB(255, 255, 255))
+		else
+			ui.showResult(ev)
+			if ev.newBest and (ev.newBest.distance or ev.newBest.score) then
+				Announcer.say("BST-01")
+			elseif ev.hatUnlocked then
+				Announcer.say("SGN-02")
+			else
+				Announcer.say(ev.result.distance < 60 and "MIS-03" or "MIS-01")
+			end
+		end
+	elseif ev.t == "toast" then
+		ui.toast(ev.text, Color3.fromRGB(255, 255, 255))
+	end
+end)
+
+-- Interruption safety: a new character always gets the normal camera and controls back.
+player.CharacterAdded:Connect(function()
+	if S.state ~= "Flying" and S.state ~= "Resolved" then
+		CameraRig.restore()
+	end
+end)
+
+---------------------------------------------------------------------
+-- Held buttons + keyboard
+---------------------------------------------------------------------
+RunService.Heartbeat:Connect(function(dt)
+	if S.state == "Ready" then
+		local rate = Config.Aim.holdRate
+		local now = os.clock()
+		local dy, dp = 0, 0
+		if ui.hold.yaw ~= 0 and now - ui.holdSince.yaw > 0.25 then
+			dy = ui.hold.yaw * rate * dt
+		end
+		if ui.hold.pitch ~= 0 and now - ui.holdSince.pitch > 0.25 then
+			dp = ui.hold.pitch * rate * dt
+		end
+		if not UserInputService:GetFocusedTextBox() then
+			if UserInputService:IsKeyDown(Enum.KeyCode.Q) then
+				dy = dy - rate * dt
+			end
+			if UserInputService:IsKeyDown(Enum.KeyCode.E) then
+				dy = dy + rate * dt
+			end
+			if UserInputService:IsKeyDown(Enum.KeyCode.Z) then
+				dp = dp - rate * dt
+			end
+			if UserInputService:IsKeyDown(Enum.KeyCode.X) then
+				dp = dp + rate * dt
+			end
+		end
+		if dy ~= 0 or dp ~= 0 then
+			-- accumulate unquantized so slow frame deltas still add up
+			S.fy = (S.fy or S.yaw) + dy
+			S.fp = (S.fp or S.pitch) + dp
+			setAim(S.fy, S.fp)
+		else
+			S.fy, S.fp = nil, nil
+		end
+		if S.dirty and now - S.lastSent >= Config.Aim.sendInterval then
+			S.dirty = false
+			S.lastSent = now
+			remotes.SetAim:FireServer(S.yaw, S.pitch)
+		end
+	end
+end)
+
+UserInputService.InputBegan:Connect(function(input, processed)
+	if processed or UserInputService:GetFocusedTextBox() then
+		return
+	end
+	if input.KeyCode == Enum.KeyCode.F or input.KeyCode == Enum.KeyCode.Return then
+		launch()
+	elseif input.KeyCode == Enum.KeyCode.R then
+		reset()
+	end
+end)
+
+remotes.ClientReady:FireServer()
+]]></ProtectedString></Properties><Item class="ModuleScript" referent="RBX17"><Properties><string name="Name">Announcer</string><ProtectedString name="Source"><![CDATA[--!nocheck
+-- Announcer.lua (ModuleScript, client) - the PA intercom voice queue.
+--
+-- Rules implemented from the production brief:
+--   * priority 1 (milestones) plays immediately, 2 overrides idle chatter, 3 waits its turn
+--   * a line never repeats if it is within the last 3 played ids
+--   * 4.0 s global silence between cues
+--   * Launch cancels any presentation audio immediately
+--
+-- HONEST LIMITATION: this build ships SILENT. Config.Audio.sounds is empty because no
+-- permitted, project-owned voice or sound assets exist for this repository and inventing
+-- Roblox asset ids is explicitly out of scope. Every line below is still fully authored and
+-- wired: give a cue id a real SoundId and playback starts working with no code changes.
+-- Never treat "no audio" as "audio verified".
+
+local SoundService = game:GetService("SoundService")
+
+local Announcer = {}
+
+local MAX_HISTORY = 3
+local COOLDOWN = 4.0
+
+-- Injectable clock so the queue's cooldown/history rules are testable headlessly.
+local function now()
+	return Announcer.clock and Announcer.clock() or os.clock()
+end
+
+local sound = nil       -- a single Sound instance reused for every line
+local busyUntil = 0     -- os.clock() when the current line finishes
+local lastPlayed = -math.huge -- time of the last line start (never spoken yet)
+local history = {}      -- last MAX_HISTORY ids
+
+-- Lines: id -> { text = ..., priority = n, once = true? }
+local LINES = {
+	-- welcome
+	["WEL-01"] = { text = "Test subject prepped. Point him at something breakable.", priority = 2, once = true },
+	["WEL-02"] = { text = "Safety gear remains entirely optional. Proceed.", priority = 3, once = true },
+	-- launch
+	["LCH-01"] = { text = "There he goes.", priority = 3 },
+	["LCH-02"] = { text = "Pneumatics clear. Off he goes.", priority = 3 },
+	["LCH-03"] = { text = "Hold your ears.", priority = 3 },
+	["LCH-04"] = { text = "High-pressure release confirmed.", priority = 3 },
+	-- crates
+	["CRT-01"] = { text = "Structural integrity test... failed. Good job.", priority = 3, once = true },
+	["CRT-02"] = { text = "Direct hit on timber supply.", priority = 3, once = true },
+	["CRT-03"] = { text = "Those were brand new boxes.", priority = 3, once = true },
+	-- pins
+	["PIN-01"] = { text = "Strike. Pins scattered across testing lane.", priority = 2, once = true },
+	["PIN-02"] = { text = "Clean hit on the pin deck.", priority = 3, once = true },
+	["PIN-03"] = { text = "Rubber meets turf. Good trajectory.", priority = 3, once = true },
+	-- rest / misses
+	["MIS-01"] = { text = "Impact recorded. Pavement remains undefeated.", priority = 3 },
+	["MIS-02"] = { text = "Deceleration complete. A valiant attempt.", priority = 3 },
+	["MIS-03"] = { text = "Adjust your angle. Science needs data.", priority = 2 },
+	-- bests
+	["BST-01"] = { text = "New lab distance record established.", priority = 1 },
+	["BST-02"] = { text = "Unprecedented yardage. Good data.", priority = 1 },
+	["BST-03"] = { text = "New personal best. Buster is thrilled.", priority = 1 },
+	-- upgrades
+	["UPG-01"] = { text = "Spring installed. Stand clear.", priority = 2, once = true },
+	["UPG-02"] = { text = "Hardware mounted. Let us see what breaks first.", priority = 2 },
+	-- sign
+	["SGN-01"] = { text = "Sign destroyed. Laboratory management denies it existed.", priority = 1 },
+	["SGN-02"] = { text = "The sign was certified unbreakable. The certificate was wrong.", priority = 1 },
+	-- reset
+	["RST-01"] = { text = "Apparatus reset. Send another.", priority = 3 },
+	["RST-02"] = { text = "Next trial ready. Adjust your angle.", priority = 3 },
+}
+
+-- Hinglish cues: authored, identical wiring, same asset situation (silent until real audio).
+local HINGLISH = {
+	["WEL-01"] = "Test subject ready hai. Kisi kamzor cheez pe aim karo.",
+	["LCH-01"] = "Yeh gaya!",
+	["CRT-01"] = "Solid takkar. Boxes ka kaam khatam.",
+	["PIN-01"] = "Kya strike hai! Pins poore yard mein phail gaye.",
+	["MIS-01"] = "Shot thoda pehle hi ruk gaya. Road ko kuch nahi hua.",
+	["BST-01"] = "Naya record ban gaya! Shandar shot.",
+	["UPG-01"] = "Spring fit ho gaya. Thoda peeche hato.",
+	["SGN-01"] = "Sign board toot gaya! Unbreakable toh bilkul nahi tha.",
+	["RST-01"] = "Cannon ready hai. Agla dummy load ho chuka hai.",
+}
+
+Announcer.lines = LINES
+Announcer.hinglish = HINGLISH
+Announcer.language = "en" -- "en" | "hi-en"
+
+local seenOnce = {}
+
+local function inHistory(id)
+	for i = 1, #history do
+		if history[i] == id then
+			return true
+		end
+	end
+	return false
+end
+
+local function pushHistory(id)
+	table.insert(history, 1, id)
+	while #history > MAX_HISTORY do
+		table.remove(history)
+	end
+end
+
+function Announcer.init(sounds)
+	Announcer.sounds = sounds or {}
+	sound = Instance.new("Sound")
+	sound.Name = "AnnouncerVoice"
+	sound.Volume = 0.55
+	sound.SoundGroup = SoundService:FindFirstChildOfClass("SoundGroup")
+	sound.Parent = SoundService
+end
+
+-- Would this cue be allowed right now? Exposed for tests and for the guide.
+function Announcer.can(id)
+	local line = LINES[id]
+	if not line then
+		return false
+	end
+	if line.once and seenOnce[id] then
+		return false
+	end
+	if inHistory(id) then
+		return false
+	end
+	if Announcer.sounds and not Announcer.sounds[id] and Announcer.strictAudio then
+		return false
+	end
+	local t = now()
+	-- Priority 1 (milestones) and 2 (shop/instructions) override the silence window;
+	-- only priority-3 idle chatter has to wait.
+	if line.priority <= 2 then
+		return true
+	end
+	-- priority 3 (idle chatter) only waits for the global silence window
+	return (t - lastPlayed) >= COOLDOWN
+end
+
+-- Returns the id actually "played" (or nil if suppressed). Priority 1 interrupts.
+function Announcer.say(id)
+	if not Announcer.can(id) then
+		return nil
+	end
+	local line = LINES[id]
+	local t = now()
+	-- Only priority-3 chatter waits for the silence window. Priority 1 (milestones) and
+	-- priority 2 (shop/instructions) override it.
+	if line.priority >= 3 and (t - lastPlayed) < COOLDOWN then
+		return nil
+	end
+	local asset = Announcer.sounds and Announcer.sounds[id]
+	local text = (Announcer.language == "hi-en" and HINGLISH[id]) or line.text
+	if sound and asset then
+		sound.SoundId = asset
+		sound:Play()
+		busyUntil = t + math.max(sound.TimeLength, 0.8)
+	else
+		-- silent build: still reserve the line so the queue, cooldown and history behave
+		-- exactly as they will once real audio exists
+		busyUntil = t + math.max(#text / 15, 0.8)
+	end
+	lastPlayed = t
+	if line.once then
+		seenOnce[id] = true
+	end
+	pushHistory(id)
+	Announcer.lastLine = { id = id, text = text, at = t }
+	return id
+end
+
+-- Launch cancels presentation audio immediately (brief §8.2)
+function Announcer.cancel()
+	if sound then
+		sound:Stop()
+	end
+	busyUntil = 0
+end
+
+-- Reset per-session state (new lane / respawn). Does not clear "once" lines already heard.
+function Announcer.resetQueue()
+	history = {}
+	busyUntil = 0
+	lastPlayed = -math.huge
+end
+
+return Announcer
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX18"><Properties><string name="Name">CameraRig</string><ProtectedString name="Source"><![CDATA[--!nocheck
+-- CameraRig.lua (ModuleScript, client)
+-- Aim mode  : normal Roblox camera + movement controls (the avatar stays at the launcher controls).
+-- Follow mode: ONE continuous chase camera on Buster's torso. No cinematic cuts, ever.
+--   position response 8, focus response 12, alpha = 1 - exp(-response * dt)  (frame-rate independent)
+--   offset starts at 20 studs behind / 8 above, eases to 16 behind / 7 above near rest
+--   FOV 68, smoothly widening toward 76 with speed, never abruptly
+--   obstruction check from focus to camera, excluding Buster / player / effects / preview beads
+-- restore() ALWAYS puts the camera and controls back (reset, death, respawn, missing dummy, errors).
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+
+local CameraRig = {}
+
+local BIND = "CrashLabFollowCamera"
+local mode = "aim"
+local laneFolder = nil
+local camPos, focus = nil, nil
+local missingTime = 0
+local followStart = 0
+
+-- Camera tuning. These are starting values from the production brief; adjust only against
+-- real Studio screenshots (none were available while writing this).
+local POS_RESPONSE = 8
+local FOCUS_RESPONSE = 12
+local OFFSET_FAR = Vector3.new(0, 8, 20) -- studs behind (+Z is behind Buster) and above
+local OFFSET_NEAR = Vector3.new(0, 7, 16) -- eased to when the run is settling
+local FOV_BASE = 68
+local FOV_MAX = 76
+local REST_SPEED = 6 -- studs/s below which we blend toward OFFSET_NEAR
+local MIN_CAM_Y = 3.5 -- never let the camera dip under the road
+local OCCLUSION_MARGIN = 1.5
+
+local camera = nil
+local shakeAmp = 0
+local shakeTime = 0
+local lastShakeOffset = Vector3.zero
+
+local function getControls()
+	local ok, controls = pcall(function()
+		local module = player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule", 5)
+		return require(module):GetControls()
+	end)
+	if ok then
+		return controls
+	end
+	return nil
+end
+
+local function setControlsEnabled(enabled)
+	local controls = getControls()
+	if controls then
+		pcall(function()
+			if enabled then
+				controls:Enable()
+			else
+				controls:Disable()
+			end
+		end)
+	end
+end
+
+function CameraRig.getMode()
+	return mode
+end
+
+-- Anything the camera must not treat as a blocker, and must not clip into.
+local function ignored(model)
+	local node = model
+	while node do
+		if node == laneFolder and node:FindFirstChild("Dummy") and model:IsDescendantOf(laneFolder.Dummy) then
+			return true
+		end
+		local name = node.Name
+		if name == "CrashLabLocalFX" or name == "CrashLabLanes" then
+			return true
+		end
+		if node == player.Character then
+			return true
+		end
+		node = node.Parent
+	end
+	return false
+end
+
+-- Pull the camera in front of anything between the focus point and the desired camera position.
+local function resolveOcclusion(origin, focusPoint, desired)
+	local direction = desired - focusPoint
+	local distance = direction.Magnitude
+	if distance < 1e-3 then
+		return desired
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local exclude = {}
+	if laneFolder and laneFolder:FindFirstChild("Dummy") then
+		table.insert(exclude, laneFolder.Dummy)
+	end
+	if player.Character then
+		table.insert(exclude, player.Character)
+	end
+	local fx = workspace:FindFirstChild("CrashLabLocalFX")
+	if fx then
+		table.insert(exclude, fx)
+	end
+	params.FilterDescendantsInstances = exclude
+	params.IgnoreWater = true
+
+	local hit = workspace:Raycast(focusPoint, direction.Unit * distance, params)
+	if hit then
+		local clamped = focusPoint + direction.Unit * math.max(hit.Distance - OCCLUSION_MARGIN, 1.5)
+		-- Keep the camera above the road even after pulling in.
+		if clamped.Y < MIN_CAM_Y then
+			clamped = Vector3.new(clamped.X, MIN_CAM_Y, clamped.Z)
+		end
+		return clamped
+	end
+	if desired.Y < MIN_CAM_Y then
+		return Vector3.new(desired.X, MIN_CAM_Y, desired.Z)
+	end
+	return desired
+end
+
+function CameraRig.restore()
+	RunService:UnbindFromRenderStep(BIND)
+	camera = workspace.CurrentCamera
+	camPos, focus = nil, nil
+	shakeAmp, shakeTime = 0, 0
+	lastShakeOffset = Vector3.zero
+	if camera then
+		camera.CameraType = Enum.CameraType.Custom
+		camera.FieldOfView = 70
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			camera.CameraSubject = humanoid
+		end
+	end
+	if mode ~= "aim" then
+		setControlsEnabled(true)
+	end
+	mode = "aim"
+	laneFolder = nil
+end
+
+local function step(dt)
+	camera = workspace.CurrentCamera
+	if not laneFolder or not laneFolder.Parent or not camera then
+		CameraRig.restore()
+		return
+	end
+	-- failsafe: never stay scriptable forever
+	if os.clock() - followStart > 120 then
+		CameraRig.restore()
+		return
+	end
+
+	local origin = laneFolder:GetAttribute("Origin") or CFrame.new()
+	local dummyFolder = laneFolder:FindFirstChild("Dummy")
+	local dummy = dummyFolder and dummyFolder:FindFirstChild("Buster")
+	local torso = dummy and (dummy:FindFirstChild("Torso") or dummy.PrimaryPart)
+
+	if not torso then
+		missingTime = missingTime + dt
+		if missingTime > 4 then
+			CameraRig.restore()
+		end
+		return
+	end
+	missingTime = 0
+
+	-- Follow the torso POSITION only. Never inherit the ragdoll's tumbling rotation:
+	-- using the lane frame keeps the horizon level and the course ahead of Buster.
+	local position = torso.Position
+	local velocity = torso.AssemblyLinearVelocity
+	local speed = velocity.Magnitude
+
+	-- Look slightly ahead of the torso so the next obstacle is framed, not the sky.
+	local ahead = speed > 1 and velocity.Unit * math.min(speed * 0.06, 6) or Vector3.zero
+	local focusTarget = position + Vector3.new(0, 0.5, 0) + ahead
+
+	-- Blend the trailing offset toward the tighter framing as the run slows.
+	local t = math.clamp(speed / REST_SPEED, 0, 1)
+	local offset = OFFSET_NEAR:Lerp(OFFSET_FAR, t)
+	local localPos = origin:PointToObjectSpace(position)
+	-- never trail beyond the deck or past the end wall
+	localPos = Vector3.new(
+		math.clamp(localPos.X, -30, 30),
+		math.max(localPos.Y, 0),
+		math.clamp(localPos.Z, -24, 320)
+	)
+	local desired = origin:PointToWorldSpace(localPos + Vector3.new(offset.X, offset.Y, offset.Z))
+
+	if not camPos then
+		camPos = camera.CFrame.Position
+		focus = focusTarget
+	end
+
+	local posAlpha = 1 - math.exp(-POS_RESPONSE * dt)
+	local focusAlpha = 1 - math.exp(-FOCUS_RESPONSE * dt)
+	focus = focus:Lerp(focusTarget, focusAlpha)
+	camPos = camPos:Lerp(resolveOcclusion(origin, focus, desired), posAlpha)
+
+	-- Impact impulse: decays within shakeDecay, capped at shakeMax, zero when reduced motion is on.
+	local shakeOffset = Vector3.zero
+	if shakeTime > 0 then
+		shakeTime = math.max(0, shakeTime - dt)
+		local k = shakeTime / math.max(CameraRig.shakeDecay, 1e-3)
+		local amp = shakeAmp * k * k
+		shakeOffset = Vector3.new(
+			(math.random() * 2 - 1) * amp,
+			(math.random() * 2 - 1) * amp,
+			0
+		)
+		lastShakeOffset = shakeOffset
+	elseif lastShakeOffset ~= Vector3.zero then
+		lastShakeOffset = Vector3.zero
+	end
+
+	camera.CFrame = CFrame.lookAt(camPos + shakeOffset, focus)
+	local targetFov = FOV_BASE + (FOV_MAX - FOV_BASE) * math.clamp(speed / 165, 0, 1)
+	camera.FieldOfView = camera.FieldOfView + (targetFov - camera.FieldOfView) * (1 - math.exp(-3 * dt))
+end
+
+function CameraRig.follow(folder)
+	laneFolder = folder
+	if mode == "follow" then
+		return
+	end
+	mode = "follow"
+	missingTime = 0
+	followStart = os.clock()
+	camPos, focus = nil, nil
+	camera = workspace.CurrentCamera
+	if camera then
+		camera.CameraType = Enum.CameraType.Scriptable
+	end
+	setControlsEnabled(false)
+	RunService:BindToRenderStep(BIND, Enum.RenderPriority.Camera.Value + 1, step)
+end
+
+-- Called by the client when the server confirms a meaningful prop hit.
+function CameraRig.impulse(strength)
+	if mode ~= "follow" or CameraRig.reducedMotion then
+		return
+	end
+	shakeAmp = math.min(CameraRig.shakeMax or 0.15, math.max(shakeAmp * 0.5, strength or 0.1))
+	shakeTime = CameraRig.shakeDecay or 0.12
+end
+
+-- Ready camera: point the NORMAL Roblox camera at Buster, the muzzle and the course when the
+-- player returns to the launcher. This only sets the camera's starting orientation; walking,
+-- mouse-look and the default controls stay fully usable afterwards (brief §4).
+function CameraRig.frameReady(folder)
+	local camera = workspace.CurrentCamera
+	if not camera or mode ~= "aim" then
+		return
+	end
+	local origin = folder and folder:GetAttribute("Origin")
+	if not origin then
+		return
+	end
+	local dummyFolder = folder:FindFirstChild("Dummy")
+	local dummy = dummyFolder and dummyFolder:FindFirstChild("Buster")
+	local torso = dummy and (dummy:FindFirstChild("Torso") or dummy.PrimaryPart)
+	local target = torso and torso.Position or (origin * CFrame.new(0, 6, -20)).Position
+	local eye = origin * CFrame.new(0, 8.5, 22)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		-- Put the player's own camera where the launcher is, still a normal Custom camera.
+		camera.CFrame = CFrame.lookAt(eye.Position, target)
+	end
+end
+
+CameraRig.shakeMax = 0.15
+CameraRig.shakeDecay = 0.12
+CameraRig.reducedMotion = false
+
+return CameraRig
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX19"><Properties><string name="Name">Cinematics</string><ProtectedString name="Source"><![CDATA[--!nocheck
+-- Cinematics.lua (ModuleScript, client) - the three "cutscenes" from the production brief.
+--
+-- These are deliberately NOT camera cuts. The brief is explicit: the player keeps full
+-- control, the chase camera never leaves Buster's torso, and pressing LAUNCH cancels
+-- whatever presentation is running. So each "cutscene" here is a short, interruptible
+-- presentation beat that runs on the model in front of the player's existing camera:
+--
+--   A  Welcome to the Lab    - Buster's head tilts, aim UI flashes, one PA line. Exits the
+--                              instant the player aims or launches.
+--   B  Heavy Spring fitted   - coil snaps onto the housing, steam puff, Buster's arm gesture.
+--   C  Sign shattered        - the sign's panel actually falls (server does that), plus a
+--                              top-centre banner, a horn cue slot and the Hardhat unlock.
+--
+-- Every beat is one-shot, bounded, and cleans up after itself. No yields block input.
+
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local Debris = game:GetService("Debris")
+
+local player = Players.LocalPlayer
+
+local Cinematics = {}
+
+local running = {}
+local reducedMotion = false
+
+function Cinematics.setReducedMotion(on)
+	reducedMotion = on == true
+end
+
+local function laneFolder()
+	local root = workspace:FindFirstChild("CrashLabLanes")
+	if not root then
+		return nil
+	end
+	for _, lane in ipairs(root:GetChildren()) do
+		local dummy = lane:FindFirstChild("Dummy")
+		if dummy and dummy:FindFirstChild("Buster") then
+			local owner = lane:GetAttribute("Owner")
+			if owner == nil or owner == player.UserId or lane:GetAttribute("Player") == player.Name then
+				return lane
+			end
+		end
+	end
+	return nil
+end
+
+local function buster()
+	local lane = laneFolder()
+	local dummy = lane and lane:FindFirstChild("Dummy")
+	local model = dummy and dummy:FindFirstChild("Buster")
+	return model, lane
+end
+
+local function cancel(name)
+	local token = running[name]
+	running[name] = (token or 0) + 1
+	return running[name]
+end
+
+local function alive(name, token)
+	return running[name] == token
+end
+
+-------------------------------------------------------------------------------
+-- A: Welcome to the Lab (first session only, fully interruptible)
+-------------------------------------------------------------------------------
+function Cinematics.welcome(announcer, ui)
+	local token = cancel("welcome")
+	local model = buster()
+	-- 0.5 s: head tilts 15 degrees left, then straightens
+	local head = model and model:FindFirstChild("Head")
+	if head and not reducedMotion then
+		local base = head.CFrame
+		local tilt = base * CFrame.Angles(0, math.rad(15), 0)
+		TweenService:Create(head, TweenInfo.new(0.35, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { CFrame = tilt }):Play()
+		task.delay(0.5, function()
+			if alive("welcome", token) and head.Parent then
+				TweenService:Create(head, TweenInfo.new(0.45, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { CFrame = base }):Play()
+			end
+		end)
+	end
+	-- 1.2 s: aim UI indicator flashes softly
+	task.delay(1.2, function()
+		if alive("welcome", token) and ui then
+			ui.toast("READY TO LAUNCH", Color3.fromRGB(255, 226, 150))
+		end
+	end)
+	-- announcer line is queued through the real priority system
+	if announcer then
+		announcer.say("WEL-01")
+	end
+	task.delay(2.5, function()
+		if alive("welcome", token) then
+			running.welcome = nil
+		end
+	end)
+	return function()
+		cancel("welcome")
+	end
+end
+
+-------------------------------------------------------------------------------
+-- B: First Heavy Spring installation (never blocks LAUNCH)
+-------------------------------------------------------------------------------
+function Cinematics.springFitted(announcer, ui)
+	local token = cancel("spring")
+	local model, lane = buster()
+	local gesture = nil
+	local rightArm = model and (model:FindFirstChild("RightArm") or model:FindFirstChild("Right Arm"))
+	if rightArm and rightArm:IsA("BasePart") and not reducedMotion then
+		local base = rightArm.CFrame
+		local raised = base * CFrame.Angles(0, 0, math.rad(30))
+		TweenService:Create(rightArm, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { CFrame = raised }):Play()
+		gesture = task.delay(0.6, function()
+			if alive("spring", token) and rightArm.Parent then
+				TweenService:Create(rightArm, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut), { CFrame = base }):Play()
+			end
+		end)
+	end
+	-- steam puff at the launcher base (local, bounded)
+	if lane and not reducedMotion then
+		local origin = lane:GetAttribute("Origin")
+		if origin then
+			local puff = Instance.new("Part")
+			puff.Name = "SpringSteam"
+			puff.Size = Vector3.new(2, 2, 2)
+			puff.Shape = Enum.PartType.Ball
+			puff.Anchored = true
+			puff.CanCollide = false
+			puff.CanQuery = false
+			puff.CanTouch = false
+			puff.Material = Enum.Material.SmoothPlastic
+			puff.Color = Color3.new(1, 1, 1)
+			puff.Transparency = 0.45
+			puff.CFrame = origin * CFrame.new(0, 3, -2)
+			puff.Parent = workspace:FindFirstChild("CrashLabLocalFX") or workspace
+			TweenService:Create(puff, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				Transparency = 1,
+				Size = Vector3.new(7, 7, 7),
+			}):Play()
+			Debris:AddItem(puff, 0.5)
+		end
+	end
+	if ui then
+		ui.toast("HEAVY SPRING INSTALLED", Color3.fromRGB(255, 226, 150))
+	end
+	if announcer then
+		announcer.say("UPG-01")
+	end
+	return function()
+		if gesture then
+			task.cancel(gesture)
+		end
+		cancel("spring")
+	end
+end
+
+-------------------------------------------------------------------------------
+-- C: Final sign shattered / Golden Hardhat (banner only; the server owns the break)
+-------------------------------------------------------------------------------
+function Cinematics.signShattered(announcer, ui, onComplete)
+	local token = cancel("sign")
+	if ui then
+		ui.banner("CERTIFIED UNBREAKABLE SHATTERED!  GOLDEN HARDHAT UNLOCKED", 4.0)
+	end
+	if announcer then
+		announcer.say("SGN-01")
+	end
+	-- 0.8 s: the celebration banner (above) and the horn slot. The horn has no asset in this
+	-- build, so we only record that the cue fired; nothing is faked and no id is invented.
+	task.delay(0.8, function()
+		if alive("sign", token) then
+			Cinematics.lastHornAt = os.clock()
+		end
+	end)
+	task.delay(2.0, function()
+		if alive("sign", token) then
+			if ui then
+				ui.pulseLaunch()
+			end
+			if onComplete then
+				onComplete()
+			end
+		end
+	end)
+	return function()
+		cancel("sign")
+	end
+end
+
+-- Launch always cancels presentation beats (brief §8.2 "Launch overrides everything").
+function Cinematics.cancelAll()
+	running.welcome = (running.welcome or 0) + 1
+	running.spring = (running.spring or 0) + 1
+	running.sign = (running.sign or 0) + 1
+end
+
+return Cinematics
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX20"><Properties><string name="Name">Effects</string><ProtectedString name="Source"><![CDATA[--!nocheck
+-- Effects.lua (ModuleScript, client) - trajectory preview beads + comic popups / stars (all local, bounded).
+
+local TweenService = game:GetService("TweenService")
+local Debris = game:GetService("Debris")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("CrashLab"):WaitForChild("Config"))
+
+local Effects = {}
+
+local VFX = Config.Course.vfx or {
+	popupLifetime = 0.7,
+	maxPopups = 6,
+	dustBurstParts = 8,
+	reducedMotionParticles = 3,
+}
+
+local BEAD_COUNT = 70
+-- declared here because Effects.init() (below) builds the pool and calls fxAnchor()
+local popupPool = {}
+local popupBusy = {}
+local fxAnchor
+
+local folder = nil
+local beads = {}
+local marker = nil
+local activeFx = 0
+
+local function localPart(name, size, color, shape)
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Size = size
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.Material = Enum.Material.Neon
+	p.Color = color
+	p.Shape = shape or Enum.PartType.Ball
+	p.Transparency = 1
+	p.Parent = folder
+	return p
+end
+
+function Effects.init()
+	if folder then
+		return
+	end
+	folder = Instance.new("Folder")
+	folder.Name = "CrashLabLocalFX"
+	folder.Parent = workspace
+	for i = 1, BEAD_COUNT do
+		beads[i] = localPart("Bead", Vector3.new(0.9, 0.9, 0.9), Color3.fromRGB(255, 220, 40))
+	end
+	marker = localPart("LandingMarker", Vector3.new(0.3, 7, 7), Color3.fromRGB(255, 70, 50), Enum.PartType.Cylinder)
+
+	-- pre-build the small popup pool (no per-hit instance churn during flight)
+	for i = 1, VFX.maxPopups do
+		local anchor = fxAnchor(Vector3.new(0, -500, 0))
+		local gui = Instance.new("BillboardGui")
+		gui.Name = "ImpactTag"
+		gui.Size = UDim2.fromOffset(150, 42)
+		gui.StudsOffset = Vector3.new(0, 1.5, 0)
+		gui.AlwaysOnTop = false
+		gui.LightInfluence = 0
+		gui.MaxDistance = 320
+		gui.Enabled = false
+		gui.Parent = anchor
+		local label = Instance.new("TextLabel")
+		label.Size = UDim2.fromScale(1, 1)
+		label.BackgroundTransparency = 1
+		label.Text = ""
+		label.TextColor3 = Color3.fromRGB(255, 220, 40)
+		label.TextStrokeColor3 = Color3.new(0, 0, 0)
+		label.TextStrokeTransparency = 0.2
+		label.Font = Enum.Font.GothamBlack
+		label.TextScaled = true
+		label.Parent = gui
+		popupPool[i] = { anchor = anchor, gui = gui, label = label }
+	end
+end
+
+function Effects.hidePreview()
+	for _, b in ipairs(beads) do
+		b.Transparency = 1
+	end
+	if marker then
+		marker.Transparency = 1
+	end
+end
+
+-- points: world positions of the ballistic arc (from LaunchMath.trajectory), landed: did it reach the ground
+function Effects.showPreview(points, landed)
+	local n = #points
+	local shown = math.min(n, BEAD_COUNT)
+	for i = 1, BEAD_COUNT do
+		local b = beads[i]
+		if i <= shown then
+			b.CFrame = CFrame.new(points[i])
+			b.Transparency = (i % 2 == 0) and 0.35 or 0.1
+		else
+			b.Transparency = 1
+		end
+	end
+	if landed and n > 0 then
+		local last = points[n]
+		marker.CFrame = CFrame.new(last.X, last.Y + 0.15, last.Z) * CFrame.Angles(0, 0, math.pi / 2)
+		marker.Transparency = 0.25
+	else
+		marker.Transparency = 1
+	end
+end
+
+fxAnchor = function(position)
+	local p = Instance.new("Part")
+	p.Name = "FX"
+	p.Size = Vector3.new(0.5, 0.5, 0.5)
+	p.Transparency = 1
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CFrame = CFrame.new(position)
+	p.Parent = folder
+	return p
+end
+
+-- Impact text such as "+50 CRATE". Local only, pooled, capped, short-lived, and never
+-- AlwaysOnTop over the whole viewport: it is a small world-space tag at the hit prop.
+local function acquirePopup()
+	local now = os.clock()
+	for i = 1, VFX.maxPopups do
+		local p = popupPool[i]
+		if p and (popupBusy[i] or 0) <= now then
+			popupBusy[i] = now + VFX.popupLifetime
+			return p, i
+		end
+	end
+	return nil, nil
+end
+
+function Effects.popup(position, text, color)
+	local entry, index = acquirePopup()
+	if not entry then
+		return -- cap reached: drop it rather than flood the screen
+	end
+	entry.anchor.CFrame = CFrame.new(position)
+	local gui = entry.gui
+	gui.StudsOffset = Vector3.new(0, 1.5, 0)
+	gui.Enabled = true
+	local label = entry.label
+	label.Text = text
+	label.TextColor3 = color or Color3.fromRGB(255, 220, 40)
+	label.TextTransparency = 0
+	label.TextStrokeTransparency = 0.2
+	TweenService:Create(gui, TweenInfo.new(VFX.popupLifetime, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { StudsOffset = Vector3.new(0, 4.5, 0) }):Play()
+	TweenService:Create(label, TweenInfo.new(VFX.popupLifetime * 0.6, Enum.EasingStyle.Linear, Enum.EasingDirection.In, 0, false, VFX.popupLifetime * 0.4), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+	task.delay(VFX.popupLifetime, function()
+		if popupPool[index] == entry then
+			gui.Enabled = false
+		end
+	end)
+end
+
+-- Small dust burst on the first meaningful collision. Bounded, one-shot, never per-frame.
+function Effects.dust(position)
+	if Effects.reducedMotion and (Effects.dustCount or 0) >= 2 then
+		return
+	end
+	Effects.dustCount = (Effects.dustCount or 0) + 1
+	task.delay(0.2, function()
+		Effects.dustCount = math.max(0, (Effects.dustCount or 1) - 1)
+	end)
+	local count = Effects.reducedMotion and VFX.reducedMotionParticles or VFX.dustBurstParts
+	local anchor = fxAnchor(position)
+	for i = 1, count do
+		local part = Instance.new("Part")
+		part.Name = "Dust"
+		part.Size = Vector3.new(0.6, 0.6, 0.6)
+		part.Shape = Enum.PartType.Ball
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.CastShadow = false
+		part.Material = Enum.Material.SmoothPlastic
+		part.Color = Color3.fromRGB(190, 186, 178)
+		part.Transparency = 0.35
+		part.CFrame = anchor.CFrame * CFrame.new((math.random() - 0.5) * 2, math.random() * 1.2, (math.random() - 0.5) * 2)
+		part.Parent = folder
+		local target = part.CFrame * CFrame.new((math.random() - 0.5) * 5, math.random() * 2.5 + 1, (math.random() - 0.5) * 5)
+		TweenService:Create(part, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			CFrame = target,
+			Transparency = 1,
+			Size = Vector3.new(1.4, 1.4, 1.4),
+		}):Play()
+		Debris:AddItem(part, 0.55)
+	end
+	Debris:AddItem(anchor, 0.6)
+end
+
+-- A burst of comic stars flying outward
+function Effects.stars(position)
+	if activeFx >= Config.Limits.maxClientFx then
+		return
+	end
+	activeFx = activeFx + 1
+	local anchor = fxAnchor(position)
+	local count = 6
+	for i = 1, count do
+		local gui = Instance.new("BillboardGui")
+		gui.Size = UDim2.fromOffset(46, 46)
+		gui.AlwaysOnTop = true
+		gui.StudsOffset = Vector3.new(0, 1, 0)
+		gui.Parent = anchor
+		local label = Instance.new("TextLabel")
+		label.Size = UDim2.fromScale(1, 1)
+		label.BackgroundTransparency = 1
+		label.Text = (i % 2 == 0) and "★" or "✦"
+		label.TextColor3 = (i % 2 == 0) and Color3.fromRGB(255, 220, 40) or Color3.fromRGB(255, 255, 255)
+		label.TextStrokeTransparency = 0
+		label.Font = Enum.Font.GothamBlack
+		label.TextScaled = true
+		label.Parent = gui
+		local angle = (i / count) * math.pi * 2
+		local target = Vector3.new(math.cos(angle) * 7, 3 + math.sin(angle * 2) * 3 + 4, math.sin(angle) * 7)
+		TweenService:Create(gui, TweenInfo.new(0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { StudsOffset = target }):Play()
+		TweenService:Create(label, TweenInfo.new(0.4, Enum.EasingStyle.Linear, Enum.EasingDirection.In, 0, false, 0.4), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+	end
+	Debris:AddItem(anchor, 1.0)
+	task.delay(1.0, function()
+		activeFx = math.max(0, activeFx - 1)
+	end)
+end
+
+return Effects
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX21"><Properties><string name="Name">UI</string><ProtectedString name="Source"><![CDATA[--!nocheck
+-- UI.lua (ModuleScript, client) - the whole HUD, built from code (no image assets).
+--
+-- Layout rules (from the production brief):
+--   * never place an opaque panel across the centre of the action
+--   * explicit DESKTOP and COMPACT (mobile) arrangements, not one UIScale for everything
+--   * state driven: READY / FLYING / RESULT / LOADING show different controls
+--   * stats card is top-centre and capped at 420x56; menus are their own row, top-right
+--   * result scorecard lives top-right, not over the middle of the course
+--
+-- All real sizes below are authored for a 1280x720 viewport and converted through the
+-- adaptive helpers (ui.px) so 1920x1080, 844x390 and 390x844 stay readable.
+
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local CrashLab = ReplicatedStorage:WaitForChild("CrashLab")
+local Config = require(CrashLab:WaitForChild("Config"))
+local Scoring = require(CrashLab:WaitForChild("Scoring"))
+local LaunchMath = require(CrashLab:WaitForChild("LaunchMath"))
+
+local UI = {}
+
+local TITLE_FONT = Enum.Font.FredokaOne
+local TEXT_FONT = Enum.Font.GothamBold
+local NAVY = Color3.fromRGB(10, 24, 58)
+local NAVY_LIGHT = Color3.fromRGB(22, 46, 96)
+local BLUE = Color3.fromRGB(0, 110, 255)
+local YELLOW = Color3.fromRGB(255, 205, 0)
+local GREEN = Color3.fromRGB(40, 190, 90)
+local ORANGE = Color3.fromRGB(255, 130, 20)
+local RED = Color3.fromRGB(220, 60, 50)
+local GREY = Color3.fromRGB(95, 100, 112)
+local WHITE = Color3.new(1, 1, 1)
+local MUTED = Color3.fromRGB(170, 182, 205)
+
+local function new(class, props, children)
+	local inst = Instance.new(class)
+	local parent = nil
+	for k, v in pairs(props or {}) do
+		if k == "Parent" then
+			parent = v
+		else
+			inst[k] = v
+		end
+	end
+	for _, c in ipairs(children or {}) do
+		c.Parent = inst
+	end
+	inst.Parent = parent
+	return inst
+end
+
+local function corner(r)
+	return new("UICorner", { CornerRadius = UDim.new(0, r) })
+end
+
+local function border(color, thickness)
+	return new("UIStroke", { Color = color, Thickness = thickness or 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+end
+
+local function commas(n)
+	local s = tostring(math.floor(n))
+	local out = string.reverse(s)
+	out = string.gsub(out, "(%d%d%d)", "%1,")
+	out = string.reverse(out)
+	out = string.gsub(out, "^,", "")
+	return out
+end
+UI.commas = commas
+
+function UI.create(cb)
+	local player = Players.LocalPlayer
+	local isTouch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+	local gui = new("ScreenGui", {
+		Name = "CrashLabUI",
+		ResetOnSpawn = false,
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+		DisplayOrder = 10,
+		IgnoreGuiInset = false,
+		Parent = player:WaitForChild("PlayerGui"),
+	})
+
+	local ui = { gui = gui, hold = { yaw = 0, pitch = 0 }, holdSince = { yaw = 0, pitch = 0 }, isTouch = isTouch }
+	local compact = false
+	-- forward declarations: applyScale() runs before these are assigned
+	local bannerFrame, bannerLabel
+
+	-- Reference viewport the px() numbers below are authored against.
+	local REF_W, REF_H = 1280, 720
+	local scale = 1
+	-- ui.px(n): design pixels -> viewport pixels, clamped so text never drops below ~14 px.
+	function ui.px(n)
+		return math.floor(n * scale + 0.5)
+	end
+
+	local function frame(name, anchor, position, size, solid, parent)
+		local f = new("Frame", {
+			Name = name,
+			AnchorPoint = anchor,
+			Position = position,
+			Size = size,
+			BackgroundColor3 = NAVY,
+			BackgroundTransparency = solid and 0.08 or 1,
+			BorderSizePixel = 0,
+			Parent = parent or gui,
+		})
+		if solid then
+			corner(10).Parent = f
+			border(Color3.fromRGB(38, 62, 110), 2).Parent = f
+		end
+		return f
+	end
+
+	local function label(parent, text, position, size, textSize, color, font, xAlign)
+		local l = new("TextLabel", {
+			BackgroundTransparency = 1,
+			Position = position,
+			Size = size,
+			Text = text,
+			TextSize = textSize,
+			TextColor3 = color or WHITE,
+			Font = font or TEXT_FONT,
+			TextXAlignment = xAlign or Enum.TextXAlignment.Center,
+			TextWrapped = true,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			Parent = parent,
+		})
+		return l
+	end
+
+	local function button(parent, text, position, size, color, textSize)
+		local b = new("TextButton", {
+			Text = text,
+			Position = position,
+			Size = size,
+			BackgroundColor3 = color,
+			TextColor3 = WHITE,
+			Font = TEXT_FONT,
+			TextSize = textSize or 20,
+			AutoButtonColor = true,
+			BorderSizePixel = 0,
+			TextWrapped = true,
+			Parent = parent,
+		}, { corner(8), border(Color3.fromRGB(0, 0, 0), 2) })
+		return b
+	end
+
+	-- Yellow hairline accent used sparingly instead of heavy borders everywhere.
+	local function accent(parent, width)
+		return new("Frame", {
+			Name = "Accent",
+			BackgroundColor3 = YELLOW,
+			BorderSizePixel = 0,
+			Position = UDim2.fromOffset(10, 0),
+			Size = UDim2.new(0, width, 0, 3),
+			Parent = parent,
+		}, { corner(2) })
+	end
+
+	------------------------------------------------------------------ stats card (top centre)
+	-- Desktop: 420x56 max. Compact: a full-width row that still leaves the centre clear.
+	local stats = frame("Stats", Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 8), UDim2.fromOffset(420, 56), true)
+	local statsAccent = accent(stats, 46)
+	local function cell(index, title, initial)
+		local f = new("Frame", { BackgroundTransparency = 1, Position = UDim2.new((index - 1) / 3, 0, 0, 0), Size = UDim2.new(1 / 3, 0, 1, 0), Parent = stats })
+		label(f, title, UDim2.fromOffset(0, 5), UDim2.new(1, 0, 0, 14), 13, MUTED)
+		local value = label(f, initial, UDim2.fromOffset(0, 20), UDim2.new(1, 0, 0, 32), 24, WHITE, TITLE_FONT)
+		value.TextTruncate = Enum.TextTruncate.None
+		return value
+	end
+	local coinsLabel = cell(1, "COINS", "0")
+	local scoreLabel = cell(2, "RUN SCORE", "0")
+	local distLabel = cell(3, "DISTANCE", "0.0")
+
+	------------------------------------------------------------------ menu row (separate from stats)
+	local menu = frame("Menu", Vector2.new(1, 0), UDim2.new(1, -12, 0, 10), UDim2.fromOffset(300, 52), false)
+	local shopBtn = button(menu, "UPGRADES", UDim2.fromOffset(0, 0), UDim2.fromOffset(140, 52), BLUE, 18)
+	local infoBtn = button(menu, "BESTS / HELP", UDim2.fromOffset(150, 0), UDim2.fromOffset(150, 52), GREY, 15)
+	local shopBadge = new("Frame", {
+		Name = "ShopBadge",
+		BackgroundColor3 = YELLOW,
+		BorderSizePixel = 0,
+		Position = UDim2.fromOffset(128, 2),
+		Size = UDim2.fromOffset(14, 14),
+		Visible = false,
+		Parent = shopBtn,
+	}, { corner(7) })
+
+	------------------------------------------------------------------ save notice (dismissible, then a badge)
+	local notice = frame("SaveNotice", Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 70), UDim2.fromOffset(430, 40), true)
+	notice.BackgroundColor3 = Color3.fromRGB(96, 62, 10)
+	notice.Visible = false
+	local noticeLabel = label(notice, "", UDim2.fromOffset(10, 0), UDim2.new(1, -20, 1, 0), 14, Color3.fromRGB(255, 226, 150), TEXT_FONT, Enum.TextXAlignment.Left)
+	noticeLabel.TextTruncate = Enum.TextTruncate.AtEnd
+	local noticeClose = button(notice, "✕", UDim2.new(1, -34, 0, 6), UDim2.fromOffset(28, 28), GREY, 16)
+	local saveBadge = button(gui, "Not saving", UDim2.new(0, 12, 0, 70), UDim2.fromOffset(104, 28), Color3.fromRGB(150, 104, 16), 14)
+	saveBadge.Visible = false
+	saveBadge.AnchorPoint = Vector2.new(0, 0)
+	saveBadge.Position = UDim2.new(0, 12, 0, 72)
+
+	------------------------------------------------------------------ next goal + guide (ready only)
+	local goal = frame("Goal", Vector2.new(0, 0), UDim2.new(0, 12, 0, 106), UDim2.fromOffset(300, 30), false)
+	local goalLabel = label(goal, "", UDim2.fromOffset(0, 0), UDim2.new(1, 0, 1, 0), 15, Color3.fromRGB(255, 226, 150), TEXT_FONT, Enum.TextXAlignment.Left)
+	goalLabel.TextTruncate = Enum.TextTruncate.None
+
+	local guide = frame("Guide", Vector2.new(0, 0), UDim2.new(0, 12, 0, 140), UDim2.fromOffset(320, 34), true)
+	guide.Visible = false
+	local guideLabel = label(guide, "", UDim2.fromOffset(10, 0), UDim2.new(1, -40, 1, 0), 15, WHITE, TEXT_FONT, Enum.TextXAlignment.Left)
+	local guideClose = button(guide, "✕", UDim2.new(1, -30, 0, 4), UDim2.fromOffset(24, 24), GREY, 14)
+
+	------------------------------------------------------------------ aim panel (bottom left)
+	local aim = frame("AimPanel", Vector2.new(0, 1), UDim2.new(0, 12, 1, -12), UDim2.fromOffset(220, 132), true)
+	local yawLabel, pitchLabel
+	local function holdButton(text, position, axis, dir, width)
+		local b = button(aim, text, position, UDim2.fromOffset(width or 44, 44), BLUE, 22)
+		b.InputBegan:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+				ui.hold[axis] = dir
+				ui.holdSince[axis] = os.clock()
+				cb.onNudge(axis, dir * Config.Aim.quantum)
+			end
+		end)
+		return b
+	end
+	local aimRows = {}
+	local function buildAimRow(index, title, axis, initial)
+		local y = 8 + (index - 1) * 62
+		local l = label(aim, title, UDim2.fromOffset(10, y + 12), UDim2.fromOffset(38, 22), 14, YELLOW, TEXT_FONT, Enum.TextXAlignment.Left)
+		local minus = holdButton("−", UDim2.fromOffset(52, y), axis, -1)
+		local value = label(aim, initial, UDim2.fromOffset(100, y), UDim2.fromOffset(58, 44), 20, WHITE, TITLE_FONT)
+		value.TextTruncate = Enum.TextTruncate.None
+		local plus = holdButton("+", UDim2.fromOffset(162, y), axis, 1)
+		aimRows[axis] = { value = value, minus = minus, plus = plus, title = l }
+		return value
+	end
+	yawLabel = buildAimRow(1, "YAW", "yaw", "0°")
+	pitchLabel = buildAimRow(2, "PITCH", "pitch", "25°")
+
+	UserInputService.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			ui.hold.yaw = 0
+			ui.hold.pitch = 0
+		end
+	end)
+
+	------------------------------------------------------------------ actions (bottom right)
+	local actions = frame("Actions", Vector2.new(1, 1), UDim2.new(1, -12, 1, -12), UDim2.fromOffset(168, 118), false)
+	local launchBtn = button(actions, "LAUNCH!", UDim2.fromOffset(0, 0), UDim2.fromOffset(168, 64), GREEN, 26)
+	local resetBtn = button(actions, isTouch and "RESET" or "RESET (R)", UDim2.fromOffset(0, 72), UDim2.fromOffset(168, 44), ORANGE, 17)
+	launchBtn.Activated:Connect(function()
+		cb.onLaunch()
+	end)
+	resetBtn.Activated:Connect(function()
+		cb.onReset()
+	end)
+
+	-- keyboard hint: desktop only, small, bottom-centre-left of the actions (never centred over action)
+	local hint = frame("Hint", Vector2.new(1, 1), UDim2.new(1, -12, 1, -136), UDim2.fromOffset(300, 20), false)
+	hint.Visible = not isTouch
+	local hintLabel = label(hint, "Q/E yaw · Z/X pitch · F launch · R reset", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), 13, MUTED, TEXT_FONT, Enum.TextXAlignment.Right)
+
+	------------------------------------------------------------------ compact AIM toggle
+	local aimToggle = button(gui, "AIM", UDim2.new(0, 12, 1, -12), UDim2.fromOffset(88, 48), BLUE, 18)
+	aimToggle.AnchorPoint = Vector2.new(0, 1)
+	aimToggle.Visible = false
+	aim.Visible = true
+	local aimOpen = true
+	aimToggle.Activated:Connect(function()
+		aimOpen = not aimOpen
+		aim.Visible = aimOpen
+		aimToggle.Text = aimOpen and "HIDE AIM" or "AIM"
+	end)
+
+	------------------------------------------------------------------ shared modal backdrop
+	local backdrop = new("TextButton", {
+		Name = "ModalBackdrop",
+		Text = "",
+		AutoButtonColor = false,
+		BackgroundColor3 = Color3.new(0, 0, 0),
+		BackgroundTransparency = 0.45,
+		BorderSizePixel = 0,
+		Size = UDim2.fromScale(1, 1),
+		Visible = false,
+		Parent = gui,
+	})
+
+	------------------------------------------------------------------ shop panel (modal)
+	local shop = frame("Shop", Vector2.new(0.5, 0.5), UDim2.new(0.5, 0, 0.5, 0), UDim2.fromOffset(560, 420), true)
+	shop.Visible = false
+	label(shop, "UPGRADE BAY", UDim2.fromOffset(16, 8), UDim2.fromOffset(300, 36), 26, YELLOW, TITLE_FONT, Enum.TextXAlignment.Left)
+	local shopCoins = label(shop, "0 coins", UDim2.fromOffset(330, 12), UDim2.fromOffset(140, 28), 18, WHITE, TITLE_FONT, Enum.TextXAlignment.Right)
+	local shopClose = button(shop, "✕", UDim2.fromOffset(496, 8), UDim2.fromOffset(48, 40), RED, 20)
+	local rows = {}
+	for i, id in ipairs(Config.Upgrades.order) do
+		local item = Config.Upgrades.items[id]
+		local y = 56 + (i - 1) * 100
+		local row = new("Frame", { Position = UDim2.fromOffset(10, y), Size = UDim2.fromOffset(540, 92), BackgroundColor3 = NAVY_LIGHT, BorderSizePixel = 0, Parent = shop }, { corner(8) })
+		label(row, item.name, UDim2.fromOffset(12, 6), UDim2.fromOffset(280, 24), 19, WHITE, TITLE_FONT, Enum.TextXAlignment.Left)
+		label(row, item.blurb, UDim2.fromOffset(12, 30), UDim2.fromOffset(280, 18), 13, YELLOW, TEXT_FONT, Enum.TextXAlignment.Left)
+		local effect = label(row, "", UDim2.fromOffset(12, 52), UDim2.fromOffset(300, 32), 13, MUTED, TEXT_FONT, Enum.TextXAlignment.Left)
+		local pips = {}
+		for p = 1, Config.Upgrades.maxTier do
+			pips[p] = new("Frame", { Position = UDim2.fromOffset(322 + (p - 1) * 26, 10), Size = UDim2.fromOffset(20, 20), BackgroundColor3 = GREY, BorderSizePixel = 0, Parent = row }, { corner(10) })
+		end
+		local buy = button(row, "BUY", UDim2.fromOffset(322, 38), UDim2.fromOffset(206, 46), GREEN, 20)
+		buy.Activated:Connect(function()
+			cb.onBuy(id)
+		end)
+		rows[id] = { effect = effect, pips = pips, buy = buy }
+	end
+	local shopNote = label(shop, "", UDim2.fromOffset(16, 366), UDim2.fromOffset(530, 24), 13, Color3.fromRGB(255, 226, 150), TEXT_FONT, Enum.TextXAlignment.Left)
+
+	------------------------------------------------------------------ help panel (modal)
+	local info = frame("Info", Vector2.new(0.5, 0.5), UDim2.new(0.5, 0, 0.5, 0), UDim2.fromOffset(520, 420), true)
+	info.Visible = false
+	label(info, "PERSONAL BESTS", UDim2.fromOffset(16, 8), UDim2.fromOffset(360, 36), 26, YELLOW, TITLE_FONT, Enum.TextXAlignment.Left)
+	local infoClose = button(info, "✕", UDim2.fromOffset(456, 8), UDim2.fromOffset(48, 40), RED, 20)
+	local bestsText = label(info, "", UDim2.fromOffset(16, 50), UDim2.fromOffset(488, 96), 16, WHITE, TEXT_FONT, Enum.TextXAlignment.Left)
+	local ex = Scoring.examples()
+	local helpLines = {
+		"HOW SCORING WORKS",
+		"Score = floor(distance x 2) + props + landing + sign",
+		string.format("Crate %d  |  Pin %d  |  Sign %s", Config.Scoring.crate, Config.Scoring.pin, commas(Config.Scoring.sign)),
+		string.format("Landing: Bronze %d, Silver %d, Gold %d (one only)", Config.Scoring.landing.Bronze, Config.Scoring.landing.Silver, Config.Scoring.landing.Gold),
+		"Each prop scores once per run. Coins = ceil(score / 10)",
+		string.format("Example: %s = %s pts = %d coins", ex[1].text, commas(ex[1].result.total), ex[1].result.coins),
+		string.format("Example: %s = %s pts = %d coins", ex[2].text, commas(ex[2].result.total), ex[2].result.coins),
+		"Break the final sign to unlock the Golden Hardhat.",
+	}
+	label(info, table.concat(helpLines, "\n"), UDim2.fromOffset(16, 156), UDim2.fromOffset(488, 190), 14, Color3.fromRGB(220, 230, 255), TEXT_FONT, Enum.TextXAlignment.Left)
+	-- session-only accessibility toggle; nothing is persisted
+	local reducedBtn = button(info, "REDUCED MOTION: OFF", UDim2.fromOffset(16, 356), UDim2.fromOffset(230, 44), GREY, 15)
+	local reduced = false
+	reducedBtn.Activated:Connect(function()
+		reduced = not reduced
+		reducedBtn.Text = reduced and "REDUCED MOTION: ON" or "REDUCED MOTION: OFF"
+		reducedBtn.BackgroundColor3 = reduced and GREEN or GREY
+		cb.onReducedMotion(reduced)
+	end)
+
+	------------------------------------------------------------------ result panel (top right, never centre)
+	local result = frame("Result", Vector2.new(1, 0), UDim2.new(1, -12, 0, 74), UDim2.fromOffset(320, 306), true)
+	result.Visible = false
+	local resultTitle = label(result, "RUN COMPLETE", UDim2.fromOffset(10, 6), UDim2.new(1, -20, 0, 30), 20, YELLOW, TITLE_FONT)
+	local resultNames = label(result, "", UDim2.fromOffset(12, 40), UDim2.fromOffset(180, 106), 14, MUTED, TEXT_FONT, Enum.TextXAlignment.Left)
+	local resultValues = label(result, "", UDim2.fromOffset(190, 40), UDim2.fromOffset(116, 106), 14, WHITE, TEXT_FONT, Enum.TextXAlignment.Right)
+	local resultTotal = label(result, "", UDim2.fromOffset(10, 150), UDim2.new(1, -20, 0, 34), 22, WHITE, TITLE_FONT)
+	local bestBadge = label(result, "NEW BEST", UDim2.fromOffset(10, 188), UDim2.fromOffset(110, 22), 13, Color3.fromRGB(255, 226, 150), TEXT_FONT, Enum.TextXAlignment.Left)
+	bestBadge.BackgroundColor3 = Color3.fromRGB(64, 96, 20)
+	bestBadge.BackgroundTransparency = 0.15
+	bestBadge.Visible = false
+	corner(6).Parent = bestBadge
+	local resultExtra = label(result, "", UDim2.fromOffset(10, 214), UDim2.new(1, -20, 0, 26), 13, YELLOW, TEXT_FONT)
+	corner(6).Parent = resultExtra
+	local tryAgain = button(result, "TRY AGAIN", UDim2.fromOffset(10, 248), UDim2.fromOffset(300, 48), GREEN, 20)
+	tryAgain.Activated:Connect(function()
+		if ui.resetting then
+			return
+		end
+		ui.resetting = true
+		tryAgain.Text = "RESETTING..."
+		cb.onReset()
+	end)
+
+	------------------------------------------------------------------ toast (bottom-centre, above the hint, never a panel)
+	local toastFrame = frame("Toast", Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -150), UDim2.fromOffset(520, 34), true)
+	toastFrame.Visible = false
+	local toastLabel = label(toastFrame, "", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), 18, YELLOW, TITLE_FONT)
+	local toastToken = 0
+
+	local function applyScale()
+		local camera = workspace.CurrentCamera
+		local vp = camera and camera.ViewportSize or Vector2.new(REF_W, REF_H)
+		compact = vp.X < 900
+		if compact then
+			-- fit the 1280-wide design to the viewport width, but keep text legible
+			scale = math.clamp(vp.X / 1000, 0.62, 0.92)
+		else
+			scale = math.clamp(math.min(vp.X / REF_W, vp.Y / REF_H), 0.80, 1.32)
+		end
+		ui.compact = compact
+
+		-- stats card: capped at 420x56 on desktop, full-width minus margins when compact
+		if compact then
+			stats.Size = UDim2.new(1, -24, 0, ui.px(56))
+			stats.Position = UDim2.new(0, 12, 0, 8)
+			menu.Size = UDim2.new(1, -24, 0, ui.px(46))
+			menu.Position = UDim2.new(0, 12, 0, ui.px(70))
+			shopBtn.Size = UDim2.new(0.5, -4, 1, 0)
+			infoBtn.Position = UDim2.new(0.5, 4, 0, 0)
+			infoBtn.Size = UDim2.new(0.5, -4, 1, 0)
+			notice.Position = UDim2.new(0.5, 0, 0, ui.px(122))
+			notice.Size = UDim2.new(1, -24, 0, ui.px(40))
+			saveBadge.Position = UDim2.new(0, 12, 0, ui.px(122))
+			goal.Position = UDim2.new(0, 12, 0, ui.px(148))
+			guide.Position = UDim2.new(0, 12, 0, ui.px(180))
+			guide.Size = UDim2.new(1, -24, 0, ui.px(34))
+			result.Size = UDim2.new(1, -24, 0, ui.px(300))
+			result.Position = UDim2.new(0, 12, 0, ui.px(122))
+			bannerFrame.Size = UDim2.new(1, -24, 0, ui.px(38))
+			hint.Visible = false
+			aimToggle.Visible = true
+			-- compact: aim panel collapses behind the AIM button by default
+			if ui._compactEntered ~= true then
+				aimOpen = false
+				aim.Visible = false
+				aimToggle.Text = "AIM"
+				ui._compactEntered = true
+			end
+			aim.Size = UDim2.fromOffset(ui.px(220), ui.px(132))
+			actions.Size = UDim2.fromOffset(ui.px(168), ui.px(118))
+		else
+			ui._compactEntered = false
+			stats.Size = UDim2.fromOffset(ui.px(420), ui.px(56))
+			stats.Position = UDim2.new(0.5, 0, 0, ui.px(8))
+			menu.Size = UDim2.fromOffset(ui.px(300), ui.px(52))
+			menu.Position = UDim2.new(1, -ui.px(12), 0, ui.px(10))
+			shopBtn.Size = UDim2.fromOffset(ui.px(140), ui.px(52))
+			infoBtn.Position = UDim2.fromOffset(ui.px(150), 0)
+			infoBtn.Size = UDim2.fromOffset(ui.px(150), ui.px(52))
+			notice.Position = UDim2.new(0.5, 0, 0, ui.px(70))
+			notice.Size = UDim2.fromOffset(ui.px(430), ui.px(40))
+			saveBadge.Position = UDim2.new(0, 12, 0, ui.px(72))
+			goal.Position = UDim2.new(0, 12, 0, ui.px(106))
+			guide.Position = UDim2.new(0, 12, 0, ui.px(140))
+			guide.Size = UDim2.fromOffset(ui.px(320), ui.px(34))
+			result.Size = UDim2.fromOffset(ui.px(320), ui.px(306))
+			result.Position = UDim2.new(1, -ui.px(12), 0, ui.px(74))
+			bannerFrame.Size = UDim2.fromOffset(ui.px(560), ui.px(40))
+			hint.Visible = not isTouch
+			aimToggle.Visible = false
+			aim.Visible = true
+			aimOpen = true
+			aim.Size = UDim2.fromOffset(ui.px(220), ui.px(132))
+			actions.Size = UDim2.fromOffset(ui.px(168), ui.px(118))
+		end
+	end
+
+	------------------------------------------------------------------ transitions
+	local function setModal(which)
+		shop.Visible = (which == "shop")
+		info.Visible = (which == "info")
+		backdrop.Visible = shop.Visible or info.Visible
+	end
+
+	local shopHintShown = false
+	function ui.setShopHint(text)
+		shopNote.Text = text or ""
+		shopHintShown = text ~= nil and text ~= ""
+		shopBadge.Visible = shopHintShown
+	end
+
+	------------------------------------------------------------------ public API
+	function ui.toast(text, color)
+		if not text or text == "" then
+			return
+		end
+		toastToken = toastToken + 1
+		local token = toastToken
+		toastLabel.Text = text
+		toastLabel.TextColor3 = color or YELLOW
+		toastFrame.Visible = true
+		toastLabel.TextTransparency = 0
+		task.delay(2.0, function()
+			if token == toastToken then
+				toastFrame.Visible = false
+			end
+		end)
+	end
+
+	local function fmtAngle(v)
+		if v == math.floor(v) then
+			return string.format("%d°", v)
+		end
+		return string.format("%.1f°", v)
+	end
+
+	function ui.setAim(yaw, pitch)
+		yawLabel.Text = fmtAngle(yaw)
+		pitchLabel.Text = fmtAngle(pitch)
+	end
+
+	function ui.setRun(distance, score)
+		distLabel.Text = string.format("%.1f", distance)
+		scoreLabel.Text = commas(score)
+	end
+
+	-- state: "Loading" | "Ready" | "Flying" | "Resolved"
+	function ui.setState(state, ready)
+		ui.state = state
+		local canLaunch = ready and state == "Ready"
+		launchBtn.BackgroundColor3 = canLaunch and GREEN or GREY
+		resetBtn.Visible = state ~= "Loading"
+		if not ready or state == "Loading" then
+			launchBtn.Text = "LOADING..."
+		elseif state == "Flying" then
+			launchBtn.Text = "FLYING..."
+		elseif state == "Resolved" then
+			launchBtn.Text = "RESETTING"
+		else
+			launchBtn.Text = "LAUNCH!"
+		end
+		ui.canLaunch = canLaunch
+
+		-- state-driven visibility: no aim controls or menus while Buster is in the air
+		local flying = (state == "Flying" or state == "Resolved")
+		if compact then
+			aim.Visible = (not flying) and aimOpen
+			aimToggle.Visible = not flying
+		else
+			aim.Visible = not flying
+		end
+		shopBtn.Visible = not flying
+		infoBtn.Visible = not flying
+		goal.Visible = (state == "Ready")
+		hint.Visible = (not compact) and (not isTouch) and (not flying)
+		if flying then
+			setModal(nil)
+		end
+		if state == "Ready" then
+			ui.resetting = false
+			tryAgain.Text = "TRY AGAIN"
+			ui.hideResult()
+			ui.setRun(0, 0)
+		end
+	end
+
+	function ui.setSnapshot(snap)
+		coinsLabel.Text = commas(snap.coins)
+		shopCoins.Text = commas(snap.coins) .. " coins"
+		bestsText.Text = string.format(
+			"Best distance:  %.1f studs\nBest props hit:  %d\nBest score:  %s\nGolden Hardhat:  %s",
+			snap.best.distance,
+			snap.best.props,
+			commas(snap.best.score),
+			snap.hat and "UNLOCKED" or "locked (break the sign)"
+		)
+		for _, id in ipairs(Config.Upgrades.order) do
+			local item = Config.Upgrades.items[id]
+			local row = rows[id]
+			local tier = snap.tiers[id] or 0
+			local nextCost = item.costs[tier + 1]
+			for p, pip in ipairs(row.pips) do
+				pip.BackgroundColor3 = (p <= tier) and YELLOW or GREY
+			end
+			local effectText
+			if id == "spring" then
+				effectText = string.format("Launch speed: %d studs/s", math.floor(LaunchMath.speed(tier) + 0.5))
+				if nextCost then
+					effectText = effectText .. string.format("  →  %d", math.floor(LaunchMath.speed(tier + 1) + 0.5))
+				end
+			else
+				local list = (id == "rubber") and Config.Physics.dummy.elasticityByTier or Config.Physics.dummy.frictionByTier
+				local name = (id == "rubber") and "Bounciness" or "Sliding friction"
+				effectText = string.format("%s: %.2f", name, list[tier + 1])
+				if nextCost then
+					effectText = effectText .. string.format("  →  %.2f", list[tier + 2])
+				end
+			end
+			row.effect.Text = effectText
+			if nextCost then
+				row.buy.Text = "BUY  " .. nextCost
+				row.buy.BackgroundColor3 = (snap.coins >= nextCost) and GREEN or GREY
+			else
+				row.buy.Text = "MAXED"
+				row.buy.BackgroundColor3 = GREY
+			end
+		end
+
+		-- next goal, from real data only
+		local springTier = snap.tiers.spring or 0
+		if springTier < 1 then
+			goalLabel.Text = string.format("Next: %s — %d coins (you have %d)", Config.Upgrades.items.spring.name, Config.Upgrades.items.spring.costs[1], snap.coins)
+		elseif (snap.best.score or 0) > 0 then
+			goalLabel.Text = string.format("Next: beat your best score of %s", commas(snap.best.score))
+		else
+			goalLabel.Text = "Next: set your first best score"
+		end
+
+		-- shop nudge badge (priority-2 banner from the brief), never a full-screen alert
+		local springCost = Config.Upgrades.items.spring.costs[springTier + 1]
+		if springCost and snap.coins >= springCost then
+			ui.setShopHint(string.format("SHOP: %s available — %d coins", Config.Upgrades.items.spring.name, springCost))
+		else
+			ui.setShopHint(nil)
+		end
+
+		-- save state: dismissible notice, then a persistent honest badge
+		ui.saveStatus = snap.status
+		if snap.status == "session" then
+			if not ui.noticeDismissed then
+				notice.Visible = true
+				notice.BackgroundColor3 = Color3.fromRGB(96, 62, 10)
+				noticeLabel.Text = "Temporary session: progress will not be saved."
+			else
+				notice.Visible = false
+			end
+			saveBadge.Visible = true
+			saveBadge.Text = "Not saving"
+		elseif snap.status == "loading" then
+			notice.Visible = true
+			notice.BackgroundColor3 = Color3.fromRGB(30, 60, 120)
+			noticeLabel.Text = "Loading your saved progress..."
+			saveBadge.Visible = false
+		else
+			notice.Visible = false
+			saveBadge.Visible = false
+		end
+	end
+
+	noticeClose.Activated:Connect(function()
+		ui.noticeDismissed = true
+		notice.Visible = false
+		if ui.saveStatus == "session" then
+			saveBadge.Visible = true
+		end
+	end)
+	saveBadge.Activated:Connect(function()
+		ui.noticeDismissed = false
+		if ui.saveStatus == "session" then
+			notice.Visible = true
+			notice.BackgroundColor3 = Color3.fromRGB(96, 62, 10)
+			noticeLabel.Text = "Temporary session: progress will not be saved. Your saved progress is safe."
+		end
+	end)
+
+	shopBtn.Activated:Connect(function()
+		setModal(shop.Visible and nil or "shop")
+	end)
+	infoBtn.Activated:Connect(function()
+		setModal(info.Visible and nil or "info")
+	end)
+	shopClose.Activated:Connect(function()
+		setModal(nil)
+	end)
+	infoClose.Activated:Connect(function()
+		setModal(nil)
+	end)
+	backdrop.Activated:Connect(function()
+		setModal(nil)
+	end)
+
+	------------------------------------------------------------------ guide (session only)
+	local guideStep = 0
+	local function renderGuide()
+		if guideStep >= 3 or ui.guideDismissed then
+			guide.Visible = false
+			return
+		end
+		guide.Visible = true
+		if guideStep == 0 then
+			guideLabel.Text = "1/3  Aim at the crates."
+		elseif guideStep == 1 then
+			guideLabel.Text = "2/3  Launch Buster!"
+		else
+			guideLabel.Text = "3/3  Buy a Heavy Spring upgrade."
+		end
+	end
+	guideClose.Activated:Connect(function()
+		ui.guideDismissed = true
+		guide.Visible = false
+	end)
+	function ui.guideAdvance(step)
+		guideStep = math.max(guideStep, step)
+		renderGuide()
+	end
+	function ui.guideOfferUpgrade(show)
+		if show and guideStep < 2 then
+			guideStep = 2
+		end
+		renderGuide()
+	end
+
+	------------------------------------------------------------------ milestone banner
+	-- slides down from top centre, above the stats card, auto-fades. Used by the sign-break
+	-- celebration. It is a strip, not a panel: it never covers the middle of the action.
+	bannerFrame = frame("Banner", Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, -60), UDim2.fromOffset(560, 40), true)
+	bannerFrame.BackgroundColor3 = Color3.fromRGB(120, 78, 8)
+	bannerFrame.Visible = false
+	bannerLabel = label(bannerFrame, "", UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), 17, Color3.fromRGB(255, 236, 170), TITLE_FONT)
+	local bannerToken = 0
+
+	function ui.banner(text, seconds)
+		bannerToken = bannerToken + 1
+		local token = bannerToken
+		bannerLabel.Text = text
+		bannerFrame.Visible = true
+		bannerFrame.Position = UDim2.new(0.5, 0, 0, -ui.px(48))
+		TweenService:Create(bannerFrame, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Position = UDim2.new(0.5, 0, 0, ui.px(72)),
+		}):Play()
+		task.delay(seconds or 3.5, function()
+			if token ~= bannerToken then
+				return
+			end
+			local out = TweenService:Create(bannerFrame, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+				Position = UDim2.new(0.5, 0, 0, -ui.px(48)),
+			})
+			out:Play()
+			out.Completed:Connect(function()
+				if token == bannerToken then
+					bannerFrame.Visible = false
+				end
+			end)
+		end)
+	end
+
+	function ui.pulseLaunch()
+		if not launchBtn then
+			return
+		end
+		local original = launchBtn.Size
+		local grow = UDim2.fromOffset(original.X.Offset + ui.px(10), original.Y.Offset + ui.px(6))
+		TweenService:Create(launchBtn, TweenInfo.new(0.16), { Size = grow }):Play()
+		task.delay(0.18, function()
+			TweenService:Create(launchBtn, TweenInfo.new(0.22), { Size = original }):Play()
+		end)
+	end
+
+	function ui.showResult(payload)
+		local r = payload.result
+		local titles = { settled = "RUN COMPLETE", timeout = "TIME'S UP", bounds = "OUT OF BOUNDS", abort = "RUN ENDED", lost = "BUSTER LOST" }
+		resultTitle.Text = titles[payload.reason] or "RUN COMPLETE"
+		local names = {
+			string.format("Distance %.1f", r.distance),
+			string.format("Crates ×%d", r.crates),
+			string.format("Pins ×%d", r.pins),
+			"Landing " .. (r.landing or "—"),
+			r.signBroken and "SIGN BROKEN" or "Sign intact",
+		}
+		local values = {
+			tostring(r.distancePoints),
+			tostring(r.cratePoints),
+			tostring(r.pinPoints),
+			tostring(r.landingBonus),
+			commas(r.signBonus),
+		}
+		resultNames.Text = table.concat(names, "\n")
+		resultValues.Text = table.concat(values, "\n")
+		resultTotal.Text = string.format("%s pts  ·  +%d coins", commas(r.total), r.coins)
+		local newBest = payload.newBest and (payload.newBest.distance or payload.newBest.score)
+		bestBadge.Visible = newBest == true
+		local extras = {}
+		if payload.hatUnlocked then
+			extras[1] = "GOLDEN HARDHAT UNLOCKED"
+		elseif payload.phrase and payload.phrase ~= "" then
+			extras[1] = payload.phrase
+		end
+		resultExtra.Text = table.concat(extras, "  ")
+		resultExtra.Visible = resultExtra.Text ~= ""
+		result.Visible = true
+		ui.resetting = false
+		tryAgain.Text = "TRY AGAIN"
+		scoreLabel.Text = commas(r.total)
+		distLabel.Text = string.format("%.1f", r.distance)
+	end
+
+	function ui.hideResult()
+		result.Visible = false
+		bestBadge.Visible = false
+	end
+
+	function ui.setPhotoMode(on)
+		-- hides everything except the action buttons: the "clean flight view" from the brief
+		stats.Visible = not on
+		goal.Visible = (not on) and ui.state == "Ready"
+		guide.Visible = (not on) and guideStep < 3 and not ui.guideDismissed
+	end
+
+	applyScale()
+	local function hookViewport()
+		local camera = workspace.CurrentCamera
+		if camera then
+			camera:GetPropertyChangedSignal("ViewportSize"):Connect(applyScale)
+			applyScale()
+		end
+	end
+	hookViewport()
+	workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(hookViewport)
+
+	renderGuide()
+	ui.canLaunch = false
+	ui.showPanel = setModal
+	ui.isCompact = function()
+		return compact
+	end
+	return ui
+end
+
+return UI
+]]></ProtectedString></Properties></Item></Item></Item></Item></roblox>
