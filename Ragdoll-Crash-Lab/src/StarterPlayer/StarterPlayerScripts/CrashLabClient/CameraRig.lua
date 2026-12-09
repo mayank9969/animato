@@ -1,12 +1,20 @@
 --!nocheck
 -- CameraRig.lua (ModuleScript, client)
--- Aim mode  : normal Roblox camera + movement controls (the avatar stays at the launcher controls).
--- Follow mode: ONE continuous chase camera on Buster's torso. No cinematic cuts, ever.
---   position response 8, focus response 12, alpha = 1 - exp(-response * dt)  (frame-rate independent)
---   offset starts at 20 studs behind / 8 above, eases to 16 behind / 7 above near rest
---   FOV 68, smoothly widening toward 76 with speed, never abruptly
---   obstruction check from focus to camera, excluding Buster / player / effects / preview beads
--- restore() ALWAYS puts the camera and controls back (reset, death, respawn, missing dummy, errors).
+--
+-- TWO modes, one render-step binding each. They never run at the same time and every state change
+-- tears the other one down, so no second camera controller is ever left competing with Roblox's.
+--
+--   "ready"  : a SCRIPTABLE three-quarter view behind the launcher. It is re-applied EVERY frame on
+--              RenderStep, not once: the default Roblox camera controller keeps writing CFrame, so a
+--              one-frame assignment is overwritten immediately (that was the old bug).
+--   "follow" : ONE continuous chase camera tracking Buster's torso POSITION. It never inherits his
+--              tumbling rotation: the frame comes from the flat lane axes plus a damped heading.
+--
+-- Smoothing is frame-rate independent: alpha = 1 - exp(-response * dt).
+--
+-- Lane convention (verified against CourseBuilder.at and LaunchMath.toLane):
+--   lane-local forward travel is NEGATIVE Z.  d studs forward  ==  (0, 0, -d).
+--   Every "how far down the course" clamp below uses d = -z. Never clamp +z as forward.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -15,30 +23,61 @@ local player = Players.LocalPlayer
 
 local CameraRig = {}
 
-local BIND = "CrashLabFollowCamera"
-local mode = "aim"
-local laneFolder = nil
-local camPos, focus = nil, nil
-local missingTime = 0
-local followStart = 0
+local BIND_READY = "CrashLabReadyCamera"
+local BIND_FOLLOW = "CrashLabFollowCamera"
 
--- Camera tuning. These are starting values from the production brief; adjust only against
--- real Studio screenshots (none were available while writing this).
-local POS_RESPONSE = 8
-local FOCUS_RESPONSE = 12
-local OFFSET_FAR = Vector3.new(0, 8, 20) -- studs behind (+Z is behind Buster) and above
-local OFFSET_NEAR = Vector3.new(0, 7, 16) -- eased to when the run is settling
+-- Course corridor, mirrored from Config.Course (the client must not require server modules).
+local COURSE_HALF_WIDTH = 45
+local COURSE_START_D = -25
+local COURSE_END_D = 335
+local WALL_HEIGHT = 14
+
+-------------------------------------------------------------------------------------------------
+-- Tuning
+-------------------------------------------------------------------------------------------------
+-- Ready view: behind and above the launcher, offset to the RIGHT because the player's avatar
+-- spawns on the LEFT of the deck (spawnX = -13) and must not sit on top of the action.
+local READY_RIGHT = 26
+local READY_UP = 17
+local READY_BEHIND = 31
+local READY_LOOK_AHEAD = 46 -- aim this far down the course
+local READY_LOOK_UP = 6
+local READY_FOV = 62
+local READY_RESPONSE = 5
+
+-- Follow view.
+local OFFSET_FAR = Vector3.new(0, 9, 20) -- BEHIND (+Z in this offset's frame) and above
+local OFFSET_NEAR = Vector3.new(0, 7, 17)
 local FOV_BASE = 68
 local FOV_MAX = 76
-local REST_SPEED = 6 -- studs/s below which we blend toward OFFSET_NEAR
-local MIN_CAM_Y = 3.5 -- never let the camera dip under the road
+local POS_RESPONSE = 8
+local FOCUS_RESPONSE = 12
+local REST_SPEED = 6
+local MIN_CAM_Y = 4
+local CAM_WALL_MARGIN = 3
 local OCCLUSION_MARGIN = 1.5
+local FOLLOW_D_MIN = COURSE_START_D - 6
+local FOLLOW_D_MAX = COURSE_END_D + 14
 
-local camera = nil
-local shakeAmp = 0
-local shakeTime = 0
-local lastShakeOffset = Vector3.zero
+local mode = "aim" -- "aim" | "ready" | "follow"
+local laneFolder = nil
+local originCF = nil
+local camPos, focus = nil, nil
+local readyEye, readyTarget, readyFov = nil, nil, READY_FOV
+local shakeAmp, shakeTime = 0, 0
+local missingTime, followStart = 0, 0
+local boundReady, boundFollow = false, false
 
+CameraRig.shakeMax = 0.15
+CameraRig.shakeDecay = 0.12
+CameraRig.reducedMotion = false
+
+-- forward declared so stepReady can refresh the lane lazily
+local refreshLane
+
+-------------------------------------------------------------------------------------------------
+-- Helpers
+-------------------------------------------------------------------------------------------------
 local function getControls()
 	local ok, controls = pcall(function()
 		local module = player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule", 5)
@@ -63,31 +102,16 @@ local function setControlsEnabled(enabled)
 	end
 end
 
-function CameraRig.getMode()
-	return mode
-end
-
--- Anything the camera must not treat as a blocker, and must not clip into.
-local function ignored(model)
-	local node = model
-	while node do
-		if node == laneFolder and node:FindFirstChild("Dummy") and model:IsDescendantOf(laneFolder.Dummy) then
-			return true
-		end
-		local name = node.Name
-		if name == "CrashLabLocalFX" or name == "CrashLabLanes" then
-			return true
-		end
-		if node == player.Character then
-			return true
-		end
-		node = node.Parent
+-- Unit vectors of the lane: `right` is +X, `forward` is the direction of travel (-Z).
+local function laneAxes()
+	if not originCF then
+		return Vector3.new(1, 0, 0), Vector3.new(0, 0, -1)
 	end
-	return false
+	return originCF.RightVector, -originCF.LookVector
 end
 
--- Pull the camera in front of anything between the focus point and the desired camera position.
-local function resolveOcclusion(origin, focusPoint, desired)
+-- Pull the camera in front of anything between the focus point and the desired position.
+local function occlude(focusPoint, desired)
 	local direction = desired - focusPoint
 	local distance = direction.Magnitude
 	if distance < 1e-3 then
@@ -96,11 +120,14 @@ local function resolveOcclusion(origin, focusPoint, desired)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	local exclude = {}
-	if laneFolder and laneFolder:FindFirstChild("Dummy") then
-		table.insert(exclude, laneFolder.Dummy)
-	end
 	if player.Character then
 		table.insert(exclude, player.Character)
+	end
+	if laneFolder then
+		local dummy = laneFolder:FindFirstChild("Dummy")
+		if dummy then
+			table.insert(exclude, dummy)
+		end
 	end
 	local fx = workspace:FindFirstChild("CrashLabLocalFX")
 	if fx then
@@ -110,59 +137,108 @@ local function resolveOcclusion(origin, focusPoint, desired)
 	params.IgnoreWater = true
 
 	local hit = workspace:Raycast(focusPoint, direction.Unit * distance, params)
-	if hit then
-		local clamped = focusPoint + direction.Unit * math.max(hit.Distance - OCCLUSION_MARGIN, 1.5)
-		-- Keep the camera above the road even after pulling in.
-		if clamped.Y < MIN_CAM_Y then
-			clamped = Vector3.new(clamped.X, MIN_CAM_Y, clamped.Z)
-		end
-		return clamped
+	local out = hit and (focusPoint + direction.Unit * math.max(hit.Distance - OCCLUSION_MARGIN, 2)) or desired
+	if out.Y < MIN_CAM_Y then
+		out = Vector3.new(out.X, MIN_CAM_Y, out.Z)
 	end
-	if desired.Y < MIN_CAM_Y then
-		return Vector3.new(desired.X, MIN_CAM_Y, desired.Z)
-	end
-	return desired
+	return out
 end
 
-function CameraRig.restore()
-	RunService:UnbindFromRenderStep(BIND)
-	camera = workspace.CurrentCamera
-	camPos, focus = nil, nil
-	shakeAmp, shakeTime = 0, 0
-	lastShakeOffset = Vector3.zero
-	if camera then
-		camera.CameraType = Enum.CameraType.Custom
-		camera.FieldOfView = 70
-		local character = player.Character
-		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-		if humanoid then
-			camera.CameraSubject = humanoid
-		end
+-- Keep a world position inside the course corridor. Expressed in LANE space so the negative-Z
+-- forward convention is respected: d = -z, clamped to [FOLLOW_D_MIN, FOLLOW_D_MAX].
+local function clampToCourse(worldPos)
+	if not originCF then
+		return worldPos
 	end
-	if mode ~= "aim" then
-		setControlsEnabled(true)
+	local p = originCF:PointToObjectSpace(worldPos)
+	local d = math.clamp(-p.Z, FOLLOW_D_MIN, FOLLOW_D_MAX)
+	local lateral = p.X
+	local y = math.max(p.Y, MIN_CAM_Y)
+	-- Inside the corridor keep clear of the side walls; above them the camera may look over.
+	if y <= WALL_HEIGHT + 2 then
+		lateral = math.clamp(lateral, -(COURSE_HALF_WIDTH - CAM_WALL_MARGIN), COURSE_HALF_WIDTH - CAM_WALL_MARGIN)
 	end
-	mode = "aim"
-	laneFolder = nil
+	return originCF:PointToWorldSpace(Vector3.new(lateral, y, -d))
 end
 
-local function step(dt)
-	camera = workspace.CurrentCamera
-	if not laneFolder or not laneFolder.Parent or not camera then
-		CameraRig.restore()
-		return
-	end
-	-- failsafe: never stay scriptable forever
-	if os.clock() - followStart > 120 then
-		CameraRig.restore()
-		return
-	end
+-------------------------------------------------------------------------------------------------
+-- Ready view
+-------------------------------------------------------------------------------------------------
+local function readyPose()
+	local right, forward = laneAxes()
+	local deck = originCF.Position
+	local eye = deck + right * READY_RIGHT + Vector3.new(0, READY_UP, 0) - forward * READY_BEHIND
+	local target = deck - forward * READY_LOOK_AHEAD + Vector3.new(0, READY_LOOK_UP, 0)
+	return eye, target
+end
 
-	local origin = laneFolder:GetAttribute("Origin") or CFrame.new()
+local function stepReady(dt)
+	local cam = workspace.CurrentCamera
+	if not cam then
+		return
+	end
+	if cam.CameraType ~= Enum.CameraType.Scriptable then
+		cam.CameraType = Enum.CameraType.Scriptable
+	end
+	if not originCF then
+		refreshLane()
+		if not originCF then
+			return
+		end
+	end
+	local eye, target = readyPose()
+	if not readyEye then
+		readyEye, readyTarget, readyFov = eye, target, cam.FieldOfView
+	else
+		local a = 1 - math.exp(-READY_RESPONSE * dt)
+		readyEye = readyEye:Lerp(eye, a)
+		readyTarget = readyTarget:Lerp(target, a)
+		readyFov = readyFov + (READY_FOV - readyFov) * a
+	end
+	cam.CFrame = CFrame.lookAt(readyEye, readyTarget)
+	cam.FieldOfView = readyFov
+end
+
+-------------------------------------------------------------------------------------------------
+-- Follow view
+-------------------------------------------------------------------------------------------------
+local function findTorso()
+	if not (laneFolder and laneFolder.Parent) then
+		refreshLane()
+	end
+	if not laneFolder then
+		return nil
+	end
 	local dummyFolder = laneFolder:FindFirstChild("Dummy")
 	local dummy = dummyFolder and dummyFolder:FindFirstChild("Buster")
-	local torso = dummy and (dummy:FindFirstChild("Torso") or dummy.PrimaryPart)
+	if not dummy then
+		return nil
+	end
+	return dummy:FindFirstChild("Torso") or dummy.PrimaryPart
+end
 
+local function stepFollow(dt)
+	local cam = workspace.CurrentCamera
+	if not cam then
+		return
+	end
+	if cam.CameraType ~= Enum.CameraType.Scriptable then
+		cam.CameraType = Enum.CameraType.Scriptable
+	end
+	if not originCF then
+		refreshLane()
+		if not originCF then
+			CameraRig.restore()
+			return
+		end
+	end
+	-- failsafe: never stay scriptable forever
+	if os.clock() - followStart > 150 then
+		CameraRig.restore()
+		return
+	end
+
+	local torso = findTorso()
 	if not torso then
 		missingTime = missingTime + dt
 		if missingTime > 4 then
@@ -172,112 +248,185 @@ local function step(dt)
 	end
 	missingTime = 0
 
-	-- Follow the torso POSITION only. Never inherit the ragdoll's tumbling rotation:
-	-- using the lane frame keeps the horizon level and the course ahead of Buster.
 	local position = torso.Position
 	local velocity = torso.AssemblyLinearVelocity
 	local speed = velocity.Magnitude
+	local right, forward = laneAxes()
 
-	-- Look slightly ahead of the torso so the next obstacle is framed, not the sky.
-	local ahead = speed > 1 and velocity.Unit * math.min(speed * 0.06, 6) or Vector3.zero
-	local focusTarget = position + Vector3.new(0, 0.5, 0) + ahead
+	-- Look down the course rather than at the ragdoll's own spin. If Buster is knocked backwards,
+	-- still frame the course ahead so the landing stays readable.
+	local flat = Vector3.new(velocity.X, 0, velocity.Z)
+	local aheadDir = (flat.Magnitude > 1 and flat.Unit:Dot(forward) < -0.2) and -forward or forward
+	local focusTarget = position + Vector3.new(0, 0.5, 0) + aheadDir * math.clamp(speed * 0.06, 0, 6)
 
-	-- Blend the trailing offset toward the tighter framing as the run slows.
 	local t = math.clamp(speed / REST_SPEED, 0, 1)
 	local offset = OFFSET_NEAR:Lerp(OFFSET_FAR, t)
-	local localPos = origin:PointToObjectSpace(position)
-	-- never trail beyond the deck or past the end wall
-	localPos = Vector3.new(
-		math.clamp(localPos.X, -30, 30),
-		math.max(localPos.Y, 0),
-		math.clamp(localPos.Z, -24, 320)
-	)
-	local desired = origin:PointToWorldSpace(localPos + Vector3.new(offset.X, offset.Y, offset.Z))
+
+	-- Behind = -aheadDir. The camera sits OFFSET.Z studs back and OFFSET.Y up from the torso.
+	local desired = position + Vector3.new(0, offset.Y, 0) - aheadDir * offset.Z + right * offset.X
+	desired = occlude(focusTarget, clampToCourse(desired))
 
 	if not camPos then
-		camPos = camera.CFrame.Position
-		focus = focusTarget
+		camPos, focus = cam.CFrame.Position, focusTarget
+	else
+		local posAlpha = 1 - math.exp(-POS_RESPONSE * dt)
+		local focusAlpha = 1 - math.exp(-FOCUS_RESPONSE * dt)
+		focus = focus:Lerp(focusTarget, focusAlpha)
+		camPos = camPos:Lerp(desired, posAlpha)
 	end
 
-	local posAlpha = 1 - math.exp(-POS_RESPONSE * dt)
-	local focusAlpha = 1 - math.exp(-FOCUS_RESPONSE * dt)
-	focus = focus:Lerp(focusTarget, focusAlpha)
-	camPos = camPos:Lerp(resolveOcclusion(origin, focus, desired), posAlpha)
-
-	-- Impact impulse: decays within shakeDecay, capped at shakeMax, zero when reduced motion is on.
 	local shakeOffset = Vector3.zero
-	if shakeTime > 0 then
+	if shakeTime > 0 and not CameraRig.reducedMotion then
 		shakeTime = math.max(0, shakeTime - dt)
 		local k = shakeTime / math.max(CameraRig.shakeDecay, 1e-3)
 		local amp = shakeAmp * k * k
-		shakeOffset = Vector3.new(
-			(math.random() * 2 - 1) * amp,
-			(math.random() * 2 - 1) * amp,
-			0
-		)
-		lastShakeOffset = shakeOffset
-	elseif lastShakeOffset ~= Vector3.zero then
-		lastShakeOffset = Vector3.zero
+		shakeOffset = Vector3.new((math.random() * 2 - 1) * amp, (math.random() * 2 - 1) * amp, 0)
+	else
+		shakeAmp, shakeTime = 0, 0
 	end
 
-	camera.CFrame = CFrame.lookAt(camPos + shakeOffset, focus)
+	cam.CFrame = CFrame.lookAt(camPos + shakeOffset, focus)
 	local targetFov = FOV_BASE + (FOV_MAX - FOV_BASE) * math.clamp(speed / 165, 0, 1)
-	camera.FieldOfView = camera.FieldOfView + (targetFov - camera.FieldOfView) * (1 - math.exp(-3 * dt))
+	cam.FieldOfView = cam.FieldOfView + (targetFov - cam.FieldOfView) * (1 - math.exp(-3 * dt))
 end
 
+-------------------------------------------------------------------------------------------------
+-- Lane lookup + binding management
+-------------------------------------------------------------------------------------------------
+refreshLane = function()
+	laneFolder = nil
+	originCF = nil
+	local root = workspace:FindFirstChild("CrashLabLanes")
+	if not root then
+		return
+	end
+	local index = player:GetAttribute("LaneIndex")
+	local folder = index and root:FindFirstChild("Lane" .. index) or nil
+	if not folder then
+		for _, child in ipairs(root:GetChildren()) do
+			if child:GetAttribute("OwnerUserId") == player.UserId then
+				folder = child
+				break
+			end
+		end
+	end
+	if folder then
+		laneFolder = folder
+		originCF = folder:GetAttribute("Origin")
+	end
+end
+
+local function unbind()
+	if boundReady then
+		RunService:UnbindFromRenderStep(BIND_READY)
+		boundReady = false
+	end
+	if boundFollow then
+		RunService:UnbindFromRenderStep(BIND_FOLLOW)
+		boundFollow = false
+	end
+end
+
+-------------------------------------------------------------------------------------------------
+-- Public API
+-------------------------------------------------------------------------------------------------
+function CameraRig.getMode()
+	return mode
+end
+
+--- Ready view. Idempotent: calling it again while already bound does not stack bindings.
+function CameraRig.ready(folder)
+	if folder then
+		laneFolder = folder
+		originCF = folder:GetAttribute("Origin") or originCF
+	end
+	if not originCF then
+		refreshLane()
+	end
+	if mode ~= "ready" then
+		unbind()
+		mode = "ready"
+	end
+	if not boundReady then
+		readyEye, readyTarget, readyFov = nil, nil, READY_FOV
+		RunService:BindToRenderStep(BIND_READY, Enum.RenderPriority.Camera.Value + 1, stepReady)
+		boundReady = true
+	end
+	local cam = workspace.CurrentCamera
+	if cam then
+		cam.CameraType = Enum.CameraType.Scriptable
+	end
+end
+
+--- Chase view. Holds through Resolved so the landing stays framed until the player acts.
 function CameraRig.follow(folder)
-	laneFolder = folder
+	if folder then
+		laneFolder = folder
+		originCF = folder:GetAttribute("Origin") or originCF
+	end
+	if not originCF then
+		refreshLane()
+	end
 	if mode == "follow" then
 		return
 	end
+	unbind()
 	mode = "follow"
-	missingTime = 0
-	followStart = os.clock()
+	missingTime, followStart = 0, os.clock()
 	camPos, focus = nil, nil
-	camera = workspace.CurrentCamera
-	if camera then
-		camera.CameraType = Enum.CameraType.Scriptable
+	local cam = workspace.CurrentCamera
+	if cam then
+		cam.CameraType = Enum.CameraType.Scriptable
 	end
 	setControlsEnabled(false)
-	RunService:BindToRenderStep(BIND, Enum.RenderPriority.Camera.Value + 1, step)
+	RunService:BindToRenderStep(BIND_FOLLOW, Enum.RenderPriority.Camera.Value + 1, stepFollow)
+	boundFollow = true
 end
 
--- Called by the client when the server confirms a meaningful prop hit.
+--- Back to the normal Roblox camera. Safe in any state; used on reset, death and teardown.
+function CameraRig.restore()
+	local wasFollowing = (mode == "follow")
+	unbind()
+	camPos, focus = nil, nil
+	readyEye, readyTarget = nil, nil
+	shakeAmp, shakeTime = 0, 0
+	local cam = workspace.CurrentCamera
+	if cam then
+		cam.CameraType = Enum.CameraType.Custom
+		cam.FieldOfView = 70
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			cam.CameraSubject = humanoid
+		end
+	end
+	if wasFollowing then
+		setControlsEnabled(true)
+	end
+	mode = "aim"
+	laneFolder = nil
+	originCF = nil
+end
+
+--- After a respawn the character system may reset the camera; re-assert the ready view.
+function CameraRig.respawnHandled(folder)
+	task.defer(function()
+		CameraRig.ready(folder)
+	end)
+end
+
+--- Impact impulse: brief, capped, and completely suppressed by reduced motion.
 function CameraRig.impulse(strength)
 	if mode ~= "follow" or CameraRig.reducedMotion then
 		return
 	end
-	shakeAmp = math.min(CameraRig.shakeMax or 0.15, math.max(shakeAmp * 0.5, strength or 0.1))
-	shakeTime = CameraRig.shakeDecay or 0.12
+	shakeAmp = math.min(CameraRig.shakeMax, math.max(shakeAmp * 0.5, strength or 0.1))
+	shakeTime = CameraRig.shakeDecay
 end
 
--- Ready camera: point the NORMAL Roblox camera at Buster, the muzzle and the course when the
--- player returns to the launcher. This only sets the camera's starting orientation; walking,
--- mouse-look and the default controls stay fully usable afterwards (brief §4).
+-- Kept for compatibility with the previous client call site.
 function CameraRig.frameReady(folder)
-	local camera = workspace.CurrentCamera
-	if not camera or mode ~= "aim" then
-		return
-	end
-	local origin = folder and folder:GetAttribute("Origin")
-	if not origin then
-		return
-	end
-	local dummyFolder = folder:FindFirstChild("Dummy")
-	local dummy = dummyFolder and dummyFolder:FindFirstChild("Buster")
-	local torso = dummy and (dummy:FindFirstChild("Torso") or dummy.PrimaryPart)
-	local target = torso and torso.Position or (origin * CFrame.new(0, 6, -20)).Position
-	local eye = origin * CFrame.new(0, 8.5, 22)
-	local character = player.Character
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if humanoid then
-		-- Put the player's own camera where the launcher is, still a normal Custom camera.
-		camera.CFrame = CFrame.lookAt(eye.Position, target)
-	end
+	CameraRig.ready(folder)
 end
-
-CameraRig.shakeMax = 0.15
-CameraRig.shakeDecay = 0.12
-CameraRig.reducedMotion = false
 
 return CameraRig

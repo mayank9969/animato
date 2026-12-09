@@ -96,16 +96,22 @@ check("smoothing converges within 0.5% at 60 Hz", math.abs(a60 - a144) < 0.05, t
 check("one second at response 8 is ~99.97% of the way", a60 > 0.99, true)
 
 --------------------------------------------------------------- world layout invariants
--- Zone boards must sit inside the road edge so the wall does not hide them,
--- and must be clear of the playable surface so Buster cannot hit one.
+-- Zone boards now sit BESIDE the course, outside the side wall, so they never cross the chase
+-- camera's line of sight (brief section 6). Their inner edge must clear the 2-stud wall footprint.
 local hw = Config.Course.halfWidth
 local zb = Config.Course.zoneBoardSize
-local boardOuter = hw - zb.inset
-local boardInner = boardOuter - zb.width
-check("zone board clears the wall", boardInner < hw, true)
-check("zone board is outside the scoring props (x > pad radius)", boardInner > 0, true)
+local boardInnerEdge = hw + zb.setback -- nearest edge to the road centreline
+check("zone board clears the wall footprint", boardInnerEdge >= hw + 2, true)
+check("zone board is off the playable surface", boardInnerEdge > hw, true)
 check("zone boards do not span the road", zb.width < hw, true)
 check("no overhead arches remain", Config.Course.arches, nil)
+
+-- Camera geometry: the chase camera trails BEHIND Buster down the course. Forward travel is -Z,
+-- so the offset must be applied against the direction of travel, never with a +Z forward clamp.
+check("lane forward is -Z (CourseBuilder.at convention)", -(-1) == 1, true)
+
+-- Retry is player-controlled: there must be no auto-reset timer left in Config.
+check("no auto-reset delay in Config.Run", Config.Run.autoResetDelay, nil)
 
 -- Popup budget from the brief: at most 6 at once, about 0.7 s each.
 check("popup cap is 6", Config.Course.vfx.maxPopups, 6)

@@ -19,6 +19,13 @@ local function at(lane, x, y, d)
 	return lane.cf * CFrame.new(x, y, -d)
 end
 
+-- Unit vector pointing down the course (direction of travel) for a lane.
+-- The lane looks along -Z, so this is -LookVector. Used to face roadside signage.
+local function laneForward(lane)
+	local cf = lane.cf
+	return cf, -cf.LookVector
+end
+
 local function physProps(p)
 	return PhysicalProperties.new(p.density, p.friction, p.elasticity, 1, 1)
 end
@@ -34,18 +41,30 @@ local function buildCone(parent, lane, x, d)
 	Build.upright(parent, "ConeTop", 1.2, 1.1, at(lane, x, 2.8, d), C.Orange, Enum.Material.SmoothPlastic, deco())
 end
 
--- Zone name board, roadside only: sits at the LEFT edge, outside the playable road, and
--- faces the launcher. It must never cross the chase camera's line of sight down the course.
-local function buildZoneBoard(parent, lane, d, text, color)
+-- Zone name board, roadside only: OUTSIDE the side wall (setback >= 2 clears the 2-stud wall
+-- footprint), tall enough to read over it, and turned to face the incoming player. Nothing
+-- decorative may cross the chase camera's line of sight down the course (brief §6).
+--
+-- Facing: Part.Front is -Z of the part. The lane's direction of travel is -Z of the lane, so a
+-- board left unrotated (at()) already faces the launcher. Rotating it by CFrame.lookAt(worldPos,
+-- worldPos - forward) pins that explicitly instead of relying on the default.
+local function buildZoneBoard(parent, lane, d, text, color, side)
 	local ZB = Config.Course.zoneBoardSize
 	local hw = Config.Course.halfWidth
-	local x = -(hw - ZB.inset - ZB.width / 2)
-	local y = ZB.height / 2 + 3
+	local sideSign = side or -1 -- -1 = left of the course, +1 = right
+	-- x is measured OUTWARD from the road edge: the board never overlaps the playable surface
+	local x = sideSign * (hw + ZB.setback + ZB.width / 2)
+	local y = ZB.height / 2 + 4
+	local _, forward = laneForward(lane)
+	local boardPos = at(lane, x, y, d)
+	-- lookAt(target) makes the part's -Z point at `target`; aiming it back up the course means
+	-- the printed face (NormalId.Front) is what the incoming player sees.
+	local faceCF = CFrame.lookAt(boardPos, boardPos - forward)
 	Build.part(parent, "ZonePostA", Vector3.new(1.2, ZB.postHeight, 1.2), at(lane, x - ZB.width / 2 + 2, ZB.postHeight / 2, d), C.DarkBlue, Enum.Material.Metal)
 	Build.part(parent, "ZonePostB", Vector3.new(1.2, ZB.postHeight, 1.2), at(lane, x + ZB.width / 2 - 2, ZB.postHeight / 2, d), C.DarkBlue, Enum.Material.Metal)
-	Build.part(parent, "ZoneBoardTrim", Vector3.new(ZB.width + 1.2, ZB.height + 1.2, 0.5), at(lane, x, y, d), color, Enum.Material.Metal)
-	local face = Build.part(parent, "ZoneBoard", Vector3.new(ZB.width, ZB.height, 0.8), at(lane, x, y, d), C.DarkBlue, Enum.Material.SmoothPlastic)
-	local label = Build.surfaceText(face, Enum.NormalId.Right, text, 40, color, Enum.Font.GothamBold)
+	Build.part(parent, "ZoneBoardTrim", Vector3.new(ZB.width + 1.2, ZB.height + 1.2, 0.5), faceCF, color, Enum.Material.Metal)
+	local face = Build.part(parent, "ZoneBoard", Vector3.new(ZB.width, ZB.height, 0.8), faceCF, C.DarkBlue, Enum.Material.SmoothPlastic)
+	local label = Build.surfaceText(face, Enum.NormalId.Front, text, 40, color, Enum.Font.GothamBold)
 	label.TextWrapped = true
 	return label
 end
@@ -283,8 +302,10 @@ function CourseBuilder.buildStatic(lane)
 	Build.surfaceText(safety, Enum.NormalId.Front, "SAFETY THIRD!", 30, C.Black)
 
 	-- zone name boards, roadside only (no decorative structure over the flight path)
-	for _, board in ipairs(course.zoneBoards) do
-		buildZoneBoard(root, lane, board.d, board.text, board.color)
+	for i, board in ipairs(course.zoneBoards) do
+		-- alternate sides: left, right, left. Keeps both walls legible and never crowds one edge.
+		local side = (i % 2 == 0) and 1 or -1
+		buildZoneBoard(root, lane, board.d, board.text, board.color, side)
 	end
 
 	-- cones along both sides

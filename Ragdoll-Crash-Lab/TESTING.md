@@ -31,9 +31,10 @@ imported into Studio**. Do this before judging how anything looks:
 - [ ] The blue launcher, Buster in front of the muzzle, yellow trajectory arc, crates (Crate Alley), pins, three pads, and the sign are visible from the spawn.
 
 ## 1. Ten repeated launches
-For each of 10 runs (mix yaw −15/0/+15 and pitch 10–60, press RESET or wait for auto-reset):
+For each of 10 runs (mix direction −15/0/+15 and angle 10–60; each run now ends on YOUR Try Again or Reset Run):
 - [ ] Buster leaves the barrel without catching on it; camera follows smoothly and stays on the result.
 - [ ] Run ends 1.5–3 s after Buster stops (never mid-air); the result panel appears and `Coins` increases once.
+- [ ] **Leave the result panel open for 30 s: it must NOT disappear.** Nothing resets until you press Try Again / Reset Run.
 - [ ] After reset: all 15 crates and 10 pins are back in their original places, sign intact, debris gone, a fresh Buster loaded, camera/controls back to normal (you can walk).
 - [ ] In `Workspace.CrashLabLanes.Lane1`: `Debris` has ≤ 24 children, `Dummy` has exactly 1 model (`Buster`), `Props` has 26 children (15 crates, 10 pins, Sign) — after every reset.
 - [ ] Default shot (yaw 0, pitch 25) hits crate stack A in at least 8 of 10 tries. First hit gives ≥ 20 coins (if not: adjust `Config.Launch.baseSpeed`, not the scoring).
@@ -42,6 +43,14 @@ For each of 10 runs (mix yaw −15/0/+15 and pitch 10–60, press RESET or wait 
 - [ ] Press RESET (or R) while Buster is in the air: toast "Run ended: N pts, +M coins" once, lane resets, camera/controls restored, **no second payout** (coins up by M only).
 - [ ] Spam RESET and LAUNCH quickly: no errors, no duplicate dummies, no double coins.
 - [ ] Die during a run (`Humanoid.Health = 0` in the command bar): after respawn you are back on the deck, the camera works, and the run still resolves once.
+
+## 2b. Camera (new in this pass)
+- [ ] On Ready the camera is an elevated three-quarter view **behind** the launcher: you can see the barrel, the loaded Buster and the first crate stack, with the horizon level and the road running away from you.
+- [ ] The view persists: wait, open/close the shop, press Reset Run, respawn (reset character in the command bar), and let an upgrade rebuild Buster. It must not fall back to the default camera or drop to the floor.
+- [ ] `Workspace.CurrentCamera.CameraType` is `Scriptable` while ready/flying. No second camera fights it (no jitter).
+- [ ] Launch at direction -15, 0 and +15: Buster stays framed for the whole flight and the camera never enters the road, a wall or a sign.
+- [ ] After landing, the chase view HOLDS while the result card is up (it does not snap back before you press Try Again).
+- [ ] Turn on Reduced Motion in Records & Help: impacts must not shake the camera at all.
 
 ## 3. Scoring examples (cross-check HUD vs formula)
 - [ ] Open BESTS / HELP: both examples read 350 pts = 35 coins and 1,160 pts = 116 coins.
@@ -63,13 +72,22 @@ For each of 10 runs (mix yaw −15/0/+15 and pitch 10–60, press RESET or wait 
 - [ ] A 5th player (set Maximum Players above 4 to test) is kicked with the "CRASHYARD is full" message.
 
 ## 6. Mobile / touch (Device Emulator: a phone, then a tablet)
-- [ ] All buttons ≥ ~48 px effective, readable text, no overlap with the thumbstick or jump button.
-- [ ] Tap and hold ◀ ▶ ▼ ▲ adjusts yaw/pitch with the limits −15…+15° and 10…60°; LAUNCH! and RESET work by tap.
-- [ ] Shop and bests panels fit the screen; close buttons work.
-- [ ] Controls are re-enabled after the run resets.
+- [ ] All buttons ≥ ~44 px effective, readable text, no overlap with the thumbstick or jump button.
+- [ ] Tap and hold - / + on DIRECTION and ANGLE; limits stay -15...+15 deg and 10...60 deg. Launch Buster and Reset Run work by tap.
+- [ ] Shop and Records & Help fit the screen **including their contents** (every upgrade row and the BUY button are reachable); the ASCII "X" closes them.
+- [ ] Controls are re-enabled after the run resolves.
+
+## 6b. HUD at the four required viewports (Studio: Test > Device Emulator, or resize the window)
+- [ ] **1920x1080, 1366x768, 1024x768, 390x844**: nothing is clipped at the right or bottom edge.
+- [ ] Left/right margins look even; no panel overlaps another (stats vs menu, aim panel vs action cluster, result card vs header).
+- [ ] Coins, live score and distance stay on screen **during flight**.
+- [ ] Aim rows read DIRECTION / ANGLE (not YAW / PITCH) and values read e.g. "25 deg".
+- [ ] Buttons read Launch Buster / Reset Run / Try Again / Upgrades / Records & Help.
 
 ## 7. Save failure
-- [ ] Studio with API access **disabled** (or an unpublished place): after ≈3 s the red TEMPORARY SESSION banner appears; you can still play and buy; Output has the warning; nothing is written.
+- [ ] Studio with API access **disabled** (or an unpublished place): the temporary-session explanation appears **once**, then collapses to a small "Not saving" badge after ~10 s. It must not reopen on later updates. Tapping the badge re-opens it by choice.
+- [ ] The text never claims progress was saved while in temporary mode.
+- [ ] You can still play and buy; Output has the warning; nothing is written.
 - [ ] With API access enabled but `Config.Data.storeName` temporarily set to a name containing a DataStore error (or simulate `GetAsync` failure): same banner, and on leaving no save is attempted (no `UpdateAsync` in logs) — saved progress stays intact.
 - [ ] Normal mode: play, leave, rejoin → progress restored; `BindToClose` saves when stopping the server.
 
@@ -83,12 +101,16 @@ For each of 10 runs (mix yaw −15/0/+15 and pitch 10–60, press RESET or wait 
 ## What was checked in the authoring sandbox (no Studio)
 | Check | Result |
 |---|---|
-| `luau-analyze --mode=nonstrict` on all 19 Lua files | 0 syntax errors |
-| `Scoring.lua` + presentation unit tests (Luau runtime, stubs) | **55 assertions pass, 0 fail** (`node tools/run-scoring-tests.mjs`) |
+| `luau-analyze --mode=nonstrict` on all 20 Lua files | 0 syntax errors |
+| Scoring + presentation + retry + camera + layout tests (Luau runtime, stubs) | **156 assertions pass, 0 fail** (`node tools/run-scoring-tests.mjs`) |
+| Retry/single-payout tests against the real `RunController` | 13 assertions: no auto-reset, aim preserved, repeated reset safe, failed reset recovers |
+| Layout maths at 1920x1080 / 1366x768 / 1024x768 / 390x844 / 844x390 / 320x568 | every panel inside the usable rect, no overlaps, text >= 12 px |
+| Camera placement maths (lane-space, forward = -Z) | camera trails behind Buster, clamps the right way, never under the road |
+| Playtest example 199 studs + 3 pins | 698 pts / 70 coins still reproduces |
 | API member names vs Roblox API dump | all found (Part.Shape is on `Part`, used correctly) |
 | Default-shot ballistics (Node arithmetic) | torso height ≈5.6 at d=70, first ground contact ≈76 |
 | `.rbxlx` well-formed XML + hierarchy | yes |
-| `.rbxlx` embedded `Source` vs `src/` | 19/19 byte-identical |
+| `.rbxlx` embedded `Source` vs `src/` | 20/20 byte-identical; `public/` copy identical |
 | Animatic (HyperFrames) render | `hyperframes check` passes; 528 frames @24fps encoded to MP4 |
 | 3D models (Sculta) | 7 models, every part watertight; `.glb` orientation + scale re-verified against `DummyBuilder.lua` |
 | **Studio play-testing of any kind** | **NOT DONE** |

@@ -83,7 +83,8 @@ Config.Run = {
 	settleAssistDrag = 0.85, -- velocity multiplier applied every tick during that assist
 	tick = 0.1, -- run monitor step
 	progressInterval = 0.2, -- UI progress updates
-	autoResetDelay = 10, -- seconds the result stays on screen before auto-reset
+	-- NOTE: there is deliberately no autoResetDelay. A finished run stays in Resolved until the
+	-- player presses Try Again / Reset Run, so the result card is never yanked away mid-read.
 	boundsMargin = 30,
 }
 
@@ -136,9 +137,11 @@ Config.Course = {
 		{ d = 150, text = "BOWLING YARD", color = Color3.fromRGB(140, 225, 255) },
 		{ d = 236, text = "LANDING ZONE", color = Color3.fromRGB(120, 235, 150) },
 	},
-	-- inset is measured inward from the road edge: the lane already has a 14-stud wall,
-	-- so boards sit flush against it rather than hidden behind it
-	zoneBoardSize = { width = 30, height = 7, postHeight = 14, inset = 3 },
+	-- Zone boards live BESIDE the course, outside the 14-stud wall, so nothing decorative ever
+	-- crosses the chase camera's line of sight (brief §6). They still face the incoming player:
+	-- the truck faces each board toward -forward, i.e. straight back at the launcher.
+	-- setback is measured outward from the road edge (>= 2 studs clears the wall footprint).
+	zoneBoardSize = { width = 30, height = 7, postHeight = 14, setback = 5 },
 	vfx = {
 		popupLifetime = 0.7,
 		maxPopups = 6,

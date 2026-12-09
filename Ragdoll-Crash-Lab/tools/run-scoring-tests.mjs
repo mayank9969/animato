@@ -36,12 +36,22 @@ function runSuite(name, parts, bodyFile, extraDefs) {
   const chunks = [];
   chunks.push("local script={Parent={}}");
   chunks.push(
-    "Color3={fromRGB=function(r,g,b) return {r,g,b} end}",
+    "Color3={fromRGB=function(r,g,b) return {r,g,b} end, new=function(r,g,b) return {r,g,b} end}",
+    "Vector2={new=function(x,y) return {X=x,Y=y} end}",
+    "UDim={new=function(a,b) return {Scale=a,Offset=b} end}",
+    "UDim2={fromOffset=function(x,y) return {X={Offset=x},Y={Offset=y}} end, fromScale=function(x,y) return {X={Scale=x},Y={Scale=y}} end, new=function() return {} end}",
+    "typeof=function(v) return type(v) end",
+    "TweenInfo={new=function() return {} end}",
+    "TweenService={Create=function() return {Play=function() end, Completed={Connect=function() end}} end}",
     "Enum=setmetatable({}, {__index=function(t,k) return setmetatable({}, {__index=function(_,k2) return k..'.'..k2 end}) end})",
     "Instance={new=function() return {Play=function() end, Stop=function() end, Parent=nil} end}",
     "SoundService={FindFirstChildOfClass=function() return nil end}",
     "workspace={FindFirstChild=function() return nil end}",
-    "game={GetService=function(_, n) return {} end, FindService=function() return nil end}",
+    "local MODS = {}",
+    "local RS_STUB = {}",
+    "function RS_STUB.WaitForChild(_, name) return MODS[name] or RS_STUB end",
+    "RS_STUB.CrashLab = RS_STUB",
+    "game={GetService=function(_, n) if n == 'ReplicatedStorage' then return RS_STUB end return {} end, FindService=function() return nil end}",
     "task={delay=function() end, defer=function() end, spawn=function() end}"
   );
   // Config first: everything else requires it.
@@ -50,15 +60,24 @@ function runSuite(name, parts, bodyFile, extraDefs) {
   chunks.push("local Config = mod_Config()");
   // Modules here use the Roblox require(script.Parent.X) idiom; resolve it to our locals.
   chunks.push("script.Parent.Config = Config");
+  chunks.push("MODS.Config = Config");
+  // script.Parent.X resolves through MODS, so server siblings (and test stubs registered in
+  // MODS) behave like real ModuleScript children.
+  chunks.push("script = setmetatable({ Parent = {} }, { __index = function(t, k) return MODS[k] or t[k] end })");
+  chunks.push("script.Parent = setmetatable({}, { __index = function(_, k) return MODS[k] end })");
   chunks.push(
     "function require(target) if type(target) == 'string' then error('require: unresolved ' .. target) end return target end"
   );
+  // Service stubs must exist BEFORE the modules are loaded, because a module reads its
+  // dependencies at load time (e.g. `local C = Build.Colors`).
+  if (extraDefs) chunks.push(extraDefs);
   for (const [varName, file] of parts) {
     const src = rd(file).replace(/^--!nocheck\s*/m, "");
     chunks.push(`local function mod_${varName}()\n${src}\nend`);
     chunks.push(`local ${varName} = mod_${varName}()`);
+    chunks.push(`script.Parent.${varName} = ${varName}`);
+    chunks.push(`MODS.${varName} = ${varName}`);
   }
-  if (extraDefs) chunks.push(extraDefs);
   chunks.push(rd(bodyFile));
   const out = chunks.join("\n");
   const tmp = path.join(os.tmpdir(), `crashlab_${name}.lua`);
@@ -101,6 +120,65 @@ console.log("\n== PRESENTATION (announcer, camera, layout) ==");
       ["Announcer", client + "Announcer.lua"],
     ],
     "tests/presentation_test_body.lua"
+  );
+  failures += res.failed;
+  if (res.status !== 0) process.exit(res.status);
+}
+
+console.log("\n== RETRY / SINGLE PAYOUT (RunController) ==");
+{
+  // RunController pulls in server siblings and Roblox services. Provide inert stubs that are
+  // just real enough for the state machine: no instances, no physics, no yields.
+  const serverStubs = [
+    "local LANE = nil",
+    "local function stubOf(name) return setmetatable({}, { __index = function() return function() end end, __newindex = function() end }) end",
+    "local MODS_BUILD = stubOf('Build')",
+    "MODS.Build = MODS_BUILD",
+    "MODS_BUILD.Colors = { White = 0, Yellow = 0, Red = 0, Blue = 0, DarkBlue = 0, Concrete = 0, Black = 0, Orange = 0, Green = 0, Purple = 0, Teal = 0 }",
+    "MODS.DataService = { get = function() return nil end, markDirty = function() end }",
+    "MODS.LaneService = { get = function() return LANE end, all = function() return {} end }",
+    "MODS.CourseBuilder = { aimLauncher = function() end, updateLauncherVisuals = function() end, clearProps = function() end, buildProps = function() end, releaseProps = function() end }",
+    "MODS.DummyBuilder = { build = function() return nil end, mainParts = function() return {} end, setAnchored = function() end, attachHatToCharacter = function() end }",
+    "MODS.PlayerState = { event = function() end, push = function() end }",
+    "warn = function() end",
+    "workspace = { Raycast = function() return nil end, Gravity = 196.2, FindFirstChild = function() return nil end }",
+    "RaycastParams = { new = function() return { FilterDescendantsInstances = {} } end }",
+    "CFrame = { new = function() return { Position = { X=0,Y=0,Z=0 }, LookVector = { X=0,Y=0,Z=-1 } } end, Angles = function() return {} end }",
+    "Vector3 = { new = function(x,y,z) return { X=x or 0, Y=y or 0, Z=z or 0, Magnitude=0, Unit={X=0,Y=0,Z=0} } end, zero = { X=0,Y=0,Z=0 } }",
+    "PhysicalProperties = { new = function() return {} end }",
+    "LANE = LANE",
+  ].join("\n");
+  const res = runSuite(
+    "retry",
+    [
+      ["LaunchMath", shared + "LaunchMath.lua"],
+      ["Scoring", shared + "Scoring.lua"],
+      ["RunController", "src/ServerScriptService/CrashLabServer/RunController.lua"],
+    ],
+    "tests/retry_test_body.lua",
+    serverStubs
+  );
+  failures += res.failed;
+  if (res.status !== 0) process.exit(res.status);
+}
+
+console.log("\n== CAMERA (lane-space placement) ==");
+{
+  const res = runSuite("camera", [], "tests/camera_test_body.lua");
+  failures += res.failed;
+  if (res.status !== 0) process.exit(res.status);
+}
+
+console.log("\n== LAYOUT (responsive HUD maths) ==");
+{
+  const res = runSuite(
+    "layout",
+    [
+      ["LaunchMath", shared + "LaunchMath.lua"],
+      ["Scoring", shared + "Scoring.lua"],
+      ["UI", client + "UI.lua"],
+    ],
+    "tests/layout_test_body.lua"
   );
   failures += res.failed;
   if (res.status !== 0) process.exit(res.status);

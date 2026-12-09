@@ -2,7 +2,13 @@
 -- RunController.lua (ModuleScript)
 -- Server-authoritative run state machine, per lane:
 --   Ready (dummy loaded in launcher) -> Flying (launched, monitored) -> Resolved (rewards paid ONCE, result shown)
---   -> reset -> Ready.  Manual reset during flight resolves the run early (no landing bonus) then resets.
+--   -> reset -> Ready.
+--
+-- Resolved is TERMINAL until the player acts: there is deliberately no auto-reset timer, so the
+-- result stays on screen for as long as the player wants (brief §3). The only exits from Resolved
+-- are RunController.reset (Try Again / Reset Run) and dispose (player left).
+--
+-- Manual reset during flight resolves the run early (no landing bonus) then resets, paying once.
 -- Score is computed ONLY through Scoring.compute (single source of truth).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -140,11 +146,29 @@ local function onTouched(lane, entry, other)
 	if entry.kind == "Crate" then
 		run.crates = run.crates + 1
 		fireHit(lane, "Crate", pos, S.crate, pick(Config.Text.crate))
+		Build.puff(lane, pos, C.White, 2, 10) -- immediate readable "pop" at the contact point
 		task.defer(breakCrate, lane, entry)
 	elseif entry.kind == "Pin" then
 		run.pins = run.pins + 1
 		fireHit(lane, "Pin", pos, S.pin, pick(Config.Text.pin))
-		Build.puff(lane, pos, C.Yellow, 2, 8)
+		-- Pins must REACT visibly (brief §7). They stay anchored in the lane, so the reaction is
+		-- an impulse applied to the whole pin assembly plus a bigger puff. Reuses existing helpers:
+		-- no new effect system, no audio assets.
+		local body = entry.model.PrimaryPart
+		if body and body:IsA("BasePart") then
+			local push = (other.AssemblyLinearVelocity.Magnitude > 0) and other.AssemblyLinearVelocity.Unit or lane.cf.LookVector
+			local strength = math.clamp(run.speedNow or 0, 10, 120)
+			for _, d in ipairs(entry.model:GetDescendants()) do
+				if d:IsA("BasePart") then
+					pcall(function()
+						d.AssemblyLinearVelocity = push * strength * 0.55
+							+ Vector3.new(math.random() * 10 - 5, 8 + math.random() * 10, math.random() * 10 - 5)
+						d.AssemblyAngularVelocity = Vector3.new(math.random() * 8 - 4, math.random() * 8 - 4, math.random() * 8 - 4)
+					end)
+				end
+			end
+		end
+		Build.puff(lane, pos, C.Yellow, 3, 12)
 	elseif entry.kind == "Sign" then
 		run.signBroken = true
 		fireHit(lane, "Sign", pos, S.sign, pick(Config.Text.sign))
@@ -154,14 +178,17 @@ local function onTouched(lane, entry, other)
 end
 
 local function disconnectProps(lane)
-	for _, c in ipairs(lane.propConns) do
-		c:Disconnect()
+	for _, c in ipairs(lane.propConns or {}) do
+		pcall(function()
+			c:Disconnect()
+		end)
 	end
 	lane.propConns = {}
 end
 
 local function bindProps(lane)
-	disconnectProps(lane)
+	disconnectProps(lane) -- always drop the previous connections: repeated resets must not stack
+	lane.propConns = {}
 	for _, entry in ipairs(lane.props) do
 		for _, d in ipairs(entry.model:GetDescendants()) do
 			if d:IsA("BasePart") then
@@ -254,7 +281,9 @@ local function resolve(lane, reason)
 	end
 
 	lane.state = "Resolved"
-	lane.autoResetAt = os.clock() + Config.Run.autoResetDelay
+	-- No auto-reset: the result waits for Try Again / Reset Run (brief §3). resetIn stays in the
+	-- payload as nil so an older client cannot render a countdown that will never happen.
+	lane.autoResetAt = nil
 	PlayerState.event(lane.player, {
 		t = "result",
 		reason = reason,
@@ -263,7 +292,8 @@ local function resolve(lane, reason)
 		newBest = newBest,
 		hatUnlocked = hatUnlocked,
 		phrase = phrase,
-		resetIn = Config.Run.autoResetDelay,
+		resetIn = nil,
+		manualResult = true,
 	})
 	PlayerState.push(lane.player)
 end
@@ -358,9 +388,8 @@ function RunController.step(dt)
 					pcall(RunController.reset, lane.player)
 				end
 			end
-		elseif lane.state == "Resolved" and lane.autoResetAt and os.clock() >= lane.autoResetAt then
-			RunController.reset(lane.player)
 		end
+		-- Resolved is intentionally left alone here: no timer, no automatic reset.
 	end
 end
 
@@ -465,28 +494,49 @@ function RunController.launch(player, yaw, pitch)
 	PlayerState.push(player)
 end
 
--- Manual or automatic reset. Safe in any state; fully synchronous so it cannot half-complete.
+-- Manual reset / Try Again. Safe in any state and safe to call repeatedly:
+--   * a reset generation counter means the reward path (resolve) can only run once per run
+--   * resetting from Resolved pays nothing at all (the run was already resolved there)
+--   * the whole thing is synchronous, so two near-simultaneous clicks cannot interleave
 function RunController.reset(player)
 	local lane = LaneService.get(player)
 	if not lane or lane.state == "Loading" or lane.state == "Released" then
-		return
+		return false
 	end
-	if lane.state == "Flying" and lane.run and not lane.run.resolved then
-		resolve(lane, "abort") -- ends the run early: earned points still pay once, no landing bonus
+	-- one reset at a time per lane: a second click landing in the same frame is a no-op
+	if lane.resetting then
+		return false
 	end
-	if lane.run then
-		lane.run.resolved = true
+	lane.resetting = true
+	-- pcall so a failure mid-reset can never leave the lane permanently "resetting"
+	local ok, err = pcall(function()
+		-- During flight, resolve early so earned points still pay once (no landing bonus).
+		-- From Resolved there is nothing to pay: the result already exists.
+		if lane.state == "Flying" and lane.run and not lane.run.resolved then
+			resolve(lane, "abort")
+		end
+		if lane.run then
+			lane.run.resolved = true
+		end
+		lane.run = nil
+		lane.autoResetAt = nil
+		if lane.debris then
+			lane.debris:ClearAllChildren()
+		end
+		destroyDummy(lane)
+		rebuildProps(lane)
+		lane.state = "Ready"
+		RunController.loadDummy(lane)
+		CourseBuilder.aimLauncher(lane, lane.yaw, lane.pitch)
+		-- aim is deliberately preserved across retry (brief §3)
+		PlayerState.event(player, { t = "state", state = "Ready", yaw = lane.yaw, pitch = lane.pitch, phrase = pick(Config.Text.reset) })
+		PlayerState.push(player)
+	end)
+	lane.resetting = false
+	if not ok then
+		warn("[CrashLab] reset error: " .. tostring(err))
 	end
-	lane.run = nil
-	lane.autoResetAt = nil
-	lane.debris:ClearAllChildren()
-	destroyDummy(lane)
-	rebuildProps(lane)
-	lane.state = "Ready"
-	RunController.loadDummy(lane)
-	CourseBuilder.aimLauncher(lane, lane.yaw, lane.pitch)
-	PlayerState.event(player, { t = "state", state = "Ready", yaw = lane.yaw, pitch = lane.pitch, phrase = pick(Config.Text.reset) })
-	PlayerState.push(player)
+	return true
 end
 
 -- Called when a lane is being torn down (player left).

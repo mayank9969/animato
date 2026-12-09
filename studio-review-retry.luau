@@ -33,7 +33,7 @@ local gui = localPlayer:WaitForChild("PlayerGui")
 local size = workspace.CurrentCamera.ViewportSize
 local visible = {}
 for _, item in ipairs(gui:GetDescendants()) do
-    if (item:IsA("TextLabel") or item:IsA("TextButton")) and (item.Text == "LAUNCH!" or item.Text == "LOADING...") then
+    if (item:IsA("TextLabel") or item:IsA("TextButton")) and (item.Text == "Launch Buster" or item.Text == "LOADING..." or item.Text == "Upgrades") then
         table.insert(visible, ("%s / size=%s / pos=%s"):format(item.Text, tostring(item.AbsoluteSize), tostring(item.AbsolutePosition)))
     end
 end

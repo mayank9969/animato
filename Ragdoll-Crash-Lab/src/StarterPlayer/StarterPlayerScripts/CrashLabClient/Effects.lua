@@ -16,7 +16,7 @@ local VFX = Config.Course.vfx or {
 	reducedMotionParticles = 3,
 }
 
-local BEAD_COUNT = 70
+local BEAD_COUNT = 70 -- pool size; only a subset is shown per frame
 -- declared here because Effects.init() (below) builds the pool and calls fxAnchor()
 local popupPool = {}
 local popupBusy = {}
@@ -24,7 +24,9 @@ local fxAnchor
 
 local folder = nil
 local beads = {}
-local marker = nil
+local marker = nil -- Predicted landing point: deliberately a DIFFERENT shape from the beads
+local markerLabel = nil -- BillboardGui "PREDICTED LANDING"
+local markerRing = nil -- flat ring on the ground under the marker
 local activeFx = 0
 
 local function localPart(name, size, color, shape)
@@ -54,15 +56,46 @@ function Effects.init()
 	for i = 1, BEAD_COUNT do
 		beads[i] = localPart("Bead", Vector3.new(0.9, 0.9, 0.9), Color3.fromRGB(255, 220, 40))
 	end
-	marker = localPart("LandingMarker", Vector3.new(0.3, 7, 7), Color3.fromRGB(255, 70, 50), Enum.PartType.Cylinder)
+	-- Prediction marker: a tall translucent column plus a ground ring. Both are visually distinct
+	-- from the small round beads, so the landing point cannot be mistaken for another trajectory
+	-- step (brief §6). Colour is red-orange; the beads are yellow.
+	marker = localPart("PredictedLanding", Vector3.new(0.6, 9, 9), Color3.fromRGB(255, 70, 50), Enum.PartType.Cylinder)
+	marker.Material = Enum.Material.SmoothPlastic
+	marker.Transparency = 1
+	markerRing = localPart("PredictedLandingRing", Vector3.new(0.35, 11, 11), Color3.fromRGB(255, 70, 50), Enum.PartType.Cylinder)
+	markerRing.Material = Enum.Material.ForceField
+	markerRing.Transparency = 1
+
+	local landingGui = Instance.new("BillboardGui")
+	landingGui.Name = "PredictedLandingTag"
+	landingGui.Size = UDim2.fromOffset(190, 46)
+	landingGui.StudsOffset = Vector3.new(0, 7, 0)
+	landingGui.AlwaysOnTop = false
+	landingGui.LightInfluence = 0
+	landingGui.MaxDistance = 340
+	landingGui.Enabled = false
+	landingGui.Parent = marker
+	local landingText = Instance.new("TextLabel")
+	landingText.Size = UDim2.fromScale(1, 1)
+	landingText.BackgroundTransparency = 1
+	landingText.Text = "PREDICTED LANDING"
+	landingText.TextColor3 = Color3.fromRGB(255, 120, 90)
+	landingText.TextStrokeColor3 = Color3.new(0, 0, 0)
+	landingText.TextStrokeTransparency = 0.15
+	landingText.Font = Enum.Font.GothamBlack
+	landingText.TextScaled = true
+	landingText.Parent = landingGui
+	markerLabel = landingGui
 
 	-- pre-build the small popup pool (no per-hit instance churn during flight)
 	for i = 1, VFX.maxPopups do
 		local anchor = fxAnchor(Vector3.new(0, -500, 0))
 		local gui = Instance.new("BillboardGui")
 		gui.Name = "ImpactTag"
-		gui.Size = UDim2.fromOffset(150, 42)
-		gui.StudsOffset = Vector3.new(0, 1.5, 0)
+		-- Sized for readability from the chase camera (18-22 studs back, 9 up). A 150x42 tag at
+		-- that distance was legible only up close, so the tag and its outline are larger.
+		gui.Size = UDim2.fromOffset(210, 58)
+		gui.StudsOffset = Vector3.new(0, 2.2, 0)
 		gui.AlwaysOnTop = false
 		gui.LightInfluence = 0
 		gui.MaxDistance = 320
@@ -74,9 +107,13 @@ function Effects.init()
 		label.Text = ""
 		label.TextColor3 = Color3.fromRGB(255, 220, 40)
 		label.TextStrokeColor3 = Color3.new(0, 0, 0)
-		label.TextStrokeTransparency = 0.2
+		label.TextStrokeTransparency = 0
 		label.Font = Enum.Font.GothamBlack
 		label.TextScaled = true
+		local padding = Instance.new("UIPadding")
+		padding.PaddingLeft = UDim.new(0, 6)
+		padding.PaddingRight = UDim.new(0, 6)
+		padding.Parent = label
 		label.Parent = gui
 		popupPool[i] = { anchor = anchor, gui = gui, label = label }
 	end
@@ -89,6 +126,12 @@ function Effects.hidePreview()
 	if marker then
 		marker.Transparency = 1
 	end
+	if markerRing then
+		markerRing.Transparency = 1
+	end
+	if markerLabel then
+		markerLabel.Enabled = false
+	end
 end
 
 -- points: world positions of the ballistic arc (from LaunchMath.trajectory), landed: did it reach the ground
@@ -98,18 +141,40 @@ function Effects.showPreview(points, landed)
 	for i = 1, BEAD_COUNT do
 		local b = beads[i]
 		if i <= shown then
+			-- Restrained arc: small, semi-transparent, and every 3rd bead is skipped so the
+			-- preview reads as a dotted guide rather than a solid tube (brief §6).
 			b.CFrame = CFrame.new(points[i])
-			b.Transparency = (i % 2 == 0) and 0.35 or 0.1
+			if i % 3 == 0 then
+				b.Transparency = 1
+			else
+				b.Transparency = (i % 2 == 0) and 0.55 or 0.35
+			end
 		else
 			b.Transparency = 1
 		end
 	end
 	if landed and n > 0 then
 		local last = points[n]
-		marker.CFrame = CFrame.new(last.X, last.Y + 0.15, last.Z) * CFrame.Angles(0, 0, math.pi / 2)
-		marker.Transparency = 0.25
+		-- The column stands ON the ground at the prediction; the ring lies flat around it.
+		marker.CFrame = CFrame.new(last.X, last.Y + 4.5, last.Z) * CFrame.Angles(0, 0, math.pi / 2)
+		marker.Transparency = 0.55
+		if markerRing then
+			markerRing.CFrame = CFrame.new(last.X, last.Y + 0.2, last.Z) * CFrame.Angles(0, 0, math.pi / 2)
+			markerRing.Transparency = 0.35
+		end
+		if markerLabel then
+			markerLabel.Enabled = true
+		end
 	else
+		-- A shot that never reaches the ground has no landing point: show no marker rather than
+		-- a marker parked somewhere misleading.
 		marker.Transparency = 1
+		if markerRing then
+			markerRing.Transparency = 1
+		end
+		if markerLabel then
+			markerLabel.Enabled = false
+		end
 	end
 end
 
@@ -154,8 +219,8 @@ function Effects.popup(position, text, color)
 	label.Text = text
 	label.TextColor3 = color or Color3.fromRGB(255, 220, 40)
 	label.TextTransparency = 0
-	label.TextStrokeTransparency = 0.2
-	TweenService:Create(gui, TweenInfo.new(VFX.popupLifetime, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { StudsOffset = Vector3.new(0, 4.5, 0) }):Play()
+	label.TextStrokeTransparency = 0
+	TweenService:Create(gui, TweenInfo.new(VFX.popupLifetime, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { StudsOffset = Vector3.new(0, 5.5, 0) }):Play()
 	TweenService:Create(label, TweenInfo.new(VFX.popupLifetime * 0.6, Enum.EasingStyle.Linear, Enum.EasingDirection.In, 0, false, VFX.popupLifetime * 0.4), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
 	task.delay(VFX.popupLifetime, function()
 		if popupPool[index] == entry then
@@ -218,7 +283,8 @@ function Effects.stars(position)
 		local label = Instance.new("TextLabel")
 		label.Size = UDim2.fromScale(1, 1)
 		label.BackgroundTransparency = 1
-		label.Text = (i % 2 == 0) and "★" or "✦"
+		-- ASCII only: Roblox default fonts render "★"/"✨" as missing-glyph squares on some clients.
+		label.Text = (i % 2 == 0) and "*" or "+"
 		label.TextColor3 = (i % 2 == 0) and Color3.fromRGB(255, 220, 40) or Color3.fromRGB(255, 255, 255)
 		label.TextStrokeTransparency = 0
 		label.Font = Enum.Font.GothamBlack

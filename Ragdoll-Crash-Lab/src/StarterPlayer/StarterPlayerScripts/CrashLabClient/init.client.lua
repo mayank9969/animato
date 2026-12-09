@@ -40,6 +40,9 @@ local S = {
 	crashCounted = 0,
 }
 
+-- One reset request in flight at a time (the server also rejects duplicates).
+local resetPending = false
+
 local ui
 
 ---------------------------------------------------------------------
@@ -55,9 +58,17 @@ local function findLaneFolder()
 		return S.laneFolder
 	end
 	local root = workspace:FindFirstChild("CrashLabLanes")
-	local index = S.snap and S.snap.lane
+	local index = (S.snap and S.snap.lane) or player:GetAttribute("LaneIndex")
 	if root and index then
 		S.laneFolder = root:FindFirstChild("Lane" .. index)
+	end
+	if not S.laneFolder and root then
+		for _, child in ipairs(root:GetChildren()) do
+			if child:GetAttribute("OwnerUserId") == player.UserId then
+				S.laneFolder = child
+				break
+			end
+		end
 	end
 	return S.laneFolder
 end
@@ -137,15 +148,18 @@ local function applyState(state, yaw, pitch)
 	ui.setState(state, S.snap ~= nil and S.snap.ready == true)
 	if state == "Ready" then
 		S.hitSinceLaunch = false
+		resetPending = false
 		Announcer.say("RST-01")
 		if yaw and pitch then
 			S.yaw, S.pitch = yaw, pitch
 			ui.setAim(yaw, pitch)
 		end
-		CameraRig.restore()
 		local lane = findLaneFolder()
+		-- Ready view: re-applied every frame by CameraRig, not a one-shot CFrame.
 		if lane then
-			CameraRig.frameReady(lane)
+			CameraRig.ready(lane)
+		else
+			CameraRig.restore()
 		end
 		ui.setPhotoMode(false)
 		refreshPreview()
@@ -155,6 +169,8 @@ local function applyState(state, yaw, pitch)
 		Effects.hidePreview()
 		local folder = findLaneFolder()
 		if folder then
+			-- Resolved keeps the same chase camera so the landing stays framed while the result
+			-- card is read (brief §2). It is only released when the player presses Try Again.
 			CameraRig.follow(folder)
 		end
 	end
@@ -174,8 +190,16 @@ local function launch()
 	end
 end
 
+-- Keeps the button honest if the player mashes it; the server guards it as well.
 local function reset()
+	if resetPending then
+		return
+	end
+	resetPending = true
 	remotes.Reset:FireServer()
+	task.delay(2, function()
+		resetPending = false
+	end)
 end
 
 ui = UI.create({
@@ -228,7 +252,7 @@ remotes.RunEvent.OnClientEvent:Connect(function(ev)
 			ui.toast(ev.phrase, Color3.fromRGB(255, 255, 255))
 		end
 	elseif ev.t == "progress" then
-		ui.setRun(ev.distance, ev.score)
+		ui.setLiveRun(ev.distance, ev.score)
 	elseif ev.t == "hit" then
 		local color = (ev.kind == "Sign") and Color3.fromRGB(255, 90, 60) or Color3.fromRGB(255, 220, 40)
 		local tag = (ev.kind == "Sign") and "SIGN" or string.upper(ev.kind or "")
@@ -249,7 +273,7 @@ remotes.RunEvent.OnClientEvent:Connect(function(ev)
 			Announcer.say("MIS-02")
 		end
 	elseif ev.t == "result" then
-		if ev.reason == "abort" then
+		if ev.reason == "abort" and ev.manualResult ~= true then
 			ui.toast(string.format("Run ended: %d pts, +%d coins", ev.result.total, ev.result.coins), Color3.fromRGB(255, 255, 255))
 		else
 			ui.showResult(ev)
@@ -261,6 +285,10 @@ remotes.RunEvent.OnClientEvent:Connect(function(ev)
 				Announcer.say(ev.result.distance < 60 and "MIS-03" or "MIS-01")
 			end
 		end
+	elseif ev.t == "upgraded" then
+		-- server-confirmed purchase: play the "(installed)" presentation beat
+		Announcer.say("UPG-01")
+		ui.toast("Upgrade installed!", Color3.fromRGB(140, 255, 170))
 	elseif ev.t == "toast" then
 		ui.toast(ev.text, Color3.fromRGB(255, 255, 255))
 	end
@@ -269,7 +297,8 @@ end)
 -- Interruption safety: a new character always gets the normal camera and controls back.
 player.CharacterAdded:Connect(function()
 	if S.state ~= "Flying" and S.state ~= "Resolved" then
-		CameraRig.restore()
+		-- re-assert the ready view after the character spawn system resets the camera
+		CameraRig.respawnHandled(findLaneFolder())
 	end
 end)
 
