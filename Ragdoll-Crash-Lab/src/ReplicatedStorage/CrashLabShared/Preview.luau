@@ -14,50 +14,77 @@ local Tuning = require("./Tuning")
 
 local Preview = {}
 
+local STEP = 1 / 60
+
+-- Pure integration of the first arc, in plain {x, y, z} tables so it can run in the
+-- headless tools and be unit-tested without Roblox. This is the ONE implementation;
+-- Preview.Compute below only converts its output to Vector3 for the client.
+-- Returns { points = {...}, landing = {x,y,z}, ticks = {...} } (lane-local space).
+function Preview.SimulateArc(yaw: number, pitch: number, springTier: number)
+	local launch = Tuning.LaunchState(yaw, pitch, springTier)
+	local px, py, pz = launch.muzzle.x, launch.muzzle.y, launch.muzzle.z
+	local vx, vy, vz = launch.velocity.x, launch.velocity.y, launch.velocity.z
+	local g = Config.Physics.Gravity
+
+	local points = { { x = px, y = py, z = pz } }
+	local ticks = {}
+	local nextTickZ = 20
+	local landing = points[1]
+	local hitWall = false
+
+	-- Stop at first ground contact, the backstop or a side wall, like the real shot.
+	for _ = 1, 600 do
+		vy -= g * STEP
+		px += vx * STEP
+		py += vy * STEP
+		pz += vz * STEP
+		table.insert(points, { x = px, y = py, z = pz })
+
+		while pz >= nextTickZ do
+			table.insert(ticks, { x = px, y = py, z = pz })
+			nextTickZ += 20
+		end
+
+		if py <= 0.8 then
+			landing = { x = px, y = 0.8, z = pz }
+			break
+		end
+		if pz >= Config.Lane.BackstopZ - 4 then
+			landing = { x = px, y = py, z = pz }
+			break
+		end
+		if px > Config.Lane.HalfWidth or px < -Config.Lane.HalfWidth then
+			hitWall = true
+			landing = { x = px, y = py, z = pz }
+			break
+		end
+		landing = { x = px, y = py, z = pz }
+	end
+
+	return { points = points, landing = landing, ticks = ticks, hitWall = hitWall }
+end
+
 export type Result = {
 	points: { Vector3 },
 	landing: Vector3,
 	ticks: { Vector3 },
 }
 
-local STEP = 1 / 60
-
+-- Roblox-facing wrapper: same maths, Vector3 output for the client dots.
 function Preview.Compute(yaw: number, pitch: number, springTier: number): Result
-	local launch = Tuning.LaunchState(yaw, pitch, springTier)
-	local position = Vector3.new(launch.muzzle.x, launch.muzzle.y, launch.muzzle.z)
-	local velocity = Vector3.new(launch.velocity.x, launch.velocity.y, launch.velocity.z)
-	local g = Config.Physics.Gravity
-
-	local points = { position }
-	local ticks = {}
-	local nextTickZ = 20
-
-	-- Stop at the first ground contact or the backstop, whichever happens first.
-	for step = 1, 600 do
-		velocity = Vector3.new(velocity.X, velocity.Y - g * STEP, velocity.Z)
-		position += velocity * STEP
-		table.insert(points, position)
-
-		while position.Z >= nextTickZ do
-			table.insert(ticks, position)
-			nextTickZ += 20
-		end
-
-		if position.Y <= 0.8 then
-			position = Vector3.new(position.X, 0.8, position.Z)
-			break
-		end
-		if position.Z >= Config.Lane.BackstopZ - 4 then
-			break
-		end
-		if position.X > Config.Lane.HalfWidth or position.X < -Config.Lane.HalfWidth then
-			break
-		end
+	local arc = Preview.SimulateArc(yaw, pitch, springTier)
+	local points = {}
+	for index, point in ipairs(arc.points) do
+		points[index] = Vector3.new(point.x, point.y, point.z)
 	end
-
+	local ticks = {}
+	for index, point in ipairs(arc.ticks) do
+		ticks[index] = Vector3.new(point.x, point.y, point.z)
+	end
+	local landing = arc.landing
 	return {
 		points = points,
-		landing = position,
+		landing = Vector3.new(landing.x, landing.y, landing.z),
 		ticks = ticks,
 	}
 end

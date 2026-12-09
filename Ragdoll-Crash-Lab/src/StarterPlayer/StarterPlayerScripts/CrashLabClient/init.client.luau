@@ -265,7 +265,7 @@ local toast = UiKit.label(gui, {
 	text = "",
 	bg = "Yellow",
 	color = "Black",
-	position = UDim2.fromScale(0.5, 0.14),
+	position = UDim2.fromScale(0.5, 0.21),
 	anchorPoint = { 0.5, 0.5 },
 	sizePx = { 760, 62 },
 	size = 26,
@@ -296,7 +296,7 @@ controls.BackgroundTransparency = 0.25
 controls.BorderSizePixel = 0
 controls.Position = UDim2.new(0, 14, 1, -14)
 controls.AnchorPoint = Vector2.new(0, 1)
-controls.Size = UDim2.fromOffset(184, 292)
+controls.Size = UDim2.fromOffset(184, 268)
 controls.Parent = gui
 UiKit.corner(controls, 18)
 UiKit.stroke(controls, "Yellow", 3)
@@ -361,10 +361,10 @@ local aimBtnYawRight = UiKit.button(controls, {
 
 local hintLabel = UiKit.label(gui, {
 	name = "Hint",
-	text = "DRAG TO AIM  •  DESKTOP: MOUSE LOOK, A/D YAW, W/S PITCH, SPACE LAUNCH, R RESET, E UPGRADES",
+	text = "DRAG TO AIM  •  MOUSE LOOK  •  A/D YAW  •  W/S PITCH  •  SPACE LAUNCH  •  R RESET  •  E UPGRADES",
 	color = "White",
-	position = UDim2.new(0.5, 0, 1, -12),
-	anchorPoint = { 0.5, 1 },
+	position = UDim2.new(0.5, 0, 0, 94),
+	anchorPoint = { 0.5, 0 },
 	sizePx = { 900, 26 },
 	size = 18,
 })
@@ -563,7 +563,7 @@ local function updateHudScale()
 	end
 	bestLabel.Visible = viewport.X > 980
 	laneLabel.Visible = viewport.X > 640
-	hintLabel.Visible = viewport.X > 980
+	hintLabel.Visible = viewport.X > 1100
 end
 updateHudScale()
 task.spawn(function()
