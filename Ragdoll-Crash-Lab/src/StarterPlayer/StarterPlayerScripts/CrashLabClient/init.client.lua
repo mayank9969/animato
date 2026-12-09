@@ -20,9 +20,11 @@ local CameraRig = require(script:WaitForChild("CameraRig"))
 local Effects = require(script:WaitForChild("Effects"))
 local Announcer = require(script:WaitForChild("Announcer"))
 local Cinematics = require(script:WaitForChild("Cinematics"))
+local Sfx = require(script:WaitForChild("Sfx"))
 
 Effects.init()
 Announcer.init(Config.Audio and Config.Audio.sounds or {})
+Sfx.init()
 
 local S = {
 	yaw = Config.Aim.defaultYaw,
@@ -42,6 +44,19 @@ local S = {
 
 -- One reset request in flight at a time (the server also rejects duplicates).
 local resetPending = false
+
+-- The airborne whistle. One handle, created on launch, stopped on resolve/reset: a loop that
+-- outlives its run is the classic audio bug this build refuses to ship.
+local fallSfx = nil
+
+local function stopFallSfx()
+	if fallSfx then
+		pcall(function()
+			fallSfx:stop()
+		end)
+		fallSfx = nil
+	end
+end
 
 local ui
 
@@ -149,6 +164,7 @@ local function applyState(state, yaw, pitch)
 	if state == "Ready" then
 		S.hitSinceLaunch = false
 		resetPending = false
+		stopFallSfx() -- Try Again / Reset must never leave the whistle running
 		Announcer.say("RST-01")
 		if yaw and pitch then
 			S.yaw, S.pitch = yaw, pitch
@@ -164,6 +180,9 @@ local function applyState(state, yaw, pitch)
 		ui.setPhotoMode(false)
 		refreshPreview()
 	elseif state == "Flying" or state == "Resolved" then
+		if state == "Resolved" then
+			stopFallSfx()
+		end
 		Announcer.cancel()
 		ui.setPhotoMode(state == "Flying")
 		Effects.hidePreview()
@@ -176,13 +195,55 @@ local function applyState(state, yaw, pitch)
 	end
 end
 
+-- Where the cannon actually points. Used as the 3D origin for the launch cues; nil simply means
+-- "play it flat", so a missing model degrades the mix, never the game.
+local function muzzlePosition()
+	local folder = findLaneFolder()
+	if not folder then
+		return nil
+	end
+	local launcher = folder:FindFirstChild("Launcher")
+	local barrel = launcher and launcher:FindFirstChild("Barrel")
+	local muzzle = barrel and barrel:FindFirstChild("MuzzleHole")
+	if muzzle and muzzle:IsA("BasePart") then
+		return muzzle.Position
+	end
+	if barrel and barrel.PrimaryPart then
+		return barrel.PrimaryPart.Position
+	end
+	return nil
+end
+
+-- The dummy's current position, for cues that belong to him rather than to a prop.
+local function bodyPosition()
+	local folder = findLaneFolder()
+	local dummy = folder and folder:FindFirstChild("Dummy")
+	local torso = dummy and dummy:FindFirstChild("Torso")
+	if torso and torso:IsA("BasePart") then
+		return torso.Position
+	end
+	return nil
+end
+
 local function launch()
 	if S.state == "Ready" and ui.canLaunch then
 		-- Launch overrides everything: cut presentation beats and the current PA line.
 		Cinematics.cancelAll()
 		Announcer.cancel()
 		Announcer.say("LCH-01")
+		-- The blast originates at the launcher, not at the camera: it should feel like it is
+		-- happening in the world ahead of you.
+		Sfx.launch(muzzlePosition())
 		remotes.Launch:FireServer(S.yaw, S.pitch)
+		-- Whistle while he flies. Attached to the torso so it travels with him; Sfx.loop pitches
+		-- it from his speed and silences it once he is slow.
+		local laneNow = findLaneFolder()
+		local dummy = laneNow and laneNow:FindFirstChild("Dummy")
+		local torso = dummy and dummy:FindFirstChild("Torso")
+		stopFallSfx()
+		if torso and torso:IsA("BasePart") then
+			fallSfx = Sfx.loop("streamerFly", torso)
+		end
 		if not S.guideLaunched then
 			S.guideLaunched = true
 			ui.guideAdvance(2)
@@ -203,6 +264,9 @@ local function reset()
 end
 
 ui = UI.create({
+	onClick = function()
+		Sfx.ui("uiClick")
+	end,
 	onLaunch = launch,
 	onReset = reset,
 	onBuy = function(id)
@@ -212,6 +276,16 @@ ui = UI.create({
 		CameraRig.reducedMotion = on
 		Effects.reducedMotion = on
 		Cinematics.setReducedMotion(on)
+		-- Reduced motion covers the loudest transients too: a big blast right next to the camera
+		-- is the audio equivalent of a camera shake.
+		Sfx.reducedMotion = on
+	end,
+	onMuteAudio = function(muted)
+		Sfx.masterVolume = muted and 0 or 1
+		-- Muting must silence what is ALREADY playing, not just the next cue.
+		if muted then
+			Sfx.reset()
+		end
 	end,
 	onNudge = function(axis, amount)
 		if S.state ~= "Ready" then
@@ -226,6 +300,10 @@ ui = UI.create({
 })
 ui.setAim(S.yaw, S.pitch)
 ui.setState("Loading", false)
+-- The help panel shows what the audio system actually resolves to, not what we wish it did.
+if ui.setAudioStatus then
+	ui.setAudioStatus(Sfx.summary())
+end
 
 remotes.State.OnClientEvent:Connect(function(snap)
 	S.snap = snap
@@ -257,10 +335,19 @@ remotes.RunEvent.OnClientEvent:Connect(function(ev)
 		local color = (ev.kind == "Sign") and Color3.fromRGB(255, 90, 60) or Color3.fromRGB(255, 220, 40)
 		local tag = (ev.kind == "Sign") and "SIGN" or string.upper(ev.kind or "")
 		Effects.popup(ev.pos, "+" .. ev.points .. " " .. tag, color)
+		-- Every confirmed impact gets its own material sound at the contact point. Sfx bounds the
+		-- rate itself (12 live sounds, 45 ms per-cue gap), so a frame with several hits cannot
+		-- turn into a pile-up.
+		Sfx.hit(ev.kind, ev.pos)
 		if not S.hitSinceLaunch then
 			S.hitSinceLaunch = true
 			Effects.dust(ev.pos)
 			CameraRig.impulse(0.1)
+			-- The "that connected" confirmation: once per run, on the first scoring impact. The
+			-- per-prop material sound already fired above, so this is a reaction, not a repeat.
+			if (ev.points or 0) > 0 then
+				Sfx.play("goodShot")
+			end
 		end
 		if ev.kind == "Crate" then
 			S.crashCounted = (S.crashCounted or 0) + 1
@@ -277,17 +364,42 @@ remotes.RunEvent.OnClientEvent:Connect(function(ev)
 			ui.toast(string.format("Run ended: %d pts, +%d coins", ev.result.total, ev.result.coins), Color3.fromRGB(255, 255, 255))
 		else
 			ui.showResult(ev)
+			-- The "good" confirmation. newBest is the loud one; a run that scored anything gets the
+			-- coin tally; a wiped-out run gets nothing triumphant at all.
+			local scored = (ev.result.total or 0) > 0
+			local landed = ev.result.landing ~= nil
+			local resultPos = bodyPosition()
+			-- The dummy meeting the ground is its own event, separate from the score, and it plays
+			-- FIRST so the landing reads before any reward. Exactly one ground cue fires: a clean
+			-- landing on a pad is the same recording at a different mix, not a second thud, and a
+			-- run that scored nothing gets the deliberately softer miss cue instead.
+			if landed then
+				Sfx.play("landing", resultPos)
+			elseif scored then
+				Sfx.play("bodyFall", resultPos)
+			else
+				Sfx.play("missThud", resultPos)
+			end
 			if ev.newBest and (ev.newBest.distance or ev.newBest.score) then
 				Announcer.say("BST-01")
+				Sfx.play("newBest")
+				Sfx.play("coinTally")
 			elseif ev.hatUnlocked then
 				Announcer.say("SGN-02")
-			else
+				Sfx.play("newBest")
+				Sfx.play("coinTally")
+			elseif scored then
 				Announcer.say(ev.result.distance < 60 and "MIS-03" or "MIS-01")
+				Sfx.play("goodShot")
+				Sfx.play("coinTally")
+			else
+				Announcer.say("MIS-01")
 			end
 		end
 	elseif ev.t == "upgraded" then
 		-- server-confirmed purchase: play the "(installed)" presentation beat
 		Announcer.say("UPG-01")
+		Sfx.play("upgrade")
 		ui.toast("Upgrade installed!", Color3.fromRGB(140, 255, 170))
 	elseif ev.t == "toast" then
 		ui.toast(ev.text, Color3.fromRGB(255, 255, 255))

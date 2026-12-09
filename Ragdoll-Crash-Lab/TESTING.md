@@ -7,9 +7,11 @@ authoring environment, so every box below is still unticked *on purpose* — lea
 until you have seen it with your own eyes. What *was* verified outside Studio is in the last
 section of this file, kept strictly separate so the two are never confused.
 
-Not-audio note: the shipped place runs with `Config.Audio.enabled = false`, so it is **silent by
-design** (no invented asset IDs). The voice tracks described in `README.md` belong to the
-HyperFrames animatic, not to the place.
+Audio note: every sound effect now exists as a real, project-owned `.ogg` in `assets/audio/`,
+synthesised from code by `tools/gen-audio.mjs`. A published place still cannot read those files,
+so the place ships **silent** until they are uploaded and their ids are pasted into
+`Config.Audio.sfx` (see section 9). No asset id has been invented anywhere. The voice tracks
+described in `README.md` belong to the HyperFrames animatic, not to the place.
 
 ## -1. 3D models (needs Studio, do this first)
 The meshes in `art/sculta/out/` are generated and numerically checked, but have **never been
@@ -98,11 +100,45 @@ For each of 10 runs (mix direction −15/0/+15 and angle 10–60; each run now e
 
 ---
 
+## 9. Sound (new in this pass)
+
+The place is silent until step 1-3 below are done. That is deliberate and the HUD says so.
+
+- [ ] `node tools/gen-audio.mjs` writes 12 `.ogg` files into `assets/audio/` (plus
+      `audition-all.ogg`, one file with every cue in a row — listen to that first).
+- [ ] Upload the `.ogg` files (Studio: **Asset Manager → Audio**, or your own upload tool).
+      Each upload returns an asset id.
+- [ ] Paste each id into `Config.Audio.sfx` in `src/ReplicatedStorage/CrashLab/Config.lua`
+      (the key comments name the file each one expects), then set `Config.Audio.enabled = true`.
+      Both `"rbxassetid://1234"` and a bare `"1234"` are accepted.
+- [ ] Run `node tools/build-rbxlx.mjs` and re-open the place.
+- [ ] **Cannon blast** fires on Launch, from the muzzle, not from the camera.
+- [ ] A short pressure **hiss** precedes the blast.
+- [ ] **Crate** hit / **pin** hit / **sign** shatter each sound different (they are deliberately
+      far apart spectrally; `node tools/gen-audio.mjs --verify` proves it).
+- [ ] The dummy **whistles** while airborne and goes quiet once he is slow; the whistle stops on
+      the result and on Try Again — it must never be left running.
+- [ ] **Body thud** on landing, then the reward cues: **coin tick** (any scoring run),
+      **good shot** (first scoring impact), **new best** (record), **upgrade** (purchase).
+- [ ] A run that scores nothing gets the soft miss thud and **no** triumphant cue.
+- [ ] Every button clicks. Mashing Launch does not stack the blast.
+- [ ] Records & Help → the sound line reports the truth ("Sound: off (12/12 effects need
+      upload)" before step 3) and **SOUND: MUTED** silences everything already playing.
+- [ ] Reduced motion trims the loudest transients the same way it trims camera shake.
+- [ ] With two players, one player's hits are audible to both but positioned at the impact.
+
+**If a cue is silent after step 3:** the id is wrong, the asset is not shared/permitted, or the
+key does not match a cue name in `Sfx.lua` (`Sfx.status()` lists exactly which cues have no id).
+Silence is always the fallback — a missing id never falls back to a guessed asset.
+
 ## What was checked in the authoring sandbox (no Studio)
 | Check | Result |
 |---|---|
-| `luau-analyze --mode=nonstrict` on all 20 Lua files | 0 syntax errors |
-| Scoring + presentation + retry + camera + layout tests (Luau runtime, stubs) | **156 assertions pass, 0 fail** (`node tools/run-scoring-tests.mjs`) |
+| `luau-analyze --mode=nonstrict` on all 21 Lua files | 0 syntax errors |
+| Scoring + presentation + retry + camera + layout + audio tests (Luau runtime, stubs) | **231 assertions pass, 0 fail** (`node tools/run-scoring-tests.mjs`) |
+| Audio engine (55 assertions against the real `Sfx.lua` + `Config.lua`) | silent when unconfigured, normalises both id spellings, rejects malformed ids, drops a repeat inside 45 ms, caps live sounds at 12, a loud cue evicts a quiet one at the cap, survives a throwing `Instance.new`, mute works on already-playing sound |
+| Sound files are real and distinct | 12 generated `.ogg`, peak -1.5 dBFS, no duplicates; the closest spectral pair is 0.234 apart against a 0.20 floor (`node tools/gen-audio.mjs --verify`) - this caught a genuine bug where the cannon and the body-fall measured 0.045 apart |
+| Whistle loop point | seam step 0.212 vs 0.226 largest internal step -> seamless, no click |
 | Retry/single-payout tests against the real `RunController` | 13 assertions: no auto-reset, aim preserved, repeated reset safe, failed reset recovers |
 | Layout maths at 1920x1080 / 1366x768 / 1024x768 / 390x844 / 844x390 / 320x568 | every panel inside the usable rect, no overlaps, text >= 12 px |
 | Camera placement maths (lane-space, forward = -Z) | camera trails behind Buster, clamps the right way, never under the road |
@@ -110,7 +146,8 @@ For each of 10 runs (mix direction −15/0/+15 and angle 10–60; each run now e
 | API member names vs Roblox API dump | all found (Part.Shape is on `Part`, used correctly) |
 | Default-shot ballistics (Node arithmetic) | torso height ≈5.6 at d=70, first ground contact ≈76 |
 | `.rbxlx` well-formed XML + hierarchy | yes |
-| `.rbxlx` embedded `Source` vs `src/` | 20/20 byte-identical; `public/` copy identical |
+| `.rbxlx` embedded `Source` vs `src/` | 21/21 byte-identical; `public/` copy identical |
+| **Sound actually audible in-game** | **NOT VERIFIED - needs upload + a Studio playtest** |
 | Animatic (HyperFrames) render | `hyperframes check` passes; 528 frames @24fps encoded to MP4 |
 | 3D models (Sculta) | 7 models, every part watertight; `.glb` orientation + scale re-verified against `DummyBuilder.lua` |
 | **Studio play-testing of any kind** | **NOT DONE** |

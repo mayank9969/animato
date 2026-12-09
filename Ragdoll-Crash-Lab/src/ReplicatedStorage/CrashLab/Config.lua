@@ -230,21 +230,45 @@ Config.Visual = {
 }
 
 ---------------------------------------------------------------------
--- Audio (INTENTIONALLY EMPTY IN THIS BUILD)
+-- Audio
 ---------------------------------------------------------------------
--- No permitted, project-owned voice or sound assets exist for this repository, and the
--- brief forbids inventing Roblox asset ids, uploading assets or buying sounds. So this
--- build is SILENT. The announcer queue, priorities, cooldowns and 4 s window are all
--- implemented in CrashLabClient/Announcer.lua; fill in real ids here and they start playing.
--- Keys are cue ids from the dialogue sheet (WEL-01, LCH-01, CRT-01, SGN-01, ...).
+-- Two separate things live here:
+--
+--   sounds  - the PA announcer VOICE lines. Still empty: they would need recorded or synthesised
+--             speech uploaded per line. Announcer.lua is fully wired and simply stays silent.
+--   sfx     - the game's sound EFFECTS. Every one is a real project-owned file in assets/audio/,
+--             synthesised by tools/gen-audio.mjs, and each key below names the file that will
+--             fill it.
+--
+-- WHY THE VALUES ARE EMPTY. A published Roblox place cannot read a file out of this repository:
+-- it plays uploaded assets addressed as rbxassetid://<id>. The .ogg files are the source of truth
+-- and they exist, but the ids only exist after they are uploaded to the creator's account. Paste
+-- each id into its key below and set enabled = true - no code change is needed. Until then the
+-- game is silent BY DESIGN and says so; see CrashLabClient/Sfx.lua and TESTING.md.
+--
+-- To fill this in:
+--   1. node tools/gen-audio.mjs                     (writes assets/audio/*.ogg)
+--   2. upload those .ogg files in Studio (Asset Manager > Audio), or with your own upload tool
+--   3. copy each new asset id in below, then flip enabled
 Config.Audio = {
-	enabled = false,
-	sounds = {}, -- e.g. ["LCH-01"] = "rbxassetid://0" once a real, permitted asset exists
+	enabled = false, -- master switch: ids decide WHAT plays, this decides WHETHER any of it plays
+	sounds = {}, -- PA voice lines: ["LCH-01"] = "rbxassetid://<id>"
 	sfx = {
-		launch = nil,
-		crateHit = nil,
-		pinHit = nil,
-		coinTally = nil,
+		-- key (read by Sfx.lua) | file (assets/audio/)                | when it fires
+		launch = "", --    blast.ogg   the cannon blast itself, on launch
+		hiss = "", --      hiss.ogg    pressure release, a beat before the blast
+		crateHit = "", --  crate.ogg   a crate takes the hit
+		pinHit = "", --    pin.ogg     the pin deck is struck
+		signBreak = "", -- sign.ogg    the final sign shatters
+		bodyFall = "", --  thud.ogg    the dummy meets the ground
+		landing = "", --   thud.ogg    landing bonus confirmed (same file, different mix)
+		streamerFly = "", -- whistle.ogg looping whistle while he is airborne, pitched by speed
+		coinTally = "", -- coins.ogg   coins awarded
+		missThud = "", --  thud.ogg    a run that scored nothing - deliberately a softer mix
+		uiClick = "", --   click.ogg   button press
+		goodShot = "", -- good.ogg    a shot that actually connected (crates/pins/landing)
+		upgrade = "", --   upgrade.ogg an upgrade is installed
+		newBest = "", --   best.ogg    a new personal best
 	},
 }
 

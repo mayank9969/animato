@@ -1,0 +1,3 @@
+# Intermediate WAVs from tools/gen-audio.mjs. The shippable Ogg files live in assets/audio/
+# and are committed; these are just the raw renders and are reproducible with `node tools/gen-audio.mjs`.
+art/audio-build/

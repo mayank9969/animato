@@ -184,6 +184,71 @@ console.log("\n== LAYOUT (responsive HUD maths) ==");
   if (res.status !== 0) process.exit(res.status);
 }
 
+console.log("\n== AUDIO (Sfx engine: honesty, bounds, failure isolation) ==");
+{
+  // A recording Instance.new: the suite asserts the SoundId and Volume Sfx actually asked for,
+  // instead of trusting the module's own return value. INSTANCE_FAILS flips it into a factory
+  // that throws, to prove a broken instance can never take the client down with it.
+  const audioStubs = [
+    "local MADE = {}",      // every instance, in creation order
+    "local SOUNDS = {}",    // Sound instances only
+    "INSTANCES_MADE = MADE",
+    "SOUNDS_MADE = SOUNDS",
+    "INSTANCE_FAILS = false",
+    "LIVE_NOW = 0",
+    "LIVE_PEAK = 0",
+    "local CLOCK = 0",
+    "function ADVANCE_TIME(dt) CLOCK = CLOCK + (dt or 0.1) end",
+    "function RESET_CLOCK() CLOCK = 0 end",
+    "function LIVE_COUNT()",
+    "  local n = 0",
+    "  for _, o in ipairs(SOUNDS) do if o.IsPlaying and not o.destroyed then n = n + 1 end end",
+    "  return n",
+    "end",
+    "-- only Sound instances count: a 3D cue also creates an Attachment holder",
+    "function SOUND_COUNT() return #SOUNDS end",
+    "Instance = {}",
+    "function Instance.new(className)",
+    "  if INSTANCE_FAILS then error('simulated Instance.new failure') end",
+    "  local o = { ClassName = className, IsPlaying = false, Volume = 0, SoundId = '', Parent = nil, children = {} }",
+    "  o.Play = function(self)",
+    "    self.IsPlaying = true",
+    "    self.played = true",
+    "    LIVE_NOW = LIVE_NOW + 1",
+    "    if LIVE_NOW > LIVE_PEAK then LIVE_PEAK = LIVE_NOW end",
+    "  end",
+    "  o.Stop = function(self) if self.IsPlaying then LIVE_NOW = LIVE_NOW - 1 end self.IsPlaying = false end",
+    "  o.Destroy = function(self)",
+    "    if self.IsPlaying then LIVE_NOW = LIVE_NOW - 1 end",
+    "    self.IsPlaying = false",
+    "    self.destroyed = true",
+    "  end",
+    "  o.GetChildren = function(self) return self.children end",
+    "  o.FindFirstChild = function(self, n)",
+    "    for _, c in ipairs(self.children) do if c.Name == n then return c end end",
+    "    return nil",
+    "  end",
+    "  MADE[#MADE + 1] = o",
+    "  if className == 'Sound' then SOUNDS[#SOUNDS + 1] = o end",
+    "  return o",
+    "end",
+    "SoundService = { FindFirstChildOfClass = function() return nil end }",
+    "RunService = { Heartbeat = { Connect = function() return { Disconnect = function() end } end } }",
+    "task = { delay = function(_, f) if f then pcall(f) end end, defer = function() end, spawn = function() end }",
+    "warn = function() end",
+    "os = { clock = function() return CLOCK end }",
+  ].join("\n");
+
+  const res = runSuite(
+    "audio",
+    [["Sfx", client + "Sfx.lua"]],
+    "tests/audio_test_body.lua",
+    audioStubs
+  );
+  failures += res.failed;
+  if (res.status !== 0) process.exit(res.status);
+}
+
 if (failures > 0) {
   console.log(`\n${failures} test(s) FAILED`);
   process.exit(1);

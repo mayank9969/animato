@@ -1,4 +1,4 @@
-<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4"><Meta name="ExplicitAutoJoints">true</Meta><Item class="Workspace" referent="RBX26"><Properties><string name="Name">Workspace</string><float name="Gravity">196.2</float></Properties></Item><Item class="Players" referent="RBX27"><Properties><string name="Name">Players</string><int name="MaxPlayersInternal">4</int></Properties></Item><Item class="ReplicatedStorage" referent="RBX5"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX4"><Properties><string name="Name">CrashLab</string></Properties><Item class="ModuleScript" referent="RBX0"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[--!nocheck
+<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4"><Meta name="ExplicitAutoJoints">true</Meta><Item class="Workspace" referent="RBX27"><Properties><string name="Name">Workspace</string><float name="Gravity">196.2</float></Properties></Item><Item class="Players" referent="RBX28"><Properties><string name="Name">Players</string><int name="MaxPlayersInternal">4</int></Properties></Item><Item class="ReplicatedStorage" referent="RBX5"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX4"><Properties><string name="Name">CrashLab</string></Properties><Item class="ModuleScript" referent="RBX0"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Config.lua  (ModuleScript, ReplicatedStorage/CrashLab/Config)
 -- ONE place for every tunable value in RAGDOLL CRASH LAB.
 -- Server and client both require this module.
@@ -230,21 +230,45 @@ Config.Visual = {
 }
 
 ---------------------------------------------------------------------
--- Audio (INTENTIONALLY EMPTY IN THIS BUILD)
+-- Audio
 ---------------------------------------------------------------------
--- No permitted, project-owned voice or sound assets exist for this repository, and the
--- brief forbids inventing Roblox asset ids, uploading assets or buying sounds. So this
--- build is SILENT. The announcer queue, priorities, cooldowns and 4 s window are all
--- implemented in CrashLabClient/Announcer.lua; fill in real ids here and they start playing.
--- Keys are cue ids from the dialogue sheet (WEL-01, LCH-01, CRT-01, SGN-01, ...).
+-- Two separate things live here:
+--
+--   sounds  - the PA announcer VOICE lines. Still empty: they would need recorded or synthesised
+--             speech uploaded per line. Announcer.lua is fully wired and simply stays silent.
+--   sfx     - the game's sound EFFECTS. Every one is a real project-owned file in assets/audio/,
+--             synthesised by tools/gen-audio.mjs, and each key below names the file that will
+--             fill it.
+--
+-- WHY THE VALUES ARE EMPTY. A published Roblox place cannot read a file out of this repository:
+-- it plays uploaded assets addressed as rbxassetid://<id>. The .ogg files are the source of truth
+-- and they exist, but the ids only exist after they are uploaded to the creator's account. Paste
+-- each id into its key below and set enabled = true - no code change is needed. Until then the
+-- game is silent BY DESIGN and says so; see CrashLabClient/Sfx.lua and TESTING.md.
+--
+-- To fill this in:
+--   1. node tools/gen-audio.mjs                     (writes assets/audio/*.ogg)
+--   2. upload those .ogg files in Studio (Asset Manager > Audio), or with your own upload tool
+--   3. copy each new asset id in below, then flip enabled
 Config.Audio = {
-	enabled = false,
-	sounds = {}, -- e.g. ["LCH-01"] = "rbxassetid://0" once a real, permitted asset exists
+	enabled = false, -- master switch: ids decide WHAT plays, this decides WHETHER any of it plays
+	sounds = {}, -- PA voice lines: ["LCH-01"] = "rbxassetid://<id>"
 	sfx = {
-		launch = nil,
-		crateHit = nil,
-		pinHit = nil,
-		coinTally = nil,
+		-- key (read by Sfx.lua) | file (assets/audio/)                | when it fires
+		launch = "", --    blast.ogg   the cannon blast itself, on launch
+		hiss = "", --      hiss.ogg    pressure release, a beat before the blast
+		crateHit = "", --  crate.ogg   a crate takes the hit
+		pinHit = "", --    pin.ogg     the pin deck is struck
+		signBreak = "", -- sign.ogg    the final sign shatters
+		bodyFall = "", --  thud.ogg    the dummy meets the ground
+		landing = "", --   thud.ogg    landing bonus confirmed (same file, different mix)
+		streamerFly = "", -- whistle.ogg looping whistle while he is airborne, pitched by speed
+		coinTally = "", -- coins.ogg   coins awarded
+		missThud = "", --  thud.ogg    a run that scored nothing - deliberately a softer mix
+		uiClick = "", --   click.ogg   button press
+		goodShot = "", -- good.ogg    a shot that actually connected (crates/pins/landing)
+		upgrade = "", --   upgrade.ogg an upgrade is installed
+		newBest = "", --   best.ogg    a new personal best
 	},
 }
 
@@ -2604,7 +2628,7 @@ function UpgradeService.buy(player, id)
 end
 
 return UpgradeService
-]]></ProtectedString></Properties></Item></Item></Item><Item class="StarterPlayer" referent="RBX25"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX24"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX23"><Properties><string name="Name">CrashLabClient</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item></Item></Item><Item class="StarterPlayer" referent="RBX26"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX25"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX24"><Properties><string name="Name">CrashLabClient</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- CrashLabClient (LocalScript, StarterPlayerScripts/CrashLabClient)
 -- Input (touch + keyboard), trajectory preview, camera mode switching, hit feedback.
 -- The server stays authoritative: the client only requests SetAim / Launch / Reset / Buy.
@@ -2626,9 +2650,11 @@ local CameraRig = require(script:WaitForChild("CameraRig"))
 local Effects = require(script:WaitForChild("Effects"))
 local Announcer = require(script:WaitForChild("Announcer"))
 local Cinematics = require(script:WaitForChild("Cinematics"))
+local Sfx = require(script:WaitForChild("Sfx"))
 
 Effects.init()
 Announcer.init(Config.Audio and Config.Audio.sounds or {})
+Sfx.init()
 
 local S = {
 	yaw = Config.Aim.defaultYaw,
@@ -2648,6 +2674,19 @@ local S = {
 
 -- One reset request in flight at a time (the server also rejects duplicates).
 local resetPending = false
+
+-- The airborne whistle. One handle, created on launch, stopped on resolve/reset: a loop that
+-- outlives its run is the classic audio bug this build refuses to ship.
+local fallSfx = nil
+
+local function stopFallSfx()
+	if fallSfx then
+		pcall(function()
+			fallSfx:stop()
+		end)
+		fallSfx = nil
+	end
+end
 
 local ui
 
@@ -2755,6 +2794,7 @@ local function applyState(state, yaw, pitch)
 	if state == "Ready" then
 		S.hitSinceLaunch = false
 		resetPending = false
+		stopFallSfx() -- Try Again / Reset must never leave the whistle running
 		Announcer.say("RST-01")
 		if yaw and pitch then
 			S.yaw, S.pitch = yaw, pitch
@@ -2770,6 +2810,9 @@ local function applyState(state, yaw, pitch)
 		ui.setPhotoMode(false)
 		refreshPreview()
 	elseif state == "Flying" or state == "Resolved" then
+		if state == "Resolved" then
+			stopFallSfx()
+		end
 		Announcer.cancel()
 		ui.setPhotoMode(state == "Flying")
 		Effects.hidePreview()
@@ -2782,13 +2825,55 @@ local function applyState(state, yaw, pitch)
 	end
 end
 
+-- Where the cannon actually points. Used as the 3D origin for the launch cues; nil simply means
+-- "play it flat", so a missing model degrades the mix, never the game.
+local function muzzlePosition()
+	local folder = findLaneFolder()
+	if not folder then
+		return nil
+	end
+	local launcher = folder:FindFirstChild("Launcher")
+	local barrel = launcher and launcher:FindFirstChild("Barrel")
+	local muzzle = barrel and barrel:FindFirstChild("MuzzleHole")
+	if muzzle and muzzle:IsA("BasePart") then
+		return muzzle.Position
+	end
+	if barrel and barrel.PrimaryPart then
+		return barrel.PrimaryPart.Position
+	end
+	return nil
+end
+
+-- The dummy's current position, for cues that belong to him rather than to a prop.
+local function bodyPosition()
+	local folder = findLaneFolder()
+	local dummy = folder and folder:FindFirstChild("Dummy")
+	local torso = dummy and dummy:FindFirstChild("Torso")
+	if torso and torso:IsA("BasePart") then
+		return torso.Position
+	end
+	return nil
+end
+
 local function launch()
 	if S.state == "Ready" and ui.canLaunch then
 		-- Launch overrides everything: cut presentation beats and the current PA line.
 		Cinematics.cancelAll()
 		Announcer.cancel()
 		Announcer.say("LCH-01")
+		-- The blast originates at the launcher, not at the camera: it should feel like it is
+		-- happening in the world ahead of you.
+		Sfx.launch(muzzlePosition())
 		remotes.Launch:FireServer(S.yaw, S.pitch)
+		-- Whistle while he flies. Attached to the torso so it travels with him; Sfx.loop pitches
+		-- it from his speed and silences it once he is slow.
+		local laneNow = findLaneFolder()
+		local dummy = laneNow and laneNow:FindFirstChild("Dummy")
+		local torso = dummy and dummy:FindFirstChild("Torso")
+		stopFallSfx()
+		if torso and torso:IsA("BasePart") then
+			fallSfx = Sfx.loop("streamerFly", torso)
+		end
 		if not S.guideLaunched then
 			S.guideLaunched = true
 			ui.guideAdvance(2)
@@ -2809,6 +2894,9 @@ local function reset()
 end
 
 ui = UI.create({
+	onClick = function()
+		Sfx.ui("uiClick")
+	end,
 	onLaunch = launch,
 	onReset = reset,
 	onBuy = function(id)
@@ -2818,6 +2906,16 @@ ui = UI.create({
 		CameraRig.reducedMotion = on
 		Effects.reducedMotion = on
 		Cinematics.setReducedMotion(on)
+		-- Reduced motion covers the loudest transients too: a big blast right next to the camera
+		-- is the audio equivalent of a camera shake.
+		Sfx.reducedMotion = on
+	end,
+	onMuteAudio = function(muted)
+		Sfx.masterVolume = muted and 0 or 1
+		-- Muting must silence what is ALREADY playing, not just the next cue.
+		if muted then
+			Sfx.reset()
+		end
 	end,
 	onNudge = function(axis, amount)
 		if S.state ~= "Ready" then
@@ -2832,6 +2930,10 @@ ui = UI.create({
 })
 ui.setAim(S.yaw, S.pitch)
 ui.setState("Loading", false)
+-- The help panel shows what the audio system actually resolves to, not what we wish it did.
+if ui.setAudioStatus then
+	ui.setAudioStatus(Sfx.summary())
+end
 
 remotes.State.OnClientEvent:Connect(function(snap)
 	S.snap = snap
@@ -2863,10 +2965,19 @@ remotes.RunEvent.OnClientEvent:Connect(function(ev)
 		local color = (ev.kind == "Sign") and Color3.fromRGB(255, 90, 60) or Color3.fromRGB(255, 220, 40)
 		local tag = (ev.kind == "Sign") and "SIGN" or string.upper(ev.kind or "")
 		Effects.popup(ev.pos, "+" .. ev.points .. " " .. tag, color)
+		-- Every confirmed impact gets its own material sound at the contact point. Sfx bounds the
+		-- rate itself (12 live sounds, 45 ms per-cue gap), so a frame with several hits cannot
+		-- turn into a pile-up.
+		Sfx.hit(ev.kind, ev.pos)
 		if not S.hitSinceLaunch then
 			S.hitSinceLaunch = true
 			Effects.dust(ev.pos)
 			CameraRig.impulse(0.1)
+			-- The "that connected" confirmation: once per run, on the first scoring impact. The
+			-- per-prop material sound already fired above, so this is a reaction, not a repeat.
+			if (ev.points or 0) > 0 then
+				Sfx.play("goodShot")
+			end
 		end
 		if ev.kind == "Crate" then
 			S.crashCounted = (S.crashCounted or 0) + 1
@@ -2883,17 +2994,42 @@ remotes.RunEvent.OnClientEvent:Connect(function(ev)
 			ui.toast(string.format("Run ended: %d pts, +%d coins", ev.result.total, ev.result.coins), Color3.fromRGB(255, 255, 255))
 		else
 			ui.showResult(ev)
+			-- The "good" confirmation. newBest is the loud one; a run that scored anything gets the
+			-- coin tally; a wiped-out run gets nothing triumphant at all.
+			local scored = (ev.result.total or 0) > 0
+			local landed = ev.result.landing ~= nil
+			local resultPos = bodyPosition()
+			-- The dummy meeting the ground is its own event, separate from the score, and it plays
+			-- FIRST so the landing reads before any reward. Exactly one ground cue fires: a clean
+			-- landing on a pad is the same recording at a different mix, not a second thud, and a
+			-- run that scored nothing gets the deliberately softer miss cue instead.
+			if landed then
+				Sfx.play("landing", resultPos)
+			elseif scored then
+				Sfx.play("bodyFall", resultPos)
+			else
+				Sfx.play("missThud", resultPos)
+			end
 			if ev.newBest and (ev.newBest.distance or ev.newBest.score) then
 				Announcer.say("BST-01")
+				Sfx.play("newBest")
+				Sfx.play("coinTally")
 			elseif ev.hatUnlocked then
 				Announcer.say("SGN-02")
-			else
+				Sfx.play("newBest")
+				Sfx.play("coinTally")
+			elseif scored then
 				Announcer.say(ev.result.distance < 60 and "MIS-03" or "MIS-01")
+				Sfx.play("goodShot")
+				Sfx.play("coinTally")
+			else
+				Announcer.say("MIS-01")
 			end
 		end
 	elseif ev.t == "upgraded" then
 		-- server-confirmed purchase: play the "(installed)" presentation beat
 		Announcer.say("UPG-01")
+		Sfx.play("upgrade")
 		ui.toast("Upgrade installed!", Color3.fromRGB(140, 255, 170))
 	elseif ev.t == "toast" then
 		ui.toast(ev.text, Color3.fromRGB(255, 255, 255))
@@ -4086,7 +4222,427 @@ function Effects.stars(position)
 end
 
 return Effects
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX22"><Properties><string name="Name">UI</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX22"><Properties><string name="Name">Sfx</string><ProtectedString name="Source"><![CDATA[--!nocheck
+-- Sfx.lua (ModuleScript, client) - the sound engine for RAGDOLL CRASH LAB.
+--
+-- WHAT EXISTS HERE
+--   Every effect is a real, project-owned .ogg under assets/audio/ (built by tools/gen-audio.mjs
+--   from oscillators and filtered noise - no samples, no borrowed ids). Each one is registered in
+--   Config.Audio.sfx. If an id is missing or empty, that cue is SIMPLY SILENT: nothing is
+--   substituted, no placeholder id is guessed, and Config.Audio.enabled stays false so the HUD can
+--   say "Not saving / no audio" honestly.
+--
+-- WHY IDS, NOT FILE PATHS
+--   A published place cannot read a file out of the repository. Sounds have to be uploaded to the
+--   creator's own account and referenced as rbxassetid://<id>. So the workflow is:
+--       node tools/gen-audio.mjs          -> assets/audio/*.ogg
+--       upload each .ogg (Studio Asset Manager or scripts/roblox-upload)
+--       paste the ids into Config.Audio.sfx, flip Config.Audio.enabled = true
+--   Until that happens this module loads, validates, and stays quiet on purpose.
+--
+-- WHAT THIS MODULE GUARANTEES
+--   * never raises: every public call is pcall-guarded, so a bad id can never break a run
+--   * bounded: a hard cap on simultaneously live sounds, and any sound still playing is reused
+--     rather than stacking (the server can fire several hits in one frame)
+--   * 3D where it matters: world cues are parented to an Attachment at the impact position, so
+--     they pan and attenuate; UI cues stay flat on the client
+--   * reduced-motion aware: "shake" is a visual idea, but a loud whoosh next to the camera is an
+--     accessibility problem too, so reduced motion also trims the loudest transient
+--   * failure is visible in one place: Sfx.status() reports which cues actually have an id, so
+--     the HUD and the test suite can both ask instead of guessing
+
+local SoundService = game:GetService("SoundService")
+local RunService = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("CrashLab"):WaitForChild("Config"))
+
+local Sfx = {}
+
+Sfx.reducedMotion = false
+Sfx.masterVolume = 1
+
+local A = Config.Audio or {}
+local SFX = A.sfx or {}
+
+-- Per-cue mix. Volume is a design decision, not a per-call argument: call sites should say
+-- "this is a crate hit", not "play this at 0.63".
+local MIX = {
+	launch       = { volume = 0.95, range = 220, priority = 5 },
+	hiss         = { volume = 0.35, range = 90,  priority = 3 },
+	crateHit     = { volume = 0.62, range = 120, priority = 2 },
+	pinHit       = { volume = 0.55, range = 130, priority = 2 },
+	signBreak    = { volume = 0.90, range = 220, priority = 4 },
+	bodyFall     = { volume = 0.70, range = 110, priority = 3 },
+	landing      = { volume = 0.80, range = 150, priority = 4 },
+	streamerFly  = { volume = 0.30, range = 80,  priority = 2 },
+	coinTally    = { volume = 0.60, range = 0,   priority = 2 },
+	missThud     = { volume = 0.50, range = 110, priority = 2 },
+	goodShot     = { volume = 0.55, range = 0,   priority = 3 },
+	uiClick      = { volume = 0.35, range = 0,   priority = 1 },
+	upgrade      = { volume = 0.70, range = 0,   priority = 3 },
+	newBest      = { volume = 0.85, range = 0,   priority = 5 },
+}
+
+-- The live-sound budget. Config.Limits.maxClientFx bounds particles; this bounds audio for the
+-- same reason (a 4-lane server can deliver a lot of hits at once).
+local MAX_LIVE = 12
+local MIN_GAP = 0.045 -- ignore a second identical cue within this window (touched fires twice)
+
+local live = {}       -- [Sound] = cue name (so priority is enforceable, not decorative)
+local lastPlayed = {} -- [cue] = os.clock()
+local folder, uiFolder
+local warnShown = false
+local playedCount, suppressedCount = 0, 0
+
+local function now()
+	return os.clock()
+end
+
+local function assetFor(cue)
+	local id = SFX[cue]
+	if type(id) ~= "string" then
+		return nil
+	end
+	id = id:match("^%s*(.-)%s*$")
+	if id == "" then
+		return nil
+	end
+	-- Accept both "rbxassetid://123" and a bare "123"; Studio's own paste behaviour varies and the
+	-- config should not be a minefield.
+	if tonumber(id) then
+		return "rbxassetid://" .. id
+	end
+	if id:match("^rbxassetid://%d+$") or id:match("^rbxasset://") then
+		return id
+	end
+	return nil -- anything else is a typo, not an asset: stay silent and let status() report it
+end
+
+local function liveCount()
+	local n = 0
+	for s in pairs(live) do
+		if s.Parent and s.IsPlaying then
+			n = n + 1
+		else
+			live[s] = nil
+		end
+	end
+	return n
+end
+
+-- The quietest live cue, so a loud/important one can take its slot. Returns nil if every live
+-- sound is at least as important as `priority`.
+local function lowestPrioritySlot(priority)
+	local victim, victimPriority = nil, priority
+	for s, cue in pairs(live) do
+		if s.Parent and s.IsPlaying then
+			local p = (MIX[cue] and MIX[cue].priority) or 0
+			if p < victimPriority then
+				victim, victimPriority = s, p
+			end
+		end
+	end
+	return victim
+end
+
+-- Reap finished sounds. One connection, not one per sound.
+local function reap()
+	for s in pairs(live) do
+		if not s.Parent or not s.IsPlaying then
+			live[s] = nil
+			if s.Parent then
+				s:Destroy()
+			end
+		end
+	end
+end
+
+function Sfx.init()
+	if folder then
+		return
+	end
+	local enabled = A.enabled == true
+
+	folder = Instance.new("Folder")
+	folder.Name = "CrashLabSfx3D"
+	folder.Parent = SoundService
+
+	uiFolder = Instance.new("Folder")
+	uiFolder.Name = "CrashLabSfxUI"
+	uiFolder.Parent = SoundService
+
+	if not warnShown then
+		warnShown = true
+		local st = Sfx.status()
+		if not enabled then
+			warn("[CrashLab] Audio disabled in Config.Audio.enabled; the run will be silent.")
+		elseif not st.audible then
+			-- The honest version of "audio is not configured yet". Said once, not every frame.
+			warn(
+				"[CrashLab] No sound effects registered. assets/audio/*.ogg exist in the repository, "
+					.. "but a published place can only play uploaded assets: upload them and put the "
+					.. "rbxassetid:// ids in Config.Audio.sfx. Until then this build is silent by design."
+			)
+		end
+	end
+	pcall(function()
+		RunService.Heartbeat:Connect(function()
+			-- cheap: only walks the table, and the table is bounded by MAX_LIVE
+			if next(live) then
+				reap()
+			end
+		end)
+	end)
+end
+
+-- status() is the single source of truth for "can this cue actually make a sound?".
+-- Used by the HUD notice and by tools/run-scoring-tests.mjs (audio_test_body.lua).
+function Sfx.status()
+	local configured, missing = {}, {}
+	for cue in pairs(MIX) do
+		if assetFor(cue) then
+			configured[#configured + 1] = cue
+		else
+			missing[#missing + 1] = cue
+		end
+	end
+	table.sort(configured)
+	table.sort(missing)
+	return {
+		enabled = A.enabled == true,
+		audible = (A.enabled == true) and #configured > 0,
+		configured = configured,
+		missing = missing,
+		played = playedCount,
+		suppressed = suppressedCount,
+	}
+end
+
+-- The one-line HUD string. Short enough for the compact notice, honest in every state.
+function Sfx.summary()
+	local st = Sfx.status()
+	if not st.enabled then
+		return string.format("Sound: off (%d/%d effects need upload)", #st.missing, #st.configured + #st.missing)
+	end
+	if #st.configured == 0 then
+		return "Sound: no effects registered"
+	end
+	if #st.missing > 0 then
+		return string.format("Sound: %d effects, %d missing", #st.configured, #st.missing)
+	end
+	return string.format("Sound: %d effects", #st.configured)
+end
+
+local function makeSound(asset, volume, parent, range)
+	local s = Instance.new("Sound")
+	s.Name = "Sfx"
+	s.SoundId = asset
+	s.Volume = volume * Sfx.masterVolume
+	if Sfx.reducedMotion then
+		s.Volume = s.Volume * 0.7
+	end
+	if range and range > 0 then
+		s.RollOffMode = Enum.RollOffMode.InverseTapered
+		s.RollOffMinDistance = 6
+		s.RollOffMaxDistance = range
+	else
+		-- UI cue: parented to a Folder, so it is 2D and the rolloff is irrelevant; use a finite
+		-- number anyway rather than math.huge, which some float properties reject.
+		s.RollOffMode = Enum.RollOffMode.Inverse
+		s.RollOffMaxDistance = 100000
+	end
+	s.Parent = parent
+	live[s] = true -- stamped with the cue name by the caller
+	s.PlayOnRemove = false
+	pcall(function()
+		s:Play()
+	end)
+	return s
+end
+
+-- Sfx.play(cue, position?)  - position makes it a 3D cue; omit for UI.
+-- Returns true if a sound actually started. Never throws, never substitutes.
+function Sfx.play(cue, position)
+	local ok, result = pcall(function()
+		if A.enabled ~= true then
+			suppressedCount = suppressedCount + 1
+			return false
+		end
+		local mix = MIX[cue]
+		local asset = assetFor(cue)
+		if not mix or not asset then
+			suppressedCount = suppressedCount + 1
+			return false
+		end
+		local t = now()
+		local last = lastPlayed[cue]
+		if last and (t - last) < MIN_GAP then
+			suppressedCount = suppressedCount + 1
+			return false
+		end
+		if liveCount() >= MAX_LIVE then
+			-- At the ceiling, a more important cue takes the slot of the least important one
+			-- rather than being dropped: a wall of crate hits must never mute the result sting.
+			local victim = lowestPrioritySlot(mix.priority or 0)
+			if victim then
+				live[victim] = nil
+				pcall(function()
+					victim:Stop()
+					victim:Destroy()
+				end)
+			else
+				suppressedCount = suppressedCount + 1
+				return false
+			end
+		end
+		lastPlayed[cue] = t
+
+		local parent
+		if position then
+			local holder = Instance.new("Attachment")
+			holder.Name = "SfxAt_" .. tostring(cue)
+			holder.WorldPosition = position
+			holder.Parent = folder
+			parent = holder
+			-- The attachment is disposable: destroy it with the sound so attachment count cannot
+			-- grow without bound over a long session.
+			task.delay(8, function()
+				if holder and holder.Parent then
+					holder:Destroy()
+				end
+			end)
+		else
+			parent = uiFolder
+		end
+
+		local sound = makeSound(asset, mix.volume, parent, mix.range)
+		if sound then
+			live[sound] = cue
+		end
+		playedCount = playedCount + 1
+		return true
+	end)
+	if ok then
+		return result
+	end
+	return false
+end
+
+-- A looping cue that follows a part (the falling dummy). Returns a handle with :stop().
+-- Looping is opt-in per cue because a looping mistake is the loudest possible bug.
+local LOOPERS = {
+	streamerFly = { volume = 0.30, range = 80, minSpeed = 40, pitchMin = 0.85, pitchMax = 1.5 },
+}
+
+function Sfx.loop(cue, part)
+	local mix = LOOPERS[cue]
+	local asset = assetFor(cue)
+	if A.enabled ~= true or not mix or not asset then
+		return nil
+	end
+	local handle = { sound = nil, conn = nil, attachment = nil }
+	pcall(function()
+		if not part or not part.Parent then
+			return
+		end
+		local attachment = Instance.new("Attachment")
+		attachment.Name = "SfxLoop_" .. cue
+		attachment.Parent = part
+		local s = Instance.new("Sound")
+		s.Name = "SfxLoop"
+		s.SoundId = asset
+		s.Looped = true
+		s.Volume = mix.volume * Sfx.masterVolume * (Sfx.reducedMotion and 0.6 or 1)
+		s.RollOffMode = Enum.RollOffMode.InverseTapered
+		s.RollOffMinDistance = 8
+		s.RollOffMaxDistance = mix.range
+		s.Parent = attachment
+		live[s] = "streamerFly"
+		handle.sound = s
+		handle.attachment = attachment
+		-- pitch with speed so the fall actually sounds like a fall
+		handle.conn = RunService.Heartbeat:Connect(function()
+			local v = 0
+			pcall(function()
+				v = part.AssemblyLinearVelocity.Magnitude
+			end)
+			local pitch = math.clamp(v / 120, 0.85, mix.pitchMax)
+			s.PlaybackSpeed = pitch
+			s.Volume = (v < mix.minSpeed) and 0 or mix.volume * Sfx.masterVolume * (Sfx.reducedMotion and 0.6 or 1)
+		end)
+		s:Play()
+	end)
+	if not handle.sound then
+		return nil
+	end
+	function handle:stop()
+		pcall(function()
+			if self.conn then
+				self.conn:Disconnect()
+			end
+			if self.attachment then
+				self.attachment:Destroy()
+			end
+			if self.sound then
+				live[self.sound] = nil
+			end
+		end)
+		self.sound = nil
+	end
+	return handle
+end
+
+-- Presentation hooks keep their own names so call sites read well.
+-- The blast is preceded by a short pressure hiss: two cues, one launch.
+function Sfx.launch(position)
+	Sfx.play("hiss", position) -- deliberately not chained: a missing hiss must not mute the blast
+	local blast = Sfx.play("launch", position)
+	return blast
+end
+
+-- ev.kind comes straight off the server ("Crate" / "Pin" / "Sign"). Anything else is a body
+-- impact, which is a real case, not a fallback for a typo: keep it separate so the mapping is
+-- obvious when the server grows a new kind.
+function Sfx.hit(kind, position)
+	if kind == "Crate" then
+		return Sfx.play("crateHit", position)
+	elseif kind == "Pin" then
+		return Sfx.play("pinHit", position)
+	elseif kind == "Sign" then
+		return Sfx.play("signBreak", position)
+	elseif kind == "Body" then
+		return Sfx.play("bodyFall", position)
+	end
+	return false
+end
+
+function Sfx.ui(cue)
+	return Sfx.play(cue or "uiClick")
+end
+
+-- Stop everything that is playing. Used on mute and on teardown; also removes the 3D holders so
+-- a long session cannot accumulate attachments.
+function Sfx.reset()
+	for s in pairs(live) do
+		pcall(function()
+			s:Stop()
+			s:Destroy()
+		end)
+	end
+	if folder then
+		for _, child in ipairs(folder:GetChildren()) do
+			pcall(function()
+				child:Destroy()
+			end)
+		end
+	end
+	live = {}
+	lastPlayed = {}
+end
+
+return Sfx
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX23"><Properties><string name="Name">UI</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- UI.lua (ModuleScript, client) - the whole HUD, built from code (no image assets).
 --
 -- WHY THIS FILE WAS REWRITTEN
@@ -4388,7 +4944,7 @@ function UI.create(cb)
 	end
 
 	local function button(parent, text, color, textSize)
-		return new("TextButton", {
+		local b = new("TextButton", {
 			Text = text,
 			BackgroundColor3 = color,
 			TextColor3 = WHITE,
@@ -4399,6 +4955,15 @@ function UI.create(cb)
 			TextWrapped = true,
 			Parent = parent,
 		}, { corner(8), border(Color3.fromRGB(0, 0, 0), 2) })
+		-- Uniform press feedback: every button gets its own listener, so a new button can never
+		-- be added silently without a click. The sound itself (and its rate limiting) lives in
+		-- Sfx.lua; this only reports that a press happened.
+		b.Activated:Connect(function()
+			if cb.onClick then
+				cb.onClick(b)
+			end
+		end)
+		return b
 	end
 
 	-- Places a child inside a parent rect with explicit pixel offsets, so nothing can drift outside.
@@ -4622,6 +5187,21 @@ function UI.create(cb)
 		cb.onReducedMotion(reduced)
 	end)
 
+	-- Sound: one honest status line plus a mute toggle. The status line is filled from
+	-- Sfx.summary(), so this panel can never claim the game has audio it does not have.
+	local audioLabel = label(info, "", 12, MUTED, TEXT_FONT, Enum.TextXAlignment.Left)
+	audioLabel.TextWrapped = false
+	local audioBtn = button(info, "SOUND: ON", GREY, 15)
+	local muted = false
+	audioBtn.Activated:Connect(function()
+		muted = not muted
+		audioBtn.Text = muted and "SOUND: MUTED" or "SOUND: ON"
+		audioBtn.BackgroundColor3 = muted and GREY or GREEN
+		if cb.onMuteAudio then
+			cb.onMuteAudio(muted)
+		end
+	end)
+
 	-------------------------------------------------------------------------------------------------
 	-- result card
 	-------------------------------------------------------------------------------------------------
@@ -4751,14 +5331,25 @@ function UI.create(cb)
 		helpTitle.TextSize = rect.font(13)
 		y = y + px(20)
 		local reducedH = px(42)
-		local helpH = math.max(px(90), m.h - y - reducedH - px(18))
+		local audioLineH = px(20)
+		local helpH = math.max(px(80), m.h - y - reducedH - audioLineH - px(22))
 		helpLabel.Position = UDim2.fromOffset(16, y)
 		helpLabel.Size = UDim2.fromOffset(m.w - 32, helpH)
 		helpLabel.TextSize = rect.font(13)
+		-- settings stack: status line, then the two toggles side by side
+		local audioY = m.h - reducedH - audioLineH - px(12)
+		audioLabel.Position = UDim2.fromOffset(16, audioY)
+		audioLabel.Size = UDim2.fromOffset(m.w - 32, audioLineH)
+		audioLabel.TextSize = rect.font(12)
+		local halfW = math.floor((m.w - 32 - px(8)) / 2)
 		reducedBtn.AnchorPoint = Vector2.new(0, 0)
 		reducedBtn.Position = UDim2.fromOffset(16, m.h - reducedH - px(10))
-		reducedBtn.Size = UDim2.fromOffset(math.min(px(250), m.w - 32), reducedH)
-		reducedBtn.TextSize = rect.font(14)
+		reducedBtn.Size = UDim2.fromOffset(halfW, reducedH)
+		reducedBtn.TextSize = rect.font(13)
+		audioBtn.AnchorPoint = Vector2.new(0, 0)
+		audioBtn.Position = UDim2.fromOffset(16 + halfW + px(8), m.h - reducedH - px(10))
+		audioBtn.Size = UDim2.fromOffset(halfW, reducedH)
+		audioBtn.TextSize = rect.font(13)
 	end
 
 	local function layoutResult(rect, r)
@@ -5089,6 +5680,14 @@ function UI.create(cb)
 	-------------------------------------------------------------------------------------------------
 	ui.saveStatus = nil
 	ui.sessionExplained = false
+
+	-- Honest audio reporting. Pass Sfx.summary(); this panel never guesses.
+	function ui.setAudioStatus(text)
+		audioLabel.Text = tostring(text or "")
+	end
+
+	-- Used by tests / the build to assert the control exists rather than assuming it does.
+	ui.audioControls = { label = audioLabel, button = audioBtn }
 
 	function ui.updateSaveStatus(status)
 		ui.saveStatus = status

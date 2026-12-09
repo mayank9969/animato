@@ -300,7 +300,7 @@ function UI.create(cb)
 	end
 
 	local function button(parent, text, color, textSize)
-		return new("TextButton", {
+		local b = new("TextButton", {
 			Text = text,
 			BackgroundColor3 = color,
 			TextColor3 = WHITE,
@@ -311,6 +311,15 @@ function UI.create(cb)
 			TextWrapped = true,
 			Parent = parent,
 		}, { corner(8), border(Color3.fromRGB(0, 0, 0), 2) })
+		-- Uniform press feedback: every button gets its own listener, so a new button can never
+		-- be added silently without a click. The sound itself (and its rate limiting) lives in
+		-- Sfx.lua; this only reports that a press happened.
+		b.Activated:Connect(function()
+			if cb.onClick then
+				cb.onClick(b)
+			end
+		end)
+		return b
 	end
 
 	-- Places a child inside a parent rect with explicit pixel offsets, so nothing can drift outside.
@@ -534,6 +543,21 @@ function UI.create(cb)
 		cb.onReducedMotion(reduced)
 	end)
 
+	-- Sound: one honest status line plus a mute toggle. The status line is filled from
+	-- Sfx.summary(), so this panel can never claim the game has audio it does not have.
+	local audioLabel = label(info, "", 12, MUTED, TEXT_FONT, Enum.TextXAlignment.Left)
+	audioLabel.TextWrapped = false
+	local audioBtn = button(info, "SOUND: ON", GREY, 15)
+	local muted = false
+	audioBtn.Activated:Connect(function()
+		muted = not muted
+		audioBtn.Text = muted and "SOUND: MUTED" or "SOUND: ON"
+		audioBtn.BackgroundColor3 = muted and GREY or GREEN
+		if cb.onMuteAudio then
+			cb.onMuteAudio(muted)
+		end
+	end)
+
 	-------------------------------------------------------------------------------------------------
 	-- result card
 	-------------------------------------------------------------------------------------------------
@@ -663,14 +687,25 @@ function UI.create(cb)
 		helpTitle.TextSize = rect.font(13)
 		y = y + px(20)
 		local reducedH = px(42)
-		local helpH = math.max(px(90), m.h - y - reducedH - px(18))
+		local audioLineH = px(20)
+		local helpH = math.max(px(80), m.h - y - reducedH - audioLineH - px(22))
 		helpLabel.Position = UDim2.fromOffset(16, y)
 		helpLabel.Size = UDim2.fromOffset(m.w - 32, helpH)
 		helpLabel.TextSize = rect.font(13)
+		-- settings stack: status line, then the two toggles side by side
+		local audioY = m.h - reducedH - audioLineH - px(12)
+		audioLabel.Position = UDim2.fromOffset(16, audioY)
+		audioLabel.Size = UDim2.fromOffset(m.w - 32, audioLineH)
+		audioLabel.TextSize = rect.font(12)
+		local halfW = math.floor((m.w - 32 - px(8)) / 2)
 		reducedBtn.AnchorPoint = Vector2.new(0, 0)
 		reducedBtn.Position = UDim2.fromOffset(16, m.h - reducedH - px(10))
-		reducedBtn.Size = UDim2.fromOffset(math.min(px(250), m.w - 32), reducedH)
-		reducedBtn.TextSize = rect.font(14)
+		reducedBtn.Size = UDim2.fromOffset(halfW, reducedH)
+		reducedBtn.TextSize = rect.font(13)
+		audioBtn.AnchorPoint = Vector2.new(0, 0)
+		audioBtn.Position = UDim2.fromOffset(16 + halfW + px(8), m.h - reducedH - px(10))
+		audioBtn.Size = UDim2.fromOffset(halfW, reducedH)
+		audioBtn.TextSize = rect.font(13)
 	end
 
 	local function layoutResult(rect, r)
@@ -1001,6 +1036,14 @@ function UI.create(cb)
 	-------------------------------------------------------------------------------------------------
 	ui.saveStatus = nil
 	ui.sessionExplained = false
+
+	-- Honest audio reporting. Pass Sfx.summary(); this panel never guesses.
+	function ui.setAudioStatus(text)
+		audioLabel.Text = tostring(text or "")
+	end
+
+	-- Used by tests / the build to assert the control exists rather than assuming it does.
+	ui.audioControls = { label = audioLabel, button = audioBtn }
 
 	function ui.updateSaveStatus(status)
 		ui.saveStatus = status
