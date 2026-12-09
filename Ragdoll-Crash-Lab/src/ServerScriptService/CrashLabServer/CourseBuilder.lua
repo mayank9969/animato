@@ -45,9 +45,17 @@ end
 -- footprint), tall enough to read over it, and turned to face the incoming player. Nothing
 -- decorative may cross the chase camera's line of sight down the course (brief §6).
 --
--- Facing: Part.Front is -Z of the part. The lane's direction of travel is -Z of the lane, so a
--- board left unrotated (at()) already faces the launcher. Rotating it by CFrame.lookAt(worldPos,
--- worldPos - forward) pins that explicitly instead of relying on the default.
+-- FACING (this was a live startup bug, so the type is stated explicitly):
+--   * at(lane, x, y, d) returns a CFrame, not a Vector3. CFrame.lookAt requires POSITIONS.
+--     Passing a CFrame raised "invalid argument #1 to 'lookAt' (Vector3 expected, got CFrame)"
+--     and killed the whole lane build, so nothing spawned.
+--   * Part.Front is the part's -Z. The board's -Z must point back up the course, i.e. against
+--     the direction of travel, so that NormalId.Front (where the text is) faces the player who
+--     is approaching from behind. So the lookAt target is boardPos PLUS the travel direction.
+--   * A board left unrotated already satisfies this (lane.cf * CFrame.new(...) inherits the lane
+--     orientation, whose -Z is down-course, so its +Z points back at the launcher). lookAt
+--     states the same rotation explicitly; both produce the identical CFrame here, which
+--     tests/coursebuilder_test_body.lua asserts.
 local function buildZoneBoard(parent, lane, d, text, color, side)
 	local ZB = Config.Course.zoneBoardSize
 	local hw = Config.Course.halfWidth
@@ -55,11 +63,11 @@ local function buildZoneBoard(parent, lane, d, text, color, side)
 	-- x is measured OUTWARD from the road edge: the board never overlaps the playable surface
 	local x = sideSign * (hw + ZB.setback + ZB.width / 2)
 	local y = ZB.height / 2 + 4
-	local _, forward = laneForward(lane)
-	local boardPos = at(lane, x, y, d)
-	-- lookAt(target) makes the part's -Z point at `target`; aiming it back up the course means
-	-- the printed face (NormalId.Front) is what the incoming player sees.
-	local faceCF = CFrame.lookAt(boardPos, boardPos - forward)
+	local laneCF, forward = laneForward(lane) -- forward = down-course unit vector (Vector3)
+	local boardPos = (laneCF * CFrame.new(x, y, -d)).Position -- world position, Vector3
+	-- lookAt makes the part's -Z point AT the target. Aiming at boardPos + forward turns -Z back
+	-- up the course, which puts the printed Front face towards the approaching player.
+	local faceCF = CFrame.lookAt(boardPos, boardPos + forward)
 	Build.part(parent, "ZonePostA", Vector3.new(1.2, ZB.postHeight, 1.2), at(lane, x - ZB.width / 2 + 2, ZB.postHeight / 2, d), C.DarkBlue, Enum.Material.Metal)
 	Build.part(parent, "ZonePostB", Vector3.new(1.2, ZB.postHeight, 1.2), at(lane, x + ZB.width / 2 - 2, ZB.postHeight / 2, d), C.DarkBlue, Enum.Material.Metal)
 	Build.part(parent, "ZoneBoardTrim", Vector3.new(ZB.width + 1.2, ZB.height + 1.2, 0.5), faceCF, color, Enum.Material.Metal)

@@ -708,9 +708,17 @@ end
 -- footprint), tall enough to read over it, and turned to face the incoming player. Nothing
 -- decorative may cross the chase camera's line of sight down the course (brief §6).
 --
--- Facing: Part.Front is -Z of the part. The lane's direction of travel is -Z of the lane, so a
--- board left unrotated (at()) already faces the launcher. Rotating it by CFrame.lookAt(worldPos,
--- worldPos - forward) pins that explicitly instead of relying on the default.
+-- FACING (this was a live startup bug, so the type is stated explicitly):
+--   * at(lane, x, y, d) returns a CFrame, not a Vector3. CFrame.lookAt requires POSITIONS.
+--     Passing a CFrame raised "invalid argument #1 to 'lookAt' (Vector3 expected, got CFrame)"
+--     and killed the whole lane build, so nothing spawned.
+--   * Part.Front is the part's -Z. The board's -Z must point back up the course, i.e. against
+--     the direction of travel, so that NormalId.Front (where the text is) faces the player who
+--     is approaching from behind. So the lookAt target is boardPos PLUS the travel direction.
+--   * A board left unrotated already satisfies this (lane.cf * CFrame.new(...) inherits the lane
+--     orientation, whose -Z is down-course, so its +Z points back at the launcher). lookAt
+--     states the same rotation explicitly; both produce the identical CFrame here, which
+--     tests/coursebuilder_test_body.lua asserts.
 local function buildZoneBoard(parent, lane, d, text, color, side)
 	local ZB = Config.Course.zoneBoardSize
 	local hw = Config.Course.halfWidth
@@ -718,11 +726,11 @@ local function buildZoneBoard(parent, lane, d, text, color, side)
 	-- x is measured OUTWARD from the road edge: the board never overlaps the playable surface
 	local x = sideSign * (hw + ZB.setback + ZB.width / 2)
 	local y = ZB.height / 2 + 4
-	local _, forward = laneForward(lane)
-	local boardPos = at(lane, x, y, d)
-	-- lookAt(target) makes the part's -Z point at `target`; aiming it back up the course means
-	-- the printed face (NormalId.Front) is what the incoming player sees.
-	local faceCF = CFrame.lookAt(boardPos, boardPos - forward)
+	local laneCF, forward = laneForward(lane) -- forward = down-course unit vector (Vector3)
+	local boardPos = (laneCF * CFrame.new(x, y, -d)).Position -- world position, Vector3
+	-- lookAt makes the part's -Z point AT the target. Aiming at boardPos + forward turns -Z back
+	-- up the course, which puts the printed Front face towards the approaching player.
+	local faceCF = CFrame.lookAt(boardPos, boardPos + forward)
 	Build.part(parent, "ZonePostA", Vector3.new(1.2, ZB.postHeight, 1.2), at(lane, x - ZB.width / 2 + 2, ZB.postHeight / 2, d), C.DarkBlue, Enum.Material.Metal)
 	Build.part(parent, "ZonePostB", Vector3.new(1.2, ZB.postHeight, 1.2), at(lane, x + ZB.width / 2 - 2, ZB.postHeight / 2, d), C.DarkBlue, Enum.Material.Metal)
 	Build.part(parent, "ZoneBoardTrim", Vector3.new(ZB.width + 1.2, ZB.height + 1.2, 0.5), faceCF, color, Enum.Material.Metal)
@@ -3988,7 +3996,7 @@ function Effects.init()
 
 	local landingGui = Instance.new("BillboardGui")
 	landingGui.Name = "PredictedLandingTag"
-	landingGui.Size = UDim2.fromOffset(190, 46)
+	landingGui.Size = UDim2.fromOffset(200, 62) -- tall enough for the two-line prediction label
 	landingGui.StudsOffset = Vector3.new(0, 7, 0)
 	landingGui.AlwaysOnTop = false
 	landingGui.LightInfluence = 0
@@ -3998,12 +4006,17 @@ function Effects.init()
 	local landingText = Instance.new("TextLabel")
 	landingText.Size = UDim2.fromScale(1, 1)
 	landingText.BackgroundTransparency = 1
-	landingText.Text = "PREDICTED LANDING"
+	-- The brief asks that this be unmistakably a prediction, not a promise: collisions and
+	-- bouncing move the real landing. Two lines so it still reads at chase-camera distance.
+	landingText.Text = "PREDICTED LANDING\n(no obstacles hit)"
 	landingText.TextColor3 = Color3.fromRGB(255, 120, 90)
 	landingText.TextStrokeColor3 = Color3.new(0, 0, 0)
 	landingText.TextStrokeTransparency = 0.15
 	landingText.Font = Enum.Font.GothamBlack
+	-- TextScaled alone does NOT wrap: the two-line label would be laid out on one line and scaled
+	-- down until it was unreadable. Wrapping + a little more height keeps both lines legible.
 	landingText.TextScaled = true
+	landingText.TextWrapped = true
 	landingText.Parent = landingGui
 	markerLabel = landingGui
 
@@ -4768,7 +4781,8 @@ function UI.computeLayout(W, H, insetL, insetT)
 	rect.px = pxOf
 	-- Text size helper: scaled, but never below the legibility floor.
 	local function fontOf(n)
-		return math.max(MIN_FONT, pxOf(n))
+		local scaled = rect.px and rect.px(n) or pxOf(n)
+		return math.max(MIN_FONT, scaled)
 	end
 	rect.font = fontOf
 
@@ -4906,7 +4920,15 @@ function UI.create(cb)
 	local scale = 1
 	local bannerFrame, bannerLabel
 
+	-- Public pixel scale. NOTE: this used to be the ONLY definition, as ui.px - and the layout
+	-- functions below called a bare px(...), which resolved to nothing and raised "attempt to
+	-- call a nil value" on the first one that ran. px() below is the local those functions
+	-- actually reach; ui.px stays for callers that go through the table.
 	function ui.px(n)
+		return math.floor(n * scale + 0.5)
+	end
+
+	local function px(n)
 		return math.floor(n * scale + 0.5)
 	end
 
@@ -5418,18 +5440,22 @@ function UI.create(cb)
 		launchBtn.AnchorPoint = Vector2.new(0, 0)
 		launchBtn.Position = UDim2.fromOffset(0, 0)
 		launchBtn.Size = UDim2.fromOffset(r.w, launchH)
-		launchBtn.TextSize = math.min(px(24), math.max(15, math.floor(launchH * 0.40)))
+		launchBtn.TextSize = math.min(rect.font(24), math.max(rect.font(15), math.floor(launchH * 0.40)))
 		resetBtn.AnchorPoint = Vector2.new(0, 0)
 		resetBtn.Position = UDim2.fromOffset(0, launchH + px(8))
 		resetBtn.Size = UDim2.fromOffset(r.w, r.h - launchH - px(8))
-		resetBtn.TextSize = math.min(px(18), math.max(12, math.floor((r.h - launchH - px(8)) * 0.40)))
+		resetBtn.TextSize = math.min(rect.font(18), math.max(rect.font(12), math.floor((r.h - launchH - px(8)) * 0.40)))
 	end
 
 	local function layoutStats(rect)
 		local r = rect.stats
 		place(stats, r)
-		coinsTitle.TextSize, scoreTitle.TextSize, distTitle.TextSize = rect.font(12), px(12), px(12)
-		coinsLabel.TextSize, scoreLabel.TextSize, distLabel.TextSize = rect.font(22), px(22), px(22)
+		-- Every size goes through the rect helpers: rect.font() for text (it has the legibility
+		-- floor) and rect.px() for geometry. Mixing in a bare px() here is what broke the HUD.
+		local titleSize = rect.font(12)
+		local valueSize = rect.font(22)
+		coinsTitle.TextSize, scoreTitle.TextSize, distTitle.TextSize = titleSize, titleSize, titleSize
+		coinsLabel.TextSize, scoreLabel.TextSize, distLabel.TextSize = valueSize, valueSize, valueSize
 	end
 
 	local function layoutMenu(rect)
@@ -5439,11 +5465,13 @@ function UI.create(cb)
 		shopBtn.AnchorPoint = Vector2.new(0, 0)
 		shopBtn.Position = UDim2.fromOffset(0, 0)
 		shopBtn.Size = UDim2.fromOffset(half, r.h)
-		shopBtn.TextSize = math.min(px(18), math.max(12, math.floor(r.h * 0.38)))
+		-- rect.font() carries the legibility floor; the old math.max(12, ...) / math.max(11, ...)
+		-- bypassed it, so on a 390-wide phone the two menu buttons dropped to 12 and 11 px.
+		shopBtn.TextSize = math.min(rect.font(18), math.max(rect.font(12), math.floor(r.h * 0.38)))
 		infoBtn.AnchorPoint = Vector2.new(0, 0)
 		infoBtn.Position = UDim2.fromOffset(half + px(6), 0)
 		infoBtn.Size = UDim2.fromOffset(r.w - half - px(6), r.h)
-		infoBtn.TextSize = math.min(px(16), math.max(11, math.floor(r.h * 0.34)))
+		infoBtn.TextSize = math.min(rect.font(16), math.max(rect.font(12), math.floor(r.h * 0.34)))
 		shopBadge.Position = UDim2.fromOffset(half - 20, 2)
 	end
 
@@ -5654,11 +5682,36 @@ function UI.create(cb)
 			end
 		end
 
+		-- Next objective. "Beat your best" on its own says nothing about HOW, so once the cheap
+		-- upgrades are gone the goal names the one concrete thing that would raise the score:
+		-- the next unbroken item on the board. Falls back to the next upgrade the wallet cannot
+		-- yet afford, then to a first score.
 		local springTier = snap.tiers.spring or 0
+		local nextUpgrade, nextCost = nil, nil
+		for _, id in ipairs(Config.Upgrades.order) do
+			local item = Config.Upgrades.items[id]
+			local tier = (snap.tiers and snap.tiers[id]) or 0
+			if tier < Config.Upgrades.maxTier then
+				nextUpgrade = item.name
+				nextCost = item.costs[tier + 1]
+				break
+			end
+		end
+		local best = snap.best or {}
+		local bestScore = best.score or 0
 		if springTier < 1 then
 			goalLabel.Text = string.format("Next: %s - %d coins (you have %d)", Config.Upgrades.items.spring.name, Config.Upgrades.items.spring.costs[1], snap.coins)
-		elseif (snap.best.score or 0) > 0 then
-			goalLabel.Text = string.format("Next: beat your best score of %s", commas(snap.best.score))
+		elseif not best.props or (best.props or 0) < 10 then
+			-- the reachable, specific goal: more props before you run out of speed
+			goalLabel.Text = string.format("Next: hit %d props in one run (best %d)", math.max((best.props or 0) + 1, 3), best.props or 0)
+		elseif bestScore > 0 and not (snap.hat or best.hat) then
+			goalLabel.Text = "Next: break the final sign for the Golden Hardhat"
+		elseif nextUpgrade and nextCost and snap.coins and snap.coins >= nextCost then
+			goalLabel.Text = string.format("Next: buy %s - affordable now", nextUpgrade)
+		elseif nextUpgrade and nextCost then
+			goalLabel.Text = string.format("Next: %s - %d coins (you have %d)", nextUpgrade, nextCost, snap.coins or 0)
+		elseif bestScore > 0 then
+			goalLabel.Text = string.format("Next: beat your best score of %s", commas(bestScore))
 		else
 			goalLabel.Text = "Next: set your first best score"
 		end
@@ -5680,6 +5733,14 @@ function UI.create(cb)
 	-------------------------------------------------------------------------------------------------
 	ui.saveStatus = nil
 	ui.sessionExplained = false
+
+	-- One-line hint at the bottom of the shop: "SPRING available - N coins", or nil to clear it.
+	-- This was CALLED from setSnapshot() but never defined, so the first state snapshot would have
+	-- raised "attempt to call a nil value" and killed the HUD right after the two startup fixes.
+	function ui.setShopHint(text)
+		shopNote.Text = text or ""
+		shopNote.Visible = (text ~= nil and text ~= "")
+	end
 
 	-- Honest audio reporting. Pass Sfx.summary(); this panel never guesses.
 	function ui.setAudioStatus(text)

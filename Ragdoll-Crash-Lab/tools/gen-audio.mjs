@@ -454,9 +454,21 @@ function encode(wavPath, oggPath, seconds) {
     console.warn("  ! ffmpeg not found: leaving the WAV in art/audio-build/, no .ogg written");
     return false;
   }
+  // -map_metadata -1 and an explicit zeroed creation time keep the output byte-reproducible.
+  // Without them Vorbis embeds an encoder timestamp and every run "changes" every .ogg, which
+  // makes the committed files churn for no reason and hides a real change in the noise.
   const r = spawnSync(
     FFMPEG,
-    ["-y", "-loglevel", "error", "-i", wavPath, "-c:a", "libvorbis", "-q:a", "5", "-ar", String(RATE), oggPath],
+    [
+      "-y", "-loglevel", "error",
+      "-i", wavPath,
+      "-c:a", "libvorbis", "-q:a", "5", "-ar", String(RATE),
+      "-map_metadata", "-1",
+      "-fflags", "+bitexact",
+      "-flags:a", "+bitexact",
+      "-metadata", "creation_time=1970-01-01T00:00:00Z",
+      oggPath,
+    ],
     { encoding: "utf8" },
   );
   if (r.status !== 0) {

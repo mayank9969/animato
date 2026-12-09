@@ -2,16 +2,37 @@
 
 Run these in Studio (Home → Test → *Start* with 2 players for section 5). Tick each box.
 
-**Status: Studio playtesting has NOT been performed.** No Roblox Studio is available in the
-authoring environment, so every box below is still unticked *on purpose* — leave one unticked
-until you have seen it with your own eyes. What *was* verified outside Studio is in the last
-section of this file, kept strictly separate so the two are never confused.
+**Status: the first real Studio Play session happened and FAILED to boot.** It reported two
+startup errors, both now fixed and covered by regression tests (see section 0):
+
+| Studio Output | Cause | Status |
+|---|---|---|
+| `CourseBuilder:62: invalid argument #1 to 'lookAt' (Vector3 expected, got CFrame)` in `buildZoneBoard` -> `buildStatic` -> `LaneService.assign` -> `Main.onPlayerAdded` | `at()` returns a **CFrame** and it was passed straight into `CFrame.lookAt`, which needs positions. The whole lane build aborted, so no lane, spawn, launcher, Buster or target was ever created | **FIXED** - world position extracted with `.Position`; facing recomputed and asserted |
+| `UI:787: attempt to call a nil value` in `layoutStats` -> `applyLayout` -> `UI.create` | `px(...)` was only ever defined as `ui.px` (a table field); the layout functions called it as a bare local, and `rect.font` was fine. `layoutStats` ran first, so it died there | **FIXED** - a real local `px` exists now; every layout function uses `rect.font`/`rect.px` consistently |
+| **Not yet reported by Studio, found while writing the regression tests:** `ui.setShopHint(...)` was called from `setSnapshot()` but never defined | would have raised `attempt to call a nil value` the instant the first state snapshot reached the client - i.e. immediately after the two fixes above, so the HUD would still have died | **FIXED** - `ui.setShopHint` now sets/clears the shop footer line |
+
+All three fixes were verified the same way: by reintroducing the original code and confirming the new
+tests reproduce the exact Studio messages (`invalid argument #1 to 'lookAt' (Vector3 expected, got
+CFrame)`, `attempt to call a nil value` from `UI.create`, and the same from `setSnapshot`). **Everything below is still unticked on purpose** - the two blockers are
+gone, but the boot and the full loop have not been re-run in Studio yet. What *was* verified outside
+Studio is in the last section, kept strictly separate so the two are never confused.
 
 Audio note: every sound effect now exists as a real, project-owned `.ogg` in `assets/audio/`,
 synthesised from code by `tools/gen-audio.mjs`. A published place still cannot read those files,
 so the place ships **silent** until they are uploaded and their ids are pasted into
 `Config.Audio.sfx` (see section 9). No asset id has been invented anywhere. The voice tracks
 described in `README.md` belong to the HyperFrames animatic, not to the place.
+
+## 0. Boot (run this FIRST, it is what failed last time)
+
+- [ ] Press Play. The Output window must contain **no red error lines**. Both startup failures were
+      reported there as ordinary errors, not crashes, so check Output rather than looking for a
+      crash.
+- [ ] `CrashLabLanes/Lane1` exists with `Static`, `Props`, `Dummy` and `Debris` children.
+- [ ] The road, side walls, launcher with its barrel, and the player spawn are all visible.
+- [ ] The HUD is fully drawn: coins / score / distance card at the top, both menu buttons,
+      Launch Buster + Reset Run, and the aim panel.
+- [ ] Nothing says "infinite yield" or "attempt to index nil".
 
 ## -1. 3D models (needs Studio, do this first)
 The meshes in `art/sculta/out/` are generated and numerically checked, but have **never been
@@ -26,11 +47,12 @@ imported into Studio**. Do this before judging how anything looks:
       section 1: still 26 props, 1 Dummy, ≤24 debris).
 - [ ] `buster-shocked` / `-happy` / `-cringe` differ visibly in the face at gameplay distance.
 
-## 0. Boot
-- [ ] Output shows no red errors from `CrashLabServer` or `CrashLabClient` after pressing Play.
-- [ ] Workspace gets `CrashLabLanes/Lane1` (Static, Props, Dummy, Debris). You spawn on the yellow pad on the Control Deck, facing the course.
-- [ ] Within ~10 s: the HUD shows LAUNCH! (green). (Without API access it first says LOADING… for ≈3 s, then the red TEMPORARY SESSION banner.)
-- [ ] The blue launcher, Buster in front of the muzzle, yellow trajectory arc, crates (Crate Alley), pins, three pads, and the sign are visible from the spawn.
+- [ ] You spawn on the yellow pad on the Control Deck, facing the course.
+- [ ] Within ~10 s the HUD shows Launch Buster (green). (Without API access it first says
+      LOADING... for ~3 s, then the amber temporary-session banner.)
+- [ ] The blue launcher, Buster in front of the muzzle, yellow trajectory beads with the separate
+      red PREDICTED LANDING marker, crates, pins, three pads and the final sign are all visible
+      from the spawn, and no roadside sign covers a target.
 
 ## 1. Ten repeated launches
 For each of 10 runs (mix direction −15/0/+15 and angle 10–60; each run now ends on YOUR Try Again or Reset Run):
@@ -127,6 +149,56 @@ The place is silent until step 1-3 below are done. That is deliberate and the HU
 - [ ] Reduced motion trims the loudest transients the same way it trims camera shake.
 - [ ] With two players, one player's hits are audible to both but positioned at the impact.
 
+### Audio states, stated precisely
+
+Do not read one of these as one of the others:
+
+| State | Meaning | True right now? |
+|---|---|---|
+| **A. Files generated** | `assets/audio/*.ogg` exist, are real, and are spectrally distinct | **YES - done and verified** |
+| **B. Assets uploaded and permitted for the experience** | Each `.ogg` is an asset on the creator's account, shared so this place may play it | **NO - not done** |
+| **C. Asset ids configured** | `Config.Audio.sfx` holds a valid `rbxassetid://` per cue and `Config.Audio.enabled = true` | **NO - all 14 keys are `""`, `enabled = false`** |
+| **D. Audio actually played in Studio** | A human heard the cues during Play | **NO - never heard, no Studio audio check has been done** |
+
+Only A is complete. The place is **silent by design** and the HUD says so.
+
+### Exact cue -> file -> event mapping
+
+`Config.Audio.sfx` key | file in `assets/audio/` | fired from | event
+---|---|---|---
+`launch` | `blast.ogg` | `init.client.lua` `launch()` | the cannon blast itself, at the muzzle
+`hiss` | `hiss.ogg` | same | pressure release, immediately before the blast
+`crateHit` | `crate.ogg` | `RunEvent` `t = "hit"`, `kind = "Crate"` | a crate takes the hit
+`pinHit` | `pin.ogg` | `kind = "Pin"` | the pin deck is struck
+`signBreak` | `sign.ogg` | `kind = "Sign"` | the final sign shatters
+`bodyFall` | `thud.ogg` | `RunEvent` `t = "result"`, no landing pad, run scored | the dummy hits the ground
+`landing` | `thud.ogg` | `t = "result"` with `result.landing ~= nil` | landing bonus confirmed (same file, louder mix)
+`missThud` | `thud.ogg` | `t = "result"` with `result.total == 0` | a run that scored nothing (softer mix)
+`streamerFly` | `whistle.ogg` | `launch()` / `Sfx.loop` | loops while airborne, pitch follows speed, stopped on resolve and on retry
+`goodShot` | `good.ogg` | first scoring hit of a run, and any scoring result | the "that connected" confirmation
+`coinTally` | `coins.ogg` | `t = "result"` when coins were paid | reward
+`newBest` | `best.ogg` | `t = "result"` with `newBest`, or `hatUnlocked` | a personal record
+`upgrade` | `upgrade.ogg` | `RunEvent` `t = "upgraded"` | an upgrade was installed
+`uiClick` | `click.ogg` | `UI.create` `onClick` -> `cb.onClick` | every button press
+
+`audition-all.ogg` is **not** a game cue - it is the same 12 files in a row for listening.
+
+### Remaining setup steps
+
+1. `node tools/gen-audio.mjs` (already run; regenerates the 12 files deterministically).
+2. Upload each `.ogg` from `assets/audio/` to your own account (Studio **Asset Manager -> Audio**,
+   or your own upload tool). Note the id each upload returns.
+3. Paste each id into the matching key above in `src/ReplicatedStorage/CrashLab/Config.lua`, then
+   set `Config.Audio.enabled = true`. Both `"rbxassetid://1234"` and a bare `"1234"` are accepted.
+4. `node tools/build-rbxlx.mjs`, reopen the place, run `studio-audio-check.luau` in the command bar.
+   It prints OK/MISSING per cue and will not claim audibility.
+5. Only then can state D be ticked - by ear, in Play.
+
+`Sfx.lua` bounds itself so bad or missing audio cannot hurt gameplay: every call is pcall-guarded, a
+missing id is silent (never a substituted sound), a cue repeating inside 45 ms is dropped, and at
+most 12 sounds are live at once with a loud cue evicting a quiet one. A run resolves and rewards
+correctly even if every id is blank.
+
 **If a cue is silent after step 3:** the id is wrong, the asset is not shared/permitted, or the
 key does not match a cue name in `Sfx.lua` (`Sfx.status()` lists exactly which cues have no id).
 Silence is always the fallback — a missing id never falls back to a guessed asset.
@@ -135,11 +207,17 @@ Silence is always the fallback — a missing id never falls back to a guessed as
 | Check | Result |
 |---|---|
 | `luau-analyze --mode=nonstrict` on all 21 Lua files | 0 syntax errors |
-| Scoring + presentation + retry + camera + layout + audio tests (Luau runtime, stubs) | **231 assertions pass, 0 fail** (`node tools/run-scoring-tests.mjs`) |
+| Full suite (Luau runtime, stubs): scoring 16, presentation 41, retry/payout 21, camera 20, layout 86, **HUD construction 109**, **course build 20**, audio 55 | **373 assertions pass, 0 fail** (`node tools/run-scoring-tests.mjs`) |
+| **HUD CONSTRUCTION** - runs the REAL `UI.create` and the REAL `applyLayout` against a stub instance tree, then resizes the viewport 7 times in an awkward order | HUD builds, every text element has a size >= the 13 px floor at every size, panels stay on screen, live score/distance render, `showResult` renders all 6 result reasons from real `Scoring.compute` payloads, every button has a click handler. **Reintroducing the original `px` bug reproduces "attempt to call a nil value" exactly** |
+| **COURSE BUILD** - runs the REAL `CourseBuilder.buildStatic` with a strict CFrame/Vector3 library that rejects the same wrong types Roblox does | buildStatic completes; **20/20 assertions**; floor, walls, EndWall, launcher, barrel + muzzle, ControlSpawn and zone boards all created; every zone board sits outside the road, above the wall, facing the player (LookVector.Z > 0.99), with a usable CFrame. **Reintroducing the original `lookAt` bug reproduces "invalid argument #1 to 'lookAt' (Vector3 expected, got CFrame)" exactly** |
+| **PAYOUT through the real monitor loop** - `RunController.step` -> `updateRun` -> `resolve` with a real wallet | a settled 199-stud + 3-pin run pays exactly 70 coins and increments `runs`; **40 s of further stepping on the open result card pays 0 more**; a zero-distance run pays the formula with no phantom bonus; reset from Resolved pays 0 |
+| Font legibility floor | found and fixed a real regression: `layoutMenu`/`layoutActions` clamped text to 12/11 px, below the 13 px floor, so UPGRADES / RECORDS & HELP / Reset Run shrank below the documented minimum at 390-wide |
+| Undefined-member sweep across every module | no module calls a member it never defines (this is the class of bug that produced `setShopHint` and the `px` crash) |
+| Next-objective wording | driven through the real `setSnapshot`: un-bought spring -> names the purchase and price; mid-progress -> "hit 5 props in one run (best 4)"; props high -> "break the final sign for the Golden Hardhat". No state falls back to a bare "beat your best" |
 | Audio engine (55 assertions against the real `Sfx.lua` + `Config.lua`) | silent when unconfigured, normalises both id spellings, rejects malformed ids, drops a repeat inside 45 ms, caps live sounds at 12, a loud cue evicts a quiet one at the cap, survives a throwing `Instance.new`, mute works on already-playing sound |
 | Sound files are real and distinct | 12 generated `.ogg`, peak -1.5 dBFS, no duplicates; the closest spectral pair is 0.234 apart against a 0.20 floor (`node tools/gen-audio.mjs --verify`) - this caught a genuine bug where the cannon and the body-fall measured 0.045 apart |
 | Whistle loop point | seam step 0.212 vs 0.226 largest internal step -> seamless, no click |
-| Retry/single-payout tests against the real `RunController` | 13 assertions: no auto-reset, aim preserved, repeated reset safe, failed reset recovers |
+| Retry tests against the real `RunController` | 13 assertions: no auto-reset, aim preserved, repeated reset safe, failed reset recovers |
 | Layout maths at 1920x1080 / 1366x768 / 1024x768 / 390x844 / 844x390 / 320x568 | every panel inside the usable rect, no overlaps, text >= 12 px |
 | Camera placement maths (lane-space, forward = -Z) | camera trails behind Buster, clamps the right way, never under the road |
 | Playtest example 199 studs + 3 pins | 698 pts / 70 coins still reproduces |
@@ -150,4 +228,5 @@ Silence is always the fallback — a missing id never falls back to a guessed as
 | **Sound actually audible in-game** | **NOT VERIFIED - needs upload + a Studio playtest** |
 | Animatic (HyperFrames) render | `hyperframes check` passes; 528 frames @24fps encoded to MP4 |
 | 3D models (Sculta) | 7 models, every part watertight; `.glb` orientation + scale re-verified against `DummyBuilder.lua` |
-| **Studio play-testing of any kind** | **NOT DONE** |
+| **Re-running the fixed build in Studio** | **NOT DONE - the two blockers were found by the LAST Studio run and are fixed here, but boot has not been re-confirmed** |
+| Studio play-testing of camera feel, HUD appearance, audio, touch | **NOT DONE** |

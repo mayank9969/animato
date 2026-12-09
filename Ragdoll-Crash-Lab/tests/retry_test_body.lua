@@ -93,3 +93,105 @@ lane.dummyFolder = { ClearAllChildren = function() end }
 lane.state = "Resolved"
 RunController.reset(lane.player)
 check("lane recovers after a failed reset", lane.state, "Ready")
+
+-------------------------------------------------------------------------------------------------
+-- PAYOUT THROUGH THE REAL MONITOR LOOP
+--
+-- The tests above assert reset()/resolve() safety, but none of them drives a run to completion and
+-- checks what the player was actually PAID. That is the part the brief protects ("award each
+-- run's coins exactly once"), so it gets its own test through RunController.step() -> updateRun ->
+-- resolve, with a real Scoring.compute underneath.
+--
+-- Everything here uses the same fake lane shape as above; no mocks of the functions under test.
+-------------------------------------------------------------------------------------------------
+do
+	local COINS = 0
+	local EVENTS = {}
+	local data = { coins = 100, runs = 0, best = { distance = 0, props = 0, score = 0 }, hat = false }
+
+	-- DataService stub that records payouts into a real wallet
+	MODS.DataService.get = function()
+		return { ready = true, data = data }
+	end
+	MODS.DataService.markDirty = function() end
+	MODS.PlayerState.event = function(_, ev)
+		EVENTS[#EVENTS + 1] = ev
+	end
+	MODS.PlayerState.push = function() end
+
+	local paid = 0
+	local function payoutLane(maxDist, crates, pins)
+		local l = {
+			index = 1,
+			player = { Parent = {}, Name = "Tester" },
+			state = "Flying",
+			cf = CFrame.new(),
+			props = {},
+			propConns = {},
+			debris = { ClearAllChildren = function() end },
+			dummyFolder = { ClearAllChildren = function() end },
+			folder = { FindFirstChild = function() return nil end },
+			resetting = false,
+		}
+		-- the torso the monitor follows: stationary on the ground at `maxDist` studs forward
+		l.run = {
+			resolved = false,
+			maxDist = maxDist,
+			crates = crates or 0,
+			pins = pins or 0,
+			signBroken = false,
+			speedNow = 0,
+			speedPrev = 0,
+			acc = 0,
+			progressTimer = 0,
+			settleTimer = 0,
+			groundTime = 0,
+			t0 = os.clock() - 3.0, -- older than minRunTime, so it is allowed to settle
+			-- forward is -Z: a torso at -maxDist is maxDist studs down the course
+			torso = { Parent = workspace, Position = { X = 0, Y = 1.2, Z = -maxDist }, AssemblyLinearVelocity = { Magnitude = 0 }, AssemblyAngularVelocity = { Magnitude = 0 } },
+		}
+		return l
+	end
+
+	-- 1. A completed run pays exactly what Scoring says, once.
+	local l1 = payoutLane(199, 0, 3)
+	LANE = l1
+	local before = data.coins
+	local expected = MODS.Scoring.compute(199, 0, 3, nil, false)
+	for i = 1, 40 do
+		RunController.step(0.1)
+	end
+	check("a settled run lands in Resolved", l1.state, "Resolved")
+	check("the payout matches the documented 70 coins", data.coins - before, expected.coins)
+	check("the reference payout is 70 coins", expected.coins, 70)
+	check("the run counted toward the profile", data.runs, 1)
+
+	-- 2. Stepping again must not pay a second time, however long the result sits open.
+	for i = 1, 400 do
+		RunController.step(0.1) -- 40 s of wall time on the result card
+	end
+	check("40 s on the result card pays nothing more", data.coins - before, expected.coins)
+	check("and the state is still Resolved", l1.state, "Resolved")
+
+	-- 3. A run that never leaves the pad pays distance only (no phantom prop bonuses).
+	local l2 = payoutLane(0, 0, 0)
+	LANE = l2
+	before = data.coins
+	local expected2 = MODS.Scoring.compute(0, 0, 0, nil, false)
+	for i = 1, 40 do
+		RunController.step(0.1)
+	end
+	check("a zero-distance run pays the formula, not a bonus", data.coins - before, expected2.coins)
+
+	-- 4. Reset from Resolved pays nothing at all (the run was already paid).
+	before = data.coins
+	RunController.reset(l2.player)
+	for i = 1, 40 do
+		RunController.step(0.1)
+	end
+	check("reset from Resolved pays nothing", data.coins - before, 0)
+end
+
+-- This body reports through check("...") lines; the runner counts FAIL prefixes, so just print a
+-- summary marker and let the harness decide.
+print("RETRY/PAYOUT CHECKS DONE")

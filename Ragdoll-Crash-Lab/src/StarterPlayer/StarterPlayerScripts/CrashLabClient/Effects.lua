@@ -68,7 +68,7 @@ function Effects.init()
 
 	local landingGui = Instance.new("BillboardGui")
 	landingGui.Name = "PredictedLandingTag"
-	landingGui.Size = UDim2.fromOffset(190, 46)
+	landingGui.Size = UDim2.fromOffset(200, 62) -- tall enough for the two-line prediction label
 	landingGui.StudsOffset = Vector3.new(0, 7, 0)
 	landingGui.AlwaysOnTop = false
 	landingGui.LightInfluence = 0
@@ -78,12 +78,17 @@ function Effects.init()
 	local landingText = Instance.new("TextLabel")
 	landingText.Size = UDim2.fromScale(1, 1)
 	landingText.BackgroundTransparency = 1
-	landingText.Text = "PREDICTED LANDING"
+	-- The brief asks that this be unmistakably a prediction, not a promise: collisions and
+	-- bouncing move the real landing. Two lines so it still reads at chase-camera distance.
+	landingText.Text = "PREDICTED LANDING\n(no obstacles hit)"
 	landingText.TextColor3 = Color3.fromRGB(255, 120, 90)
 	landingText.TextStrokeColor3 = Color3.new(0, 0, 0)
 	landingText.TextStrokeTransparency = 0.15
 	landingText.Font = Enum.Font.GothamBlack
+	-- TextScaled alone does NOT wrap: the two-line label would be laid out on one line and scaled
+	-- down until it was unreadable. Wrapping + a little more height keeps both lines legible.
 	landingText.TextScaled = true
+	landingText.TextWrapped = true
 	landingText.Parent = landingGui
 	markerLabel = landingGui
 

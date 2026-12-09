@@ -124,7 +124,8 @@ function UI.computeLayout(W, H, insetL, insetT)
 	rect.px = pxOf
 	-- Text size helper: scaled, but never below the legibility floor.
 	local function fontOf(n)
-		return math.max(MIN_FONT, pxOf(n))
+		local scaled = rect.px and rect.px(n) or pxOf(n)
+		return math.max(MIN_FONT, scaled)
 	end
 	rect.font = fontOf
 
@@ -262,7 +263,15 @@ function UI.create(cb)
 	local scale = 1
 	local bannerFrame, bannerLabel
 
+	-- Public pixel scale. NOTE: this used to be the ONLY definition, as ui.px - and the layout
+	-- functions below called a bare px(...), which resolved to nothing and raised "attempt to
+	-- call a nil value" on the first one that ran. px() below is the local those functions
+	-- actually reach; ui.px stays for callers that go through the table.
 	function ui.px(n)
+		return math.floor(n * scale + 0.5)
+	end
+
+	local function px(n)
 		return math.floor(n * scale + 0.5)
 	end
 
@@ -774,18 +783,22 @@ function UI.create(cb)
 		launchBtn.AnchorPoint = Vector2.new(0, 0)
 		launchBtn.Position = UDim2.fromOffset(0, 0)
 		launchBtn.Size = UDim2.fromOffset(r.w, launchH)
-		launchBtn.TextSize = math.min(px(24), math.max(15, math.floor(launchH * 0.40)))
+		launchBtn.TextSize = math.min(rect.font(24), math.max(rect.font(15), math.floor(launchH * 0.40)))
 		resetBtn.AnchorPoint = Vector2.new(0, 0)
 		resetBtn.Position = UDim2.fromOffset(0, launchH + px(8))
 		resetBtn.Size = UDim2.fromOffset(r.w, r.h - launchH - px(8))
-		resetBtn.TextSize = math.min(px(18), math.max(12, math.floor((r.h - launchH - px(8)) * 0.40)))
+		resetBtn.TextSize = math.min(rect.font(18), math.max(rect.font(12), math.floor((r.h - launchH - px(8)) * 0.40)))
 	end
 
 	local function layoutStats(rect)
 		local r = rect.stats
 		place(stats, r)
-		coinsTitle.TextSize, scoreTitle.TextSize, distTitle.TextSize = rect.font(12), px(12), px(12)
-		coinsLabel.TextSize, scoreLabel.TextSize, distLabel.TextSize = rect.font(22), px(22), px(22)
+		-- Every size goes through the rect helpers: rect.font() for text (it has the legibility
+		-- floor) and rect.px() for geometry. Mixing in a bare px() here is what broke the HUD.
+		local titleSize = rect.font(12)
+		local valueSize = rect.font(22)
+		coinsTitle.TextSize, scoreTitle.TextSize, distTitle.TextSize = titleSize, titleSize, titleSize
+		coinsLabel.TextSize, scoreLabel.TextSize, distLabel.TextSize = valueSize, valueSize, valueSize
 	end
 
 	local function layoutMenu(rect)
@@ -795,11 +808,13 @@ function UI.create(cb)
 		shopBtn.AnchorPoint = Vector2.new(0, 0)
 		shopBtn.Position = UDim2.fromOffset(0, 0)
 		shopBtn.Size = UDim2.fromOffset(half, r.h)
-		shopBtn.TextSize = math.min(px(18), math.max(12, math.floor(r.h * 0.38)))
+		-- rect.font() carries the legibility floor; the old math.max(12, ...) / math.max(11, ...)
+		-- bypassed it, so on a 390-wide phone the two menu buttons dropped to 12 and 11 px.
+		shopBtn.TextSize = math.min(rect.font(18), math.max(rect.font(12), math.floor(r.h * 0.38)))
 		infoBtn.AnchorPoint = Vector2.new(0, 0)
 		infoBtn.Position = UDim2.fromOffset(half + px(6), 0)
 		infoBtn.Size = UDim2.fromOffset(r.w - half - px(6), r.h)
-		infoBtn.TextSize = math.min(px(16), math.max(11, math.floor(r.h * 0.34)))
+		infoBtn.TextSize = math.min(rect.font(16), math.max(rect.font(12), math.floor(r.h * 0.34)))
 		shopBadge.Position = UDim2.fromOffset(half - 20, 2)
 	end
 
@@ -1010,11 +1025,36 @@ function UI.create(cb)
 			end
 		end
 
+		-- Next objective. "Beat your best" on its own says nothing about HOW, so once the cheap
+		-- upgrades are gone the goal names the one concrete thing that would raise the score:
+		-- the next unbroken item on the board. Falls back to the next upgrade the wallet cannot
+		-- yet afford, then to a first score.
 		local springTier = snap.tiers.spring or 0
+		local nextUpgrade, nextCost = nil, nil
+		for _, id in ipairs(Config.Upgrades.order) do
+			local item = Config.Upgrades.items[id]
+			local tier = (snap.tiers and snap.tiers[id]) or 0
+			if tier < Config.Upgrades.maxTier then
+				nextUpgrade = item.name
+				nextCost = item.costs[tier + 1]
+				break
+			end
+		end
+		local best = snap.best or {}
+		local bestScore = best.score or 0
 		if springTier < 1 then
 			goalLabel.Text = string.format("Next: %s - %d coins (you have %d)", Config.Upgrades.items.spring.name, Config.Upgrades.items.spring.costs[1], snap.coins)
-		elseif (snap.best.score or 0) > 0 then
-			goalLabel.Text = string.format("Next: beat your best score of %s", commas(snap.best.score))
+		elseif not best.props or (best.props or 0) < 10 then
+			-- the reachable, specific goal: more props before you run out of speed
+			goalLabel.Text = string.format("Next: hit %d props in one run (best %d)", math.max((best.props or 0) + 1, 3), best.props or 0)
+		elseif bestScore > 0 and not (snap.hat or best.hat) then
+			goalLabel.Text = "Next: break the final sign for the Golden Hardhat"
+		elseif nextUpgrade and nextCost and snap.coins and snap.coins >= nextCost then
+			goalLabel.Text = string.format("Next: buy %s - affordable now", nextUpgrade)
+		elseif nextUpgrade and nextCost then
+			goalLabel.Text = string.format("Next: %s - %d coins (you have %d)", nextUpgrade, nextCost, snap.coins or 0)
+		elseif bestScore > 0 then
+			goalLabel.Text = string.format("Next: beat your best score of %s", commas(bestScore))
 		else
 			goalLabel.Text = "Next: set your first best score"
 		end
@@ -1036,6 +1076,14 @@ function UI.create(cb)
 	-------------------------------------------------------------------------------------------------
 	ui.saveStatus = nil
 	ui.sessionExplained = false
+
+	-- One-line hint at the bottom of the shop: "SPRING available - N coins", or nil to clear it.
+	-- This was CALLED from setSnapshot() but never defined, so the first state snapshot would have
+	-- raised "attempt to call a nil value" and killed the HUD right after the two startup fixes.
+	function ui.setShopHint(text)
+		shopNote.Text = text or ""
+		shopNote.Visible = (text ~= nil and text ~= "")
+	end
 
 	-- Honest audio reporting. Pass Sfx.summary(); this panel never guesses.
 	function ui.setAudioStatus(text)
