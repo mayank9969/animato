@@ -38,6 +38,14 @@ seam_r = box(0.09, 0.30, 2.1)
   | move(0.86, 1.02, 0.10)
   | mat("banana_seam", color=PEEL_D, roughness=0.65)
 
+# ---------- the collar: closes the gap between the torso peel and the head ----------
+# Without this the bare neck shows between the top lobe (which ends ~z=2.4) and the head, and the
+# suit reads as a bib rather than a costume. A squashed sphere bridges it and keeps watertightness.
+collar = sphere(0.95, segs=26)
+  | scale(1.0, 1.0, 0.62)
+  | move(0, 0, 1.95)
+  | mat("banana_peel", color=PEEL, roughness=0.55)
+
 # ---------- the stalk ----------
 stalk = cyl(0.26, 0.75, axis=z, at=(0, -0.15, 1.95))
   | mat("banana_stalk", color=TIP, roughness=0.8)
@@ -45,15 +53,24 @@ stalk_tip = sphere(0.28, segs=20)
   | move(0, -0.15, 2.35)
   | mat("banana_stalk", color=TIP, roughness=0.8)
 
-# ---------- the inspector's face holes, cut through the suit ----------
-eye_l = cyl(0.28, 0.26, axis=y, at=(-0.42, 1.10, 0.85))
+# ---------- the inspector's face, on the HEAD ----------
+# These have to sit on the head, not the belly. An earlier version put the eye cylinders at
+# z=0.85 (chest height) while the dummy's own mouth stayed up on the bare head at z~2.2, so it
+# read as a face split in half: a pair of eyes floating on the chest and a mouth on the head.
+# The head sphere is r=1.2 centred at z=2.6, so its +Y surface is y~1.2 at z=2.86; the eyes are
+# pushed to y=1.62 to stand clear of it, and the suit now also covers the head (see skull below).
+eye_l = cyl(0.30, 0.22, axis=y, at=(-0.52, 1.62, 2.88))
   | mat("banana_eye", color=WHITE, roughness=0.3)
-eye_r = cyl(0.28, 0.26, axis=y, at=( 0.42, 1.10, 0.85))
+eye_r = cyl(0.30, 0.22, axis=y, at=( 0.52, 1.62, 2.88))
   | mat("banana_eye", color=WHITE, roughness=0.3)
-pupil_l = cyl(0.12, 0.30, axis=y, at=(-0.42, 1.13, 0.85))
+pupil_l = cyl(0.13, 0.26, axis=y, at=(-0.52, 1.66, 2.88))
   | mat("banana_pupil", color=INK, roughness=0.4)
-pupil_r = cyl(0.12, 0.30, axis=y, at=( 0.42, 1.13, 0.85))
+pupil_r = cyl(0.13, 0.26, axis=y, at=( 0.52, 1.66, 2.88))
   | mat("banana_pupil", color=INK, roughness=0.4)
+# a peel-lip smile, low enough to read as a mouth rather than a second pair of eyes
+mouth_l = box(0.30, 0.18, 0.13) | move(-0.30, 1.60, 2.32) | mat("banana_pupil", color=INK, roughness=0.5)
+mouth_m = box(0.32, 0.18, 0.15) | move( 0.00, 1.62, 2.27) | mat("banana_pupil", color=INK, roughness=0.5)
+mouth_r = box(0.30, 0.18, 0.13) | move( 0.30, 1.60, 2.32) | mat("banana_pupil", color=INK, roughness=0.5)
 
 # ---------- the clipboard: an inspector is nothing without one ----------
 clip = box(0.95, 0.10, 1.25)

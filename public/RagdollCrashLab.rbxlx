@@ -1189,13 +1189,19 @@ local function buildBanana(parts, model, v)
 	add(parts, model, "PeelMid", Vector3.new(3.4, 3.4, 3.2), CFrame.new(0, 0, 0), peel, "Torso", "ball")
 	add(parts, model, "PeelTop", Vector3.new(2.8, 2.8, 2.6), CFrame.new(0, 1.5, 0.1), peel, "Torso", "ball")
 	add(parts, model, "PeelLow", Vector3.new(3.0, 3.0, 2.8), CFrame.new(0, -1.6, 0), peel, "Torso", "ball")
-	-- the stalk, on the chest rather than the head
-	add(parts, model, "Stalk", Vector3.new(0.5, 0.5, 0.9), CFrame.new(0, 2.7, 0.2), Color3.fromRGB(107, 71, 26), "Torso", "cyl")
-	-- eyes on the front (-Z)
-	add(parts, model, "BananaEyeL", Vector3.new(0.56, 0.56, 0.2), CFrame.new(-0.5, 0.7, -1.62), C.White, "Torso")
-	add(parts, model, "BananaEyeR", Vector3.new(0.56, 0.56, 0.2), CFrame.new(0.5, 0.7, -1.62), C.White, "Torso")
-	add(parts, model, "BananaPupilL", Vector3.new(0.22, 0.22, 0.24), CFrame.new(-0.5, 0.7, -1.68), C.Black, "Torso")
-	add(parts, model, "BananaPupilR", Vector3.new(0.22, 0.22, 0.24), CFrame.new(0.5, 0.7, -1.68), C.Black, "Torso")
+	-- a collar closes the neck, so the suit reads as a costume rather than a bib
+	add(parts, model, "PeelCollar", Vector3.new(2.2, 2.2, 1.2), CFrame.new(0, 1.55, 0), peel, "Torso", "ball")
+	-- the stalk, sticking out of the peel on the shoulder line
+	add(parts, model, "Stalk", Vector3.new(0.5, 0.5, 0.9), CFrame.new(0.9, 1.9, 0.2), Color3.fromRGB(107, 71, 26), "Torso", "cyl")
+	-- THE FACE GOES ON THE HEAD. An earlier version put these on the Torso, which left the dummy's
+	-- own eyes and mouth showing on the bare head ABOVE a second pair of eyes on the belly: one
+	-- face split across two body parts. These sit on the head, at the same offsets the default
+	-- face uses (eyes y+0.25, mouth y-0.35), and just proud of the head's front face at z=-1.2.
+	add(parts, model, "BananaEyeL", Vector3.new(0.66, 0.66, 0.2), CFrame.new(-0.55, 0.25, -1.27), C.White, "Head")
+	add(parts, model, "BananaEyeR", Vector3.new(0.66, 0.66, 0.2), CFrame.new(0.55, 0.25, -1.27), C.White, "Head")
+	add(parts, model, "BananaPupilL", Vector3.new(0.28, 0.28, 0.24), CFrame.new(-0.55, 0.25, -1.33), C.Black, "Head")
+	add(parts, model, "BananaPupilR", Vector3.new(0.28, 0.28, 0.24), CFrame.new(0.55, 0.25, -1.33), C.Black, "Head")
+	add(parts, model, "BananaMouth", Vector3.new(1.1, 0.2, 0.2), CFrame.new(0, -0.35, -1.27), C.Black, "Head")
 	-- hard hat on the real head
 	add(parts, model, "SafetyHat", Vector3.new(1.9, 0.7, 1.9), CFrame.new(0, 1.15, 0), hat, "Head")
 	add(parts, model, "SafetyBrim", Vector3.new(2.6, 0.2, 2.6), CFrame.new(0, 0.82, -0.15), hat, "Head")

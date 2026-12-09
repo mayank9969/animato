@@ -563,7 +563,7 @@ physics or scoring, nothing is saved, nothing is random and nothing is paid.
 | Cosmetic | Id | Display name | Face | Parts |
 |---|---|---|---|---|
 | Toaster | `toaster` | `TOAST-1` | Shocked | 25 |
-| Banana | `banana` | `INSP. BANANA` | Happy | 31 |
+| Banana | `banana` | `INSP. BANANA` | Happy | 32 |
 | Cardboard | `cardboard` | `PREMIUM TECH` | Cringe | 33 |
 
 All three are built by `art/sculta/parts/cosmetic-*.sculta` and generated with the same Sculta pipeline
@@ -605,6 +605,22 @@ meme, no celebrity likeness, no brand mark and no traced sprite.
 | **Outfits seen on a real screen, in motion** | **PENDING - Studio unavailable. Not claimed.** |
 | **Two clients actually seeing different outfits** | **PENDING - not verified. Not claimed.** |
 | **Reaction cues by ear** | **PENDING** - only fires for cues that already have audio; not heard |
+
+### The face bug, and why a test now guards it
+
+The dummy's own eyes and mouth are on its **head**. An outfit that hides the head (the toaster) has
+to redraw the face *on the head*; an outfit that leaves the head showing (the banana, the cardboard)
+must not draw a second pair of eyes anywhere else. The first version of the banana got this wrong: it
+mounted its white eyes and pupils on the **Torso** at chest height while the bare head kept its own
+eyes and mouth above them, so Buster appeared to have two faces - one on the belly, one on the head.
+The Sculta version had the same mistake, with the eye cylinders at z=0.85 (chest) and the mouth up on
+the head at z~2.2.
+
+Both are fixed, and there is now a structural assertion per variant: every part whose name contains
+Eye/Pupil/Mouth must be welded to the **same single body part**, the head. It is a structural check
+rather than a visual one because "is the face in one place" is exactly the thing a screenshot hides -
+both faces looked plausible on their own. Reverting the fix reproduces the failure
+(`banana: the whole face is on ONE body part (head)`), so the guard is real.
 
 ### Notes for whoever plays it next
 

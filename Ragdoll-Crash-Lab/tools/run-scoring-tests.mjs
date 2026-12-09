@@ -222,7 +222,10 @@ console.log("\n== COSMETICS (Stage 5) ==");
     "    if props then if props.Massless ~= nil then p.Massless = props.Massless end if props.CanCollide ~= nil then p.CanCollide = props.CanCollide end end",
     "    p.costume = true p.Parent = parent table.insert(parent.children, p) return p",
     "  end,",
-    "  weld = function() end,",
+    // weld() is where a cosmetic part is attached to a BODY PART. Recording it lets the tests
+    // assert WHERE a detail was mounted - e.g. that a whole face is drawn on the Head, never
+    // split between the Head and the Torso.
+    "  weld = function(parent, child) if child then child.bodyParent = parent end end",
     "}",
     "MODS.COSMETIC_SRC = [==[" + rd("src/ServerScriptService/CrashLabServer/Cosmetics.lua") + "]==]",
     "MODS.DATA_DEFAULT_SRC = [==[" + rd("src/ServerScriptService/CrashLabServer/DataService.lua") + "]==]",

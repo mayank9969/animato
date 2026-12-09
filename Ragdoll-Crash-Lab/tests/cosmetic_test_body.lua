@@ -223,6 +223,38 @@ for _, id in ipairs(Config.Cosmetics.order) do
 end
 
 -------------------------------------------------------------------------------------------------
+-- 5b. The face stays in one place (the split-face regression)
+-------------------------------------------------------------------------------------------------
+-- The dummy's own eyes and mouth live on the HEAD. A cosmetic that hides the head must therefore
+-- redraw the face ON the head, and one that leaves the head bare must not draw a second pair of
+-- eyes somewhere else. An earlier version of the banana drew its eyes on the TORSO while the bare
+-- head kept its own face above them, so Buster appeared to have two faces. This is a structural
+-- check on where the parts are parented, which is what actually distinguishes the two cases.
+do
+	for _, id in ipairs({ "toaster", "banana", "cardboard" }) do
+		local model, parts = makeRig()
+		Cosmetics.apply(model, parts, id)
+		local onHead, onTorso, faceOnTorso = 0, 0, 0
+		for _, p in ipairs(model.children) do
+			if p ~= parts.Head and p ~= parts.Torso and p.costume then
+				local isEye = string.find(p.Name, "Eye", 1, true) or string.find(p.Name, "Pupil", 1, true)
+					or string.find(p.Name, "Mouth", 1, true)
+				if isEye then
+					-- bodyParent is set by Build.weld: the BODY PART this detail is mounted on.
+					if p.bodyParent == parts.Head then
+						onHead = onHead + 1
+					elseif p.bodyParent == parts.Torso then
+						onTorso = onTorso + 1
+					end
+				end
+			end
+		end
+		truthy(id .. ": draws a face", (onHead + onTorso) > 0)
+		check(id .. ": the whole face is on ONE body part (head)", onHead > 0 and onTorso == 0, true)
+	end
+end
+
+-------------------------------------------------------------------------------------------------
 -- 6. Unknown input is refused, not guessed
 -------------------------------------------------------------------------------------------------
 do
