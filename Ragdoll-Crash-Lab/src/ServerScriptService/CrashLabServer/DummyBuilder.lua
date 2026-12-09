@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("CrashLab"):WaitForChild("Config"))
 local Build = require(script.Parent.Build)
+local ModelImport = require(script.Parent.ModelImport)
 
 local C = Build.Colors
 local DummyBuilder = {}
@@ -170,6 +171,11 @@ function DummyBuilder.build(parent, cf, tiers, hasHat)
 	text.Font = Enum.Font.FredokaOne
 	text.TextScaled = true
 	text.Parent = tag
+
+	-- Optional visual layer: the Sculta .glb meshes riding on the six rig parts.
+	-- A no-op unless Config.Visual has imported meshes registered (off by default), so the
+	-- physics, the part count and every test stay exactly as they are.
+	ModelImport.attachRig(model)
 
 	model.Parent = parent
 	return model

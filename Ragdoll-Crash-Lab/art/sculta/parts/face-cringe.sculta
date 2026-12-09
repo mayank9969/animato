@@ -1,0 +1,8 @@
+BLACK  = (0.098, 0.098, 0.110)
+# Cringe (the moment of impact): eyes squeezed shut as one bar each, mouth a flat grimace
+# turned down at the ends.
+eye_l = box(0.38, 0.14, 0.10) | move(-0.55, 1.15, 2.84) | mat("buster_black", color=BLACK, roughness=0.3)
+eye_r = box(0.38, 0.14, 0.10) | move( 0.55, 1.15, 2.84) | mat("buster_black", color=BLACK, roughness=0.3)
+brow_l = box(0.44, 0.14, 0.09) | move(-0.55, 1.16, 3.02) | mat("buster_black", color=BLACK, roughness=0.3)
+brow_r = box(0.44, 0.14, 0.09) | move( 0.55, 1.16, 3.02) | mat("buster_black", color=BLACK, roughness=0.3)
+mouth  = box(1.05, 0.16, 0.16) | move(0, 1.18, 2.18) | mat("buster_black", color=BLACK, roughness=0.3)

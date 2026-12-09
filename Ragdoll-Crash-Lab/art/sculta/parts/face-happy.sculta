@@ -1,0 +1,9 @@
+BLACK  = (0.098, 0.098, 0.110)
+# Happy (after a good landing): eyes squashed into horizontal ovals, mouth an upward arc.
+YELLOW = (1.0, 0.803, 0.0)
+eye_l = box(0.42, 0.16, 0.14) | move(-0.55, 1.15, 2.86) | mat("buster_black", color=BLACK, roughness=0.3)
+eye_r = box(0.42, 0.16, 0.14) | move( 0.55, 1.15, 2.86) | mat("buster_black", color=BLACK, roughness=0.3)
+# three short bars stepping up in the middle make a readable smile without curves
+mouth_l = box(0.34, 0.16, 0.14) | move(-0.36, 1.18, 2.22) | mat("buster_black", color=BLACK, roughness=0.3)
+mouth_m = box(0.36, 0.16, 0.16) | move( 0.00, 1.18, 2.17) | mat("buster_black", color=BLACK, roughness=0.3)
+mouth_r = box(0.34, 0.16, 0.14) | move( 0.36, 1.18, 2.22) | mat("buster_black", color=BLACK, roughness=0.3)

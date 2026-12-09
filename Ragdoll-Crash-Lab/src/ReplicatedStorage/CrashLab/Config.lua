@@ -214,6 +214,19 @@ Config.Text = {
 }
 
 ---------------------------------------------------------------------
+-- Visuals: the 3D character models (art/sculta/out/*.glb)
+---------------------------------------------------------------------
+-- Buster's rig is built from Parts because the ragdoll IS the constraint rig. The Sculta
+-- meshes are a visual layer welded onto those parts (see ModelImport.lua), so physics is
+-- untouched. Off by default: until a MeshPart is registered, the game draws the Part-built
+-- Buster exactly as before and nothing can break.
+Config.Visual = {
+	enabled = false,
+	meshes = {}, -- [rigPartName] = MeshPart, e.g. meshes.Torso = importedMesh
+	scale = 1, -- models are authored 1:1 with the rig, so 1 needs no correction
+}
+
+---------------------------------------------------------------------
 -- Audio (INTENTIONALLY EMPTY IN THIS BUILD)
 ---------------------------------------------------------------------
 -- No permitted, project-owned voice or sound assets exist for this repository, and the

@@ -1,0 +1,7 @@
+# Superball Rubber tiers (DummyBuilder.lua): red bumpers hands -> feet -> translucent helmet.
+RED = (0.902, 0.216, 0.196)
+rubber_hand_l = sphere(1.1, segs=20) | move(-2.1, 0, -1.7) | mat("rubber_red", color=RED, roughness=0.35)
+rubber_hand_r = sphere(1.1, segs=20) | move( 2.1, 0, -1.7) | mat("rubber_red", color=RED, roughness=0.35)
+rubber_foot_l = sphere(1.15, segs=20) | move(-0.7, 0, -4.3) | mat("rubber_red", color=RED, roughness=0.35)
+rubber_foot_r = sphere(1.15, segs=20) | move( 0.7, 0, -4.3) | mat("rubber_red", color=RED, roughness=0.35)
+rubber_helmet = sphere(1.65, segs=24) | move(0, 0, 2.6) | mat("rubber_helmet", color=RED, roughness=0.2, alpha=0.55)

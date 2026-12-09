@@ -1,0 +1,5 @@
+BLACK  = (0.098, 0.098, 0.110)
+# Neutral: two round eyes and a straight mouth (DummyBuilder's default face).
+eye_l = sphere(0.225, segs=16) | move(-0.55, 1.12, 2.85) | mat("buster_black", color=BLACK, roughness=0.3)
+eye_r = sphere(0.225, segs=16) | move( 0.55, 1.12, 2.85) | mat("buster_black", color=BLACK, roughness=0.3)
+mouth = box(1.1, 0.15, 0.18) | move(0, 1.17, 2.25) | mat("buster_black", color=BLACK, roughness=0.3)

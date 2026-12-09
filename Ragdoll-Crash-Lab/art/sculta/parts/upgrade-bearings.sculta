@@ -1,0 +1,11 @@
+# Greased Bearings tiers: roller-skate wheels below the feet, one more row per tier.
+BLACK = (0.098, 0.098, 0.110)
+YELLOW = (1.0, 0.803, 0.0)
+wheel_l  = cyl(0.35, 1.2, segs=16, axis=x, at=(-0.7, 0, -4.5))  | mat("skate_black", color=BLACK, roughness=0.6)
+wheel_r  = cyl(0.35, 1.2, segs=16, axis=x, at=( 0.7, 0, -4.5))  | mat("skate_black", color=BLACK, roughness=0.6)
+wheel_l2 = cyl(0.35, 1.2, segs=16, axis=x, at=(-0.7, 0.45, -4.5))  | mat("skate_black", color=BLACK, roughness=0.6)
+wheel_r2 = cyl(0.35, 1.2, segs=16, axis=x, at=( 0.7, 0.45, -4.5))  | mat("skate_black", color=BLACK, roughness=0.6)
+wheel_l3 = cyl(0.35, 1.2, segs=16, axis=x, at=(-0.7, -0.45, -4.5)) | mat("skate_black", color=BLACK, roughness=0.6)
+wheel_r3 = cyl(0.35, 1.2, segs=16, axis=x, at=( 0.7, -0.45, -4.5)) | mat("skate_black", color=BLACK, roughness=0.6)
+hub_l  = cyl(0.15, 1.3, segs=12, axis=x, at=(-0.7, 0, -4.5))   | mat("skate_yellow", color=YELLOW, roughness=0.3)
+hub_r  = cyl(0.15, 1.3, segs=12, axis=x, at=( 0.7, 0, -4.5))   | mat("skate_yellow", color=YELLOW, roughness=0.3)

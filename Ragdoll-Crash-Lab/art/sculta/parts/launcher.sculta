@@ -1,0 +1,45 @@
+# CRASH LAUNCHER — the pneumatic cannon, from CourseBuilder.buildLauncher.
+#
+# Authored in the lane's own frame (CourseBuilder's at(lane, x, y, d)):
+#   d (forward) -> Sculta +Y, up -> Sculta +Z, sideways -> X.  Lane origin = ground, so
+#   y in the game code is used directly as Sculta Z.
+#
+# Main parts only: Plinth, PlinthTrim, TurretRing, Yoke x2, YokeCap x2, AirTank, TankBand x3,
+# Gauge, GaugeRim, Hose, and the Barrel group (Pivot ball, Breech, Tube, StripeA/B,
+# MuzzleRing, MuzzleHole). The barrel is modelled in its rest pose (pivot at 7 studs).
+
+BLUE     = (0.0, 0.431, 1.0)
+DARKBLUE = (0.047, 0.188, 0.510)
+YELLOW   = (1.0, 0.803, 0.0)
+TEAL     = (0.118, 0.745, 0.784)
+WHITE    = (0.961, 0.961, 0.961)
+RED      = (0.902, 0.216, 0.196)
+BLACK    = (0.098, 0.098, 0.110)
+
+# ---------- static base ----------
+plinth       = box(16, 16, 2)      | move(0, 0, 1)   | mat("launcher_blue", color=BLUE, metallic=0.6, roughness=0.35)
+plinth_trim  = box(16.4, 16.4, 0.4)| move(0, 0, 1.9) | mat("launcher_yellow", color=YELLOW, metallic=0.6, roughness=0.3)
+turret_ring  = cyl(5, 1.4, segs=32, at=(0, 0, 2.7)) | mat("launcher_darkblue", color=DARKBLUE, metallic=0.6, roughness=0.35)
+
+yoke_l  = box(1.4, 4, 6) | move(-3.8, 0, 5.4) | mat("launcher_blue", color=BLUE, metallic=0.6, roughness=0.35)
+yoke_r  = box(1.4, 4, 6) | move( 3.8, 0, 5.4) | mat("launcher_blue", color=BLUE, metallic=0.6, roughness=0.35)
+cap_l   = box(1.6, 4.4, 1) | move(-3.8, 0, 8.4) | mat("launcher_yellow", color=YELLOW, metallic=0.6, roughness=0.3)
+cap_r   = box(1.6, 4.4, 1) | move( 3.8, 0, 8.4) | mat("launcher_yellow", color=YELLOW, metallic=0.6, roughness=0.3)
+
+# ---------- air tank, bands, gauge, hose (behind the pivot: d negative) ----------
+air_tank  = cyl(2.1, 9, segs=28, axis=y, at=(0, -5.5, 4.6)) | mat("launcher_teal", color=TEAL, metallic=0.6, roughness=0.3)
+tank_band1 = cyl(2.25, 0.7, segs=28, axis=y, at=(0, -2.5, 4.6)) | mat("launcher_yellow", color=YELLOW, metallic=0.6, roughness=0.3)
+tank_band2 = cyl(2.25, 0.7, segs=28, axis=y, at=(0, -5.3, 4.6)) | mat("launcher_yellow", color=YELLOW, metallic=0.6, roughness=0.3)
+tank_band3 = cyl(2.25, 0.7, segs=28, axis=y, at=(0, -8.1, 4.6)) | mat("launcher_yellow", color=YELLOW, metallic=0.6, roughness=0.3)
+gauge     = cyl(1, 0.5, segs=24, axis=y, at=(0, -8.3, 7.1)) | mat("launcher_white", color=WHITE, roughness=0.25)
+gauge_rim = cyl(1.15, 0.3, segs=24, axis=y, at=(0, -8.5, 7.1)) | mat("launcher_red", color=RED, roughness=0.3)
+hose      = box(0.9, 5, 0.9) | move(2.6, 2.5, 5.2) | mat("launcher_red", color=RED, roughness=0.4)
+
+# ---------- barrel (d grows forward; muzzle at d = 17) ----------
+pivot     = sphere(1.7, segs=24) | move(0, 0, 7) | mat("launcher_yellow", color=YELLOW, metallic=0.7, roughness=0.25)
+breech    = cyl(3.6, 2.2, segs=28, axis=y, at=(0, -0.6, 7)) | mat("launcher_darkblue", color=DARKBLUE, metallic=0.6, roughness=0.35)
+tube      = cyl(3.0, 10, segs=28, axis=y, at=(0, 5, 7)) | mat("launcher_blue", color=BLUE, metallic=0.7, roughness=0.28)
+stripe_a  = cyl(3.15, 0.6, segs=28, axis=y, at=(0, 3, 7)) | mat("launcher_yellow", color=YELLOW, metallic=0.6, roughness=0.3)
+stripe_b  = cyl(3.15, 0.6, segs=28, axis=y, at=(0, 7, 7)) | mat("launcher_yellow", color=YELLOW, metallic=0.6, roughness=0.3)
+muzzle_ring = cyl(3.5, 1, segs=28, axis=y, at=(0, 9.5, 7)) | mat("launcher_yellow", color=YELLOW, metallic=0.6, roughness=0.3)
+muzzle_hole = cyl(2.3, 0.2, segs=24, axis=y, at=(0, 10.1, 7)) | mat("launcher_black", color=BLACK, roughness=0.6)

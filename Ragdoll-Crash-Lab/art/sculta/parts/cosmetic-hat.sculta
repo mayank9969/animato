@@ -1,0 +1,4 @@
+# Golden Hardhat (DummyBuilder.addHat at k = 1): ball dome r 1.25 above the head + brim disc.
+GOLD = (1.0, 0.803, 0.176)
+hat_dome = sphere(1.25, segs=28) | move(0, 0, 3.6) | mat("gold_hardhat", color=GOLD, metallic=0.85, roughness=0.25)
+hat_brim = cyl(1.6, 0.2, segs=36) | move(0, 0, 3.15) | mat("gold_hardhat", color=GOLD, metallic=0.85, roughness=0.25)

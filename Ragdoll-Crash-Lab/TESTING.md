@@ -11,6 +11,19 @@ Not-audio note: the shipped place runs with `Config.Audio.enabled = false`, so i
 design** (no invented asset IDs). The voice tracks described in `README.md` belong to the
 HyperFrames animatic, not to the place.
 
+## -1. 3D models (needs Studio, do this first)
+The meshes in `art/sculta/out/` are generated and numerically checked, but have **never been
+imported into Studio**. Do this before judging how anything looks:
+- [ ] Insert → Import 3D → `art/sculta/out/buster.glb` imports without warnings; the Model contains
+      MeshParts named `torso`, `head`, `arm_l`, `arm_r`, `leg_l`, `leg_r`, `eye_l`, `eye_r`, `mouth`.
+- [ ] The imported model stands upright, faces **away from** the camera at spawn (Roblox forward is −Z),
+      and is about 8 studs tall / 5.6 studs wide — matching the Part rig.
+- [ ] Materials import as the expected colours (yellow body, black bands, red bumper variant).
+- [ ] `ModelImport.setMesh(...)` for Torso/Head/arms/legs, then launch: the mesh rides each rig part,
+      the ragdoll still flops normally, and no part gains mass or collision (run the lane check in
+      section 1: still 26 props, 1 Dummy, ≤24 debris).
+- [ ] `buster-shocked` / `-happy` / `-cringe` differ visibly in the face at gameplay distance.
+
 ## 0. Boot
 - [ ] Output shows no red errors from `CrashLabServer` or `CrashLabClient` after pressing Play.
 - [ ] Workspace gets `CrashLabLanes/Lane1` (Static, Props, Dummy, Debris). You spawn on the yellow pad on the Control Deck, facing the course.
@@ -77,4 +90,5 @@ For each of 10 runs (mix yaw −15/0/+15 and pitch 10–60, press RESET or wait 
 | `.rbxlx` well-formed XML + hierarchy | yes |
 | `.rbxlx` embedded `Source` vs `src/` | 19/19 byte-identical |
 | Animatic (HyperFrames) render | `hyperframes check` passes; 528 frames @24fps encoded to MP4 |
+| 3D models (Sculta) | 7 models, every part watertight; `.glb` orientation + scale re-verified against `DummyBuilder.lua` |
 | **Studio play-testing of any kind** | **NOT DONE** |

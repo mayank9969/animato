@@ -1,0 +1,6 @@
+BLACK  = (0.098, 0.098, 0.110)
+# Shocked (mid-flight): eyes popped wide and set further apart, mouth a tall open O.
+# The O is the same "ring + core" trick as the chest target, so it reads as an opening.
+eye_l = sphere(0.30, segs=16) | move(-0.62, 1.14, 2.88) | mat("buster_black", color=BLACK, roughness=0.3)
+eye_r = sphere(0.30, segs=16) | move( 0.62, 1.14, 2.88) | mat("buster_black", color=BLACK, roughness=0.3)
+mouth_ring = cyl(0.30, 0.16, segs=20, axis=y, at=(0, 1.20, 2.27)) | mat("buster_black", color=BLACK, roughness=0.3)

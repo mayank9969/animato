@@ -1,4 +1,4 @@
-<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4"><Meta name="ExplicitAutoJoints">true</Meta><Item class="Workspace" referent="RBX25"><Properties><string name="Name">Workspace</string><float name="Gravity">196.2</float></Properties></Item><Item class="Players" referent="RBX26"><Properties><string name="Name">Players</string><int name="MaxPlayersInternal">4</int></Properties></Item><Item class="ReplicatedStorage" referent="RBX5"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX4"><Properties><string name="Name">CrashLab</string></Properties><Item class="ModuleScript" referent="RBX0"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[--!nocheck
+<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4"><Meta name="ExplicitAutoJoints">true</Meta><Item class="Workspace" referent="RBX26"><Properties><string name="Name">Workspace</string><float name="Gravity">196.2</float></Properties></Item><Item class="Players" referent="RBX27"><Properties><string name="Name">Players</string><int name="MaxPlayersInternal">4</int></Properties></Item><Item class="ReplicatedStorage" referent="RBX5"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX4"><Properties><string name="Name">CrashLab</string></Properties><Item class="ModuleScript" referent="RBX0"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Config.lua  (ModuleScript, ReplicatedStorage/CrashLab/Config)
 -- ONE place for every tunable value in RAGDOLL CRASH LAB.
 -- Server and client both require this module.
@@ -214,6 +214,19 @@ Config.Text = {
 }
 
 ---------------------------------------------------------------------
+-- Visuals: the 3D character models (art/sculta/out/*.glb)
+---------------------------------------------------------------------
+-- Buster's rig is built from Parts because the ragdoll IS the constraint rig. The Sculta
+-- meshes are a visual layer welded onto those parts (see ModelImport.lua), so physics is
+-- untouched. Off by default: until a MeshPart is registered, the game draws the Part-built
+-- Buster exactly as before and nothing can break.
+Config.Visual = {
+	enabled = false,
+	meshes = {}, -- [rigPartName] = MeshPart, e.g. meshes.Torso = importedMesh
+	scale = 1, -- models are authored 1:1 with the rig, so 1 needs no correction
+}
+
+---------------------------------------------------------------------
 -- Audio (INTENTIONALLY EMPTY IN THIS BUILD)
 ---------------------------------------------------------------------
 -- No permitted, project-owned voice or sound assets exist for this repository, and the
@@ -411,7 +424,7 @@ function Scoring.examples()
 end
 
 return Scoring
-]]></ProtectedString></Properties></Item></Item></Item><Item class="ServerScriptService" referent="RBX16"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Folder" referent="RBX15"><Properties><string name="Name">CrashLabServer</string></Properties><Item class="ModuleScript" referent="RBX6"><Properties><string name="Name">Build</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item></Item></Item><Item class="ServerScriptService" referent="RBX17"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Folder" referent="RBX16"><Properties><string name="Name">CrashLabServer</string></Properties><Item class="ModuleScript" referent="RBX6"><Properties><string name="Name">Build</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Build.lua (ModuleScript) - small helpers for creating parts, labels, debris and collision groups.
 
 local PhysicsService = game:GetService("PhysicsService")
@@ -1297,6 +1310,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("CrashLab"):WaitForChild("Config"))
 local Build = require(script.Parent.Build)
+local ModelImport = require(script.Parent.ModelImport)
 
 local C = Build.Colors
 local DummyBuilder = {}
@@ -1459,6 +1473,11 @@ function DummyBuilder.build(parent, cf, tiers, hasHat)
 	text.Font = Enum.Font.FredokaOne
 	text.TextScaled = true
 	text.Parent = tag
+
+	-- Optional visual layer: the Sculta .glb meshes riding on the six rig parts.
+	-- A no-op unless Config.Visual has imported meshes registered (off by default), so the
+	-- physics, the part count and every test stay exactly as they are.
+	ModelImport.attachRig(model)
 
 	model.Parent = parent
 	return model
@@ -1788,7 +1807,117 @@ end
 game:BindToClose(function()
 	DataService.saveAllBlocking()
 end)
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX12"><Properties><string name="Name">PlayerState</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX12"><Properties><string name="Name">ModelImport</string><ProtectedString name="Source"><![CDATA[--!nocheck
+-- ModelImport.lua (ModuleScript)
+--
+-- Turns the Sculta .glb models in art/sculta/out into a Roblox visual layer.
+--
+-- WHY THIS EXISTS
+--   DummyBuilder.lua builds Buster out of Parts on purpose: the ragdoll IS the constraint rig
+--   (no Humanoid fighting the physics), and the scoring/physics is pinned by Config. A single
+--   imported mesh cannot be split across the six BallSocketConstraints, so the meshes do not
+--   replace the rig. They ride on it:
+--
+--     1. as the VISUAL (a MeshPart welded to each existing part - massless, non-colliding)
+--     2. as the modelling reference for anything rebuilt by hand in Studio
+--
+--   The rig stays exactly as tested; only what you see changes.
+--
+-- HOW TO GET THE MESHES IN
+--   Studio > Insert > Import 3D, pick art/sculta/out/buster.glb (one file per expression).
+--   Studio creates MeshParts named after the .glb nodes (torso, head, arm_l, ...). Drop them
+--   somewhere in Workspace and either set Config.Visual.meshes or call ModelImport.setMesh().
+--   Until then `Config.Visual.enabled` is false and the game uses the Part-built Buster, so
+--   nothing here runs and nothing changes.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage:WaitForChild("CrashLab"):WaitForChild("Config"))
+
+local ModelImport = {}
+
+-- rig part name (DummyBuilder's names) -> node name inside the .glb scene
+ModelImport.NODE_FOR_PART = {
+	Torso = "torso",
+	Head = "head",
+	LeftArm = "arm_l",
+	RightArm = "arm_r",
+	LeftLeg = "leg_l",
+	RightLeg = "leg_r",
+}
+
+-- the face is a separate layer in the source, so an expression can be swapped per pose
+ModelImport.FACE_FILES = {
+	neutral = "buster.glb",
+	shocked = "buster-shocked.glb",
+	happy = "buster-happy.glb",
+	cringe = "buster-cringe.glb",
+}
+
+-- Authored 1:1 with the Part rig (1 Sculta unit = 1 stud) and exported Y-up, so no correction
+-- is needed. Named so a re-export in different units has one obvious place to change.
+ModelImport.SCALE = 1
+
+--- Registers a MeshPart for a rig part name, e.g. setMesh("Torso", meshPart).
+function ModelImport.setMesh(rigPartName, meshPart)
+	Config.Visual = Config.Visual or {}
+	Config.Visual.meshes = Config.Visual.meshes or {}
+	Config.Visual.meshes[rigPartName] = meshPart
+	Config.Visual.enabled = true
+end
+
+--- The configured mesh for a rig part, or nil when visuals have not been imported yet.
+function ModelImport.meshFor(rigPartName)
+	local visual = Config.Visual or {}
+	if not visual.enabled then
+		return nil
+	end
+	return (visual.meshes or {})[rigPartName]
+end
+
+--- Welds a massless, non-colliding mesh onto a rig part. Returns the MeshPart or nil.
+-- The rig part keeps all of its physics and collision; the mesh only rides along.
+function ModelImport.attach(rigPart)
+	local template = ModelImport.meshFor(rigPart.Name)
+	if not template then
+		return nil
+	end
+
+	local mesh = template:Clone()
+	mesh.Name = rigPart.Name .. "Visual"
+	mesh.Anchored = false
+	mesh.CanCollide = false
+	mesh.CanQuery = false
+	mesh.CanTouch = false
+	mesh.Massless = true
+	mesh.CFrame = rigPart.CFrame
+	mesh.Size = mesh.Size * ModelImport.SCALE
+	mesh.Parent = rigPart
+
+	local weld = Instance.new("WeldConstraint")
+	weld.Name = "VisualWeld"
+	weld.Part0 = rigPart
+	weld.Part1 = mesh
+	weld.Parent = mesh
+
+	return mesh
+end
+
+--- Attaches visuals to every part of a Buster model. Returns how many were attached (0 = none).
+function ModelImport.attachRig(buster)
+	local attached = 0
+	for _, part in ipairs(buster:GetDescendants()) do
+		if part:IsA("BasePart") and ModelImport.NODE_FOR_PART[part.Name] then
+			if ModelImport.attach(part) then
+				attached += 1
+			end
+		end
+	end
+	return attached
+end
+
+return ModelImport
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX13"><Properties><string name="Name">PlayerState</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- PlayerState.lua (ModuleScript) - builds and pushes the per-player snapshot (coins, tiers, bests, save status).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -1845,7 +1974,7 @@ function PlayerState.event(player, payload)
 end
 
 return PlayerState
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX13"><Properties><string name="Name">RunController</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX14"><Properties><string name="Name">RunController</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- RunController.lua (ModuleScript)
 -- Server-authoritative run state machine, per lane:
 --   Ready (dummy loaded in launcher) -> Flying (launched, monitored) -> Resolved (rewards paid ONCE, result shown)
@@ -2346,7 +2475,7 @@ function RunController.dispose(lane)
 end
 
 return RunController
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX14"><Properties><string name="Name">UpgradeService</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX15"><Properties><string name="Name">UpgradeService</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- UpgradeService.lua (ModuleScript) - server-validated coin purchases.
 -- The whole purchase runs without yielding, so two quick clicks cannot both succeed.
 
@@ -2401,7 +2530,7 @@ function UpgradeService.buy(player, id)
 end
 
 return UpgradeService
-]]></ProtectedString></Properties></Item></Item></Item><Item class="StarterPlayer" referent="RBX24"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX23"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX22"><Properties><string name="Name">CrashLabClient</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item></Item></Item><Item class="StarterPlayer" referent="RBX25"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX24"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX23"><Properties><string name="Name">CrashLabClient</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- CrashLabClient (LocalScript, StarterPlayerScripts/CrashLabClient)
 -- Input (touch + keyboard), trajectory preview, camera mode switching, hit feedback.
 -- The server stays authoritative: the client only requests SetAim / Launch / Reset / Buy.
@@ -2732,7 +2861,7 @@ UserInputService.InputBegan:Connect(function(input, processed)
 end)
 
 remotes.ClientReady:FireServer()
-]]></ProtectedString></Properties><Item class="ModuleScript" referent="RBX17"><Properties><string name="Name">Announcer</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties><Item class="ModuleScript" referent="RBX18"><Properties><string name="Name">Announcer</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Announcer.lua (ModuleScript, client) - the PA intercom voice queue.
 --
 -- Rules implemented from the production brief:
@@ -2918,7 +3047,7 @@ function Announcer.resetQueue()
 end
 
 return Announcer
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX18"><Properties><string name="Name">CameraRig</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX19"><Properties><string name="Name">CameraRig</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- CameraRig.lua (ModuleScript, client)
 -- Aim mode  : normal Roblox camera + movement controls (the avatar stays at the launcher controls).
 -- Follow mode: ONE continuous chase camera on Buster's torso. No cinematic cuts, ever.
@@ -3201,7 +3330,7 @@ CameraRig.shakeDecay = 0.12
 CameraRig.reducedMotion = false
 
 return CameraRig
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX19"><Properties><string name="Name">Cinematics</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX20"><Properties><string name="Name">Cinematics</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Cinematics.lua (ModuleScript, client) - the three "cutscenes" from the production brief.
 --
 -- These are deliberately NOT camera cuts. The brief is explicit: the player keeps full
@@ -3401,7 +3530,7 @@ function Cinematics.cancelAll()
 end
 
 return Cinematics
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX20"><Properties><string name="Name">Effects</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX21"><Properties><string name="Name">Effects</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Effects.lua (ModuleScript, client) - trajectory preview beads + comic popups / stars (all local, bounded).
 
 local TweenService = game:GetService("TweenService")
@@ -3639,7 +3768,7 @@ function Effects.stars(position)
 end
 
 return Effects
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX21"><Properties><string name="Name">UI</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX22"><Properties><string name="Name">UI</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- UI.lua (ModuleScript, client) - the whole HUD, built from code (no image assets).
 --
 -- Layout rules (from the production brief):
