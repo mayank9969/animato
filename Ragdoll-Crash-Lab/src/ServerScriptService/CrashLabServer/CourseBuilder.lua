@@ -283,8 +283,10 @@ function CourseBuilder.buildStatic(lane)
 	local wallHeight = 11
 	local wallCenterY = 5
 	local wallPanels = {
-		{ "WestWall", 3.2, 138, -63, -69 },
-		{ "EastWall", 3.2, 138, 63, -69 },
+		-- Side walls run between the front and rear edges; d=0 centers their 138-stud length.
+		-- Using d=-69 here shifted them entirely behind the camp and left the playable courtyard open.
+		{ "WestWall", 3.2, 138, -63, 0 },
+		{ "EastWall", 3.2, 138, 63, 0 },
 		{ "RearWallLeft", 50, 3.2, -39, -69 },
 		{ "RearWallRight", 50, 3.2, 39, -69 },
 		{ "FrontWallLeft", 39, 3.2, -44.5, 69 },
