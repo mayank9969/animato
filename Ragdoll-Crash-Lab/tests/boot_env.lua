@@ -376,7 +376,10 @@ local function buildEnvironment(opts)
 		end,
 	})
 
-	local runService = guardedService("RunService", {})
+	local runService = guardedService("RunService", {
+		IsStudio = function() return false end,
+		IsRunning = function() return false end,
+	})
 	local lighting = guardedService("Lighting", {})
 	local debris = guardedService("Debris", {
 		AddItem = function() end,

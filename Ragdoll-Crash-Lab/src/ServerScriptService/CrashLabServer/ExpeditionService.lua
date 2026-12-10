@@ -104,6 +104,13 @@ function ExpeditionService.startIncubation(player, eggIndex)
 	local baseDuration = nest and nest.hatchSeconds or 12
 	local duration = math.max(3, math.floor(baseDuration / effectiveHatchMult(data)))
 	table.remove(data.bankedEggs, idx)
+	local remainingQAEggs = {}
+	for _, bankedIndex in ipairs(profile.qaGrantedEggs or {}) do
+		if bankedIndex ~= idx then
+			table.insert(remainingQAEggs, bankedIndex > idx and bankedIndex - 1 or bankedIndex)
+		end
+	end
+	profile.qaGrantedEggs = remainingQAEggs
 	data.incubating = {
 		eggId = eggId,
 		startedAt = os.time(),
@@ -143,6 +150,7 @@ function ExpeditionService.collectHatchery(player)
 			c.lastCollect = now
 		end
 	end
+	profile.qaLastPayout = total
 	if total > 0 then
 		data.coins = math.min(data.coins + total, Config.Data.maxCoins)
 		changed = true
@@ -203,6 +211,32 @@ local function clearChase(player, lane, reason)
 	if lane.spawnCF and char and char.Parent then char:PivotTo(lane.spawnCF) end
 	Remotes.ExpeditionEvent:FireClient(player, { t = reason or "captured" })
 	PlayerState.push(player)
+end
+
+-- Studio-only QA cleanup; regular banked eggs and profile data are intentionally untouched.
+function ExpeditionService.resetForQA(player)
+	if not RunService:IsStudio() then return false end
+	local lane = LaneService.get(player)
+	if not lane or not lane.expedition then return false end
+	local exp = lane.expedition
+	exp.carried = {}
+	exp.state = "Hub"
+	exp.guardianNest = nil
+	for _, nestId in ipairs(Config.Nests.order) do resetNest(lane, nestId) end
+	if player.Character then PlayerState.applyCharacter(player, player.Character) end
+	Remotes.ExpeditionEvent:FireClient(player, { t = "qaReset" })
+	PlayerState.push(player)
+	return true
+end
+
+function ExpeditionService.advanceIncubationForQA(player)
+	if not RunService:IsStudio() then return false end
+	local profile = DataService.get(player)
+	if not profile or not profile.ready or not profile.sessionOnly or not profile.data.incubating then return false end
+	profile.data.incubating.startedAt = os.time() - profile.data.incubating.duration
+	DataService.markDirty(profile)
+	PlayerState.push(player)
+	return true
 end
 
 function ExpeditionService.init()

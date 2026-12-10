@@ -27,6 +27,7 @@ local Sfx = require(script:WaitForChild("Sfx"))
 local TouchInput = require(script:WaitForChild("TouchInput"))
 local PowerSlider = require(script:WaitForChild("PowerSlider"))
 local PetFollower = require(script:WaitForChild("PetFollower"))
+local StudioQA = RunService:IsStudio() and require(script:WaitForChild("StudioQA")) or nil
 
 Effects.init()
 Announcer.init(Config.Audio and Config.Audio.sounds or {})
@@ -377,6 +378,10 @@ local function reset()
 	end)
 end
 
+
+if StudioQA then
+	StudioQA.init()
+end
 
 ui = UI.create({
 	onClick = function()

@@ -7,6 +7,7 @@
 --   * Only a successfully loaded (or confirmed-new) profile is ever saved.
 
 local DataStoreService = game:GetService("DataStoreService")
+local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("CrashLab"):WaitForChild("Config"))
@@ -15,7 +16,13 @@ local DataService = {}
 
 local profiles = {}
 local store = nil
-do
+local studioSession = false
+pcall(function()
+	studioSession = RunService:IsStudio()
+end)
+-- Studio playtests are always disposable. Do not even open the production DataStore here; live
+-- saves are tested only in a separately configured published/test experience.
+if not studioSession then
 	local ok, result = pcall(function()
 		return DataStoreService:GetDataStore(Config.Data.storeName)
 	end)
@@ -165,8 +172,19 @@ function DataService.load(player)
 		dirty = false,
 		saving = false,
 		status = "loading", -- "loading" | "saved" | "session"
+		qaGrantedEggs = {}, -- Studio-session annotations; never part of profile.data or a save
+		qaGrantedPets = 0,
+		qaLastPayout = 0,
 	}
 	profiles[player] = profile
+
+	if studioSession then
+		profile.sessionOnly = true
+		profile.status = "session"
+		profile.ready = true
+		warn("[CrashLab QA] " .. player.Name .. " is using a disposable Studio profile; no DataStore reads or writes.")
+		return profile
+	end
 
 	local ok, result = false, nil
 	if store then
@@ -203,6 +221,27 @@ end
 
 function DataService.get(player)
 	return profiles[player]
+end
+
+-- Resets only a disposable Studio profile. Studio data is session-only from load onward.
+function DataService.resetForQA(player)
+	if not studioSession then return false end
+	local profile = profiles[player]
+	if not profile then return false end
+	profile.data = defaultData()
+	profile.loaded = false
+	profile.sessionOnly = true
+	profile.ready = true
+	profile.dirty = false
+	profile.status = "session"
+	profile.qaGrantedEggs = {}
+	profile.qaGrantedPets = 0
+	profile.qaLastPayout = 0
+	return true
+end
+
+function DataService.isStudioSession()
+	return studioSession
 end
 
 function DataService.markDirty(profile)

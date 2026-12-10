@@ -22,6 +22,8 @@ PetService.init()
 local ExpeditionService = require(script.Parent.ExpeditionService)
 ExpeditionService.init()
 local PlayerState = require(script.Parent.PlayerState)
+local StudioQAService = require(script.Parent.StudioQAService)
+StudioQAService.init()
 
 Build.registerGroups()
 

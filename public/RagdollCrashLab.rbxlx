@@ -1,4 +1,4 @@
-<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4"><Meta name="ExplicitAutoJoints">true</Meta><Item class="Workspace" referent="RBX32"><Properties><string name="Name">Workspace</string><float name="Gravity">196.2</float></Properties></Item><Item class="Players" referent="RBX33"><Properties><string name="Name">Players</string><int name="MaxPlayersInternal">4</int></Properties></Item><Item class="ReplicatedStorage" referent="RBX4"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX3"><Properties><string name="Name">CrashLab</string></Properties><Item class="ModuleScript" referent="RBX0"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[--!nocheck
+<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4"><Meta name="ExplicitAutoJoints">true</Meta><Item class="Workspace" referent="RBX34"><Properties><string name="Name">Workspace</string><float name="Gravity">196.2</float></Properties></Item><Item class="Players" referent="RBX35"><Properties><string name="Name">Players</string><int name="MaxPlayersInternal">4</int></Properties></Item><Item class="ReplicatedStorage" referent="RBX4"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX3"><Properties><string name="Name">CrashLab</string></Properties><Item class="ModuleScript" referent="RBX0"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Config.lua  (ModuleScript, ReplicatedStorage/CrashLab/Config)
 -- ONE place for every tunable value in RAGDOLL CRASH LAB.
 -- Server and client both require this module.
@@ -569,7 +569,7 @@ function Remotes.client()
 end
 
 return Remotes
-]]></ProtectedString></Properties></Item></Item></Item><Item class="ServerScriptService" referent="RBX19"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Folder" referent="RBX18"><Properties><string name="Name">CrashLabServer</string></Properties><Item class="ModuleScript" referent="RBX5"><Properties><string name="Name">Build</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item></Item></Item><Item class="ServerScriptService" referent="RBX20"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Folder" referent="RBX19"><Properties><string name="Name">CrashLabServer</string></Properties><Item class="ModuleScript" referent="RBX5"><Properties><string name="Name">Build</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Build.lua (ModuleScript) - small helpers for creating parts, labels, debris and collision groups.
 
 local PhysicsService = game:GetService("PhysicsService")
@@ -1387,6 +1387,7 @@ return CourseBuilder
 --   * Only a successfully loaded (or confirmed-new) profile is ever saved.
 
 local DataStoreService = game:GetService("DataStoreService")
+local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("CrashLab"):WaitForChild("Config"))
@@ -1395,7 +1396,13 @@ local DataService = {}
 
 local profiles = {}
 local store = nil
-do
+local studioSession = false
+pcall(function()
+	studioSession = RunService:IsStudio()
+end)
+-- Studio playtests are always disposable. Do not even open the production DataStore here; live
+-- saves are tested only in a separately configured published/test experience.
+if not studioSession then
 	local ok, result = pcall(function()
 		return DataStoreService:GetDataStore(Config.Data.storeName)
 	end)
@@ -1545,8 +1552,19 @@ function DataService.load(player)
 		dirty = false,
 		saving = false,
 		status = "loading", -- "loading" | "saved" | "session"
+		qaGrantedEggs = {}, -- Studio-session annotations; never part of profile.data or a save
+		qaGrantedPets = 0,
+		qaLastPayout = 0,
 	}
 	profiles[player] = profile
+
+	if studioSession then
+		profile.sessionOnly = true
+		profile.status = "session"
+		profile.ready = true
+		warn("[CrashLab QA] " .. player.Name .. " is using a disposable Studio profile; no DataStore reads or writes.")
+		return profile
+	end
 
 	local ok, result = false, nil
 	if store then
@@ -1583,6 +1601,27 @@ end
 
 function DataService.get(player)
 	return profiles[player]
+end
+
+-- Resets only a disposable Studio profile. Studio data is session-only from load onward.
+function DataService.resetForQA(player)
+	if not studioSession then return false end
+	local profile = profiles[player]
+	if not profile then return false end
+	profile.data = defaultData()
+	profile.loaded = false
+	profile.sessionOnly = true
+	profile.ready = true
+	profile.dirty = false
+	profile.status = "session"
+	profile.qaGrantedEggs = {}
+	profile.qaGrantedPets = 0
+	profile.qaLastPayout = 0
+	return true
+end
+
+function DataService.isStudioSession()
+	return studioSession
 end
 
 function DataService.markDirty(profile)
@@ -2036,6 +2075,13 @@ function ExpeditionService.startIncubation(player, eggIndex)
 	local baseDuration = nest and nest.hatchSeconds or 12
 	local duration = math.max(3, math.floor(baseDuration / effectiveHatchMult(data)))
 	table.remove(data.bankedEggs, idx)
+	local remainingQAEggs = {}
+	for _, bankedIndex in ipairs(profile.qaGrantedEggs or {}) do
+		if bankedIndex ~= idx then
+			table.insert(remainingQAEggs, bankedIndex > idx and bankedIndex - 1 or bankedIndex)
+		end
+	end
+	profile.qaGrantedEggs = remainingQAEggs
 	data.incubating = {
 		eggId = eggId,
 		startedAt = os.time(),
@@ -2075,6 +2121,7 @@ function ExpeditionService.collectHatchery(player)
 			c.lastCollect = now
 		end
 	end
+	profile.qaLastPayout = total
 	if total > 0 then
 		data.coins = math.min(data.coins + total, Config.Data.maxCoins)
 		changed = true
@@ -2135,6 +2182,32 @@ local function clearChase(player, lane, reason)
 	if lane.spawnCF and char and char.Parent then char:PivotTo(lane.spawnCF) end
 	Remotes.ExpeditionEvent:FireClient(player, { t = reason or "captured" })
 	PlayerState.push(player)
+end
+
+-- Studio-only QA cleanup; regular banked eggs and profile data are intentionally untouched.
+function ExpeditionService.resetForQA(player)
+	if not RunService:IsStudio() then return false end
+	local lane = LaneService.get(player)
+	if not lane or not lane.expedition then return false end
+	local exp = lane.expedition
+	exp.carried = {}
+	exp.state = "Hub"
+	exp.guardianNest = nil
+	for _, nestId in ipairs(Config.Nests.order) do resetNest(lane, nestId) end
+	if player.Character then PlayerState.applyCharacter(player, player.Character) end
+	Remotes.ExpeditionEvent:FireClient(player, { t = "qaReset" })
+	PlayerState.push(player)
+	return true
+end
+
+function ExpeditionService.advanceIncubationForQA(player)
+	if not RunService:IsStudio() then return false end
+	local profile = DataService.get(player)
+	if not profile or not profile.ready or not profile.sessionOnly or not profile.data.incubating then return false end
+	profile.data.incubating.startedAt = os.time() - profile.data.incubating.duration
+	DataService.markDirty(profile)
+	PlayerState.push(player)
+	return true
 end
 
 function ExpeditionService.init()
@@ -2457,6 +2530,8 @@ PetService.init()
 local ExpeditionService = require(script.Parent.ExpeditionService)
 ExpeditionService.init()
 local PlayerState = require(script.Parent.PlayerState)
+local StudioQAService = require(script.Parent.StudioQAService)
+StudioQAService.init()
 
 Build.registerGroups()
 
@@ -3315,7 +3390,8 @@ function RunController.launch(player, yaw, pitch, power)
 		end
 	end
 	local spreadRadius = LaunchMath.spreadRadius(predictedDistance, tiers.luck or 0, luckBonus)
-	local sample = (math.random() * 2 - 1) * spreadRadius
+	local randomUnit = lane.qaSpreadRng and lane.qaSpreadRng:NextNumber() or math.random()
+	local sample = (randomUnit * 2 - 1) * spreadRadius
 	local flightSeconds = LaunchMath.flightTimeToGround(startPos, velocity, lane.cf.Position.Y + Config.Launch.hoverHeight)
 	velocity = LaunchMath.withSpread(velocity, sample, flightSeconds, lane.cf)
 
@@ -3420,7 +3496,367 @@ function RunController.dispose(lane)
 end
 
 return RunController
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX17"><Properties><string name="Name">UpgradeService</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX17"><Properties><string name="Name">StudioQAService</string><ProtectedString name="Source"><![CDATA[-- Studio-only, disposable QA controls. No handler is created outside Studio, and every invoke
+-- re-checks IsStudio before touching the requesting player's profile or lane.
+local RunService = game:GetService("RunService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local HttpService = game:GetService("HttpService")
+
+local StudioQAService = {}
+local remoteFunction = nil
+local lastRequestAt = {}
+
+local function isStudio()
+	local ok, result = pcall(function()
+		return RunService:IsStudio()
+	end)
+	return ok and result == true
+end
+
+local function finiteNumber(value)
+	return type(value) == "number" and value == value and value ~= math.huge and value ~= -math.huge
+end
+
+local function copyArray(values)
+	local copy = {}
+	for _, value in ipairs(values or {}) do table.insert(copy, value) end
+	return copy
+end
+
+local function getContext(player)
+	if not isStudio() then return nil, nil, "QA tools are disabled outside Studio." end
+	if not player or not player:IsA("Player") or player.Parent ~= Players then
+		return nil, nil, "Invalid player."
+	end
+	local DataService = require(script.Parent.DataService)
+	local LaneService = require(script.Parent.LaneService)
+	local profile = DataService.get(player)
+	local lane = LaneService.get(player)
+	if not profile or not profile.ready or not profile.sessionOnly or not DataService.isStudioSession() then
+		return nil, nil, "Disposable Studio profile is not ready."
+	end
+	if not lane or lane.player ~= player or lane.state == "Released" then
+		return nil, nil, "Your private lane is not ready."
+	end
+	return profile, lane
+end
+
+local function buildStatus(player, profile, lane)
+	local Config = require(ReplicatedStorage:WaitForChild("CrashLab"):WaitForChild("Config"))
+	local PlayerState = require(script.Parent.PlayerState)
+	local data = profile.data
+	local snapshot = PlayerState.snapshot(player) or {}
+	local qaIndexes = {}
+	for _, bankedIndex in ipairs(profile.qaGrantedEggs or {}) do
+		qaIndexes[bankedIndex] = true
+	end
+	local banked, qaGrants = {}, {}
+	for index, eggId in ipairs(data.bankedEggs or {}) do
+		if qaIndexes[index] then
+			local name = Config.Nests.items[eggId] and Config.Nests.items[eggId].eggName or eggId
+			table.insert(banked, name .. " [QA TEST GRANT]")
+			table.insert(qaGrants, name)
+		else
+			table.insert(banked, eggId)
+		end
+	end
+	local incubation = "EMPTY"
+	if data.incubating then
+		local remaining = math.max(0, data.incubating.startedAt + data.incubating.duration - os.time())
+		incubation = remaining > 0 and string.format("%s - %ds remaining", data.incubating.eggId, remaining) or (data.incubating.eggId .. " - READY; use the real incubator prompt")
+	end
+	local hatchery = {}
+	for _, creature in ipairs(data.hatchedCreatures or {}) do
+		local nest = Config.Nests.items[creature.eggId]
+		table.insert(hatchery, nest and nest.eggName or creature.eggId)
+	end
+	local pet = snapshot.effectivePetPerk
+	local equippedPet = "None"
+	if snapshot.equippedPetUid then
+		for _, entry in ipairs(data.petInventory or {}) do
+			if entry.uid == snapshot.equippedPetUid then
+				local spec = Config.PetDispenser.pets[entry.id]
+				equippedPet = spec and (spec.name .. " (" .. entry.id .. ")") or entry.id
+				break
+			end
+		end
+	end
+	return {
+		profile = "DISPOSABLE STUDIO PROFILE - NO DATASTORE READ/WRITE",
+		coins = data.coins,
+		upgrades = {
+			power = data.tiers.power or 0,
+			runSpeed = data.trainSpeed or 0,
+			effectiveRunSpeed = snapshot.effectiveRunSpeed or 16,
+			luck = data.tiers.luck or 0,
+			carry = data.tiers.carry or 0,
+			hatch = data.tiers.hatch or 0,
+		},
+		windMode = lane.qaWindMode or "Normal lane wind",
+		windX = lane.windX or 0,
+		spreadSeed = lane.qaSpreadSeed,
+		laneState = lane.state,
+		expeditionState = lane.expedition and lane.expedition.state or "Hub",
+		carriedEggs = copyArray(lane.expedition and lane.expedition.carried),
+		bankedEggs = banked,
+		qaEggGrants = qaGrants,
+		incubation = incubation,
+		hatchery = hatchery,
+		lastPayout = profile.qaLastPayout or 0,
+		petCount = #(data.petInventory or {}),
+		petCapacity = Config.PetDispenser.maxInventory,
+		qaPetGrants = profile.qaGrantedPets or 0,
+		equippedPet = equippedPet,
+		effectivePerk = pet and pet.label or "None",
+	}
+end
+
+local function response(player, ok, message, profile, lane)
+	local result = { ok = ok, message = message }
+	if profile and lane then result.status = buildStatus(player, profile, lane) end
+	return result
+end
+
+local function teleportPlayer(player, lane, destination)
+	local Config = require(ReplicatedStorage:WaitForChild("CrashLab"):WaitForChild("Config"))
+	local spots = {
+		launcher = function() return lane.spawnCF and lane.spawnCF.Position end,
+		starter = function() return lane.cf:PointToWorldSpace(Vector3.new(Config.Nests.items.starter.x, 3, -(Config.Nests.items.starter.d - 10))) end,
+		farther = function() return lane.cf:PointToWorldSpace(Vector3.new(Config.Nests.items.farther.x, 3, -(Config.Nests.items.farther.d - 10))) end,
+		gate = function() return lane.cf:PointToWorldSpace(Vector3.new(0, 3, 23)) end,
+		treadmill = function() return lane.cf:PointToWorldSpace(Vector3.new(26, 3, 4)) end,
+		hatchery = function() return lane.cf:PointToWorldSpace(Vector3.new(-22, 3, 4)) end,
+		dispenser = function() return lane.cf:PointToWorldSpace(Vector3.new(-6, 3, 34)) end,
+	}
+	local getPosition = spots[destination]
+	local position = getPosition and getPosition()
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not position or not character or not root then return false end
+	character:PivotTo(CFrame.new(position))
+	root.AssemblyLinearVelocity = Vector3.zero
+	root.AssemblyAngularVelocity = Vector3.zero
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if humanoid then humanoid:ChangeState(Enum.HumanoidStateType.Running) end
+	return true
+end
+
+local function resetProfile(player, profile, lane)
+	local DataService = require(script.Parent.DataService)
+	local RunController = require(script.Parent.RunController)
+	local ExpeditionService = require(script.Parent.ExpeditionService)
+	local PetService = require(script.Parent.PetService)
+	local PlayerState = require(script.Parent.PlayerState)
+	if lane.state ~= "Ready" then RunController.reset(player) end
+	if not DataService.resetForQA(player) then return false, "Could not reset disposable profile." end
+	ExpeditionService.resetForQA(player)
+	lane.windX = 0
+	lane.qaWindMode = "Calm"
+	lane.qaSpreadSeed = nil
+	lane.qaSpreadRng = nil
+	local Config = require(ReplicatedStorage.CrashLab.Config)
+	lane.yaw = Config.Aim.defaultYaw
+	lane.pitch = Config.Aim.defaultPitch
+	lane.power = Config.Power.default
+	RunController.refreshEquipment(lane)
+	PetService.syncAttribute(player)
+	if player.Character then
+		PlayerState.applyCharacter(player, player.Character)
+		teleportPlayer(player, lane, "launcher")
+	end
+	PlayerState.push(player)
+	return true, "Disposable test profile reset to fresh-player values."
+end
+
+local function invoke(player, request)
+	local profile, lane, contextError = getContext(player)
+	if not profile then return { ok = false, message = contextError } end
+	local now = os.clock()
+	if now - (lastRequestAt[player] or 0) < 0.12 then
+		return response(player, false, "QA action rate limited; wait a moment.", profile, lane)
+	end
+	lastRequestAt[player] = now
+	if type(request) ~= "table" or type(request.action) ~= "string" then
+		return response(player, false, "Invalid QA request.", profile, lane)
+	end
+
+	local Config = require(ReplicatedStorage:WaitForChild("CrashLab"):WaitForChild("Config"))
+	local DataService = require(script.Parent.DataService)
+	local PlayerState = require(script.Parent.PlayerState)
+	local RunController = require(script.Parent.RunController)
+	local ExpeditionService = require(script.Parent.ExpeditionService)
+	local PetService = require(script.Parent.PetService)
+	local data = profile.data
+	local action = request.action
+	local message = ""
+	local ok = false
+
+	if action == "getStatus" then
+		ok, message = true, "Server-confirmed test state refreshed."
+	elseif action == "resetProfile" then
+		ok, message = resetProfile(player, profile, lane)
+	elseif action == "addCoins" then
+		local amount = request.amount
+		if amount ~= 150 and amount ~= 450 and amount ~= 1000 then
+			message = "Choose exactly 150, 450, or 1,000 test coins."
+		else
+			data.coins = math.min(Config.Data.maxCoins, data.coins + amount)
+			DataService.markDirty(profile)
+			ok, message = true, string.format("Added %d test coins; QA grants are disposable.", amount)
+		end
+	elseif action == "setStat" then
+		local key, value = request.key, request.value
+		if not finiteNumber(value) then
+			message = "Enter a finite numeric value."
+		elseif lane.state ~= "Ready" then
+			message = "Set upgrades only while the lane is Ready."
+		elseif key == "power" or key == "luck" or key == "carry" or key == "hatch" then
+			local tier = math.floor(value)
+			if value ~= tier or tier < 0 or tier > Config.Upgrades.maxTier then
+				message = string.format("%s must be an integer from 0 to %d.", key, Config.Upgrades.maxTier)
+			else
+				data.tiers[key] = tier
+				DataService.markDirty(profile)
+				RunController.refreshEquipment(lane)
+				if player.Character then PlayerState.applyCharacter(player, player.Character) end
+				ok, message = true, string.format("Set %s to level %d.", key, tier)
+			end
+		elseif key == "runSpeed" then
+			local speed = math.clamp(math.floor(value * 2 + 0.5) / 2, 0, 20)
+			data.trainSpeed = speed
+			DataService.markDirty(profile)
+			if player.Character then PlayerState.applyCharacter(player, player.Character) end
+			ok, message = true, string.format("Set treadmill training to +%.1f WalkSpeed.", speed)
+		else
+			message = "Unknown stat; allowed: power, runSpeed, luck, carry, hatch."
+		end
+	elseif action == "setWind" then
+		local mode, strength = request.mode, request.strength
+		if lane.state ~= "Ready" then
+			message = "Set wind only while the lane is Ready."
+		elseif not finiteNumber(strength) or strength < 0 or strength > math.max(math.abs(Config.Wind.min), math.abs(Config.Wind.max)) then
+			message = "Wind strength is outside the configured bounds."
+		elseif mode ~= "Calm" and mode ~= "CrosswindLeft" and mode ~= "CrosswindRight" then
+			message = "Choose Calm, CrosswindLeft, or CrosswindRight."
+		else
+			strength = math.floor(strength * 2 + 0.5) / 2
+			lane.qaWindMode = mode
+			lane.windX = mode == "Calm" and 0 or (mode == "CrosswindLeft" and -strength or strength)
+			ok, message = true, string.format("Wind set to %s (%.1f lane studs/s).", mode, math.abs(lane.windX))
+			PlayerState.push(player)
+		end
+	elseif action == "setSpreadSeed" then
+		local seed = request.seed
+		if lane.state ~= "Ready" then
+			message = "Set a spread seed only while the lane is Ready."
+		elseif not finiteNumber(seed) or seed ~= math.floor(seed) or seed < 0 or seed > 2147483647 then
+			message = "Seed must be an integer from 0 to 2,147,483,647."
+		else
+			lane.qaSpreadSeed = seed
+			lane.qaSpreadRng = Random.new(seed)
+			ok, message = true, "Repeatable spread sequence set. Re-set the same seed before each comparison."
+		end
+	elseif action == "normalRandomness" then
+		lane.qaSpreadSeed = nil
+		lane.qaSpreadRng = nil
+		ok, message = true, "Normal per-shot randomness restored."
+	elseif action == "teleport" then
+		if type(request.destination) ~= "string" or not ({ launcher = true, starter = true, farther = true, gate = true, treadmill = true, hatchery = true, dispenser = true })[request.destination] then
+			message = "Choose a named QA location."
+		else
+			if lane.state ~= "Ready" then RunController.reset(player) end
+			ExpeditionService.resetForQA(player)
+			ok = teleportPlayer(player, lane, request.destination)
+			message = ok and ("QA TELEPORT - TRIP SKIPPED: " .. string.upper(request.destination) .. " (unbanked trip state cleared)") or "Could not teleport; character is not ready."
+		end
+	elseif action == "resetExpedition" then
+		if lane.state ~= "Ready" then RunController.reset(player) end
+		ok = ExpeditionService.resetForQA(player)
+		if player.Character then teleportPlayer(player, lane, "launcher") end
+		message = ok and "Expedition reset for this lane only; banked eggs were kept." or "Could not reset this expedition."
+	elseif action == "grantEgg" then
+		local eggId = request.eggId
+		if eggId == "mossy" then eggId = "starter" elseif eggId == "skyline" then eggId = "farther" end
+		if eggId ~= "starter" and eggId ~= "farther" then
+			message = "Choose Mossy or farther-nest test egg."
+		elseif #data.bankedEggs >= 24 then
+			message = "Banked egg inventory is full."
+		else
+			table.insert(data.bankedEggs, eggId)
+			table.insert(profile.qaGrantedEggs, #data.bankedEggs)
+			DataService.markDirty(profile)
+			ok = true
+			message = "QA TEST GRANT (no escape credited): " .. Config.Nests.items[eggId].eggName .. " added to banked eggs."
+		end
+	elseif action == "completeIncubation" then
+		ok = ExpeditionService.advanceIncubationForQA(player)
+		message = ok and "Incubation advanced to complete; use the real incubator prompt to hatch." or "No incubation is in progress."
+	elseif action == "grantPet" then
+		local petId = request.petId
+		if type(petId) ~= "string" or not Config.PetDispenser.pets[petId] then
+			message = "Choose a configured pet ID."
+		elseif #data.petInventory >= Config.PetDispenser.maxInventory then
+			message = "Pet inventory is full."
+		else
+			local entry = { uid = HttpService:GenerateGUID(false), id = petId }
+			table.insert(data.petInventory, entry)
+			profile.qaGrantedPets = (profile.qaGrantedPets or 0) + 1
+			DataService.markDirty(profile)
+			PetService.syncAttribute(player)
+			ok, message = true, "QA TEST PET GRANT (disposable); use the normal PETS UI to equip/unequip."
+		end
+	elseif action == "fillPets" then
+		local target = math.max(0, Config.PetDispenser.maxInventory - 1)
+		local order = Config.PetDispenser.order
+		if #order == 0 then
+			message = "No configured pets."
+		else
+			while #data.petInventory < target do
+				local id = order[((#data.petInventory) % #order) + 1]
+				table.insert(data.petInventory, { uid = HttpService:GenerateGUID(false), id = id })
+				profile.qaGrantedPets = (profile.qaGrantedPets or 0) + 1
+			end
+			DataService.markDirty(profile)
+			PetService.syncAttribute(player)
+			ok, message = true, string.format("Test inventory filled to %d/%d; one slot remains for real dispenser hatch tests.", #data.petInventory, Config.PetDispenser.maxInventory)
+		end
+	else
+		message = "Unknown QA action."
+	end
+
+	if ok and action ~= "getStatus" then PlayerState.push(player) end
+	return response(player, ok, message, profile, lane)
+end
+
+function StudioQAService.init()
+	if not isStudio() then return false end
+	local folder = ReplicatedStorage:FindFirstChild("CrashLabStudioQA")
+	if not folder then
+		folder = Instance.new("Folder")
+		folder.Name = "CrashLabStudioQA"
+		folder.Parent = ReplicatedStorage
+	end
+	local remote = folder:FindFirstChild("Request")
+	if not remote then
+		remote = Instance.new("RemoteFunction")
+		remote.Name = "Request"
+		remote.Parent = folder
+	end
+	remoteFunction = remote
+	remote.OnServerInvoke = function(player, request)
+		-- Defense in depth: never trust the client-side visibility gate.
+		if not isStudio() then return { ok = false, message = "QA is disabled outside Studio." } end
+		return invoke(player, request)
+	end
+	Players.PlayerRemoving:Connect(function(player)
+		lastRequestAt[player] = nil
+	end)
+	return true
+end
+
+return StudioQAService
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX18"><Properties><string name="Name">UpgradeService</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- UpgradeService.lua (ModuleScript) - server-validated coin purchases.
 -- The whole purchase runs without yielding, so two quick clicks cannot both succeed.
 
@@ -3479,7 +3915,7 @@ function UpgradeService.buy(player, id)
 end
 
 return UpgradeService
-]]></ProtectedString></Properties></Item></Item></Item><Item class="StarterPlayer" referent="RBX31"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX30"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX29"><Properties><string name="Name">CrashLabClient</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item></Item></Item><Item class="StarterPlayer" referent="RBX33"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX32"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX31"><Properties><string name="Name">CrashLabClient</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- CrashLabClient (LocalScript, StarterPlayerScripts/CrashLabClient)
 -- Input (touch + keyboard), trajectory preview, camera mode switching, hit feedback.
 -- The server stays authoritative: the client only requests SetAim / Launch / Reset / Buy.
@@ -3508,6 +3944,7 @@ local Sfx = require(script:WaitForChild("Sfx"))
 local TouchInput = require(script:WaitForChild("TouchInput"))
 local PowerSlider = require(script:WaitForChild("PowerSlider"))
 local PetFollower = require(script:WaitForChild("PetFollower"))
+local StudioQA = RunService:IsStudio() and require(script:WaitForChild("StudioQA")) or nil
 
 Effects.init()
 Announcer.init(Config.Audio and Config.Audio.sounds or {})
@@ -3858,6 +4295,10 @@ local function reset()
 	end)
 end
 
+
+if StudioQA then
+	StudioQA.init()
+end
 
 ui = UI.create({
 	onClick = function()
@@ -4588,7 +5029,7 @@ task.spawn(function()
 end)
 
 remotes.ClientReady:FireServer()
-]]></ProtectedString></Properties><Item class="ModuleScript" referent="RBX20"><Properties><string name="Name">Announcer</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties><Item class="ModuleScript" referent="RBX21"><Properties><string name="Name">Announcer</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Announcer.lua (ModuleScript, client) - the PA intercom voice queue.
 --
 -- Rules implemented from the production brief:
@@ -4775,7 +5216,7 @@ function Announcer.resetQueue()
 end
 
 return Announcer
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX21"><Properties><string name="Name">CameraRig</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX22"><Properties><string name="Name">CameraRig</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- CameraRig.lua (ModuleScript, client)
 --
 -- TWO modes, one render-step binding each. They never run at the same time and every state change
@@ -5356,7 +5797,7 @@ function CameraRig.frameReady(folder)
 end
 
 return CameraRig
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX22"><Properties><string name="Name">Cinematics</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX23"><Properties><string name="Name">Cinematics</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Cinematics.lua (ModuleScript, client) - the three "cutscenes" from the production brief.
 --
 -- These are deliberately NOT camera cuts. The brief is explicit: the player keeps full
@@ -5556,7 +5997,7 @@ function Cinematics.cancelAll()
 end
 
 return Cinematics
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX23"><Properties><string name="Name">Effects</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX24"><Properties><string name="Name">Effects</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Effects.lua (ModuleScript, client) - trajectory preview beads + comic popups / stars (all local, bounded).
 
 local TweenService = game:GetService("TweenService")
@@ -5869,7 +6310,7 @@ end
 
 
 return Effects
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX24"><Properties><string name="Name">PetFollower</string><ProtectedString name="Source"><![CDATA[-- Client-side Safety Duck follower (Stage 6: first visible pet).
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX25"><Properties><string name="Name">PetFollower</string><ProtectedString name="Source"><![CDATA[-- Client-side Safety Duck follower (Stage 6: first visible pet).
 --
 -- Lightweight, zero-physics-cost follower:
 --   * Anchored, CanCollide = false, CanTouch = false, CanQuery = false, Massless = true
@@ -6107,7 +6548,7 @@ function PetFollower.destroy()
 end
 
 return PetFollower
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX25"><Properties><string name="Name">PowerSlider</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX26"><Properties><string name="Name">PowerSlider</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- PowerSlider.lua (ModuleScript, client)
 --
 -- Pure maths for the labelled Power slider. No Roblox types, so it is unit-testable.
@@ -6215,7 +6656,7 @@ function PowerSlider:label(value)
 end
 
 return PowerSlider
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX26"><Properties><string name="Name">Sfx</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX27"><Properties><string name="Name">Sfx</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Sfx.lua (ModuleScript, client) - the sound engine for RAGDOLL CRASH LAB.
 --
 -- WHAT EXISTS HERE
@@ -6853,7 +7294,372 @@ function Sfx.reset()
 end
 
 return Sfx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX27"><Properties><string name="Name">TouchInput</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX28"><Properties><string name="Name">StudioQA</string><ProtectedString name="Source"><![CDATA[-- A standalone Studio-only QA panel. The server remains authoritative and owns every mutation.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local Config = require(ReplicatedStorage:WaitForChild("CrashLab"):WaitForChild("Config"))
+
+local StudioQA = {}
+local FONT = Enum.Font.Gotham
+local BOLD = Enum.Font.GothamBold
+local BG = Color3.fromRGB(12, 20, 34)
+local PANEL = Color3.fromRGB(24, 36, 55)
+local BLUE = Color3.fromRGB(34, 107, 190)
+local GREEN = Color3.fromRGB(31, 136, 83)
+local GOLD = Color3.fromRGB(174, 111, 20)
+local WHITE = Color3.fromRGB(240, 245, 255)
+local MUTED = Color3.fromRGB(174, 190, 210)
+
+local function create(className, parent, properties)
+	local object = Instance.new(className)
+	for key, value in pairs(properties or {}) do object[key] = value end
+	object.Parent = parent
+	return object
+end
+
+local function corner(parent, radius)
+	create("UICorner", parent, { CornerRadius = UDim.new(0, radius or 6) })
+end
+
+function StudioQA.init()
+	if not RunService:IsStudio() or not RunService:IsRunning() then return nil end
+	local player = Players.LocalPlayer
+	local playerGui = player and player:WaitForChild("PlayerGui")
+	local qaFolder = ReplicatedStorage:WaitForChild("CrashLabStudioQA", 10)
+	local requestRemote = qaFolder and qaFolder:WaitForChild("Request", 5)
+	if not playerGui or not requestRemote then return nil end
+
+	local gui = create("ScreenGui", playerGui, {
+		Name = "CrashLabStudioQAPanel",
+		ResetOnSpawn = false,
+		IgnoreGuiInset = true,
+		DisplayOrder = 100,
+	})
+	local toggle = create("TextButton", gui, {
+		Name = "QAToggle",
+		Text = "QA TOOLS",
+		Font = BOLD,
+		TextSize = 14,
+		TextColor3 = WHITE,
+		BackgroundColor3 = Color3.fromRGB(90, 52, 20),
+		Size = UDim2.fromOffset(96, 32),
+		AnchorPoint = Vector2.new(1, 0),
+		AutoButtonColor = true,
+	})
+	corner(toggle, 7)
+
+	local panel = create("Frame", gui, {
+		Name = "QAPanel",
+		Visible = false,
+		BackgroundColor3 = BG,
+		BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(1, 0),
+	})
+	corner(panel, 10)
+	create("UIStroke", panel, { Color = Color3.fromRGB(91, 143, 198), Thickness = 1.5 })
+	local title = create("TextLabel", panel, {
+		Name = "Title",
+		BackgroundTransparency = 1,
+		Text = "STUDIO QA TOOLS",
+		Font = BOLD,
+		TextSize = 18,
+		TextColor3 = Color3.fromRGB(255, 213, 119),
+		TextXAlignment = Enum.TextXAlignment.Left,
+	})
+	local close = create("TextButton", panel, {
+		Name = "Close",
+		Text = "X",
+		Font = BOLD,
+		TextSize = 16,
+		TextColor3 = WHITE,
+		BackgroundColor3 = Color3.fromRGB(108, 50, 54),
+		AutoButtonColor = true,
+	})
+	corner(close, 6)
+	local status = create("TextLabel", panel, {
+		Name = "ServerConfirmedStatus",
+		BackgroundColor3 = PANEL,
+		BorderSizePixel = 0,
+		Text = "Connecting to the Studio test profile...",
+		Font = FONT,
+		TextSize = 11,
+		TextColor3 = WHITE,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		TextWrapped = true,
+		TextTruncate = Enum.TextTruncate.None,
+	})
+	corner(status, 6)
+	local scroll = create("ScrollingFrame", panel, {
+		Name = "Controls",
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 6,
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		CanvasSize = UDim2.new(0, 0, 0, 0),
+		ElasticBehavior = Enum.ElasticBehavior.WhenScrollable,
+	})
+	local list = create("UIListLayout", scroll, {
+		Padding = UDim.new(0, 6),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	})
+	create("UIPadding", scroll, {
+		PaddingLeft = UDim.new(0, 4),
+		PaddingRight = UDim.new(0, 8),
+		PaddingTop = UDim.new(0, 4),
+		PaddingBottom = UDim.new(0, 8),
+	})
+
+	local function layout()
+		local camera = workspace.CurrentCamera
+		local viewport = camera and camera.ViewportSize or Vector2.new(1280, 720)
+		local width = math.min(430, math.max(300, viewport.X - 20))
+		local height = math.min(720, math.max(420, viewport.Y - 80))
+		panel.Size = UDim2.fromOffset(width, height)
+		panel.Position = UDim2.new(1, -10, 0, 48)
+		toggle.Position = UDim2.new(1, -10, 0, 8)
+		if UserInputService.TouchEnabled or viewport.X < 540 then
+			toggle.AnchorPoint = Vector2.new(1, 0.5)
+			toggle.Position = UDim2.new(1, -8, 0.54, 0)
+		end
+		title.Position = UDim2.fromOffset(12, 7)
+		title.Size = UDim2.new(1, -100, 0, 28)
+		close.Position = UDim2.new(1, -42, 0, 8)
+		close.Size = UDim2.fromOffset(30, 28)
+		status.Position = UDim2.fromOffset(10, 42)
+		status.Size = UDim2.new(1, -20, 0, 180)
+		scroll.Position = UDim2.fromOffset(8, 230)
+		scroll.Size = UDim2.new(1, -16, 1, -238)
+	end
+
+	local requestBusy = false
+	local function renderStatus(serverStatus, message)
+		if not serverStatus then
+			status.Text = tostring(message or "No server status returned.")
+			return
+		end
+		local u = serverStatus.upgrades or {}
+		local carried = #(serverStatus.carriedEggs or {}) > 0 and table.concat(serverStatus.carriedEggs, ", ") or "none"
+		local banked = #(serverStatus.bankedEggs or {}) > 0 and table.concat(serverStatus.bankedEggs, ", ") or "none"
+		local testGrants = #(serverStatus.qaEggGrants or {}) > 0 and table.concat(serverStatus.qaEggGrants, ", ") or "none"
+		local hatchery = #(serverStatus.hatchery or {}) > 0 and table.concat(serverStatus.hatchery, ", ") or "empty"
+		status.Text = string.format(
+			"%s\nCoins: %s | State: %s / %s\nPower %d | Run training +%.1f (effective %.1f) | Luck %d | Carry %d | Hatch %d\nWind: %s %.1f | Spread seed: %s\nCarried: %s\nBanked: %s\nQA test egg grants remaining: %s\nIncubator: %s\nHatchery creatures: %s\nLast collector payout: %d coins\nPets: %d/%d (QA grants %d) | Equipped: %s\nEffective pet perk: %s%s",
+			tostring(serverStatus.profile or "Studio test profile"), tostring(serverStatus.coins or 0),
+			tostring(serverStatus.laneState or "?"), tostring(serverStatus.expeditionState or "?"),
+			u.power or 0, u.runSpeed or 0, u.effectiveRunSpeed or 16, u.luck or 0, u.carry or 0, u.hatch or 0,
+			tostring(serverStatus.windMode or "?"), serverStatus.windX or 0,
+			serverStatus.spreadSeed == nil and "normal" or tostring(serverStatus.spreadSeed),
+			carried, banked, testGrants, tostring(serverStatus.incubation or "EMPTY"), hatchery, serverStatus.lastPayout or 0,
+			serverStatus.petCount or 0, serverStatus.petCapacity or 0, serverStatus.qaPetGrants or 0,
+			tostring(serverStatus.equippedPet or "None"), tostring(serverStatus.effectivePerk or "None"),
+			message and ("\n\n" .. tostring(message)) or ""
+		)
+	end
+
+	local function invoke(action, fields)
+		if requestBusy then return end
+		requestBusy = true
+		task.spawn(function()
+			local request = fields or {}
+			request.action = action
+			local callOk, result = pcall(function()
+				return requestRemote:InvokeServer(request)
+			end)
+			if callOk and type(result) == "table" then
+				renderStatus(result.status, result.message)
+			else
+				renderStatus(nil, callOk and "Invalid QA response." or tostring(result))
+			end
+			requestBusy = false
+		end)
+	end
+
+	local order = 0
+	local function section(text)
+		order += 1
+		local label = create("TextLabel", scroll, {
+			Name = "Section_" .. tostring(order),
+			LayoutOrder = order,
+			BackgroundColor3 = Color3.fromRGB(36, 55, 79),
+			BorderSizePixel = 0,
+			Text = text,
+			Font = BOLD,
+			TextSize = 13,
+			TextColor3 = Color3.fromRGB(255, 218, 142),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Size = UDim2.new(1, -2, 0, 25),
+		})
+		corner(label, 5)
+	end
+
+	local function rowFrame(height)
+		order += 1
+		return create("Frame", scroll, {
+			LayoutOrder = order,
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1, -2, 0, height or 34),
+		})
+	end
+
+	local function actionButton(parent, text, callback, color)
+		local button = create("TextButton", parent, {
+			Text = text,
+			Font = BOLD,
+			TextSize = 12,
+			TextColor3 = WHITE,
+			BackgroundColor3 = color or BLUE,
+			BorderSizePixel = 0,
+			AutoButtonColor = true,
+		})
+		corner(button, 5)
+		button.Activated:Connect(callback)
+		return button
+	end
+
+	local function buttonRow(buttons, height)
+		local row = rowFrame(height)
+		local gap = 5
+		local itemWidth = 1 / #buttons
+		for index, item in ipairs(buttons) do
+			local button = actionButton(row, item.text, item.callback, item.color)
+			button.Position = UDim2.new(itemWidth * (index - 1), 0, 0, 0)
+			button.Size = UDim2.new(itemWidth, -gap, 1, 0)
+		end
+	end
+
+	local function inputRow(labelText, initial, width, callback)
+		local row = rowFrame(36)
+		local label = create("TextLabel", row, {
+			Text = labelText,
+			Font = BOLD,
+			TextSize = 11,
+			TextColor3 = MUTED,
+			BackgroundTransparency = 1,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Position = UDim2.fromOffset(2, 0),
+			Size = UDim2.new(1, -(width or 72) - 8, 1, 0),
+		})
+		local box = create("TextBox", row, {
+			Text = tostring(initial),
+			PlaceholderText = "value",
+			ClearTextOnFocus = false,
+			Font = FONT,
+			TextSize = 12,
+			TextColor3 = WHITE,
+			BackgroundColor3 = PANEL,
+			BorderSizePixel = 0,
+			Position = UDim2.new(1, -(width or 72), 0, 0),
+			Size = UDim2.new(0, (width or 72) - 42, 1, 0),
+		})
+		corner(box, 4)
+		local set = actionButton(row, "SET", function() callback(box.Text) end, GREEN)
+		set.Position = UDim2.new(1, -38, 0, 0)
+		set.Size = UDim2.fromOffset(38, 36)
+		return box, label
+	end
+
+	section("PROFILE AND UPGRADES - ALL VALUES ARE DISPOSABLE")
+	buttonRow({
+		{ text = "RESET TEST PROFILE", color = GOLD, callback = function() invoke("resetProfile") end },
+	})
+	buttonRow({
+		{ text = "+150 coins", callback = function() invoke("addCoins", { amount = 150 }) end },
+		{ text = "+450 coins", callback = function() invoke("addCoins", { amount = 450 }) end },
+		{ text = "+1,000 coins", callback = function() invoke("addCoins", { amount = 1000 }) end },
+	})
+	local statRows = {
+		{ key = "power", label = "Cannon Power level (0-5)", initial = 0 },
+		{ key = "runSpeed", label = "Run speed training (0-20 by 0.5)", initial = 0 },
+		{ key = "luck", label = "Luck level (0-5)", initial = 0 },
+		{ key = "carry", label = "Carry capacity level (0-5)", initial = 0 },
+		{ key = "hatch", label = "Hatch speed level (0-5)", initial = 0 },
+	}
+	for _, item in ipairs(statRows) do
+		local key = item.key
+		inputRow(item.label, item.initial, 78, function(text)
+			local value = tonumber(text)
+			if value then invoke("setStat", { key = key, value = value }) else renderStatus(nil, "Enter a number.") end
+		end)
+	end
+
+	section("CANNON AND MAP - TELEPORTS SKIP THE TRIP")
+	inputRow("Crosswind strength (0-12)", 6, 78, function(text)
+		local strength = tonumber(text)
+		if not strength then renderStatus(nil, "Enter a number."); return end
+		StudioQA.windStrength = strength
+		invoke("setWind", { mode = StudioQA.windMode or "Calm", strength = strength })
+	end)
+	buttonRow({
+		{ text = "Calm", callback = function() StudioQA.windMode = "Calm"; invoke("setWind", { mode = "Calm", strength = StudioQA.windStrength or 0 }) end },
+		{ text = "Crosswind Left", callback = function() StudioQA.windMode = "CrosswindLeft"; invoke("setWind", { mode = "CrosswindLeft", strength = StudioQA.windStrength or 6 }) end },
+		{ text = "Crosswind Right", callback = function() StudioQA.windMode = "CrosswindRight"; invoke("setWind", { mode = "CrosswindRight", strength = StudioQA.windStrength or 6 }) end },
+	})
+	inputRow("Repeatable spread seed (0-2147483647)", 12345, 102, function(text)
+		local seed = tonumber(text)
+		if seed then invoke("setSpreadSeed", { seed = seed }) else renderStatus(nil, "Enter an integer seed.") end
+	end)
+	buttonRow({ { text = "USE NORMAL RANDOMNESS", callback = function() invoke("normalRandomness") end } })
+	buttonRow({
+		{ text = "Launcher", callback = function() invoke("teleport", { destination = "launcher" }) end },
+		{ text = "Mossy Nest", callback = function() invoke("teleport", { destination = "starter" }) end },
+		{ text = "Farther Nest", callback = function() invoke("teleport", { destination = "farther" }) end },
+	})
+	buttonRow({
+		{ text = "Return Gate", callback = function() invoke("teleport", { destination = "gate" }) end },
+		{ text = "Treadmill", callback = function() invoke("teleport", { destination = "treadmill" }) end },
+		{ text = "Hatchery", callback = function() invoke("teleport", { destination = "hatchery" }) end },
+		{ text = "Pet Dispenser", callback = function() invoke("teleport", { destination = "dispenser" }) end },
+	})
+
+	section("EXPEDITION AND HATCHERY - TEST GRANTS ARE LABELED")
+	buttonRow({ { text = "RESET THIS EXPEDITION", color = GOLD, callback = function() invoke("resetExpedition") end } })
+	buttonRow({
+		{ text = "TEST GRANT: Mossy Egg", callback = function() invoke("grantEgg", { eggId = "starter" }) end },
+		{ text = "TEST GRANT: Farther Egg", callback = function() invoke("grantEgg", { eggId = "farther" }) end },
+	})
+	buttonRow({ { text = "ADVANCE INCUBATION TO READY", color = GREEN, callback = function() invoke("completeIncubation") end } })
+	buttonRow({ { text = "REFRESH SERVER STATUS", callback = function() invoke("getStatus") end } })
+
+	section("PETS - USE THE NORMAL DISPENSER / EQUIP UI AFTER GRANTS")
+	for _, id in ipairs(Config.PetDispenser.order) do
+		local petId = id
+		buttonRow({ { text = "Grant " .. petId, callback = function() invoke("grantPet", { petId = petId }) end } })
+	end
+	buttonRow({ { text = "FILL TO ONE SLOT BELOW CAPACITY", color = GOLD, callback = function() invoke("fillPets") end } })
+
+	local function setOpen(open)
+		panel.Visible = open
+		if open then invoke("getStatus") end
+	end
+	toggle.Activated:Connect(function() setOpen(not panel.Visible) end)
+	close.Activated:Connect(function() setOpen(false) end)
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if not processed and input.KeyCode == Enum.KeyCode.F8 then setOpen(not panel.Visible) end
+	end)
+	local camera = workspace.CurrentCamera
+	if camera then camera:GetPropertyChangedSignal("ViewportSize"):Connect(layout) end
+	workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
+		local newCamera = workspace.CurrentCamera
+		if newCamera then newCamera:GetPropertyChangedSignal("ViewportSize"):Connect(layout) end
+		layout()
+	end)
+	layout()
+	task.spawn(function()
+		while gui.Parent do
+			task.wait(2)
+			if panel.Visible and not requestBusy then invoke("getStatus") end
+		end
+	end)
+	invoke("getStatus")
+	return gui
+end
+
+return StudioQA
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX29"><Properties><string name="Name">TouchInput</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- TouchInput.lua (ModuleScript, client)
 --
 -- The gesture arbiter for touch aiming. Deliberately contains NO Roblox types: it is a pure state
@@ -7015,7 +7821,7 @@ function TouchInput:isAimOwner(id)
 end
 
 return TouchInput
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX28"><Properties><string name="Name">UI</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX30"><Properties><string name="Name">UI</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- UI.lua (ModuleScript, client) - the whole HUD, built from code (no image assets).
 --
 -- WHY THIS FILE WAS REWRITTEN

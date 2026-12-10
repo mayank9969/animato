@@ -307,7 +307,8 @@ function RunController.launch(player, yaw, pitch, power)
 		end
 	end
 	local spreadRadius = LaunchMath.spreadRadius(predictedDistance, tiers.luck or 0, luckBonus)
-	local sample = (math.random() * 2 - 1) * spreadRadius
+	local randomUnit = lane.qaSpreadRng and lane.qaSpreadRng:NextNumber() or math.random()
+	local sample = (randomUnit * 2 - 1) * spreadRadius
 	local flightSeconds = LaunchMath.flightTimeToGround(startPos, velocity, lane.cf.Position.Y + Config.Launch.hoverHeight)
 	velocity = LaunchMath.withSpread(velocity, sample, flightSeconds, lane.cf)
 

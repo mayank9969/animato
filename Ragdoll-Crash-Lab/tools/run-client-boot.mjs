@@ -20,6 +20,7 @@ const modules = {
   TouchInput: client + "TouchInput.lua", PowerSlider: client + "PowerSlider.lua", PetFollower: client + "PetFollower.lua",
   Announcer: client + "Announcer.lua", Cinematics: client + "Cinematics.lua", Effects: client + "Effects.lua",
   Sfx: client + "Sfx.lua", CameraRig: client + "CameraRig.lua", UI: client + "UI.lua",
+  StudioQA: client + "StudioQA.lua",
 };
 const order = Object.keys(modules);
 const moduleTable = Object.entries(modules).map(([n, p]) => `[${JSON.stringify(n)}]=[====[${read(p)}]====]`).join(",\n");

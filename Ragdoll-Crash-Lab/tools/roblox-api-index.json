@@ -1855,6 +1855,29 @@
    "Arimo",
    "ArimoBold",
    "Unknown"
+  ],
+  "HumanoidStateType": [
+   "Running"
+  ],
+  "ScrollingDirection": [
+   "X",
+   "Y",
+   "XY"
+  ],
+  "AutomaticSize": [
+   "None",
+   "X",
+   "Y",
+   "XY"
+  ],
+  "ElasticBehavior": [
+   "WhenScrollable",
+   "Always",
+   "Never"
+  ],
+  "SortOrder": [
+   "Name",
+   "LayoutOrder"
   ]
  },
  "classes": {
