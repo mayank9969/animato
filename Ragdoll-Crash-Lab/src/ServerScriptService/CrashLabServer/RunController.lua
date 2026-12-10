@@ -293,7 +293,7 @@ local function resolve(lane, reason)
 		local rebirths = data.rebirths or 0
 		local petTier = data.petTier or 0
 		local rebirthMult = 1 + rebirths * 0.5
-		local petMult = 1 + petTier * 0.25
+		local petMult = run.petMultiplier or (1 + petTier * 0.25)
 		local multiplier = rebirthMult * petMult
 		result.baseCoins = baseCoins
 		result.rebirths = rebirths
@@ -569,6 +569,17 @@ function RunController.launch(player, yaw, pitch, power, contractId)
 		torso.AssemblyAngularVelocity = lane.cf:VectorToWorldSpace(Vector3.new(Config.Launch.spin, 0, 0))
 	end
 
+	local equippedPetMult = 1
+	if profile.data.equippedPetUid and Config.PetDispenser then
+		for _, entry in ipairs(profile.data.petInventory or {}) do
+			if entry.uid == profile.data.equippedPetUid and Config.PetDispenser.pets[entry.id] then
+				equippedPetMult = Config.PetDispenser.pets[entry.id].multiplier or 1
+				break
+			end
+		end
+	elseif (profile.data.petTier or 0) > 0 then
+		equippedPetMult = 1 + profile.data.petTier * 0.25
+	end
 	local validContractId = (type(contractId) == "string" and Config.Contracts and Config.Contracts.items[contractId]) and contractId or nil
 	lane.run = {
 		t0 = os.clock(),
@@ -580,6 +591,7 @@ function RunController.launch(player, yaw, pitch, power, contractId)
 		crateList = {}, -- one entry per crate actually hit, so Scoring sums real values
 		pins = 0,
 		contractId = validContractId,
+		petMultiplier = equippedPetMult,
 		signBroken = false,
 		resolved = false,
 		speedNow = velocity.Magnitude,

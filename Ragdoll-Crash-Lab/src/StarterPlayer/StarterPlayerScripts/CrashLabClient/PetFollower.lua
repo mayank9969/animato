@@ -114,6 +114,80 @@ local function updatePosition(dt)
 	end
 end
 
+local remoteFollowers = {}
+
+local function buildVariantModel(name, petId)
+	local model = Instance.new("Model")
+	model.Name = name or "PetFollower"
+	local yellow = Color3.fromRGB(250, 210, 45)
+	local orange = Color3.fromRGB(245, 130, 32)
+	local dark = Color3.fromRGB(28, 30, 36)
+	local white = Color3.fromRGB(255, 255, 255)
+	if petId == "conePup" then
+		local body = makePart(model, "Body", Vector3.new(1.2, 1.3, 1.2), orange, Enum.PartType.Ball)
+		local cone = makePart(model, "Cone", Vector3.new(1.1, 0.9, 1.1), white, Enum.PartType.Ball)
+		model.PrimaryPart = body
+		return model, {
+			{ part = body, offset = CFrame.new(0, 0, 0) },
+			{ part = cone, offset = CFrame.new(0, 0.75, -0.25) },
+		}
+	elseif petId == "springSlime" then
+		local body = makePart(model, "Body", Vector3.new(1.3, 1.1, 1.3), Color3.fromRGB(70, 215, 135), Enum.PartType.Ball)
+		local eyeL = makePart(model, "EyeL", Vector3.new(0.18, 0.18, 0.18), dark, Enum.PartType.Ball)
+		local eyeR = makePart(model, "EyeR", Vector3.new(0.18, 0.18, 0.18), dark, Enum.PartType.Ball)
+		model.PrimaryPart = body
+		return model, {
+			{ part = body, offset = CFrame.new(0, 0, 0) },
+			{ part = eyeL, offset = CFrame.new(-0.26, 0.22, -0.58) },
+			{ part = eyeR, offset = CFrame.new(0.26, 0.22, -0.58) },
+		}
+	elseif petId == "turboPigeon" then
+		local body = makePart(model, "Body", Vector3.new(1.1, 0.95, 1.4), Color3.fromRGB(145, 185, 235), Enum.PartType.Ball)
+		local beak = makePart(model, "Beak", Vector3.new(0.35, 0.2, 0.45), orange, Enum.PartType.Block)
+		model.PrimaryPart = body
+		return model, {
+			{ part = body, offset = CFrame.new(0, 0, 0) },
+			{ part = beak, offset = CFrame.new(0, 0.25, -0.78) },
+		}
+	end
+	local body = makePart(model, "Body", Vector3.new(1.3, 1.0, 1.5), yellow, Enum.PartType.Ball)
+	local head = makePart(model, "Head", Vector3.new(0.95, 0.95, 0.95), yellow, Enum.PartType.Ball)
+	local beak = makePart(model, "Beak", Vector3.new(0.45, 0.22, 0.5), orange, Enum.PartType.Block)
+	local helmet = makePart(model, "SafetyHelmet", Vector3.new(1.02, 0.42, 1.02), white, Enum.PartType.Ball)
+	model.PrimaryPart = body
+	return model, {
+		{ part = body, offset = CFrame.new(0, 0, 0) },
+		{ part = head, offset = CFrame.new(0, 0.65, -0.45) },
+		{ part = beak, offset = CFrame.new(0, 0.58, -0.98) },
+		{ part = helmet, offset = CFrame.new(0, 0.98, -0.45) },
+	}
+end
+
+function PetFollower.syncForPlayer(player, petId)
+	if not player then
+		return
+	end
+	local existing = remoteFollowers[player]
+	if existing then
+		existing.model:Destroy()
+		remoteFollowers[player] = nil
+	end
+	if not petId or petId == "" then
+		return
+	end
+	local model, parts = buildVariantModel("Pet_" .. player.Name, petId)
+	model.Parent = Workspace
+	remoteFollowers[player] = { model = model, parts = parts }
+end
+
+function PetFollower.clearPlayer(player)
+	local existing = remoteFollowers[player]
+	if existing then
+		existing.model:Destroy()
+		remoteFollowers[player] = nil
+	end
+end
+
 function PetFollower.setReducedMotion(on)
 	state.reducedMotion = on == true
 end

@@ -33,6 +33,8 @@ local function defaultData()
 		powerLevel = 0,
 		rebirths = 0,
 		petTier = 0,
+		petInventory = {},
+		equippedPetUid = nil,
 		tiers = { spring = 0, rubber = 0, bearings = 0 },
 		best = { distance = 0, props = 0, score = 0 },
 		hat = false,
@@ -57,6 +59,22 @@ local function sanitize(raw)
 	d.powerLevel = math.floor(num(raw.powerLevel, 0, Config.Progression.maxPower, 0))
 	d.rebirths = math.floor(num(raw.rebirths, 0, Config.Progression.maxRebirths, 0))
 	d.petTier = math.floor(num(raw.petTier, 0, #Config.Progression.petCosts, 0))
+	local validEquipped = false
+	if type(raw.petInventory) == "table" and Config.PetDispenser then
+		local maxInv = Config.PetDispenser.maxInventory or 24
+		for _, entry in ipairs(raw.petInventory) do
+			if #d.petInventory >= maxInv then
+				break
+			end
+			if type(entry) == "table" and type(entry.uid) == "string" and type(entry.id) == "string" and Config.PetDispenser.pets[entry.id] then
+				table.insert(d.petInventory, { uid = entry.uid, id = entry.id })
+				if raw.equippedPetUid == entry.uid then
+					validEquipped = true
+				end
+			end
+		end
+	end
+	d.equippedPetUid = validEquipped and raw.equippedPetUid or nil
 	if type(raw.tiers) == "table" then
 		for _, id in ipairs(Config.Upgrades.order) do
 			d.tiers[id] = math.floor(num(raw.tiers[id], 0, Config.Upgrades.maxTier, 0))

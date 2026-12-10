@@ -222,6 +222,41 @@ Config.Progression = {
 	petNames = { "Safety Duck", "Turbo Toaster", "Golden Gizmo" },
 }
 
+-- Pet Dispenser (provisional capsule values; gameplay-earned Crash Coins only, no Robux)
+Config.PetDispenser = {
+	hatchCost = 150,
+	tripleCost = 450,
+	maxInventory = 24,
+	equipSlots = 1,
+	autoLimitDefault = 5,
+	autoLimitMax = 20,
+	rangeStuds = 22,
+	order = { "conePup", "springSlime", "turboPigeon" },
+	pets = {
+		conePup = {
+			id = "conePup",
+			name = "Cone Pup",
+			rarity = "Common",
+			weight = 70,
+			multiplier = 1.10,
+		},
+		springSlime = {
+			id = "springSlime",
+			name = "Spring Slime",
+			rarity = "Rare",
+			weight = 25,
+			multiplier = 1.25,
+		},
+		turboPigeon = {
+			id = "turboPigeon",
+			name = "Turbo Pigeon",
+			rarity = "Epic",
+			weight = 5,
+			multiplier = 1.50,
+		},
+	},
+}
+
 -- Crash Contracts (provisional prototype): optional target challenges locked at launch.
 Config.Contracts = {
 	order = { "crateSweep", "pinShot" },

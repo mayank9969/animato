@@ -153,6 +153,37 @@ local function buildLauncher(root, lane)
 	end
 	-- Invisible enforcement across the full width. It lives in the Launcher collision group, so
 	-- Buster and debris pass through it untouched; only characters collide. Taller than a jump.
+	-- Pet Dispenser vending machine beside the starter launch area, outside the crash lane
+	local dispenser = Instance.new("Model")
+	dispenser.Name = "PetDispenser"
+	local dispCF = at(lane, -18, 4.5, course.startD + 4)
+	local body = Build.part(dispenser, "Body", Vector3.new(5, 9, 4), dispCF, Color3.fromRGB(42, 118, 224), Enum.Material.SmoothPlastic, { CanCollide = true })
+	Build.part(dispenser, "Trim", Vector3.new(5.3, 1.0, 4.3), dispCF * CFrame.new(0, 4.6, 0), Color3.fromRGB(250, 200, 40), Enum.Material.SmoothPlastic, { CanCollide = false })
+	Build.part(dispenser, "Window", Vector3.new(3.8, 3.6, 0.3), dispCF * CFrame.new(0, 1.2, -2.0), Color3.fromRGB(190, 235, 255), Enum.Material.Glass, { CanCollide = false, Transparency = 0.25 })
+	local signPart = Build.part(dispenser, "Sign", Vector3.new(5.2, 1.4, 0.4), dispCF * CFrame.new(0, 5.8, 0), Color3.fromRGB(28, 34, 48), Enum.Material.SmoothPlastic, { CanCollide = false })
+	local sg = Instance.new("SurfaceGui")
+	sg.Face = Enum.NormalId.Front
+	sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	sg.PixelsPerStud = 32
+	sg.Parent = signPart
+	local sl = Instance.new("TextLabel")
+	sl.Size = UDim2.fromScale(1, 1)
+	sl.BackgroundTransparency = 1
+	sl.Text = "PET DISPENSER"
+	sl.TextColor3 = Color3.fromRGB(250, 210, 50)
+	sl.Font = Enum.Font.GothamBlack
+	sl.TextScaled = true
+	sl.Parent = sg
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "DispenserPrompt"
+	prompt.ActionText = "Open"
+	prompt.ObjectText = "Pet Dispenser"
+	prompt.KeyboardKeyCode = Enum.KeyCode.F
+	prompt.MaxActivationDistance = 14
+	prompt.Parent = body
+	dispenser.PrimaryPart = body
+	dispenser.Parent = static
+
 	local barrier = Build.part(deck, "LaneBarrier", Vector3.new(railHalf * 2 + 4, 24, 1), at(lane, 0, 12, railD + 0.6), C.White, Enum.Material.SmoothPlastic, { Transparency = 1, CanCollide = true, CollisionGroup = "Launcher" })
 	barrier.CastShadow = false
 

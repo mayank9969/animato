@@ -485,6 +485,20 @@ end
 remotes.State.OnClientEvent:Connect(function(snap)
 	S.snap = snap
 	ui.setSnapshot(snap)
+	local eqId = nil
+	if snap.equippedPetUid and snap.petInventory then
+		for _, entry in ipairs(snap.petInventory) do
+			if entry.uid == snap.equippedPetUid then
+				eqId = entry.id
+				break
+			end
+		end
+	end
+	if eqId then
+		pcall(PetFollower.syncForPlayer, player, eqId)
+	else
+		pcall(PetFollower.clearPlayer, player)
+	end
 	pcall(PetFollower.sync, snap.petTier)
 	onSnapshot(snap)
 	if S.state == "Loading" or snap.state ~= S.state then
