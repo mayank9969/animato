@@ -445,6 +445,8 @@ local function buildEnvironment(opts)
 					return uis
 				elseif n == "GuiService" then
 					return guiService
+				elseif n == "ProximityPromptService" then
+					return { PromptTriggered = { Connect = function() return { Disconnect = function() end } end } }
 				elseif n == "RunService" then
 					return runService
 				elseif n == "Lighting" then
