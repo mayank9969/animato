@@ -178,11 +178,11 @@ local function buildLauncher(root, lane)
 	prompt.Name = "DispenserPrompt"
 	prompt.ActionText = "Open"
 	prompt.ObjectText = "Pet Dispenser"
-	prompt.KeyboardKeyCode = Enum.KeyCode.F
+	prompt.KeyboardKeyCode = Enum.KeyCode.G
 	prompt.MaxActivationDistance = 14
 	prompt.Parent = body
 	dispenser.PrimaryPart = body
-	dispenser.Parent = static
+	dispenser.Parent = root
 
 	local barrier = Build.part(deck, "LaneBarrier", Vector3.new(railHalf * 2 + 4, 24, 1), at(lane, 0, 12, railD + 0.6), C.White, Enum.Material.SmoothPlastic, { Transparency = 1, CanCollide = true, CollisionGroup = "Launcher" })
 	barrier.CastShadow = false

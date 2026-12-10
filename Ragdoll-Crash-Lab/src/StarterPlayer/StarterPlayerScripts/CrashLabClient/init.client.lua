@@ -408,6 +408,12 @@ ui = UI.create({
 	onBuy = function(id)
 		remotes.Buy:FireServer(id)
 	end,
+	onHatchPet = function(count)
+		remotes.HatchPet:FireServer(count)
+	end,
+	onEquipPet = function(uid)
+		remotes.EquipPet:FireServer(uid)
+	end,
 	onReducedMotion = function(on)
 		CameraRig.reducedMotion = on
 		Effects.reducedMotion = on
@@ -509,6 +515,21 @@ remotes.State.OnClientEvent:Connect(function(snap)
 	end
 	if snap.state == "Ready" and S.contractId then
 		pcall(Effects.highlightContract, findLaneFolder(), S.contractId)
+	end
+end)
+
+remotes.HatchResult.OnClientEvent:Connect(function(res)
+	if ui.onHatchResult then
+		ui.onHatchResult(res)
+	end
+end)
+
+local ProximityPromptService = game:GetService("ProximityPromptService")
+ProximityPromptService.PromptTriggered:Connect(function(prompt, triggerPlayer)
+	if triggerPlayer == player and prompt.Name == "DispenserPrompt" then
+		if ui.openDispenser then
+			ui.openDispenser()
+		end
 	end
 end)
 

@@ -47,8 +47,11 @@ local function inDispenserRange(player, lane)
 	if not dispenser then
 		return true -- fallback if dispenser model not present in test
 	end
-	local pos = dispenser:IsA("Model") and dispenser:GetPivot().Position or dispenser.Position
-	return (root.Position - pos).Magnitude <= (Config.PetDispenser.rangeStuds or 22)
+	local body = dispenser:IsA("Model") and (dispenser:FindFirstChild("Body") or dispenser.PrimaryPart) or dispenser
+	if not body then
+		return true
+	end
+	return (root.Position - body.Position).Magnitude <= (Config.PetDispenser.rangeStuds or 22)
 end
 
 function PetService.syncAttribute(player)

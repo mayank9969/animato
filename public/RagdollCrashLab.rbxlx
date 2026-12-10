@@ -1537,11 +1537,11 @@ local function buildLauncher(root, lane)
 	prompt.Name = "DispenserPrompt"
 	prompt.ActionText = "Open"
 	prompt.ObjectText = "Pet Dispenser"
-	prompt.KeyboardKeyCode = Enum.KeyCode.F
+	prompt.KeyboardKeyCode = Enum.KeyCode.G
 	prompt.MaxActivationDistance = 14
 	prompt.Parent = body
 	dispenser.PrimaryPart = body
-	dispenser.Parent = static
+	dispenser.Parent = root
 
 	local barrier = Build.part(deck, "LaneBarrier", Vector3.new(railHalf * 2 + 4, 24, 1), at(lane, 0, 12, railD + 0.6), C.White, Enum.Material.SmoothPlastic, { Transparency = 1, CanCollide = true, CollisionGroup = "Launcher" })
 	barrier.CastShadow = false
@@ -3034,8 +3034,11 @@ local function inDispenserRange(player, lane)
 	if not dispenser then
 		return true -- fallback if dispenser model not present in test
 	end
-	local pos = dispenser:IsA("Model") and dispenser:GetPivot().Position or dispenser.Position
-	return (root.Position - pos).Magnitude <= (Config.PetDispenser.rangeStuds or 22)
+	local body = dispenser:IsA("Model") and (dispenser:FindFirstChild("Body") or dispenser.PrimaryPart) or dispenser
+	if not body then
+		return true
+	end
+	return (root.Position - body.Position).Magnitude <= (Config.PetDispenser.rangeStuds or 22)
 end
 
 function PetService.syncAttribute(player)
@@ -4424,6 +4427,12 @@ ui = UI.create({
 	onBuy = function(id)
 		remotes.Buy:FireServer(id)
 	end,
+	onHatchPet = function(count)
+		remotes.HatchPet:FireServer(count)
+	end,
+	onEquipPet = function(uid)
+		remotes.EquipPet:FireServer(uid)
+	end,
 	onReducedMotion = function(on)
 		CameraRig.reducedMotion = on
 		Effects.reducedMotion = on
@@ -4525,6 +4534,21 @@ remotes.State.OnClientEvent:Connect(function(snap)
 	end
 	if snap.state == "Ready" and S.contractId then
 		pcall(Effects.highlightContract, findLaneFolder(), S.contractId)
+	end
+end)
+
+remotes.HatchResult.OnClientEvent:Connect(function(res)
+	if ui.onHatchResult then
+		ui.onHatchResult(res)
+	end
+end)
+
+local ProximityPromptService = game:GetService("ProximityPromptService")
+ProximityPromptService.PromptTriggered:Connect(function(prompt, triggerPlayer)
+	if triggerPlayer == player and prompt.Name == "DispenserPrompt" then
+		if ui.openDispenser then
+			ui.openDispenser()
+		end
 	end
 end)
 
@@ -8485,6 +8509,8 @@ function UI.create(cb)
 	local menu = frame("Menu", false)
 	local shopBtn = button(menu, "  UPGRADES", BLUE, 16)
 	local progressionBtn = button(menu, "  PROGRESSION", BLUE, 16)
+	local petsBtn = button(menu, "PETS", YELLOW, 15)
+	petsBtn.TextColor3 = Color3.fromRGB(24, 28, 36)
 	local infoBtn = button(menu, "RECORDS & HELP", GREY, 15)
 
 	-- Original UI icon for Upgrades: orange spring coils + chunky wrench badge
@@ -8903,6 +8929,87 @@ function UI.create(cb)
 
 	local info = frame("Info", true)
 	info.Visible = false
+
+	-- Pet Dispenser modal (Hatch 1, Hatch 3, Auto Hatch, Odds, Reveal + Skip + Equip)
+	local dispenserModal = frame("PetDispenserModal", true)
+	dispenserModal.Visible = false
+	dispenserModal.AnchorPoint = Vector2.new(0.5, 0.5)
+	dispenserModal.Position = UDim2.fromScale(0.5, 0.5)
+	dispenserModal.Size = UDim2.new(0.92, 0, 0.82, 0)
+	local dispTitle = label(dispenserModal, "PET DISPENSER", 22, YELLOW, TITLE_FONT, Enum.TextXAlignment.Left)
+	dispTitle.Position = UDim2.fromOffset(16, 12)
+	dispTitle.Size = UDim2.new(1, -70, 0, 28)
+	local dispClose = button(dispenserModal, "X", RED, 18)
+	dispClose.Position = UDim2.new(1, -48, 0, 10)
+	dispClose.Size = UDim2.fromOffset(38, 34)
+	local dispBalance = label(dispenserModal, "Coins: 0 | Bag: 0/24", 15, WHITE, TEXT_FONT, Enum.TextXAlignment.Left)
+	dispBalance.Position = UDim2.fromOffset(16, 44)
+	dispBalance.Size = UDim2.new(1, -32, 0, 22)
+	local dispOdds = label(dispenserModal, "", 13, Color3.fromRGB(205, 215, 235), TEXT_FONT, Enum.TextXAlignment.Left)
+	dispOdds.Position = UDim2.fromOffset(16, 68)
+	dispOdds.Size = UDim2.new(1, -32, 0, 56)
+	dispOdds.TextWrapped = true
+	if Config.PetDispenser and Config.PetDispenser.order then
+		local lines = {}
+		for _, pid in ipairs(Config.PetDispenser.order) do
+			local p = Config.PetDispenser.pets[pid]
+			table.insert(lines, string.format("%s (%s): %d%% | x%.2f coins", p.name, p.rarity, p.weight, p.multiplier))
+		end
+		dispOdds.Text = table.concat(lines, "\n")
+	end
+	local hatch1Btn = button(dispenserModal, "Hatch 1 (150)", BLUE, 16)
+	hatch1Btn.Position = UDim2.new(0, 16, 0, 132)
+	hatch1Btn.Size = UDim2.new(0.47, -12, 0, 44)
+	local hatch3Btn = button(dispenserModal, "Hatch 3 (450)", GREEN, 16)
+	hatch3Btn.Position = UDim2.new(0.51, 0, 0, 132)
+	hatch3Btn.Size = UDim2.new(0.47, -12, 0, 44)
+	local autoBatch = 1
+	local autoLimit = 3
+	local autoActive = false
+	local autoRemaining = 0
+	local autoBtn = button(dispenserModal, "Auto Hatch: 1x3 (Max 450)", Color3.fromRGB(58, 66, 86), 14)
+	autoBtn.Position = UDim2.new(0, 16, 0, 184)
+	autoBtn.Size = UDim2.new(0.62, -16, 0, 40)
+	local autoStartBtn = button(dispenserModal, "Start Auto", ORANGE, 15)
+	autoStartBtn.Position = UDim2.new(0.64, 0, 0, 184)
+	autoStartBtn.Size = UDim2.new(0.34, -12, 0, 40)
+	local dispStatus = label(dispenserModal, "Ready to hatch!", 14, YELLOW, TEXT_FONT, Enum.TextXAlignment.Left)
+	dispStatus.Position = UDim2.fromOffset(16, 232)
+	dispStatus.Size = UDim2.new(1, -32, 0, 56)
+	dispStatus.TextWrapped = true
+	local dispEquipBtn = button(dispenserModal, "Equip Last", GREEN, 15)
+	dispEquipBtn.Position = UDim2.new(0, 16, 1, -54)
+	dispEquipBtn.Size = UDim2.new(0.47, -12, 0, 40)
+	dispEquipBtn.Visible = false
+	local dispSkipBtn = button(dispenserModal, "Skip", GREY, 15)
+	dispSkipBtn.Position = UDim2.new(0.51, 0, 1, -54)
+	dispSkipBtn.Size = UDim2.new(0.47, -12, 0, 40)
+	dispSkipBtn.Visible = false
+	local lastHatchedUid = nil
+
+	-- Pets Inventory modal
+	local petsModal = frame("PetsInventoryModal", true)
+	petsModal.Visible = false
+	petsModal.AnchorPoint = Vector2.new(0.5, 0.5)
+	petsModal.Position = UDim2.fromScale(0.5, 0.5)
+	petsModal.Size = UDim2.new(0.92, 0, 0.82, 0)
+	local petsTitle = label(petsModal, "PET INVENTORY", 22, YELLOW, TITLE_FONT, Enum.TextXAlignment.Left)
+	petsTitle.Position = UDim2.fromOffset(16, 12)
+	petsTitle.Size = UDim2.new(1, -70, 0, 28)
+	local petsClose = button(petsModal, "X", RED, 18)
+	petsClose.Position = UDim2.new(1, -48, 0, 10)
+	petsClose.Size = UDim2.fromOffset(38, 34)
+	local petsSummary = label(petsModal, "Active multiplier: x1.00", 15, WHITE, TEXT_FONT, Enum.TextXAlignment.Left)
+	petsSummary.Position = UDim2.fromOffset(16, 44)
+	petsSummary.Size = UDim2.new(1, -32, 0, 24)
+	local petsListFrame = new("ScrollingFrame", {
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(12, 74),
+		Size = UDim2.new(1, -24, 1, -86),
+		CanvasSize = UDim2.fromOffset(0, 0),
+		ScrollBarThickness = 6,
+		Parent = petsModal,
+	})
 	local infoTitle = label(info, "RECORDS & HELP", 24, YELLOW, TITLE_FONT, Enum.TextXAlignment.Left)
 	local infoClose = button(info, CLOSE_GLYPH, RED, 20)
 	local bestsTitle = label(info, "BEST RUNS", 14, MUTED, TEXT_FONT, Enum.TextXAlignment.Left)
@@ -9509,24 +9616,33 @@ function UI.create(cb)
 			shopBtn.Size = UDim2.fromOffset(half, rowH)
 			progressionBtn.Position = UDim2.fromOffset(half + gap, 0)
 			progressionBtn.Size = UDim2.fromOffset(r.w - half - gap, rowH)
-			infoBtn.Position = UDim2.fromOffset(0, rowH + gap)
-			infoBtn.Size = UDim2.fromOffset(r.w, r.h - rowH - gap)
+			local half2 = math.floor((r.w - gap) / 2)
+			petsBtn.AnchorPoint = Vector2.new(0, 0)
+			petsBtn.Position = UDim2.fromOffset(0, rowH + gap)
+			petsBtn.Size = UDim2.fromOffset(half2, r.h - rowH - gap)
+			infoBtn.Position = UDim2.fromOffset(half2 + gap, rowH + gap)
+			infoBtn.Size = UDim2.fromOffset(r.w - half2 - gap, r.h - rowH - gap)
 			shopBtn.TextSize = math.min(rect.font(15), math.max(rect.font(11), math.floor(rowH * 0.34)))
 			progressionBtn.TextSize = math.min(rect.font(15), math.max(rect.font(11), math.floor(rowH * 0.34)))
+			petsBtn.TextSize = math.min(rect.font(14), math.max(rect.font(11), math.floor(rowH * 0.32)))
 			infoBtn.TextSize = math.min(rect.font(14), math.max(rect.font(11), math.floor(rowH * 0.32)))
 			shopBadge.Position = UDim2.fromOffset(half - 20, 2)
 		else
-			local third = math.floor((r.w - gap * 2) / 3)
+			local quarter = math.floor((r.w - gap * 3) / 4)
 			shopBtn.Position = UDim2.fromOffset(0, 0)
-			shopBtn.Size = UDim2.fromOffset(third, r.h)
-			progressionBtn.Position = UDim2.fromOffset(third + gap, 0)
-			progressionBtn.Size = UDim2.fromOffset(third, r.h)
-			infoBtn.Position = UDim2.fromOffset((third + gap) * 2, 0)
-			infoBtn.Size = UDim2.fromOffset(r.w - (third + gap) * 2, r.h)
-			shopBtn.TextSize = math.min(rect.font(15), math.max(rect.font(11), math.floor(r.h * 0.32)))
-			progressionBtn.TextSize = math.min(rect.font(15), math.max(rect.font(11), math.floor(r.h * 0.32)))
-			infoBtn.TextSize = math.min(rect.font(14), math.max(rect.font(11), math.floor(r.h * 0.30)))
-			shopBadge.Position = UDim2.fromOffset(third - 20, 2)
+			shopBtn.Size = UDim2.fromOffset(quarter, r.h)
+			progressionBtn.Position = UDim2.fromOffset(quarter + gap, 0)
+			progressionBtn.Size = UDim2.fromOffset(quarter, r.h)
+			petsBtn.AnchorPoint = Vector2.new(0, 0)
+			petsBtn.Position = UDim2.fromOffset((quarter + gap) * 2, 0)
+			petsBtn.Size = UDim2.fromOffset(quarter, r.h)
+			infoBtn.Position = UDim2.fromOffset((quarter + gap) * 3, 0)
+			infoBtn.Size = UDim2.fromOffset(r.w - (quarter + gap) * 3, r.h)
+			shopBtn.TextSize = math.min(rect.font(14), math.max(rect.font(10), math.floor(r.h * 0.30)))
+			progressionBtn.TextSize = math.min(rect.font(14), math.max(rect.font(10), math.floor(r.h * 0.30)))
+			petsBtn.TextSize = math.min(rect.font(14), math.max(rect.font(10), math.floor(r.h * 0.30)))
+			infoBtn.TextSize = math.min(rect.font(13), math.max(rect.font(10), math.floor(r.h * 0.28)))
+			shopBadge.Position = UDim2.fromOffset(quarter - 20, 2)
 		end
 	end
 
@@ -9946,6 +10062,7 @@ function UI.create(cb)
 		resetBtn.Visible = (state ~= "Loading") and (state ~= "Resolved") and ui.launcherMode
 		shopBtn.Visible = not flying
 		progressionBtn.Visible = not flying
+		petsBtn.Visible = not flying
 		infoBtn.Visible = not flying
 		prompt.Visible = (state == "Ready") and (not ui.launcherMode) and ui.nearLauncher == true
 		-- The objective strip and the exploring instruction are owned solely by syncStatusStack, so
@@ -10034,6 +10151,37 @@ function UI.create(cb)
 		progressionRows.rebirths.Text = rebirthLabel
 		coinsLabel.Text = (snap.coins or 0) >= 10000 and shortNum(snap.coins) or commas(snap.coins)
 		shopCoins.Text = commas(snap.coins) .. " coins"
+		local inv = snap.petInventory or {}
+		local maxInv = Config.PetDispenser and Config.PetDispenser.maxInventory or 24
+		dispBalance.Text = string.format("Coins: %s | Bag: %d/%d", commas(coins), #inv, maxInv)
+		local eqMult = snap.equippedPetMultiplier or 1
+		if eqMult <= 1 and (snap.petTier or 0) > 0 then
+			eqMult = 1 + snap.petTier * 0.25
+		end
+		petsSummary.Text = string.format("Active multiplier: x%.2f | Bag: %d/%d", eqMult, #inv, maxInv)
+		for _, child in ipairs(petsListFrame:GetChildren()) do
+			child:Destroy()
+		end
+		for idx, entry in ipairs(inv) do
+			local pInfo = Config.PetDispenser and Config.PetDispenser.pets[entry.id]
+			if pInfo then
+				local isEq = (snap.equippedPetUid == entry.uid)
+				local rowBtn = button(
+					petsListFrame,
+					string.format("%s (%s) | x%.2f coins | %s", pInfo.name, pInfo.rarity, pInfo.multiplier, isEq and "EQUIPPED (Tap to Unequip)" or "Tap to Equip"),
+					isEq and GREEN or Color3.fromRGB(48, 56, 74),
+					14
+				)
+				rowBtn.Position = UDim2.fromOffset(0, (idx - 1) * 44)
+				rowBtn.Size = UDim2.new(1, -8, 0, 38)
+				rowBtn.Activated:Connect(function()
+					if cb.onEquipPet then
+						cb.onEquipPet(entry.uid)
+					end
+				end)
+			end
+		end
+		petsListFrame.CanvasSize = UDim2.fromOffset(0, #inv * 44)
 		bestsText.Text = string.format(
 			"Best distance:  %.1f studs\nBest props hit:  %d\nBest score:  %s\nGolden Hardhat:  %s",
 			snap.best.distance,
@@ -10201,6 +10349,116 @@ function UI.create(cb)
 		end
 	end)
 
+	petsBtn.Activated:Connect(function()
+		setModal(petsModal.Visible and nil or "pets")
+	end)
+	petsClose.Activated:Connect(function()
+		setModal(nil)
+	end)
+	dispClose.Activated:Connect(function()
+		autoActive = false
+		autoStartBtn.Text = "Start Auto"
+		setModal(nil)
+	end)
+	function ui.openDispenser()
+		dispStatus.Text = "Ready to hatch!"
+		dispEquipBtn.Visible = false
+		dispSkipBtn.Visible = false
+		setModal("dispenser")
+	end
+	function ui.closeDispenser()
+		autoActive = false
+		autoStartBtn.Text = "Start Auto"
+		if dispenserModal.Visible then
+			setModal(nil)
+		end
+	end
+	local function updateAutoLabel()
+		local costPer = (autoBatch == 3) and Config.PetDispenser.tripleCost or Config.PetDispenser.hatchCost
+		local totalBatches = math.floor(autoLimit / autoBatch)
+		autoBtn.Text = string.format("Auto: %dx%d (Max %s)", autoBatch, totalBatches, commas(totalBatches * costPer))
+	end
+	autoBtn.Activated:Connect(function()
+		if autoActive then return end
+		if autoBatch == 1 and autoLimit == 3 then
+			autoBatch, autoLimit = 1, 5
+		elseif autoBatch == 1 and autoLimit == 5 then
+			autoBatch, autoLimit = 3, 6
+		elseif autoBatch == 3 and autoLimit == 6 then
+			autoBatch, autoLimit = 3, 9
+		else
+			autoBatch, autoLimit = 1, 3
+		end
+		updateAutoLabel()
+	end)
+	autoStartBtn.Activated:Connect(function()
+		if autoActive then
+			autoActive = false
+			autoStartBtn.Text = "Start Auto"
+			dispStatus.Text = "Auto Hatch stopped."
+			return
+		end
+		autoActive = true
+		autoRemaining = autoLimit
+		autoStartBtn.Text = "Stop Auto"
+		dispStatus.Text = string.format("Auto Hatching (%d left)...", autoRemaining)
+		if cb.onHatchPet then
+			cb.onHatchPet(autoBatch)
+		end
+	end)
+	hatch1Btn.Activated:Connect(function()
+		if autoActive then return end
+		dispStatus.Text = "Hatching 1..."
+		if cb.onHatchPet then cb.onHatchPet(1) end
+	end)
+	hatch3Btn.Activated:Connect(function()
+		if autoActive then return end
+		dispStatus.Text = "Hatching 3..."
+		if cb.onHatchPet then cb.onHatchPet(3) end
+	end)
+	dispEquipBtn.Activated:Connect(function()
+		if lastHatchedUid and cb.onEquipPet then
+			cb.onEquipPet(lastHatchedUid)
+		end
+	end)
+	dispSkipBtn.Activated:Connect(function()
+		dispSkipBtn.Visible = false
+		if autoActive and autoRemaining > 0 and cb.onHatchPet then
+			cb.onHatchPet(autoBatch)
+		end
+	end)
+	function ui.onHatchResult(res)
+		if not res or not res.ok then
+			autoActive = false
+			autoStartBtn.Text = "Start Auto"
+			dispStatus.Text = (res and res.reason) or "Hatch failed"
+			dispSkipBtn.Visible = false
+			return
+		end
+		local names = {}
+		for _, entry in ipairs(res.hatched or {}) do
+			local p = Config.PetDispenser.pets[entry.id]
+			table.insert(names, p and string.format("%s (x%.2f)", p.name, p.multiplier) or entry.id)
+			lastHatchedUid = entry.uid
+		end
+		dispStatus.Text = "Hatched: " .. table.concat(names, ", ")
+		dispEquipBtn.Visible = lastHatchedUid ~= nil
+		dispSkipBtn.Visible = true
+		if autoActive then
+			autoRemaining = math.max(0, autoRemaining - #(res.hatched or {}))
+			if autoRemaining >= autoBatch then
+				dispStatus.Text = dispStatus.Text .. string.format(" | Auto: %d left", autoRemaining)
+				task.delay(0.35, function()
+					if autoActive and dispenserModal.Visible and cb.onHatchPet then
+						cb.onHatchPet(autoBatch)
+					end
+				end)
+			else
+				autoActive = false
+				autoStartBtn.Text = "Start Auto"
+			end
+		end
+	end
 	shopBtn.Activated:Connect(function()
 		if shop.Visible and not showingProgression then
 			setModal(nil)
