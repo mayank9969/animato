@@ -965,6 +965,45 @@ function UI.create(cb)
 	-- aim panel (bottom left)
 	-------------------------------------------------------------------------------------------------
 	local aim = frame("AimPanel", true)
+	local contractBtns = {}
+	local selectedContractId = nil
+	local function renderContractBtns()
+		if not (Config.Contracts and Config.Contracts.order) then
+			return
+		end
+		for _, cid in ipairs(Config.Contracts.order) do
+			local btn = contractBtns[cid]
+			local item = Config.Contracts.items[cid]
+			if btn and item then
+				local active = (selectedContractId == cid)
+				local badge = active and "[ON]" or (cid == "pinShot" and "[P]" or "[C]")
+				btn.Text = string.format("%s %s", badge, item.shortLabel or item.name)
+				btn.BackgroundColor3 = active and GREEN or Color3.fromRGB(48, 56, 74)
+				btn.TextColor3 = active and Color3.fromRGB(20, 24, 32) or WHITE
+			end
+		end
+	end
+	if Config.Contracts and Config.Contracts.order then
+		for _, cid in ipairs(Config.Contracts.order) do
+			local item = Config.Contracts.items[cid]
+			local cbtn = button(aim, item.shortLabel or item.name, Color3.fromRGB(48, 56, 74), 12)
+			cbtn.Name = "Contract_" .. cid
+			cbtn.TextWrapped = false
+			cbtn.Activated:Connect(function()
+				selectedContractId = (selectedContractId == cid) and nil or cid
+				renderContractBtns()
+				if cb.onSelectContract then
+					cb.onSelectContract(selectedContractId)
+				end
+			end)
+			contractBtns[cid] = cbtn
+		end
+		renderContractBtns()
+	end
+	function ui.setContract(cid)
+		selectedContractId = cid
+		renderContractBtns()
+	end
 	local aimTitle = label(aim, "AIM", 13, YELLOW, TEXT_FONT, Enum.TextXAlignment.Left)
 	local yawLabel, pitchLabel, powerLabel
 	local aimRows = {}
@@ -1629,8 +1668,22 @@ function UI.create(cb)
 		local r = rect.aim
 		place(aim, r)
 		aimTitle.Position = UDim2.fromOffset(10, 4)
-		aimTitle.Size = UDim2.fromOffset(r.w - 20, px(14))
+		aimTitle.Size = UDim2.fromOffset(px(34), px(14))
 		aimTitle.TextSize = rect.font(12)
+		if Config.Contracts and Config.Contracts.order then
+			local cx0 = px(46)
+			local cGap = px(4)
+			local cw = math.max(px(60), math.floor((r.w - cx0 - 8 - cGap) / 2))
+			local ch = px(20)
+			for idx, cid in ipairs(Config.Contracts.order) do
+				local cbtn = contractBtns[cid]
+				if cbtn then
+					cbtn.Position = UDim2.fromOffset(cx0 + (idx - 1) * (cw + cGap), 2)
+					cbtn.Size = UDim2.fromOffset(cw, ch)
+					cbtn.TextSize = math.max(10, rect.font(11))
+				end
+			end
+		end
 		local inner = r.w - 16 -- 8 px padding each side
 		-- third row: the Launch / Exit pair, pinned to the bottom of the panel.
 		-- actH comes from computeLayout, which floors it at a tappable size on touch devices.
@@ -2684,8 +2737,8 @@ function UI.create(cb)
 		-- Show "Try the Pins" after a crate-heavy run with zero pins
 		tryPins.Visible = (r.crates or 0) >= 4 and (r.pins or 0) == 0
 		tryPins.Text = "Try the Pins"
-		if ui.layout then
-			layoutResult(ui.layout)
+		if ui.layout and ui.layout.result then
+			layoutResult(ui.layout, ui.layout.result)
 		end
 		-- the result stays up until the player presses Try Again (brief §3)
 		if payload.manualResult then

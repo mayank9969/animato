@@ -389,6 +389,15 @@ ui = UI.create({
 	end,
 	onLaunch = launch,
 	onReset = reset,
+	onRetry = reset,
+	onSelectContract = function(cid)
+		S.contractId = cid
+		pcall(Effects.highlightContract, findLaneFolder(), cid)
+	end,
+	onTryPins = function()
+		S.pendingContractId = "pinShot"
+		reset()
+	end,
 	onEnterLauncher = enterLauncher,
 	onExitLauncher = leaveLauncher,
 	onBuy = function(id)
@@ -475,6 +484,14 @@ remotes.State.OnClientEvent:Connect(function(snap)
 	onSnapshot(snap)
 	if S.state == "Loading" or snap.state ~= S.state then
 		applyState(snap.state, snap.yaw, snap.pitch, snap.power)
+		if snap.state == "Ready" and S.pendingContractId then
+			S.contractId = S.pendingContractId
+			S.pendingContractId = nil
+			ui.setContract(S.contractId)
+			pcall(Effects.highlightContract, findLaneFolder(), S.contractId)
+		elseif snap.state == "Ready" and S.contractId then
+			pcall(Effects.highlightContract, findLaneFolder(), S.contractId)
+		end
 	else
 		ui.setState(S.state, snap.ready)
 		refreshPreview()
