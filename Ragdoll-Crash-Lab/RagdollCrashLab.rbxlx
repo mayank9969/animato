@@ -9816,8 +9816,14 @@ function UI.create(cb)
 		local wasOpen = ui.modalOpen
 		shop.Visible = (which == "shop")
 		info.Visible = (which == "info")
-		backdrop.Visible = shop.Visible or info.Visible
-		ui.modalOpen = shop.Visible or info.Visible
+		dispenserModal.Visible = (which == "dispenser")
+		petsModal.Visible = (which == "pets")
+		if which ~= "dispenser" and autoActive then
+			autoActive = false
+			autoStartBtn.Text = "Start Auto"
+		end
+		backdrop.Visible = shop.Visible or info.Visible or dispenserModal.Visible or petsModal.Visible
+		ui.modalOpen = backdrop.Visible
 		-- Opening a modal must drop any gesture that is in flight. Otherwise a finger that was
 		-- steering the aim, or resting on the Power track, keeps owning it underneath the panel and
 		-- the barrel jumps the moment the modal closes. Fires on TRANSITION only, so a click that
