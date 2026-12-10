@@ -1,4 +1,4 @@
-<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4"><Meta name="ExplicitAutoJoints">true</Meta><Item class="Workspace" referent="RBX34"><Properties><string name="Name">Workspace</string><float name="Gravity">196.2</float></Properties></Item><Item class="Players" referent="RBX35"><Properties><string name="Name">Players</string><int name="MaxPlayersInternal">4</int></Properties></Item><Item class="ReplicatedStorage" referent="RBX6"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX5"><Properties><string name="Name">CrashLab</string></Properties><Item class="ModuleScript" referent="RBX0"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[--!nocheck
+<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4"><Meta name="ExplicitAutoJoints">true</Meta><Item class="Workspace" referent="RBX35"><Properties><string name="Name">Workspace</string><float name="Gravity">196.2</float></Properties></Item><Item class="Players" referent="RBX36"><Properties><string name="Name">Players</string><int name="MaxPlayersInternal">4</int></Properties></Item><Item class="ReplicatedStorage" referent="RBX6"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX5"><Properties><string name="Name">CrashLab</string></Properties><Item class="ModuleScript" referent="RBX0"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Config.lua  (ModuleScript, ReplicatedStorage/CrashLab/Config)
 -- ONE place for every tunable value in RAGDOLL CRASH LAB.
 -- Server and client both require this module.
@@ -239,6 +239,9 @@ Config.PetDispenser = {
 			rarity = "Common",
 			weight = 70,
 			multiplier = 1.10,
+			perkType = "speed",
+			perkValue = 0.12,
+			perkLabel = "+12% run speed",
 		},
 		springSlime = {
 			id = "springSlime",
@@ -246,6 +249,9 @@ Config.PetDispenser = {
 			rarity = "Rare",
 			weight = 25,
 			multiplier = 1.25,
+			perkType = "luck",
+			perkValue = 0.20,
+			perkLabel = "-20% landing spread",
 		},
 		turboPigeon = {
 			id = "turboPigeon",
@@ -253,6 +259,9 @@ Config.PetDispenser = {
 			rarity = "Epic",
 			weight = 5,
 			multiplier = 1.50,
+			perkType = "hatch",
+			perkValue = 0.25,
+			perkLabel = "+25% hatch speed",
 		},
 	},
 }
@@ -282,13 +291,65 @@ Config.Contracts = {
 	},
 }
 
-Config.Upgrades = {
-	maxTier = 3,
-	order = { "spring", "rubber", "bearings" },
+-- Egg-Retrieval Configuration (Version 2)
+Config.Wind = {
+	min = -12,
+	max = 12,
+	changeInterval = 12,
+}
+
+Config.Spread = {
+	baseRadius = 2.0,
+	distanceFactor = 0.045,
+	luckReductionPerLevel = 0.12,
+	maxReduction = 0.72,
+}
+
+Config.Nests = {
+	order = { "starter", "farther" },
 	items = {
-		spring = { name = "Heavy Spring", costs = { 20, 100, 300 }, blurb = "Launch speed +15% per tier" },
-		rubber = { name = "Superball Rubber", costs = { 70, 175, 400 }, blurb = "Buster bounces more" },
-		bearings = { name = "Greased Bearings", costs = { 90, 225, 500 }, blurb = "Less sliding friction" },
+		starter = {
+			id = "starter",
+			name = "Mossy Nest",
+			d = 95,
+			x = 0,
+			radius = 22,
+			eggId = "mossy",
+			eggName = "Mossy Egg",
+			eggValue = 40,
+			hatchSeconds = 12,
+			coinRate = 3,
+			guardianSpeed = 13,
+			guardianRange = 5.5,
+			alertDelay = 0.8,
+		},
+		farther = {
+			id = "farther",
+			name = "Skyline Nest",
+			d = 175,
+			x = 18,
+			radius = 14,
+			eggId = "skyline",
+			eggName = "Skyline Egg",
+			eggValue = 110,
+			hatchSeconds = 25,
+			coinRate = 8,
+			guardianSpeed = 16,
+			guardianRange = 6.0,
+			alertDelay = 0.6,
+		},
+	},
+}
+
+Config.Upgrades = {
+	maxTier = 5,
+	order = { "power", "speed", "luck", "carry", "hatch" },
+	items = {
+		power = { name = "Cannon Power", costs = { 30, 75, 160, 320, 600 }, blurb = "+10% launch speed per level" },
+		speed = { name = "Runner Boots", costs = { 25, 65, 140, 280, 520 }, blurb = "+1.5 walkspeed per level" },
+		luck = { name = "Steady Sight", costs = { 35, 80, 175, 350, 650 }, blurb = "-12% landing spread per level" },
+		carry = { name = "Egg Satchel", costs = { 80, 200, 450, 900, 1600 }, blurb = "+1 egg carry capacity" },
+		hatch = { name = "Warm Incubator", costs = { 40, 100, 220, 440, 800 }, blurb = "+15% hatch speed per level" },
 	},
 }
 
@@ -565,6 +626,26 @@ function LaunchMath.trajectory(startPos, velocity, groundY, maxPoints, dt)
 	return pts, false
 end
 
+function LaunchMath.windAdjustedVelocity(velocity, windX)
+	return velocity + Vector3.new(windX or 0, 0, 0)
+end
+
+function LaunchMath.spreadRadius(distance, luckLevel, petLuckBonus)
+	local S = Config.Spread
+	local base = S.baseRadius + math.max(0, distance or 0) * S.distanceFactor
+	local reduction = math.min(S.maxReduction, (luckLevel or 0) * S.luckReductionPerLevel + (petLuckBonus or 0))
+	return math.max(0.8, base * (1 - reduction))
+end
+
+function LaunchMath.spreadLabel(radius)
+	if radius <= 4.5 then
+		return "Steady"
+	elseif radius <= 8.0 then
+		return "Variable"
+	end
+	return "Risky"
+end
+
 return LaunchMath
 ]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX2"><Properties><string name="Name">Remotes</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Remotes.lua  (ModuleScript, ReplicatedStorage/CrashLab/Remotes)
@@ -577,7 +658,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Remotes = {}
 
-local NAMES = { "SetAim", "Launch", "Reset", "Buy", "ClientReady", "State", "RunEvent", "Scoreboard", "Cosmetic", "HatchPet", "HatchResult", "EquipPet" }
+local NAMES = { "SetAim", "Launch", "Reset", "Buy", "ClientReady", "State", "RunEvent", "Scoreboard", "Cosmetic", "HatchPet", "HatchResult", "EquipPet", "TrainSpeed", "StartIncubation", "CollectHatchery", "ExpeditionEvent" }
 local cache = nil
 
 function Remotes.server()
@@ -910,7 +991,7 @@ function Board:clear()
 end
 
 return SessionBoard
-]]></ProtectedString></Properties></Item></Item></Item><Item class="ServerScriptService" referent="RBX21"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Folder" referent="RBX20"><Properties><string name="Name">CrashLabServer</string></Properties><Item class="ModuleScript" referent="RBX7"><Properties><string name="Name">Build</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item></Item></Item><Item class="ServerScriptService" referent="RBX22"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Folder" referent="RBX21"><Properties><string name="Name">CrashLabServer</string></Properties><Item class="ModuleScript" referent="RBX7"><Properties><string name="Name">Build</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Build.lua (ModuleScript) - small helpers for creating parts, labels, debris and collision groups.
 
 local PhysicsService = game:GetService("PhysicsService")
@@ -2049,14 +2130,19 @@ end
 
 local function defaultData()
 	return {
-		version = 1,
+		version = 2,
 		coins = 0,
 		powerLevel = 0,
 		rebirths = 0,
 		petTier = 0,
 		petInventory = {},
 		equippedPetUid = nil,
-		tiers = { spring = 0, rubber = 0, bearings = 0 },
+		bankedEggs = {},
+		incubating = nil,
+		hatchedCreatures = {},
+		trainSpeed = 0,
+		discoveredNests = {},
+		tiers = { power = 0, speed = 0, luck = 0, carry = 0, hatch = 0 },
 		best = { distance = 0, props = 0, score = 0 },
 		hat = false,
 		runs = 0,
@@ -2517,7 +2603,191 @@ function DummyBuilder.setAnchored(model, anchored)
 end
 
 return DummyBuilder
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX12"><Properties><string name="Name">LaneService</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX12"><Properties><string name="Name">ExpeditionService</string><ProtectedString name="Source"><![CDATA[-- Server-authoritative Egg-Retrieval Expedition, Treadmill, and Hatchery service.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local CrashLab = ReplicatedStorage:WaitForChild("CrashLab")
+local Config = require(CrashLab:WaitForChild("Config"))
+local Remotes = require(CrashLab:WaitForChild("Remotes")).server()
+
+local DataService = require(script.Parent.DataService)
+local PlayerState = require(script.Parent.PlayerState)
+
+local ExpeditionService = {}
+local active = {} -- [player] = { state = "Hub", carried = {}, takenNests = {} }
+
+local function getExp(player)
+	if not active[player] then
+		active[player] = { state = "Hub", carried = {}, takenNests = {} }
+	end
+	return active[player]
+end
+
+local function effectiveHatchMult(data)
+	local mult = 1 + (data.tiers.hatch or 0) * 0.15
+	if data.equippedPetUid and Config.PetDispenser then
+		for _, entry in ipairs(data.petInventory or {}) do
+			if entry.uid == data.equippedPetUid then
+				local p = Config.PetDispenser.pets[entry.id]
+				if p and p.perkType == "hatch" then
+					mult = mult + p.perkValue
+				end
+				break
+			end
+		end
+	end
+	return mult
+end
+
+function ExpeditionService.trainSpeed(player)
+	local profile = DataService.get(player)
+	if not profile or not profile.ready then
+		return false
+	end
+	local data = profile.data
+	if (data.trainSpeed or 0) >= 20 then
+		return false
+	end
+	data.trainSpeed = (data.trainSpeed or 0) + 0.5
+	DataService.markDirty(profile)
+	PlayerState.push(player)
+	return true
+end
+
+function ExpeditionService.startIncubation(player, eggIndex)
+	local profile = DataService.get(player)
+	if not profile or not profile.ready then
+		return false
+	end
+	local data = profile.data
+	if data.incubating then
+		return false
+	end
+	data.bankedEggs = data.bankedEggs or {}
+	local idx = tonumber(eggIndex) or 1
+	local eggId = data.bankedEggs[idx]
+	if not eggId then
+		return false
+	end
+	local nest = Config.Nests.items[eggId]
+	local baseDuration = nest and nest.hatchSeconds or 12
+	local duration = math.max(3, math.floor(baseDuration / effectiveHatchMult(data)))
+	table.remove(data.bankedEggs, idx)
+	data.incubating = {
+		eggId = eggId,
+		startedAt = os.time(),
+		duration = duration,
+	}
+	DataService.markDirty(profile)
+	PlayerState.push(player)
+	return true
+end
+
+function ExpeditionService.collectHatchery(player)
+	local profile = DataService.get(player)
+	if not profile or not profile.ready then
+		return 0
+	end
+	local data = profile.data
+	local now = os.time()
+	if data.incubating and now >= (data.incubating.startedAt + data.incubating.duration) then
+		data.hatchedCreatures = data.hatchedCreatures or {}
+		table.insert(data.hatchedCreatures, {
+			eggId = data.incubating.eggId,
+			hatchedAt = now,
+			lastCollect = now,
+		})
+		data.incubating = nil
+	end
+	local total = 0
+	for _, c in ipairs(data.hatchedCreatures or {}) do
+		local nest = Config.Nests.items[c.eggId]
+		local rate = nest and nest.coinRate or 3
+		local elapsed = math.max(0, now - (c.lastCollect or now))
+		local earned = math.min(500, elapsed * rate)
+		if earned > 0 then
+			total = total + earned
+			c.lastCollect = now
+		end
+	end
+	if total > 0 then
+		data.coins = math.min(data.coins + total, Config.Data.maxCoins)
+		DataService.markDirty(profile)
+		PlayerState.push(player)
+	end
+	return total
+end
+
+function ExpeditionService.pickupEgg(player, nestId)
+	local profile = DataService.get(player)
+	if not profile or not profile.ready then
+		return false
+	end
+	local exp = getExp(player)
+	if exp.takenNests[nestId] then
+		return false
+	end
+	local cap = 1 + (profile.data.tiers.carry or 0)
+	if #exp.carried >= cap then
+		return false
+	end
+	exp.takenNests[nestId] = true
+	table.insert(exp.carried, nestId)
+	exp.state = "Chased"
+	Remotes.ExpeditionEvent:FireClient(player, { t = "pickup", nestId = nestId, carried = exp.carried })
+	return true
+end
+
+function ExpeditionService.onCaptured(player)
+	local exp = getExp(player)
+	exp.carried = {}
+	exp.takenNests = {}
+	exp.state = "Hub"
+	Remotes.ExpeditionEvent:FireClient(player, { t = "captured" })
+end
+
+function ExpeditionService.onSafeReturn(player)
+	local profile = DataService.get(player)
+	local exp = getExp(player)
+	if not profile or not profile.ready or #exp.carried == 0 then
+		return 0
+	end
+	local data = profile.data
+	data.bankedEggs = data.bankedEggs or {}
+	data.discoveredNests = data.discoveredNests or {}
+	local count = #exp.carried
+	for _, nestId in ipairs(exp.carried) do
+		table.insert(data.bankedEggs, nestId)
+		data.discoveredNests[nestId] = true
+	end
+	exp.carried = {}
+	exp.takenNests = {}
+	exp.state = "Hub"
+	DataService.markDirty(profile)
+	PlayerState.push(player)
+	Remotes.ExpeditionEvent:FireClient(player, { t = "returned", banked = count })
+	return count
+end
+
+function ExpeditionService.init()
+	Remotes.TrainSpeed.OnServerEvent:Connect(function(player)
+		ExpeditionService.trainSpeed(player)
+	end)
+	Remotes.StartIncubation.OnServerEvent:Connect(function(player, eggIndex)
+		ExpeditionService.startIncubation(player, eggIndex)
+	end)
+	Remotes.CollectHatchery.OnServerEvent:Connect(function(player)
+		ExpeditionService.collectHatchery(player)
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		active[player] = nil
+	end)
+end
+
+return ExpeditionService
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX13"><Properties><string name="Name">LaneService</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- LaneService.lua (ModuleScript)
 -- Gives every player a private copy of CRASHYARD (max 4 lanes) and releases it on leave.
 
@@ -2676,7 +2946,7 @@ function LaneService.release(player)
 end
 
 return LaneService
-]]></ProtectedString></Properties></Item><Item class="Script" referent="RBX13"><Properties><string name="Name">Main</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="Script" referent="RBX14"><Properties><string name="Name">Main</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Main.server.lua (Script, ServerScriptService/CrashLabServer/Main)
 -- Entry point: wires players, lanes, remotes, the run monitor and saving together.
 
@@ -2697,6 +2967,8 @@ local RunController = require(script.Parent.RunController)
 local UpgradeService = require(script.Parent.UpgradeService)
 local PetService = require(script.Parent.PetService)
 PetService.init()
+local ExpeditionService = require(script.Parent.ExpeditionService)
+ExpeditionService.init()
 local PlayerState = require(script.Parent.PlayerState)
 local ScoreboardService = require(script.Parent.ScoreboardService)
 
@@ -2875,7 +3147,7 @@ end
 game:BindToClose(function()
 	DataService.saveAllBlocking()
 end)
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX14"><Properties><string name="Name">ModelImport</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX15"><Properties><string name="Name">ModelImport</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- ModelImport.lua (ModuleScript)
 --
 -- Turns the Sculta .glb models in art/sculta/out into a Roblox visual layer.
@@ -2985,7 +3257,7 @@ function ModelImport.attachRig(buster)
 end
 
 return ModelImport
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX15"><Properties><string name="Name">PetService</string><ProtectedString name="Source"><![CDATA[-- Server-owned Pet Dispenser hatching, inventory, and equip service.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX16"><Properties><string name="Name">PetService</string><ProtectedString name="Source"><![CDATA[-- Server-owned Pet Dispenser hatching, inventory, and equip service.
 -- All rolls, costs, inventory capacity, equip state, and rewards are server-validated.
 
 local HttpService = game:GetService("HttpService")
@@ -3141,7 +3413,7 @@ function PetService.init()
 end
 
 return PetService
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX16"><Properties><string name="Name">PlayerState</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX17"><Properties><string name="Name">PlayerState</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- PlayerState.lua (ModuleScript) - builds and pushes the per-player snapshot (coins, tiers, bests, save status).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -3202,7 +3474,7 @@ function PlayerState.event(player, payload)
 end
 
 return PlayerState
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX17"><Properties><string name="Name">RunController</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX18"><Properties><string name="Name">RunController</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- RunController.lua (ModuleScript)
 -- Server-authoritative run state machine, per lane:
 --   Ready (dummy loaded in launcher) -> Flying (launched, monitored) -> Resolved (rewards paid ONCE, result shown)
@@ -3872,7 +4144,7 @@ function RunController.dispose(lane)
 end
 
 return RunController
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX18"><Properties><string name="Name">ScoreboardService</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX19"><Properties><string name="Name">ScoreboardService</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- ScoreboardService.lua (ModuleScript)
 --
 -- Glue between the session scoreboard (pure maths, ReplicatedStorage/CrashLab/SessionBoard.lua) and
@@ -3937,7 +4209,7 @@ function ScoreboardService.count()
 end
 
 return ScoreboardService
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX19"><Properties><string name="Name">UpgradeService</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX20"><Properties><string name="Name">UpgradeService</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- UpgradeService.lua (ModuleScript) - server-validated coin purchases.
 -- The whole purchase runs without yielding, so two quick clicks cannot both succeed.
 
@@ -4017,7 +4289,7 @@ function UpgradeService.buy(player, id)
 end
 
 return UpgradeService
-]]></ProtectedString></Properties></Item></Item></Item><Item class="StarterPlayer" referent="RBX33"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX32"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX31"><Properties><string name="Name">CrashLabClient</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item></Item></Item><Item class="StarterPlayer" referent="RBX34"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX33"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX32"><Properties><string name="Name">CrashLabClient</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- CrashLabClient (LocalScript, StarterPlayerScripts/CrashLabClient)
 -- Input (touch + keyboard), trajectory preview, camera mode switching, hit feedback.
 -- The server stays authoritative: the client only requests SetAim / Launch / Reset / Buy.
@@ -5203,7 +5475,7 @@ task.spawn(function()
 end)
 
 remotes.ClientReady:FireServer()
-]]></ProtectedString></Properties><Item class="ModuleScript" referent="RBX22"><Properties><string name="Name">Announcer</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties><Item class="ModuleScript" referent="RBX23"><Properties><string name="Name">Announcer</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Announcer.lua (ModuleScript, client) - the PA intercom voice queue.
 --
 -- Rules implemented from the production brief:
@@ -5389,7 +5661,7 @@ function Announcer.resetQueue()
 end
 
 return Announcer
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX23"><Properties><string name="Name">CameraRig</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX24"><Properties><string name="Name">CameraRig</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- CameraRig.lua (ModuleScript, client)
 --
 -- TWO modes, one render-step binding each. They never run at the same time and every state change
@@ -5970,7 +6242,7 @@ function CameraRig.frameReady(folder)
 end
 
 return CameraRig
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX24"><Properties><string name="Name">Cinematics</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX25"><Properties><string name="Name">Cinematics</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Cinematics.lua (ModuleScript, client) - the three "cutscenes" from the production brief.
 --
 -- These are deliberately NOT camera cuts. The brief is explicit: the player keeps full
@@ -6170,7 +6442,7 @@ function Cinematics.cancelAll()
 end
 
 return Cinematics
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX25"><Properties><string name="Name">Effects</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX26"><Properties><string name="Name">Effects</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Effects.lua (ModuleScript, client) - trajectory preview beads + comic popups / stars (all local, bounded).
 
 local TweenService = game:GetService("TweenService")
@@ -6514,7 +6786,7 @@ function Effects.highlightContract(lane, contractId)
 end
 
 return Effects
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX26"><Properties><string name="Name">PetFollower</string><ProtectedString name="Source"><![CDATA[-- Client-side Safety Duck follower (Stage 6: first visible pet).
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX27"><Properties><string name="Name">PetFollower</string><ProtectedString name="Source"><![CDATA[-- Client-side Safety Duck follower (Stage 6: first visible pet).
 --
 -- Lightweight, zero-physics-cost follower:
 --   * Anchored, CanCollide = false, CanTouch = false, CanQuery = false, Massless = true
@@ -6752,7 +7024,7 @@ function PetFollower.destroy()
 end
 
 return PetFollower
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX27"><Properties><string name="Name">PowerSlider</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX28"><Properties><string name="Name">PowerSlider</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- PowerSlider.lua (ModuleScript, client)
 --
 -- Pure maths for the labelled Power slider. No Roblox types, so it is unit-testable.
@@ -6860,7 +7132,7 @@ function PowerSlider:label(value)
 end
 
 return PowerSlider
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX28"><Properties><string name="Name">Sfx</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX29"><Properties><string name="Name">Sfx</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Sfx.lua (ModuleScript, client) - the sound engine for RAGDOLL CRASH LAB.
 --
 -- WHAT EXISTS HERE
@@ -7498,7 +7770,7 @@ function Sfx.reset()
 end
 
 return Sfx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX29"><Properties><string name="Name">TouchInput</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX30"><Properties><string name="Name">TouchInput</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- TouchInput.lua (ModuleScript, client)
 --
 -- The gesture arbiter for touch aiming. Deliberately contains NO Roblox types: it is a pure state
@@ -7660,7 +7932,7 @@ function TouchInput:isAimOwner(id)
 end
 
 return TouchInput
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX30"><Properties><string name="Name">UI</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX31"><Properties><string name="Name">UI</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- UI.lua (ModuleScript, client) - the whole HUD, built from code (no image assets).
 --
 -- WHY THIS FILE WAS REWRITTEN

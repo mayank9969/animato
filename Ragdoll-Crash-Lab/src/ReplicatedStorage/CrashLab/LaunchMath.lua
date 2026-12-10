@@ -101,4 +101,24 @@ function LaunchMath.trajectory(startPos, velocity, groundY, maxPoints, dt)
 	return pts, false
 end
 
+function LaunchMath.windAdjustedVelocity(velocity, windX)
+	return velocity + Vector3.new(windX or 0, 0, 0)
+end
+
+function LaunchMath.spreadRadius(distance, luckLevel, petLuckBonus)
+	local S = Config.Spread
+	local base = S.baseRadius + math.max(0, distance or 0) * S.distanceFactor
+	local reduction = math.min(S.maxReduction, (luckLevel or 0) * S.luckReductionPerLevel + (petLuckBonus or 0))
+	return math.max(0.8, base * (1 - reduction))
+end
+
+function LaunchMath.spreadLabel(radius)
+	if radius <= 4.5 then
+		return "Steady"
+	elseif radius <= 8.0 then
+		return "Variable"
+	end
+	return "Risky"
+end
+
 return LaunchMath

@@ -28,14 +28,19 @@ end
 
 local function defaultData()
 	return {
-		version = 1,
+		version = 2,
 		coins = 0,
 		powerLevel = 0,
 		rebirths = 0,
 		petTier = 0,
 		petInventory = {},
 		equippedPetUid = nil,
-		tiers = { spring = 0, rubber = 0, bearings = 0 },
+		bankedEggs = {},
+		incubating = nil,
+		hatchedCreatures = {},
+		trainSpeed = 0,
+		discoveredNests = {},
+		tiers = { power = 0, speed = 0, luck = 0, carry = 0, hatch = 0 },
 		best = { distance = 0, props = 0, score = 0 },
 		hat = false,
 		runs = 0,

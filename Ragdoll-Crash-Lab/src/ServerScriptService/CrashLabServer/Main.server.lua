@@ -19,6 +19,8 @@ local RunController = require(script.Parent.RunController)
 local UpgradeService = require(script.Parent.UpgradeService)
 local PetService = require(script.Parent.PetService)
 PetService.init()
+local ExpeditionService = require(script.Parent.ExpeditionService)
+ExpeditionService.init()
 local PlayerState = require(script.Parent.PlayerState)
 local ScoreboardService = require(script.Parent.ScoreboardService)
 

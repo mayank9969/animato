@@ -239,6 +239,9 @@ Config.PetDispenser = {
 			rarity = "Common",
 			weight = 70,
 			multiplier = 1.10,
+			perkType = "speed",
+			perkValue = 0.12,
+			perkLabel = "+12% run speed",
 		},
 		springSlime = {
 			id = "springSlime",
@@ -246,6 +249,9 @@ Config.PetDispenser = {
 			rarity = "Rare",
 			weight = 25,
 			multiplier = 1.25,
+			perkType = "luck",
+			perkValue = 0.20,
+			perkLabel = "-20% landing spread",
 		},
 		turboPigeon = {
 			id = "turboPigeon",
@@ -253,6 +259,9 @@ Config.PetDispenser = {
 			rarity = "Epic",
 			weight = 5,
 			multiplier = 1.50,
+			perkType = "hatch",
+			perkValue = 0.25,
+			perkLabel = "+25% hatch speed",
 		},
 	},
 }
@@ -282,13 +291,65 @@ Config.Contracts = {
 	},
 }
 
-Config.Upgrades = {
-	maxTier = 3,
-	order = { "spring", "rubber", "bearings" },
+-- Egg-Retrieval Configuration (Version 2)
+Config.Wind = {
+	min = -12,
+	max = 12,
+	changeInterval = 12,
+}
+
+Config.Spread = {
+	baseRadius = 2.0,
+	distanceFactor = 0.045,
+	luckReductionPerLevel = 0.12,
+	maxReduction = 0.72,
+}
+
+Config.Nests = {
+	order = { "starter", "farther" },
 	items = {
-		spring = { name = "Heavy Spring", costs = { 20, 100, 300 }, blurb = "Launch speed +15% per tier" },
-		rubber = { name = "Superball Rubber", costs = { 70, 175, 400 }, blurb = "Buster bounces more" },
-		bearings = { name = "Greased Bearings", costs = { 90, 225, 500 }, blurb = "Less sliding friction" },
+		starter = {
+			id = "starter",
+			name = "Mossy Nest",
+			d = 95,
+			x = 0,
+			radius = 22,
+			eggId = "mossy",
+			eggName = "Mossy Egg",
+			eggValue = 40,
+			hatchSeconds = 12,
+			coinRate = 3,
+			guardianSpeed = 13,
+			guardianRange = 5.5,
+			alertDelay = 0.8,
+		},
+		farther = {
+			id = "farther",
+			name = "Skyline Nest",
+			d = 175,
+			x = 18,
+			radius = 14,
+			eggId = "skyline",
+			eggName = "Skyline Egg",
+			eggValue = 110,
+			hatchSeconds = 25,
+			coinRate = 8,
+			guardianSpeed = 16,
+			guardianRange = 6.0,
+			alertDelay = 0.6,
+		},
+	},
+}
+
+Config.Upgrades = {
+	maxTier = 5,
+	order = { "power", "speed", "luck", "carry", "hatch" },
+	items = {
+		power = { name = "Cannon Power", costs = { 30, 75, 160, 320, 600 }, blurb = "+10% launch speed per level" },
+		speed = { name = "Runner Boots", costs = { 25, 65, 140, 280, 520 }, blurb = "+1.5 walkspeed per level" },
+		luck = { name = "Steady Sight", costs = { 35, 80, 175, 350, 650 }, blurb = "-12% landing spread per level" },
+		carry = { name = "Egg Satchel", costs = { 80, 200, 450, 900, 1600 }, blurb = "+1 egg carry capacity" },
+		hatch = { name = "Warm Incubator", costs = { 40, 100, 220, 440, 800 }, blurb = "+15% hatch speed per level" },
 	},
 }
 
