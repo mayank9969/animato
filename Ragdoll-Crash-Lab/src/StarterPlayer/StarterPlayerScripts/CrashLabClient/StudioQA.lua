@@ -3,6 +3,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
+local GuiService = game:GetService("GuiService")
 local Config = require(ReplicatedStorage:WaitForChild("CrashLab"):WaitForChild("Config"))
 
 local StudioQA = {}
@@ -120,23 +121,33 @@ function StudioQA.init()
 	local function layout()
 		local camera = workspace.CurrentCamera
 		local viewport = camera and camera.ViewportSize or Vector2.new(1280, 720)
-		local width = math.min(430, math.max(300, viewport.X - 20))
-		local height = math.min(720, math.max(420, viewport.Y - 80))
+		local topInset, bottomInset = Vector2.new(0, 0), Vector2.new(0, 0)
+		pcall(function() topInset, bottomInset = GuiService:GetGuiInset() end)
+		local compact = viewport.Y < 500 or viewport.X < 900
+		local sideInset = math.max(topInset.X, bottomInset.X)
+		local width = math.min(compact and 360 or 430, math.max(268, viewport.X - sideInset - 16))
+		local height = math.max(220, math.min(720, viewport.Y - topInset.Y - bottomInset.Y - 16))
+		local top = topInset.Y + 8
 		panel.Size = UDim2.fromOffset(width, height)
-		panel.Position = UDim2.new(1, -10, 0, 48)
-		toggle.Position = UDim2.new(1, -10, 0, 8)
-		if UserInputService.TouchEnabled or viewport.X < 540 then
-			toggle.AnchorPoint = Vector2.new(1, 0.5)
-			toggle.Position = UDim2.new(1, -8, 0.54, 0)
-		end
-		title.Position = UDim2.fromOffset(12, 7)
+		panel.Position = UDim2.new(1, -sideInset - 8, 0, top)
+		toggle.Size = UDim2.fromOffset(compact and 62 or 96, compact and 28 or 32)
+		toggle.Text = compact and "QA" or "QA TOOLS"
+		toggle.AnchorPoint = Vector2.new(1, 0)
+		toggle.Position = UDim2.new(1, -sideInset - 8, 0, top)
+		title.Position = UDim2.fromOffset(12, 6)
 		title.Size = UDim2.new(1, -100, 0, 28)
-		close.Position = UDim2.new(1, -42, 0, 8)
+		title.TextSize = compact and 15 or 18
+		close.Position = UDim2.new(1, -42, 0, 6)
 		close.Size = UDim2.fromOffset(30, 28)
-		status.Position = UDim2.fromOffset(10, 42)
-		status.Size = UDim2.new(1, -20, 0, 180)
-		scroll.Position = UDim2.fromOffset(8, 230)
-		scroll.Size = UDim2.new(1, -16, 1, -238)
+		local statusY = 38
+		local statusH = math.clamp(math.floor(height * (compact and 0.30 or 0.28)), compact and 64 or 90, compact and 112 or 170)
+		status.Position = UDim2.fromOffset(10, statusY)
+		status.Size = UDim2.new(1, -20, 0, statusH)
+		status.TextSize = compact and 10 or 11
+		status.TextTruncate = Enum.TextTruncate.AtEnd
+		local scrollY = statusY + statusH + 8
+		scroll.Position = UDim2.fromOffset(8, scrollY)
+		scroll.Size = UDim2.new(1, -16, 1, -scrollY - 8)
 	end
 
 	local requestBusy = false
@@ -205,7 +216,7 @@ function StudioQA.init()
 		return create("Frame", scroll, {
 			LayoutOrder = order,
 			BackgroundTransparency = 1,
-			Size = UDim2.new(1, -2, 0, height or 34),
+			Size = UDim2.new(1, -2, 0, height or 42),
 		})
 	end
 
@@ -236,7 +247,7 @@ function StudioQA.init()
 	end
 
 	local function inputRow(labelText, initial, width, callback)
-		local row = rowFrame(36)
+		local row = rowFrame(42)
 		local label = create("TextLabel", row, {
 			Text = labelText,
 			Font = BOLD,
@@ -261,8 +272,8 @@ function StudioQA.init()
 		})
 		corner(box, 4)
 		local set = actionButton(row, "SET", function() callback(box.Text) end, GREEN)
-		set.Position = UDim2.new(1, -38, 0, 0)
-		set.Size = UDim2.fromOffset(38, 36)
+		set.Position = UDim2.new(1, -42, 0, 0)
+		set.Size = UDim2.fromOffset(42, 42)
 		return box, label
 	end
 

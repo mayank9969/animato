@@ -43,10 +43,26 @@ end
 function PlayerState.snapshot(player)
 	local lane = LaneService.get(player)
 	local profile = DataService.get(player)
+	local world = LaneService.sharedWorld()
 	if not lane then
 		return nil
 	end
 	local data = profile and profile.data
+	local dailySnapshot = nil
+	if data and data.daily then
+		for _, challenge in ipairs(Config.DailyChallenges or {}) do
+			if challenge.id == data.daily.id then
+				dailySnapshot = {
+					title = challenge.title,
+					progress = data.daily.progress or 0,
+					target = challenge.target,
+					reward = challenge.reward,
+					complete = data.daily.claimed == true,
+				}
+				break
+			end
+		end
+	end
 	return {
 		lane = lane.index,
 		ready = profile ~= nil and profile.ready,
@@ -70,8 +86,13 @@ function PlayerState.snapshot(player)
 		trainSpeed = data and data.trainSpeed or 0,
 		discoveredNests = data and data.discoveredNests or {},
 		carriedEggs = lane.expedition and lane.expedition.carried or {},
+		expeditionState = lane.expedition and lane.expedition.state or "Hub",
 		windX = lane.windX or 0,
 		windLabel = math.abs(lane.windX or 0) < 1 and "Calm" or ((lane.windX or 0) > 0 and "Right" or "Left"),
+		dailyChallenge = dailySnapshot,
+		communityEggs = world and (world.communityEggs or 0) or 0,
+		communityTarget = Config.CommunityGoal and Config.CommunityGoal.eggsPerMilestone or 12,
+		communityReward = Config.CommunityGoal and Config.CommunityGoal.rewardCoins or 35,
 		effectivePetPerk = effectivePet(data),
 		effectiveRunSpeed = effectiveRunSpeed(player, data),
 		best = data and { distance = data.best.distance, props = data.best.props, score = data.best.score } or { distance = 0, props = 0, score = 0 },

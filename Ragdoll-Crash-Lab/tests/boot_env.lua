@@ -360,7 +360,7 @@ local function buildEnvironment(opts)
 
 	local uis = guardedService("UserInputService", {
 		TouchEnabled = true,
-		KeyboardEnabled = true,
+		KeyboardEnabled = not (opts and opts.touchOnly == true),
 		MouseEnabled = true,
 		GamepadEnabled = false,
 		GetFocusedTextBox = function()
@@ -373,6 +373,7 @@ local function buildEnvironment(opts)
 			return {}
 		end,
 	})
+	env.userInputService = uis
 
 	local guiService = guardedService("GuiService", {
 		TopbarInset = { Min = { X = 0, Y = 58 } },

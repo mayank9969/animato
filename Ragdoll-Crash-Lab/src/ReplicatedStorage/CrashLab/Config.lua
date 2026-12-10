@@ -20,14 +20,29 @@ Config.Data = {
 }
 
 ---------------------------------------------------------------------
--- Lanes (one private copy of the course per player, max 4)
+-- Shared public world: up to fourteen players use three reservable community cannons.
 ---------------------------------------------------------------------
 Config.Lanes = {
-	max = 4,
-	spacing = 220, -- gives private forest lanes a 72-stud visual/physics buffer along +X
-	originX = 1000, -- keeps lanes away from a default Baseplate at the world origin
+	max = 14,
+	spacing = 220, -- retained for compatibility; player lanes are logical, not world copies
+	originX = 1000, -- keeps the shared forest away from a default Baseplate at the world origin
 	originY = 0,
 	originZ = 0,
+}
+Config.Cannons = {
+	stations = {
+		{ id = "left", x = -25 },
+		{ id = "center", x = 0 },
+		{ id = "right", x = 25 },
+	},
+	queueLimit = 14,
+	reserveDistance = 16,
+}
+Config.CommunityGoal = { eggsPerMilestone = 12, rewardCoins = 35 }
+Config.DailyChallenges = {
+	{ id = "launch", activity = "launch", title = "Take 3 cannon rides", target = 3, reward = 30 },
+	{ id = "pickup", activity = "pickup", title = "Collect 2 nest eggs", target = 2, reward = 45 },
+	{ id = "return", activity = "return", title = "Bring an egg home", target = 1, reward = 60 },
 }
 
 ---------------------------------------------------------------------
@@ -198,7 +213,7 @@ Config.Spread = {
 }
 
 Config.Nests = {
-	order = { "starter", "farther" },
+	order = { "starter", "bramble", "farther" },
 	items = {
 		starter = {
 			id = "starter",
@@ -208,12 +223,29 @@ Config.Nests = {
 			radius = 22,
 			eggId = "mossy",
 			eggName = "Mossy Egg",
+			hatchlingName = "Moss Hopper",
 			eggValue = 40,
 			hatchSeconds = 12,
 			coinRate = 3,
 			guardianSpeed = 13,
 			guardianRange = 5.5,
 			alertDelay = 2.5, -- gives a fresh, untrained carrier time to react and follow the marked route
+		},
+		bramble = {
+			id = "bramble",
+			name = "Bramble Nest",
+			d = 137,
+			x = -19,
+			radius = 15,
+			eggId = "bramble",
+			eggName = "Bramble Egg",
+			hatchlingName = "Bramble Sprout",
+			eggValue = 75,
+			hatchSeconds = 18,
+			coinRate = 5,
+			guardianSpeed = 14,
+			guardianRange = 5.8,
+			alertDelay = 1.2,
 		},
 		farther = {
 			id = "farther",
@@ -223,6 +255,7 @@ Config.Nests = {
 			radius = 14,
 			eggId = "skyline",
 			eggName = "Skyline Egg",
+			hatchlingName = "Skyglider",
 			eggValue = 110,
 			hatchSeconds = 25,
 			coinRate = 8,
@@ -237,7 +270,7 @@ Config.Upgrades = {
 	maxTier = 5,
 	order = { "power", "luck", "carry", "hatch" },
 	items = {
-		power = { name = "Cannon Power", costs = { 30, 75, 160, 320, 600 }, blurb = "+10% launch speed per level" },
+		power = { name = "Cannon Power", costs = { 30, 75, 160, 320, 600 }, blurb = "+15% launch speed per level" },
 		luck = { name = "Steady Sight", costs = { 35, 80, 175, 350, 650 }, blurb = "-12% landing spread per level" },
 		carry = { name = "Egg Satchel", costs = { 80, 200, 450, 900, 1600 }, blurb = "+1 egg carry capacity" },
 		hatch = { name = "Warm Incubator", costs = { 40, 100, 220, 440, 800 }, blurb = "+15% hatch speed per level" },
@@ -263,7 +296,7 @@ Config.Upgrades = {
 Config.Cosmetics = {
 	enabled = true,
 	-- Order is the cycle order on the button.
-	order = { "toaster", "banana", "cardboard" },
+	order = { "toaster", "banana", "cardboard", "campScout", "eggBuddy" },
 	variants = {
 		toaster = {
 			name = "TOAST-1",
@@ -288,6 +321,22 @@ Config.Cosmetics = {
 			primary = Color3.fromRGB(184, 138, 84), -- card
 			accent = Color3.fromRGB(245, 76, 86), -- sticker
 			face = "Cringe",
+		},
+		campScout = {
+			name = "CAMP SCOUT",
+			blurb = "Trail-ready colours and a tiny explorer cap.",
+			model = "buster-camp-scout",
+			primary = Color3.fromRGB(67, 142, 93),
+			accent = Color3.fromRGB(246, 193, 73),
+			face = "Happy",
+		},
+		eggBuddy = {
+			name = "EGG BUDDY",
+			blurb = "A wobbly egg-shell suit for brave nest runners.",
+			model = "buster-egg-buddy",
+			primary = Color3.fromRGB(245, 221, 170),
+			accent = Color3.fromRGB(104, 181, 134),
+			face = "Shocked",
 		},
 	},
 }

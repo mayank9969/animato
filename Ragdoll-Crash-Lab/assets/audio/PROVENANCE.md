@@ -65,29 +65,35 @@ in the asset would make muting, ducking and volume changes impossible to get rig
 1. Open the experience in Studio.
 2. **View → Asset Manager → Audio → Upload**, and upload `assets/audio/music.ogg` (plus the 13 effect
    files if you want the effects too). Roblox requires Ogg Vorbis, which is what these are.
-3. For each upload, copy the **Asset ID** (a number).
-4. Paste them into `src/ReplicatedStorage/CrashLab/Config.lua`:
+3. Copy each uploaded **Audio Asset ID** from Asset Manager. The code assigns these values to `Sound.SoundId`, so the referenced assets must be Roblox audio assets, not images, meshes, animations, or models.
+4. Fill all 14 effect cue keys below. `thud.ogg` intentionally backs three different cues; the same uploaded audio ID can be reused for those keys. Upload music separately.
 
-   ```lua
-   Config.Audio = {
-       enabled = true,                    -- flip this LAST
-       sfx = {
-           blast = "rbxassetid://<id>",   -- and so on for each cue
-           ...
-       },
-       music = {
-           id = "rbxassetid://<music id>",
-           ...
-       },
-   }
-   ```
+   | Config key | Source file | Required type |
+   |---|---|---|
+   | `launch` | `blast.ogg` | Audio |
+   | `hiss` | `hiss.ogg` | Audio |
+   | `crateHit` | `crate.ogg` | Audio |
+   | `pinHit` | `pin.ogg` | Audio |
+   | `signBreak` | `sign.ogg` | Audio |
+   | `bodyFall` | `thud.ogg` | Audio |
+   | `landing` | `thud.ogg` | Audio |
+   | `streamerFly` | `whistle.ogg` | Audio |
+   | `coinTally` | `coins.ogg` | Audio |
+   | `missThud` | `thud.ogg` | Audio |
+   | `uiClick` | `click.ogg` | Audio |
+   | `goodShot` | `good.ogg` | Audio |
+   | `upgrade` | `upgrade.ogg` | Audio |
+   | `newBest` | `best.ogg` | Audio |
+   | `music.id` | `music.ogg` | Audio |
 
-5. Save, then **Home → Play**. The loop starts as soon as the HUD appears.
+5. Set `enabled = true` only after the uploads are accessible to this experience, then save and test in Studio. PA voice lines are a separate optional set; `Config.Audio.sounds` is empty, so the announcer remains silent until voice assets are uploaded and assigned.
 
 **Permissions.** Because the audio is uploaded by the owner of this experience, it is automatically
 usable in it. If you upload to a group, make sure the experience is owned by the same group. Nothing
 else is needed — no "experience permissions" dialog appears for your own uploads.
 
-**Until step 4 is done** the game is silent by design and says so: the help panel reads
-`Sound: off (14/14 effects need upload)` from `Sfx.summary()`, and the server output logs one
-warning. It does **not** substitute a library id, and it does **not** claim to have audio.
+**Until step 5 is done** the game is silent by design: the Settings panel reports the 14/14 SFX cues as unconfigured and music as not configured. Its SFX and MUSIC controls show `N/A` and are disabled while no usable IDs are configured. The code does not substitute a library ID or imply that audio is active.
+
+## Reported ID audit: `203785492`
+
+A repository-wide audit of `src/`, the project files, and the generated `RagdollCrashLab.rbxlx` outputs finds **no reference** to `203785492`; it is not present in current shipped code or either rebuilt place. The audio code expects an Audio asset because it assigns configured IDs to `Sound.SoundId`. The Studio message says the ID's asset type did not match the requested type, but that message alone does not disclose the ID's actual catalog type. No Roblox asset-metadata access or Studio instance/property trace was available here, so the actual catalog type cannot be identified honestly from this checkout. Do not reuse that ID. If it reappears in Studio, inspect the failing instance/property and look up the ID in Asset Manager/Creator Dashboard before deciding whether it is an image, mesh, animation, or another type.

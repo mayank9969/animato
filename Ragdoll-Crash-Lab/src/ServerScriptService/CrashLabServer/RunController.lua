@@ -16,8 +16,10 @@ local LaneService = require(script.Parent.LaneService)
 local CourseBuilder = require(script.Parent.CourseBuilder)
 local DummyBuilder = require(script.Parent.DummyBuilder)
 local PlayerState = require(script.Parent.PlayerState)
+local CampService = require(script.Parent.CampService)
 local C = Build.Colors
 local RunController = {}
+local dropStation
 
 local function tiersOf(player)
 	local profile = DataService.get(player)
@@ -49,8 +51,10 @@ end
 
 function RunController.loadDummy(lane)
 	destroyDummy(lane)
+	if not lane.station or lane.station.owner ~= lane.player then return end
 	local tiers, profile = tiersOf(lane.player)
-	local _, _, cf = LaunchMath.launchState(lane.cf, lane.yaw, lane.pitch, tiers.power or 0)
+	local origin = lane.launchCF or lane.station.cf
+	local _, _, cf = LaunchMath.launchState(origin, lane.yaw, lane.pitch, tiers.power or 0, lane.power)
 	lane.dummy = DummyBuilder.build(lane.dummyFolder, cf, tiers, profile and profile.data.hat, cosmeticOf(lane))
 end
 
@@ -139,6 +143,7 @@ local function resolve(lane, reason)
 	end
 	destroyDummy(lane)
 	lane.run = nil
+	dropStation(lane, true) -- keep the cannon reserved for the entire flight, release only on landing
 	lane.state = "Ready"
 	RunController.loadDummy(lane)
 	PlayerState.event(lane.player, {
@@ -148,6 +153,7 @@ local function resolve(lane, reason)
 		nestId = discovered,
 		windX = run.windX,
 		spread = run.spreadRadius,
+		rating = discovered and "NEST LANDING" or (run.maxDist >= 150 and "LONG SHOT" or "NICE FLIGHT"),
 	})
 	PlayerState.event(lane.player, { t = "state", state = "Ready", yaw = lane.yaw, pitch = lane.pitch, power = lane.power })
 	PlayerState.push(lane.player)
@@ -246,9 +252,136 @@ function RunController.initLane(lane)
 	RunController.refreshEquipment(lane)
 end
 
+local promoteNext
+local function queuePosition(station, player)
+	for index, queued in ipairs(station.queue or {}) do
+		if queued == player then return index end
+	end
+	return nil
+end
+
+local function updateStationStatus(station)
+	local count = #(station.queue or {})
+	if station.zone then station.zone:SetAttribute("QueueCount", count) end
+	if station.statusLabel then
+		local state = station.owner and "IN USE" or "FREE"
+		local suffix = count > 0 and string.format(" · %d WAITING", count) or ""
+		station.statusLabel.Text = string.upper(station.id) .. " CANNON  |  " .. state .. suffix
+		station.statusLabel.BackgroundColor3 = station.owner and Color3.fromRGB(112, 71, 36) or Color3.fromRGB(31, 55, 48)
+	end
+end
+
+local function removeFromQueues(player)
+	local world = LaneService.sharedWorld()
+	for _, station in pairs(world and world.stations or {}) do
+		for index = #(station.queue or {}), 1, -1 do
+			if station.queue[index] == player then
+				table.remove(station.queue, index)
+				updateStationStatus(station)
+			end
+		end
+	end
+end
+
+dropStation = function(lane, keepDummy)
+	local station = lane.station
+	if station and station.owner == lane.player then
+		station.owner = nil
+		if station.zone then
+			station.zone:SetAttribute("Busy", false)
+			station.zone:SetAttribute("OwnerUserId", nil)
+		end
+		updateStationStatus(station)
+	end
+	lane.station = nil
+	lane.barrel = nil
+	lane.launcherUpgrades = nil
+	lane.launchCF = lane.cf
+	lane.zone = nil
+	if lane.folder and lane.folder.Parent then lane.folder:SetAttribute("Origin", lane.cf) end
+	if not keepDummy and lane.state == "Ready" then destroyDummy(lane) end
+	if station and promoteNext then task.defer(promoteNext, station) end
+end
+
+function RunController.selectCannon(player, stationId)
+	local lane = LaneService.get(player)
+	local profile = DataService.get(player)
+	local station = lane and lane.stations and lane.stations[stationId]
+	if not lane or lane.state ~= "Ready" or not profile or not profile.ready or not station then
+		return false, "Cannon unavailable"
+	end
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local zone = station.zone
+	if not (root and zone and zone.Parent) then return false, "Walk up to a cannon first" end
+	local localPoint = zone.CFrame:PointToObjectSpace(root.Position)
+	if math.abs(localPoint.X) > zone.Size.X / 2 + 4 or math.abs(localPoint.Z) > zone.Size.Z / 2 + 4 or math.abs(localPoint.Y) > zone.Size.Y / 2 + 8 then
+		return false, "Walk up to the cannon first"
+	end
+	if station.owner and station.owner ~= player then
+		local existing = queuePosition(station, player)
+		if not existing then
+			removeFromQueues(player)
+			station.queue = station.queue or {}
+			if #station.queue >= (Config.Cannons.queueLimit or Config.Lanes.max) then
+				return false, "That line is full. Try another cannon!"
+			end
+			table.insert(station.queue, player)
+			existing = #station.queue
+		end
+		updateStationStatus(station)
+		return false, "queued", existing
+	end
+	removeFromQueues(player)
+	if lane.station == station then return true, stationId end
+	dropStation(lane, false)
+	station.owner = player
+	zone:SetAttribute("Busy", true)
+	zone:SetAttribute("OwnerUserId", player.UserId)
+	lane.station = station
+	lane.barrel = station.barrel
+	lane.launcherUpgrades = station.launcherUpgrades
+	lane.launchCF = station.cf
+	lane.zone = station.zone
+	lane.folder:SetAttribute("Origin", station.cf)
+	updateStationStatus(station)
+	local tiers = profile.data.tiers or {}
+	CourseBuilder.updateLauncherVisuals(lane, tiers)
+	CourseBuilder.aimLauncher(lane, lane.yaw, lane.pitch)
+	RunController.loadDummy(lane)
+	return true, stationId
+end
+
+promoteNext = function(station)
+	if station.owner then return end
+	while #(station.queue or {}) > 0 do
+		local player = table.remove(station.queue, 1)
+		updateStationStatus(station)
+		local lane = LaneService.get(player)
+		local ok, result = RunController.selectCannon(player, station.id)
+		if ok and lane and lane.station == station then
+			PlayerState.event(player, { t = "cannonSelected", stationId = station.id, stationOrigin = station.cf })
+			PlayerState.push(player)
+			return
+		elseif player and player.Parent then
+			PlayerState.event(player, { t = "cannonDenied", reason = result or "You left the cannon line." })
+		end
+	end
+	updateStationStatus(station)
+end
+
+function RunController.releaseCannon(player)
+	removeFromQueues(player)
+	local lane = LaneService.get(player)
+	if not lane or not lane.station then return false end
+	if lane.state == "Flying" then return false end
+	dropStation(lane, false)
+	return true
+end
+
 function RunController.setAim(player, yaw, pitch, power)
 	local lane = LaneService.get(player)
-	if not lane or lane.state ~= "Ready" then
+	if not lane or lane.state ~= "Ready" or not lane.station or lane.station.owner ~= player then
 		return
 	end
 	if not LaunchMath.isNumber(yaw) or not LaunchMath.isNumber(pitch) then
@@ -268,7 +401,7 @@ function RunController.setAim(player, yaw, pitch, power)
 	CourseBuilder.aimLauncher(lane, lane.yaw, lane.pitch)
 	if lane.dummy then
 		local tiers = tiersOf(player)
-		local _, _, cf = LaunchMath.launchState(lane.cf, lane.yaw, lane.pitch, tiers.power or 0, lane.power)
+		local _, _, cf = LaunchMath.launchState(lane.launchCF or lane.cf, lane.yaw, lane.pitch, tiers.power or 0, lane.power)
 		lane.dummy:PivotTo(cf)
 	end
 end
@@ -279,7 +412,7 @@ function RunController.launch(player, yaw, pitch, power)
 	if not lane or not profile or not profile.ready then
 		return
 	end
-	if lane.state ~= "Ready" or not lane.dummy or not lane.dummy.Parent then
+	if lane.state ~= "Ready" or not lane.station or lane.station.owner ~= player or not lane.dummy or not lane.dummy.Parent then
 		return
 	end
 	local now = os.clock()
@@ -287,16 +420,18 @@ function RunController.launch(player, yaw, pitch, power)
 		return
 	end
 	lane.lastLaunch = now
+	CampService.progress(player, "launch", 1)
 
 	lane.yaw, lane.pitch = LaunchMath.sanitizeAim(yaw, pitch, lane.yaw, lane.pitch)
 	lane.power = LaunchMath.sanitizePower(power, lane.power)
 	local tiers = profile.data.tiers
+	local launchCF = lane.launchCF or lane.cf
 	local powerLevel = 0 -- legacy powerLevel is preserved in the save but not double-counted with Cannon Power.
-	local _, baseVelocity, poseCF = LaunchMath.launchState(lane.cf, lane.yaw, lane.pitch, tiers.power or 0, lane.power, powerLevel)
+	local _, baseVelocity, poseCF = LaunchMath.launchState(launchCF, lane.yaw, lane.pitch, tiers.power or 0, lane.power, powerLevel)
 	local shotWind = lane.windX or 0
-	local velocity = LaunchMath.windAdjustedVelocity(baseVelocity, shotWind, lane.cf)
-	local startPos = select(1, LaunchMath.launchState(lane.cf, lane.yaw, lane.pitch, tiers.power or 0, lane.power, powerLevel))
-	local _, predictedDistance = LaunchMath.predictedLanding(lane.cf, startPos, baseVelocity, lane.cf.Position.Y + Config.Launch.hoverHeight, shotWind)
+	local velocity = LaunchMath.windAdjustedVelocity(baseVelocity, shotWind, launchCF)
+	local startPos = select(1, LaunchMath.launchState(launchCF, lane.yaw, lane.pitch, tiers.power or 0, lane.power, powerLevel))
+	local _, predictedDistance = LaunchMath.predictedLanding(launchCF, startPos, baseVelocity, lane.cf.Position.Y + Config.Launch.hoverHeight, shotWind)
 	local luckBonus = 0
 	if profile.data.equippedPetUid and Config.PetDispenser then
 		for _, entry in ipairs(profile.data.petInventory or {}) do
@@ -310,7 +445,7 @@ function RunController.launch(player, yaw, pitch, power)
 	local randomUnit = lane.qaSpreadRng and lane.qaSpreadRng:NextNumber() or math.random()
 	local sample = (randomUnit * 2 - 1) * spreadRadius
 	local flightSeconds = LaunchMath.flightTimeToGround(startPos, velocity, lane.cf.Position.Y + Config.Launch.hoverHeight)
-	velocity = LaunchMath.withSpread(velocity, sample, flightSeconds, lane.cf)
+	velocity = LaunchMath.withSpread(velocity, sample, flightSeconds, launchCF)
 
 	CourseBuilder.aimLauncher(lane, lane.yaw, lane.pitch)
 	lane.dummy:PivotTo(poseCF)
@@ -353,8 +488,9 @@ function RunController.launch(player, yaw, pitch, power)
 	local barrelPart = lane.barrel.PrimaryPart
 	local muzzle = barrelPart.Position + barrelPart.CFrame.LookVector * Config.Launcher.barrelLength
 	Build.puff(lane, muzzle, C.White, 3, 16)
+	-- Station ownership stays with this player through the flight and is released in resolve().
 
-	PlayerState.event(player, { t = "state", state = "Flying", yaw = lane.yaw, pitch = lane.pitch, power = lane.power })
+	PlayerState.event(player, { t = "state", state = "Flying", yaw = lane.yaw, pitch = lane.pitch, power = lane.power, origin = lane.cf })
 	PlayerState.push(player)
 end
 
@@ -405,6 +541,8 @@ end
 
 -- Called when a lane is being torn down (player left).
 function RunController.dispose(lane)
+	removeFromQueues(lane.player)
+	dropStation(lane, true)
 	if lane.run then
 		lane.run.resolved = true
 		lane.run = nil

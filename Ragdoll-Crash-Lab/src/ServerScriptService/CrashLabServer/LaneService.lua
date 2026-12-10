@@ -1,6 +1,6 @@
 --!nocheck
 -- LaneService.lua (ModuleScript)
--- Gives every player a private copy of CRASHYARD (max 4 lanes) and releases it on leave.
+-- Gives each player private run/expedition state in one shared CRASHYARD, then releases it on leave.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -12,6 +12,7 @@ local LaneService = {}
 local byIndex = {}
 local byPlayer = {}
 local lanesRoot = nil
+local sharedWorld = nil
 
 local function getRoot()
 	if lanesRoot and lanesRoot.Parent then
@@ -24,6 +25,30 @@ local function getRoot()
 		lanesRoot.Parent = workspace
 	end
 	return lanesRoot
+end
+
+local function getSharedWorld()
+	if sharedWorld and sharedWorld.folder and sharedWorld.folder.Parent then
+		return sharedWorld
+	end
+	local worldFolder = Instance.new("Folder")
+	worldFolder.Name = "SharedWorld"
+	worldFolder.Parent = getRoot()
+	local L = Config.Lanes
+	sharedWorld = {
+		cf = CFrame.new(L.originX, L.originY, L.originZ),
+		folder = worldFolder,
+		windX = math.random(Config.Wind.min, Config.Wind.max),
+		communityEggs = 0,
+		communityMilestone = 0,
+	}
+	worldFolder:SetAttribute("Origin", sharedWorld.cf)
+	CourseBuilder.buildStatic(sharedWorld)
+	return sharedWorld
+end
+
+function LaneService.sharedWorld()
+	return sharedWorld
 end
 
 function LaneService.get(player)
@@ -72,12 +97,17 @@ function LaneService.assign(player)
 		return nil
 	end
 
-	local L = Config.Lanes
+	local world = getSharedWorld()
 	local lane = {
 		index = index,
 		player = player,
-		cf = CFrame.new(L.originX + (index - 1) * L.spacing, L.originY, L.originZ),
-		state = "Loading", -- Loading | Ready | Flying | Resolved
+		cf = world.cf,
+		static = world.static,
+		nests = world.nests,
+		stations = world.stations,
+		spawnPart = world.spawnPart,
+		expedition = { carried = {}, state = "Hub" },
+		state = "Loading", -- each player's run state is private; the environment is shared
 		yaw = Config.Aim.defaultYaw,
 		pitch = Config.Aim.defaultPitch,
 		power = Config.Power.default,
@@ -85,16 +115,22 @@ function LaneService.assign(player)
 		propConns = {},
 		lastAim = 0,
 		lastLaunch = 0,
-		windX = math.random(Config.Wind.min, Config.Wind.max),
+		windX = world.windX,
 		windLabel = nil,
 	}
 
 	local folder = Instance.new("Folder")
 	folder.Name = "Lane" .. index
+	local spawnSlot = index - 1
+	local spawnColumn = spawnSlot % 7
+	local spawnRow = math.floor(spawnSlot / 7)
+	local spawnX = -48 + spawnColumn * 16
+	local spawnD = spawnRow == 0 and -53 or -38
+	lane.spawnCF = lane.cf * CFrame.new(spawnX, 3.5, -spawnD)
 	folder:SetAttribute("Origin", lane.cf)
+	folder:SetAttribute("CourseOrigin", lane.cf)
 	folder:SetAttribute("OwnerUserId", player.UserId)
 	lane.folder = folder
-
 	lane.propsFolder = Instance.new("Folder")
 	lane.propsFolder.Name = "Props"
 	lane.propsFolder.Parent = folder
@@ -104,8 +140,6 @@ function LaneService.assign(player)
 	lane.debris = Instance.new("Folder")
 	lane.debris.Name = "Debris"
 	lane.debris.Parent = folder
-
-	CourseBuilder.buildStatic(lane)
 	folder.Parent = getRoot()
 
 	byIndex[index] = lane
@@ -135,6 +169,16 @@ function LaneService.release(player)
 	-- the slot to nobody -- worse than leaving the owner in place.
 	if byIndex[lane.index] == lane then
 		byIndex[lane.index] = nil
+	end
+	if lane.station and lane.station.owner == player then
+		lane.station.owner = nil
+		if lane.station.zone then
+			lane.station.zone:SetAttribute("Busy", false)
+			lane.station.zone:SetAttribute("OwnerUserId", nil)
+		end
+		if lane.station.statusLabel then
+			lane.station.statusLabel.Text = string.upper(lane.station.id) .. " CANNON  |  FREE"
+		end
 	end
 	lane.state = "Released"
 	lane.run = nil

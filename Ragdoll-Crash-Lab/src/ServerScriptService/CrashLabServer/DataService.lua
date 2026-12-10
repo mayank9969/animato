@@ -56,6 +56,7 @@ local function defaultData()
 		hatchedCreatures = {},
 		trainSpeed = 0,
 		discoveredNests = {},
+		daily = {},
 		legacyTiers = { spring = 0, rubber = 0, bearings = 0 },
 		tiers = { power = 0, speed = 0, luck = 0, carry = 0, hatch = 0, spring = 0, rubber = 0, bearings = 0 },
 		best = { distance = 0, props = 0, score = 0 },
@@ -125,7 +126,7 @@ local function sanitize(raw)
 			if Config.Nests.items[eggId] and #d.bankedEggs < 24 then table.insert(d.bankedEggs, eggId) end
 		end
 	end
-	local tripOutcomes = { Banked = true, Captured = true, Fell = true }
+	local tripOutcomes = { Banked = true, Captured = true, Fell = true, Empty = true }
 	if type(raw.lastTrip) == "table" and type(raw.lastTrip.outcome) == "string" and tripOutcomes[raw.lastTrip.outcome] then
 		local eggs = {}
 		if type(raw.lastTrip.eggs) == "table" then
@@ -143,6 +144,16 @@ local function sanitize(raw)
 		for id, found in pairs(raw.discoveredNests) do
 			if Config.Nests.items[id] and found == true then d.discoveredNests[id] = true end
 		end
+	end
+	local dailyList = Config.DailyChallenges or {}
+	if #dailyList > 0 then
+		local dayNumber = math.floor(os.time() / 86400)
+		local today = tostring(dayNumber)
+		local challenge = dailyList[(dayNumber % #dailyList) + 1]
+		local rawDaily = type(raw.daily) == "table" and raw.daily or nil
+		local progress = rawDaily and rawDaily.day == today and rawDaily.id == challenge.id
+			and math.floor(num(rawDaily.progress, 0, challenge.target, 0)) or 0
+		d.daily = { day = today, id = challenge.id, progress = progress, claimed = progress >= challenge.target and rawDaily and rawDaily.claimed == true or false }
 	end
 	if type(raw.incubating) == "table" and Config.Nests.items[raw.incubating.eggId] then
 		d.incubating = {

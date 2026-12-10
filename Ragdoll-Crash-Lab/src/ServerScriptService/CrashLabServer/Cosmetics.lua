@@ -1,7 +1,7 @@
 --!nocheck
 -- Cosmetics.lua (ModuleScript)
 --
--- The three ORIGINAL Stage 5 outfits, built procedurally on the existing six-part rig.
+-- Five original outfits, built procedurally on the existing six-part rig.
 --
 -- Hard rules, enforced here rather than trusted:
 --   * every part is Massless, CanCollide false and welded to a rig part, so the outfit cannot
@@ -189,10 +189,27 @@ local function buildCardboard(parts, model, v)
 	add(parts, model, "Beacon", Vector3.new(0.5, 0.5, 0.5), CFrame.new(0.85, 2.7, 0), sticker, "Head", "ball")
 end
 
+local function buildCampScout(parts, model, v)
+	add(parts, model, "ScoutVest", Vector3.new(3.2, 3.4, 2.8), CFrame.new(0, 0, 0), v.primary, "Torso", "ball")
+	add(parts, model, "ScoutBadge", Vector3.new(0.8, 0.8, 0.2), CFrame.new(0.65, 0.45, -1.52), v.accent, "Torso", "ball")
+	add(parts, model, "ScoutCap", Vector3.new(2.4, 0.5, 2.2), CFrame.new(0, 0.92, 0), v.accent, "Head")
+	add(parts, model, "ScoutBrim", Vector3.new(2.6, 0.16, 1.1), CFrame.new(0, 0.7, -0.68), v.accent, "Head")
+end
+
+local function buildEggBuddy(parts, model, v)
+	add(parts, model, "EggShell", Vector3.new(3.3, 4.1, 3.0), CFrame.new(0, -0.1, 0), v.primary, "Torso", "ball")
+	add(parts, model, "EggShellStripe", Vector3.new(3.12, 0.28, 2.9), CFrame.new(0, 0.1, -0.08), v.accent, "Torso")
+	add(parts, model, "EggShellTop", Vector3.new(2.6, 2.3, 2.6), CFrame.new(0, 1.35, 0), v.primary, "Torso", "ball")
+	add(parts, model, "EggBuddyEyeL", Vector3.new(0.3, 0.3, 0.12), CFrame.new(-0.28, 0.2, -1.25), C.Black, "Head", "ball")
+	add(parts, model, "EggBuddyEyeR", Vector3.new(0.3, 0.3, 0.12), CFrame.new(0.28, 0.2, -1.25), C.Black, "Head", "ball")
+end
+
 local BUILDERS = {
 	toaster = buildToaster,
 	banana = buildBanana,
 	cardboard = buildCardboard,
+	campScout = buildCampScout,
+	eggBuddy = buildEggBuddy,
 }
 
 --- Dress a rig in a variant. Safe to call with an unknown or nil id (does nothing).

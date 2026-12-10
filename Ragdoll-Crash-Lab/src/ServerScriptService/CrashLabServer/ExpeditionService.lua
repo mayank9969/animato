@@ -12,6 +12,7 @@ local Remotes = require(CrashLab:WaitForChild("Remotes")).server()
 local DataService = require(script.Parent.DataService)
 local LaneService = require(script.Parent.LaneService)
 local PlayerState = require(script.Parent.PlayerState)
+local CampService = require(script.Parent.CampService)
 
 local ExpeditionService = {}
 local function effectiveHatchMult(data)
@@ -196,6 +197,7 @@ local function resetNest(lane, nestId)
 	nest.available = true
 	nest.egg.Transparency = 0
 	nest.prompt.Enabled = true
+	if nest.pickupHint then nest.pickupHint.Enabled = true end
 	if nest.alert then nest.alert.Enabled = false end
 	local body = nest.guardian:FindFirstChild("Body")
 	if body then
@@ -206,12 +208,26 @@ end
 
 local function bankCarried(player, lane)
 	local exp = lane.expedition
-	if not exp or #exp.carried == 0 then return 0 end
+	if not exp then return 0 end
+	if #exp.carried == 0 then
+		local emptyProfile = DataService.get(player)
+		if emptyProfile and emptyProfile.ready then
+			emptyProfile.data.lastTrip = { outcome = "Empty", eggs = {}, at = os.time() }
+			DataService.markDirty(emptyProfile)
+			PlayerState.push(player)
+			Remotes.ExpeditionEvent:FireClient(player, { t = "returnedEmpty" })
+		end
+		return 0
+	end
 	local profile = DataService.get(player)
 	if not profile or not profile.ready then return 0 end
 	local data = profile.data
 	data.bankedEggs = data.bankedEggs or {}
 	data.discoveredNests = data.discoveredNests or {}
+	-- The return prompt is server-side proof that the player reached the safe gate. Publish that
+	-- authoritative intermediate state while the egg is still carried; only then bank it below.
+	exp.state = "Returned"
+	PlayerState.push(player)
 	local count = #exp.carried
 	local bankedThisTrip = table.clone(exp.carried)
 	data.lastTrip = { outcome = "Banked", eggs = bankedThisTrip, at = os.time() }
@@ -225,6 +241,7 @@ local function bankCarried(player, lane)
 	if player.Character then PlayerState.applyCharacter(player, player.Character) end
 	DataService.markDirty(profile)
 	PlayerState.push(player)
+	CampService.recordSafeReturn(player, count)
 	Remotes.ExpeditionEvent:FireClient(player, { t = "returned", banked = count, eggs = bankedThisTrip })
 	return count
 end
@@ -291,6 +308,7 @@ function ExpeditionService.init()
 			if profile and profile.ready and nest.available and exp and #exp.carried < 1 + (profile.data.tiers.carry or 0) then
 				nest.available = false
 				nest.prompt.Enabled = false
+				if nest.pickupHint then nest.pickupHint.Enabled = false end
 				nest.egg.Transparency = 1
 				if nest.alert then
 					local alertText = nest.alert:FindFirstChild("AlertText")
@@ -309,6 +327,7 @@ function ExpeditionService.init()
 				DataService.markDirty(profile)
 				PlayerState.applyCharacter(player, player.Character)
 				PlayerState.push(player)
+				CampService.progress(player, "pickup", 1)
 				Remotes.ExpeditionEvent:FireClient(player, { t = "pickup", nestId = nestId, eggName = nest.spec.eggName, alertDelay = nest.spec.alertDelay })
 			end
 			return
@@ -343,9 +362,6 @@ function ExpeditionService.init()
 				PlayerState.push(lane.player)
 				Remotes.ExpeditionEvent:FireClient(lane.player, { t = "hatched", eggId = eggId })
 			end
-			local displayNow = os.clock()
-			updateIncubatorDisplay(lane, displayNow)
-			updateTreadmillDisplay(lane, displayNow)
 			local exp = lane.expedition
 			if exp and exp.state == "Chased" then
 				local alertNest = lane.nests and lane.nests[exp.guardianNest]

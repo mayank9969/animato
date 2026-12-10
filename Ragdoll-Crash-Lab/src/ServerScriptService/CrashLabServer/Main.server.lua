@@ -22,32 +22,74 @@ PetService.init()
 local ExpeditionService = require(script.Parent.ExpeditionService)
 ExpeditionService.init()
 local PlayerState = require(script.Parent.PlayerState)
+local CampService = require(script.Parent.CampService)
 local StudioQAService = require(script.Parent.StudioQAService)
 StudioQAService.init()
 
 Build.registerGroups()
 
--- A 4-lane server with a larger player allowance would put people into a lane-less server, so say
--- so plainly at startup rather than leaving it to be discovered in a live session.
+-- A server with more players than private player sessions would leave arrivals without state, so
+-- warn plainly at startup rather than leaving it to be discovered in a live session.
 do
 	local ok, maxPlayers = pcall(function()
 		return Players.MaxPlayers
 	end)
 	if ok and type(maxPlayers) == "number" and maxPlayers > Config.Lanes.max then
 		warn(string.format(
-			"[CrashLab] Server Size is %d but only %d lanes exist. Set Server Size to %d (or fewer) so nobody arrives without a lane.",
+			"[CrashLab] Server Size is %d but only %d player sessions are configured. Set Server Size to %d (or fewer) so nobody arrives without a session.",
 			maxPlayers, Config.Lanes.max, Config.Lanes.max))
 	end
 end
 
--- cheerful daylight
-Lighting.ClockTime = 14
-Lighting.Brightness = 3
-Lighting.Ambient = Color3.fromRGB(110, 120, 140)
-Lighting.OutdoorAmbient = Color3.fromRGB(130, 140, 160)
+-- Bright, friendly afternoon daylight: keep the camp colorful and legible at a glance,
+-- while soft shadows and restrained effects preserve detail on mobile screens.
+Lighting.ClockTime = 14.1
+Lighting.Brightness = 2.65
+Lighting.Ambient = Color3.fromRGB(104, 124, 112)
+Lighting.OutdoorAmbient = Color3.fromRGB(179, 198, 169)
+Lighting.ColorShift_Top = Color3.fromRGB(255, 250, 232)
+Lighting.ColorShift_Bottom = Color3.fromRGB(82, 126, 93)
+Lighting.EnvironmentDiffuseScale = 0.52
+Lighting.EnvironmentSpecularScale = 0.34
+Lighting.GlobalShadows = true
+
+local function getOrCreateLightingEffect(className, name)
+	local effect = Lighting:FindFirstChild(name)
+	if effect and not effect:IsA(className) then
+		effect:Destroy()
+		effect = nil
+	end
+	if not effect then
+		effect = Instance.new(className)
+		effect.Name = name
+		effect.Parent = Lighting
+	end
+	return effect
+end
+
+local atmosphere = getOrCreateLightingEffect("Atmosphere", "CrashLabAtmosphere")
+atmosphere.Color = Color3.fromRGB(218, 237, 255)
+atmosphere.Decay = Color3.fromRGB(142, 173, 132)
+atmosphere.Density = 0.12
+atmosphere.Offset = 0.18
+atmosphere.Haze = 0.38
+atmosphere.Glare = 0.025
+
+local grade = getOrCreateLightingEffect("ColorCorrectionEffect", "CrashLabColorGrade")
+grade.Brightness = 0.025
+grade.Contrast = 0.05
+grade.Saturation = 0.14
+grade.TintColor = Color3.fromRGB(255, 250, 236)
+
+local bloom = getOrCreateLightingEffect("BloomEffect", "CrashLabLanternBloom")
+bloom.Intensity = 0.12
+bloom.Size = 20
+bloom.Threshold = 1.15
 
 local connections = {} -- per-player connections, cleaned on leave
 local settingsRequestAt = {}
+local cannonRequestAt = {}
+local cheerRequestAt = {}
 
 local function placeCharacter(player, lane, character)
 	local root = character:WaitForChild("HumanoidRootPart", 10)
@@ -77,8 +119,8 @@ local function onPlayerAdded(player)
 		-- NOTE: this path is only reachable if Roblox lets more than Config.Lanes.max players into
 		-- the server (a misconfigured max player count). The real defence is the place's Server
 		-- Size, which MUST be <= Config.Lanes.max; Main warns loudly at startup if it is not.
-		warn(string.format("[CrashLab] %s arrived but all %d lanes are taken", player.Name, Config.Lanes.max))
-		player:Kick(string.format("CRASHYARD is full (%d lanes). Please join another server.", Config.Lanes.max))
+		warn(string.format("[CrashLab] %s arrived but all %d player sessions are occupied", player.Name, Config.Lanes.max))
+		player:Kick(string.format("CRASHYARD is full (%d players). Please join another server.", Config.Lanes.max))
 		return
 	end
 	RunController.initLane(lane)
@@ -98,6 +140,7 @@ local function onPlayerAdded(player)
 		if LaneService.get(player) ~= lane then
 			return
 		end
+		CampService.dailySnapshot(player)
 		RunController.refreshEquipment(lane)
 		PetService.syncAttribute(player)
 		if player.Character then
@@ -114,6 +157,8 @@ end
 
 local function onPlayerRemoving(player)
 	settingsRequestAt[player] = nil
+	cannonRequestAt[player] = nil
+	cheerRequestAt[player] = nil
 	local conns = connections[player]
 	if conns then
 		for _, c in ipairs(conns) do
@@ -152,6 +197,33 @@ Remotes.UpdateSettings.OnServerEvent:Connect(function(player, changes)
 		DataService.markDirty(profile)
 		PlayerState.push(player)
 	end
+end)
+
+Remotes.CannonStation.OnServerEvent:Connect(function(player, stationId)
+	if stationId == "release" then
+		RunController.releaseCannon(player)
+		return
+	end
+	local now = os.clock()
+	if now - (cannonRequestAt[player] or 0) < 0.12 then return end
+	cannonRequestAt[player] = now
+	local ok, result, queuePosition = RunController.selectCannon(player, stationId)
+	Remotes.RunEvent:FireClient(player, {
+		t = ok and "cannonSelected" or (result == "queued" and "cannonQueued" or "cannonDenied"),
+		stationId = (ok or result == "queued") and stationId or nil,
+		stationOrigin = ok and LaneService.get(player).launchCF or nil,
+		queuePosition = result == "queued" and queuePosition or nil,
+		reason = (not ok and result ~= "queued") and result or nil,
+	})
+end)
+
+Remotes.Cheer.OnServerEvent:Connect(function(player)
+	local now = os.clock()
+	if now - (cheerRequestAt[player] or 0) < 5 then return end
+	cheerRequestAt[player] = now
+	local lane = LaneService.get(player)
+	if not lane then return end
+	Remotes.RunEvent:FireAllClients({ t = "cheer", displayName = player.DisplayName })
 end)
 
 Remotes.SetAim.OnServerEvent:Connect(function(player, yaw, pitch, power)

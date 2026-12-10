@@ -83,7 +83,18 @@ local settingsSaved = DataService._sanitize({ settings = { music = false, soundE
 local settingsLegacy = DataService._sanitize({ coins = 12 })
 check("saved settings preserve explicit false values", settingsSaved.settings.music == false and settingsSaved.settings.showPets == false and settingsSaved.settings.cameraShake == false)
 check("legacy saves receive safe settings defaults", settingsLegacy.coins == 12 and settingsLegacy.settings.music == true and settingsLegacy.settings.reducedMotion == false)
+local dayNumber = math.floor(os.time() / 86400)
+local today = tostring(dayNumber)
+local dailySpec = Config.DailyChallenges[(dayNumber % #Config.DailyChallenges) + 1]
+local dailyFresh = DataService._sanitize({})
+local dailySaved = DataService._sanitize({ daily = { day = today, id = dailySpec.id, progress = dailySpec.target, claimed = true } })
+local dailyOld = DataService._sanitize({ daily = { day = "yesterday", id = dailySpec.id, progress = dailySpec.target, claimed = true } })
+check("daily challenge begins on the current UTC day", dailyFresh.daily.day == today and dailyFresh.daily.id == dailySpec.id and dailyFresh.daily.progress == 0)
+check("daily challenge completion survives reload once claimed", dailySaved.daily.progress == dailySpec.target and dailySaved.daily.claimed == true)
+check("expired daily challenge resets rather than retaining stale progress", dailyOld.daily.day == today and dailyOld.daily.progress == 0 and dailyOld.daily.claimed == false)
 local tripSaved = DataService._sanitize({ lastTrip = { outcome = "Banked", eggs = { "starter", "not-a-nest" }, at = 1234 } })
 check("last-trip summary validates outcome and egg IDs", tripSaved.lastTrip.outcome == "Banked" and #tripSaved.lastTrip.eggs == 1 and tripSaved.lastTrip.at == 1234)
+local emptyTripSaved = DataService._sanitize({ lastTrip = { outcome = "Empty", eggs = {}, at = 4321 } })
+check("empty safe return is recorded without inventing a banked egg", emptyTripSaved.lastTrip and emptyTripSaved.lastTrip.outcome == "Empty" and #emptyTripSaved.lastTrip.eggs == 0)
 
 print(string.format("EGG RETRIEVAL CHECKS PASSED (%d assertions)", passed))

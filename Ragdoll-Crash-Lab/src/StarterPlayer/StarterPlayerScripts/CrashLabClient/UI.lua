@@ -15,8 +15,9 @@
 --       independent, so a short 1024x768 window shrinks the panels without shrinking the text
 --     * modal CONTENTS are laid out from the same numbers as the modal frame
 --
--- Layout rules kept from the brief: never place an opaque panel across the centre of the action;
--- the stats card is top-centre; menus are their own row; the result card lives top-right.
+-- Layout rules: keep the stats in one top-center card, navigation in one left-side dock, and the
+-- current primary action in one bottom-center dock. Context cards stay grouped beside navigation;
+-- only the temporary result card uses the top-right corner.
 --
 -- ASCII ONLY. Roblox's default fonts have no glyph for '✕' / '·' / '°' / '→' / '×', which is why
 -- close buttons rendered as empty squares. Close buttons are now a literal "X", and every other
@@ -34,6 +35,7 @@ local LaunchMath = require(CrashLab:WaitForChild("LaunchMath"))
 -- Pure slider maths, shared with the input layer so the knob the player sees and the value the
 -- game sends can never disagree.
 local PowerSlider = require(script.Parent.PowerSlider)
+local TutorialState = require(script.Parent.TutorialState)
 
 local UI = {}
 
@@ -41,11 +43,14 @@ local TITLE_FONT = Enum.Font.FredokaOne
 local TEXT_FONT = Enum.Font.GothamBold
 local NAVY = Color3.fromRGB(10, 24, 58)
 local NAVY_LIGHT = Color3.fromRGB(22, 46, 96)
-local BLUE = Color3.fromRGB(0, 110, 255)
-local YELLOW = Color3.fromRGB(255, 205, 0)
-local GREEN = Color3.fromRGB(40, 190, 90)
-local ORANGE = Color3.fromRGB(255, 130, 20)
-local RED = Color3.fromRGB(220, 60, 50)
+local BLUE = Color3.fromRGB(0, 116, 255)
+local YELLOW = Color3.fromRGB(255, 207, 20)
+local GREEN = Color3.fromRGB(84, 218, 61)
+local ORANGE = Color3.fromRGB(255, 132, 22)
+local RED = Color3.fromRGB(238, 57, 61)
+local PURPLE = Color3.fromRGB(151, 76, 238)
+local PINK = Color3.fromRGB(255, 65, 148)
+local OUTLINE = Color3.fromRGB(20, 15, 15)
 local GREY = Color3.fromRGB(95, 100, 112)
 local WHITE = Color3.new(1, 1, 1)
 local MUTED = Color3.fromRGB(170, 182, 205)
@@ -160,27 +165,27 @@ function UI.computeLayout(W, H, insetL, insetT)
 	end
 	rect.font = fontOf
 
-	-- ---- stats card: top centre, capped so it never collides with the menu row ----
+	-- ---- stats card: one compact top-center HUD strip ----
 	local statsW = math.min(pxOf(430), math.floor(rect.usableW * (compact and 1.0 or 0.52)))
 	local statsH = pxOf(56)
-	local menuW = compact and rect.usableW or math.min(pxOf(420), rect.usableW)
+	-- Desktop gets one easy-to-scan button dock down the left, like a familiar game menu.
+	-- Touch keeps the full-width compact row so the dock doesn't steal the movement area.
+	local menuW = compact and rect.usableW or math.min(math.max(pxOf(116), 150), rect.usableW)
 	local twoRowMenu = compact and (menuW < pxOf(360))
-	local rowMenuH = compact and pxOf(44) or pxOf(52)
-	local menuH = twoRowMenu and (rowMenuH * 2 + 6) or rowMenuH
+	local rowMenuH = compact and math.max(pxOf(44), touchOnly and 42 or 36) or pxOf(46)
+	local menuH = compact and (twoRowMenu and (rowMenuH * 2 + 6) or rowMenuH) or (rowMenuH * 4 + pxOf(18))
 	rect.menuTwoRow = twoRowMenu
+	rect.menuVertical = not compact
+	rect.sideDockW = rect.menuVertical and menuW or 0
 
 	if compact then
 		-- phone / short window: stats on row 1, menu on row 2, both full usable width
 		rect.stats = { x = rect.usableX0, y = rect.usableY0, w = rect.usableW, h = statsH }
 		rect.menu = { x = rect.usableX0, y = rect.usableY0 + statsH + 6, w = rect.usableW, h = menuH }
 	else
-		-- desktop: stats centred, menu pinned to the top-right inside the usable rect
+		-- Desktop: stats stay in one top-center card; the four navigation buttons form a left dock.
 		rect.stats = { x = math.floor((W - statsW) / 2), y = rect.usableY0, w = statsW, h = statsH }
-		rect.menu = { x = rect.usableX1 - menuW, y = rect.usableY0, w = menuW, h = menuH }
-		-- if a narrow desktop would make them overlap, push the stats card down instead of clipping
-		if rect.stats.x + rect.stats.w > rect.menu.x - 8 then
-			rect.stats.y = rect.menu.y + rect.menu.h + 8
-		end
+		rect.menu = { x = rect.usableX0, y = rect.usableY0 + statsH + 12, w = menuW, h = menuH }
 	end
 
 	-- ---- short-window strip economy ----
@@ -214,18 +219,17 @@ function UI.computeLayout(W, H, insetL, insetT)
 	--
 	-- The status slot is sized for its TALLEST occupant so opening the explanation does not shift
 	-- everything below it; the badge simply centres inside the slot once the notice collapses.
-	local headerBottom = math.max(rect.stats.y + statsH, rect.menu.y + menuH)
+	-- Content cards share the stats header row. The left navigation dock extends below it,
+	-- but must not push the objective/result cards down the entire height of that dock.
+	local headerBottom = rect.stats.y + statsH
 	local statusH = pxOf(42)
-	local exploreH = pxOf(28)
-	-- On a short window the explanation slot collapses to exactly the badge height, and the tutorial
-	-- row is dropped. Both are re-derived from the same numbers the layout uses, so nothing downstream
-	-- has to know which mode it is in beyond reading these heights.
-	local guideInStack = not shortWindow
-	if shortWindow then
-		statusH = pxOf(28)
-	end
-	local slotX = rect.usableX0
-	local slotW = math.min(pxOf(430), rect.usableW)
+	-- The old walk-around banner duplicated the tutorial and the goal line. Use one authoritative
+	-- objective strip instead; this frees vertical room on landscape phones without hiding progress.
+	local exploreH = 0
+	local guideInStack = false
+	if shortWindow then statusH = pxOf(28) end
+	local slotX = rect.menuVertical and (rect.usableX0 + menuW + pxOf(12)) or rect.usableX0
+	local slotW = math.min(pxOf(430), rect.usableX1 - slotX)
 
 	local stackY = headerBottom + 8
 	rect.status = { x = slotX, y = stackY, w = slotW, h = statusH }
@@ -239,44 +243,31 @@ function UI.computeLayout(W, H, insetL, insetT)
 		h = pxOf(28),
 	}
 
-	-- Exploring instruction: its own slot directly under the status band.
-	rect.exploring = { x = slotX, y = stackY + statusH + 6, w = slotW, h = exploreH }
+	-- The walk-around banner duplicated the next-step message and consumed safe-area height.
+	rect.exploring = { x = slotX, y = stackY + statusH + 4, w = slotW, h = exploreH }
 
-	-- Objective + tutorial continue the stack.
-	local goalLineH = fontOf(15) + 4
-	local goalH = goalLineH * 2 + 6
-	local guideH = pxOf(34)
+	-- One safe-area objective/tutorial strip. It is the only place that displays the next action;
+	-- there is no parallel numbered tutorial that can drift from the server snapshot.
+	local goalLineH = fontOf(13) + 3
+	local goalH = math.max(goalLineH * 4 + 8, touchOnly and 68 or 60)
 	local goalW = math.min(math.max(pxOf(320), pxOf(240)), rect.usableW)
 	rect.goal = {
 		x = slotX,
-		y = rect.exploring.y + exploreH + 6,
+		y = rect.status.y + statusH + 6,
 		w = goalW,
 		h = goalH,
 	}
-	rect.guide = {
-		x = slotX,
-		y = rect.goal.y + goalH + 4,
-		w = math.min(pxOf(330), rect.usableW),
-		h = guideInStack and guideH or 0,
-	}
-	-- The bottom of the whole stack.
-	rect.statusStackBottom = rect.guide.y + guideH
-	-- The bottom edge the AIM panel actually has to clear. While aiming, the exploring instruction
-	-- is deliberately hidden (it is only meaningful while walking around), so its slot is free and
-	-- the panel may rise past it. Reserving the full stack instead cost the panel ~34 px on a short
-	-- window and pushed its tap targets under the 40 px floor on a 320x568 phone.
-	-- Derived from the rectangles that were actually placed rather than from an arithmetic guess at
-	-- where they landed: the old expression assumed the objective strip began exactly 6 px under the
-	-- status slot, so once the short-window economy changed the slot heights it under-reported the
-	-- stack's real bottom and the aim panel was allowed to ride up over the objective text.
-	rect.aimClearY = math.max(rect.goal.y + rect.goal.h, rect.status.y + statusH) + rect.guide.h
+	rect.guide = { x = slotX, y = rect.goal.y + goalH, w = goalW, h = 0 }
+	rect.statusStackBottom = rect.goal.y + rect.goal.h
+	rect.aimClearY = math.max(rect.goal.y + rect.goal.h, rect.status.y + statusH)
 
-	-- ---- action cluster: bottom-right, always fully inside the usable rect ----
-	local actionW = compact and math.floor(rect.usableW * 0.52) or pxOf(196)
-	actionW = math.max(math.min(actionW, pxOf(260)), pxOf(128))
-	local actionH = compact and pxOf(104) or pxOf(122)
+	-- ---- primary action dock: bottom-centre on desktop, touch-safe lower-right on compact screens ----
+	local actionW = compact and math.floor(rect.usableW * 0.52) or math.min(pxOf(320), rect.usableW)
+	local actionCap = compact and pxOf(260) or pxOf(320)
+	actionW = math.max(math.min(actionW, actionCap), pxOf(128))
+	local actionH = compact and pxOf(104) or math.max(54, pxOf(58))
 	rect.actions = {
-		x = rect.usableX1 - actionW,
+		x = compact and (rect.usableX1 - actionW) or math.floor((rect.usableX0 + rect.usableX1 - actionW) / 2),
 		y = rect.usableY1 - actionH,
 		w = actionW,
 		h = actionH,
@@ -302,8 +293,17 @@ function UI.computeLayout(W, H, insetL, insetT)
 	rect.aimRowH = rowNeed
 	-- Three axis rows now (DIRECTION, ANGLE, POWER / DISTANCE), plus the Launch/Exit row.
 	local aimRowCount = 3
-	rect.aimRowCount = aimRowCount
 	local aimH = pxOf(18) + rowNeed * aimRowCount + rect.actH + pxOf(12)
+	if not compact then
+		-- Two tidy rows above the bottom action bar: no control column stranded in a corner.
+		aimRowCount = 2
+		rect.aimTwoUp = true
+		rect.aimAboveActions = true
+		aimW = math.min(pxOf(520), rect.usableW - pxOf(24))
+		local panelNeed = pxOf(18) + rowNeed * aimRowCount + rect.actH + pxOf(12)
+		aimH = panelNeed
+	end
+	rect.aimRowCount = aimRowCount
 	-- Width: [-] value [+] plus the two gap columns, plus 16 px of panel padding. The button size in
 	-- layoutAim is inner*0.22, so the panel must also be wide enough for minTap to survive that
 	-- fraction -- otherwise the tap floor computed here is quietly overruled downstream.
@@ -319,10 +319,9 @@ function UI.computeLayout(W, H, insetL, insetT)
 	aimW = math.min(math.max(aimW, pxOf(150)), pxOf(330))
 	-- Never taller than the space actually available: the panel is pinned to the bottom, so a
 	-- too-tall panel would push its own title off the top of the screen.
-	-- Narrow screens cannot put the aim panel and the action cluster side by side without squeezing
-	-- the panel until its buttons fall under the tap floor. Stack them instead: the cluster keeps
-	-- the bottom-right corner and the panel takes its own band directly above it.
-	local narrow = (rect.usableW < pxOf(560))
+	-- Compact screens cannot put the aim panel and action cluster side by side without squeezing
+	-- the panel below a comfortable tap size. Stack them instead; desktop is centered above the dock.
+	local narrow = compact and (rect.usableW < pxOf(560))
 	-- The left-edge status stack sits under the header and a 3-row aim panel is tall enough to reach
 	-- it on a short landscape window, so reserve the stack's real height. This used to reserve only
 	-- the objective strip, which is why the panel could still ride up into the exploring instruction.
@@ -330,7 +329,7 @@ function UI.computeLayout(W, H, insetL, insetT)
 	if narrow then
 		aimW = math.max(aimW, pxOf(200))
 	end
-	local aimBottom = narrow and (rect.actions.y - 8) or rect.usableY1
+	local aimBottom = (not compact or narrow) and (rect.actions.y - 8) or rect.usableY1
 	-- Leave the objective strip its space. The floor is deliberately low (pxOf(120)) so this can
 	-- only ever trim slack, never the tap targets the panel was sized for.
 	local stripBottom = rect.status.y + goalReserve
@@ -384,7 +383,8 @@ function UI.computeLayout(W, H, insetL, insetT)
 	rect.aimRowSlots = rect.aimTwoUp and 2 or aimRowCount
 	rect.aimNarrow = narrow
 	rect.aimBottom = aimBottom
-	rect.aim = { x = rect.usableX0, y = aimBottom - aimH, w = aimW, h = aimH }
+	local aimX = (not compact) and math.floor((rect.usableX0 + rect.usableX1 - aimW) / 2) or rect.usableX0
+	rect.aim = { x = aimX, y = aimBottom - aimH, w = aimW, h = aimH }
 
 
 
@@ -726,16 +726,36 @@ function UI.create(cb)
 		local f = new("Frame", {
 			Name = name,
 			AnchorPoint = Vector2.new(0, 0),
-			BackgroundColor3 = NAVY,
-			BackgroundTransparency = solid and 0.08 or 1,
+			BackgroundColor3 = Color3.fromRGB(34, 27, 31),
+			BackgroundTransparency = solid and 0.04 or 1,
 			BorderSizePixel = 0,
 			Parent = parent or gui,
 		})
 		if solid then
-			corner(10).Parent = f
-			border(Color3.fromRGB(38, 62, 110), 2).Parent = f
+			corner(12).Parent = f
+			border(OUTLINE, 3).Parent = f
 		end
 		return f
+	end
+
+	local function modalHeader(parent, color, accent)
+		local header = new("Frame", {
+			Name = "ColorHeader",
+			BackgroundColor3 = color,
+			BorderSizePixel = 0,
+			Position = UDim2.fromOffset(3, 3),
+			Size = UDim2.new(1, -6, 0, 48),
+			Parent = parent,
+		}, { corner(9) })
+		new("Frame", {
+			Name = "HeaderAccent",
+			BackgroundColor3 = accent,
+			BorderSizePixel = 0,
+			Position = UDim2.new(0, 0, 1, -7),
+			Size = UDim2.new(1, 0, 0, 7),
+			Parent = header,
+		})
+		return header
 	end
 
 	local function label(parent, text, textSize, color, font, xAlign)
@@ -744,6 +764,8 @@ function UI.create(cb)
 			Text = text,
 			TextSize = textSize,
 			TextColor3 = color or WHITE,
+			TextStrokeColor3 = OUTLINE,
+			TextStrokeTransparency = 0.32,
 			Font = font or TEXT_FONT,
 			TextXAlignment = xAlign or Enum.TextXAlignment.Center,
 			TextWrapped = true,
@@ -753,17 +775,20 @@ function UI.create(cb)
 	end
 
 	local function button(parent, text, color, textSize)
+		local baseColor = color or GREY
 		local b = new("TextButton", {
 			Text = text,
-			BackgroundColor3 = color,
+			BackgroundColor3 = baseColor,
 			TextColor3 = WHITE,
-			Font = TEXT_FONT,
+			TextStrokeColor3 = OUTLINE,
+			TextStrokeTransparency = 0.08,
+			Font = TITLE_FONT,
 			TextSize = textSize or 20,
 			AutoButtonColor = true,
 			BorderSizePixel = 0,
 			TextWrapped = true,
 			Parent = parent,
-		}, { corner(8), border(Color3.fromRGB(0, 0, 0), 2) })
+		}, { corner(11), border(OUTLINE, 3) })
 		-- Uniform press feedback: every button gets its own listener, so a new button can never
 		-- be added silently without a click. The sound itself (and its rate limiting) lives in
 		-- Sfx.lua; this only reports that a press happened.
@@ -819,74 +844,36 @@ function UI.create(cb)
 	-- menu row
 	-------------------------------------------------------------------------------------------------
 	local menu = frame("Menu", false)
-	local shopBtn = button(menu, "  UPGRADES", BLUE, 16)
-	local progressionBtn = button(menu, "  PROGRESSION", BLUE, 16)
-	progressionBtn.Visible = false -- legacy rebirth/payout cards are not part of egg retrieval.
-	local petsBtn = button(menu, "[P] PETS", YELLOW, 15)
-	petsBtn.TextColor3 = Color3.fromRGB(24, 28, 36)
-	local infoBtn = button(menu, "SETTINGS", GREY, 15)
+	local shopBtn = button(menu, "UPGRADES", BLUE, 16)
+	local progressionBtn = button(menu, "CHEER!", PINK, 16)
+	progressionBtn.Name = "CampCheer"
+	local petsBtn = button(menu, "PETS", YELLOW, 15)
+	local infoBtn = button(menu, "SETTINGS", PURPLE, 15)
 
-	-- Original UI icon for Upgrades: orange spring coils + chunky wrench badge
-	local upgIcon = new("Frame", {
-		Name = "UpgradesIcon",
-		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(6, 0),
-		Size = UDim2.new(0, 20, 1, 0),
-		Parent = shopBtn,
-	})
-	for i = 1, 3 do
-		new("Frame", {
-			BackgroundColor3 = ORANGE,
+	-- Small high-contrast badges make the left-side actions scannable at a glance, while the
+	-- compact mobile row stays text-first so four controls still fit cleanly.
+	local navControls = {}
+	local function decorateNavButton(btn, title, badgeText, badgeColor)
+		btn.Text = ""
+		local icon = new("Frame", {
+			Name = "NavIcon",
+			BackgroundColor3 = badgeColor,
 			BorderSizePixel = 0,
-			Position = UDim2.new(0, 1, 0.5, -8 + (i - 1) * 5),
-			Size = UDim2.fromOffset(8, 3),
-			Parent = upgIcon,
-		}, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+			Parent = btn,
+		}, { corner(8), border(OUTLINE, 2) })
+		local iconText = label(icon, badgeText, 12, WHITE, TITLE_FONT)
+		iconText.TextSize = 12
+		iconText.Size = UDim2.fromScale(1, 1)
+		local titleLabel = label(btn, title, 13, WHITE, TITLE_FONT, Enum.TextXAlignment.Center)
+		titleLabel.Name = "NavTitle"
+		titleLabel.TextWrapped = false
+		table.insert(navControls, { button = btn, icon = icon, title = titleLabel })
 	end
-	new("Frame", {
-		BackgroundColor3 = YELLOW,
-		BorderSizePixel = 0,
-		Position = UDim2.new(0, 11, 0.5, -7),
-		Size = UDim2.fromOffset(6, 14),
-		Parent = upgIcon,
-	}, { new("UICorner", { CornerRadius = UDim.new(0, 2) }) })
+	decorateNavButton(shopBtn, "UPGRADES", "UP", BLUE)
+	decorateNavButton(petsBtn, "BAG", "B", ORANGE)
+	decorateNavButton(progressionBtn, "CHEER!", "!", PINK)
+	decorateNavButton(infoBtn, "SETTINGS", "SET", PURPLE)
 
-	-- Original UI icon for Progression: upward arrow + yellow coin badge
-	local progIcon = new("Frame", {
-		Name = "ProgressionIcon",
-		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(6, 0),
-		Size = UDim2.new(0, 20, 1, 0),
-		Parent = progressionBtn,
-	})
-	new("TextLabel", {
-		BackgroundTransparency = 1,
-		Position = UDim2.new(0, 0, 0.5, -9),
-		Size = UDim2.fromOffset(10, 18),
-		Font = TITLE_FONT,
-		Text = "^",
-		TextColor3 = GREEN,
-		TextSize = 18,
-		Parent = progIcon,
-	})
-	new("Frame", {
-		BackgroundColor3 = YELLOW,
-		BorderSizePixel = 0,
-		Position = UDim2.new(0, 9, 0.5, -6),
-		Size = UDim2.fromOffset(10, 10),
-		Parent = progIcon,
-	}, {
-		new("UICorner", { CornerRadius = UDim.new(1, 0) }),
-		new("UIStroke", { Color = ORANGE, Thickness = 1.5 }),
-	})
-	local shopBadge = new("Frame", {
-		Name = "ShopBadge",
-		BackgroundColor3 = YELLOW,
-		BorderSizePixel = 0,
-		Size = UDim2.fromOffset(14, 14),
-		Visible = false,
-		Parent = shopBtn,
-	}, { corner(7) })
 
 	-------------------------------------------------------------------------------------------------
 	-- save notice + badge
@@ -906,29 +893,25 @@ function UI.create(cb)
 	-------------------------------------------------------------------------------------------------
 	-- goal + guide strips
 	-------------------------------------------------------------------------------------------------
-	local goal = frame("Goal", false)
-	local goalLabel = label(goal, "", 15, AMBER_TEXT, TEXT_FONT, Enum.TextXAlignment.Left)
-	goalLabel.Size = UDim2.fromScale(1, 1)
-	-- Wrap rather than ellipsis: the next objective is the one line that tells the player what to
-	-- do next, so "Next: hit 5 props in one r..." is worse than two shorter lines.
+	local goal = frame("Goal", true)
+	goal.Visible = false
+	local goalLabel = label(goal, "", 15, WHITE, TEXT_FONT, Enum.TextXAlignment.Left)
 	goalLabel.TextWrapped = true
 	goalLabel.TextTruncate = Enum.TextTruncate.None
-
-
-	local guide = frame("Guide", true)
+	local goalClose = button(goal, CLOSE_GLYPH, GREY, 14)
+	goalClose.Name = "DismissObjective"
 	local guidanceEnabled = true
-	guide.Visible = false
-	local guideLabel = label(guide, "", 15, WHITE, TEXT_FONT, Enum.TextXAlignment.Left)
-	guideLabel.Position = UDim2.fromOffset(10, 0)
-	guideLabel.Size = UDim2.new(1, -44, 1, 0)
-	local guideClose = button(guide, CLOSE_GLYPH, GREY, 14)
-	guideClose.AnchorPoint = Vector2.new(1, 0)
-	guideClose.Size = UDim2.fromOffset(24, 24)
+	local tutorialDismissed = false
 
 	-------------------------------------------------------------------------------------------------
 	-- aim panel (bottom left)
 	-------------------------------------------------------------------------------------------------
 	local aim = frame("AimPanel", true)
+	aim.BackgroundColor3 = Color3.fromRGB(24, 47, 43)
+	aim.BackgroundTransparency = 0.03
+	for _, child in ipairs(aim:GetChildren()) do
+		if child:IsA("UIStroke") then child.Color = Color3.fromRGB(115, 174, 119) end
+	end
 	-- The readout is a sibling of the collapsible aim panel so compact-phone users can hide
 	-- controls without hiding the wind/reach status while the launcher is active.
 	local aimTitle = label(goal, "AIM", 13, YELLOW, TEXT_FONT, Enum.TextXAlignment.Left)
@@ -943,7 +926,7 @@ function UI.create(cb)
 		-- positioned them at row-relative coordinates, so they landed in the wrong place and the
 		-- ANGLE buttons fell outside the panel entirely (the angle row sits lowest, so its buttons
 		-- were the ones clipped away). Parenting to the row makes the positions mean what they say.
-		local b = button(parent, dir < 0 and "-" or "+", BLUE, 22)
+		local b = button(parent, dir < 0 and "-" or "+", Color3.fromRGB(70, 133, 99), 22)
 		b.InputBegan:Connect(function(input)
 			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 				ui.hold[axis] = dir
@@ -963,11 +946,11 @@ function UI.create(cb)
 		aimRows[axis] = { row = row, title = t, minus = minus, value = value, plus = plus }
 		return value
 	end
-	-- Renamed from YAW / PITCH to DIRECTION / ANGLE (brief §4).
-	yawLabel = buildAimRow(1, "DIRECTION", "yaw", "0 deg")
-	pitchLabel = buildAimRow(2, "ANGLE", "pitch", "25 deg")
-	-- Power/distance: a third axis the operator can set. It changes reach only, never scoring.
-	powerLabel = buildAimRow(3, "POWER / DISTANCE", "power", "50%")
+	-- Player-facing language, not instrument-panel terminology: simple side, arc, and throw controls.
+	yawLabel = buildAimRow(1, "AIM SIDE", "yaw", "CENTER")
+	pitchLabel = buildAimRow(2, "SHOT ARC", "pitch", "MID")
+	-- Throw power changes reach only. Keep the exact value in its slider; the row uses plain language.
+	powerLabel = buildAimRow(3, "THROW", "power", "MID")
 
 	-------------------------------------------------------------------------------------------------
 	-- Touch aiming surfaces: a bounded drag pad and a labelled Power slider.
@@ -982,10 +965,10 @@ function UI.create(cb)
 	touchPad.BackgroundColor3 = Color3.fromRGB(10, 16, 28)
 	touchPad.BackgroundTransparency = 0.35
 	touchPad.Visible = false
-	local touchPadLabel = label(touchPad, "DRAG TO AIM", 13, Color3.fromRGB(150, 180, 220), TEXT_FONT)
+	local touchPadLabel = label(touchPad, "SWIPE TO AIM", 13, Color3.fromRGB(184, 226, 194), TEXT_FONT)
 	touchPadLabel.TextWrapped = false
 	touchPadLabel.TextTruncate = Enum.TextTruncate.None
-	local touchPadHint = label(touchPad, "\u{2194} direction   \u{2195} angle", 13, MUTED, TEXT_FONT)
+	local touchPadHint = label(touchPad, "\u{2194} SIDE   \u{2195} ARC", 13, MUTED, TEXT_FONT)
 	touchPadHint.TextWrapped = false
 
 	local powerTrack = frame("PowerTrack", true)
@@ -1000,19 +983,19 @@ function UI.create(cb)
 	powerKnob.Parent = powerTrack
 	powerKnob.BackgroundColor3 = WHITE
 	powerKnob.BackgroundTransparency = 0
-	local powerTitle = label(powerTrack, "POWER", 13, YELLOW, TEXT_FONT, Enum.TextXAlignment.Left)
+	local powerTitle = label(powerTrack, "THROW", 13, YELLOW, TEXT_FONT, Enum.TextXAlignment.Left)
 	powerTitle.TextWrapped = false
 	local powerValue = label(powerTrack, "50%", 16, WHITE, TITLE_FONT, Enum.TextXAlignment.Right)
 	powerValue.TextWrapped = false
 
 	-- Launch and Exit used to BOTH live in the aim panel as well as the action cluster, which put two
 	-- "Launch" buttons on screen at once while aiming. Exactly one primary launch control now exists
-	-- per layout (see ui.primaryLaunch): the large right-side "Launch Buster" on a wide window, and
-	-- the compact in-panel button on a phone / small window. The in-panel copy is created here but
+	-- per layout (see ui.primaryLaunch): the bottom-center action button on desktop, and the compact
+	-- in-panel button on a phone / small window. The in-panel copy is created here but
 	-- its visibility is driven by that one rule, and it is the SAME single instance -- there is still
 	-- exactly one onLaunch connection per button, so no launch can ever be fired twice.
 	local aimActions = new("Frame", { Name = "AimActions", BackgroundTransparency = 1, Parent = aim })
-	local aimLaunch = button(aimActions, "Launch to Nest", GREEN, 17)
+	local aimLaunch = button(aimActions, "LET'S GO!", GREEN, 17)
 	local aimExit = button(aimActions, "Exit Launcher", GREY, 13)
 	aimLaunch.Activated:Connect(function()
 		cb.onLaunch()
@@ -1033,7 +1016,7 @@ function UI.create(cb)
 	-- action cluster (bottom right)
 	-------------------------------------------------------------------------------------------------
 	local actions = frame("Actions", false)
-	local launchBtn = button(actions, "Launch to Nest", GREEN, 24)
+	local launchBtn = button(actions, "LAUNCH!", GREEN, 24)
 	local resetBtn = button(actions, "Reset Run", ORANGE, 17)
 	launchBtn.Activated:Connect(function()
 		cb.onLaunch()
@@ -1098,7 +1081,8 @@ function UI.create(cb)
 
 	local shop = frame("Shop", true)
 	shop.Visible = false
-	local shopTitle = label(shop, "UPGRADE BAY", 24, YELLOW, TITLE_FONT, Enum.TextXAlignment.Left)
+	modalHeader(shop, Color3.fromRGB(255, 169, 24), Color3.fromRGB(255, 219, 55))
+	local shopTitle = label(shop, "UPGRADE BAY", 24, WHITE, TITLE_FONT, Enum.TextXAlignment.Left)
 	local shopCoins = label(shop, "0 coins", 17, WHITE, TITLE_FONT, Enum.TextXAlignment.Right)
 	local shopClose = button(shop, CLOSE_GLYPH, RED, 20)
 	local shopNote = label(shop, "", 13, AMBER_TEXT, TEXT_FONT, Enum.TextXAlignment.Left)
@@ -1106,7 +1090,7 @@ function UI.create(cb)
 	local rows = {}
 	for _, id in ipairs(Config.Upgrades.order) do
 		local item = Config.Upgrades.items[id]
-		local row = new("Frame", { BackgroundColor3 = NAVY_LIGHT, BorderSizePixel = 0, Parent = shop }, { corner(8) })
+		local row = new("Frame", { BackgroundColor3 = Color3.fromRGB(29, 67, 124), BorderSizePixel = 0, Parent = shop }, { corner(8), border(Color3.fromRGB(88, 151, 232), 1) })
 		local nameLabel = label(row, item.name, 18, WHITE, TITLE_FONT, Enum.TextXAlignment.Left)
 		local blurbLabel = label(row, item.blurb, 13, YELLOW, TEXT_FONT, Enum.TextXAlignment.Left)
 		local effect = label(row, "", 13, MUTED, TEXT_FONT, Enum.TextXAlignment.Left)
@@ -1197,14 +1181,16 @@ function UI.create(cb)
 
 	local info = frame("Info", true)
 	info.Visible = false
+	modalHeader(info, Color3.fromRGB(0, 133, 218), Color3.fromRGB(69, 222, 255))
 
 	-- Pet Dispenser modal (Hatch 1, Hatch 3, Auto Hatch, Odds, Reveal + Skip + Equip)
 	local dispenserModal = frame("PetDispenserModal", true)
 	dispenserModal.Visible = false
+	modalHeader(dispenserModal, Color3.fromRGB(0, 133, 218), Color3.fromRGB(69, 222, 255))
 	dispenserModal.AnchorPoint = Vector2.new(0.5, 0.5)
 	dispenserModal.Position = UDim2.fromScale(0.5, 0.5)
 	dispenserModal.Size = UDim2.new(0.92, 0, 0.82, 0)
-	local dispTitle = label(dispenserModal, "PET DISPENSER", 22, YELLOW, TITLE_FONT, Enum.TextXAlignment.Left)
+	local dispTitle = label(dispenserModal, "PET DISPENSER", 22, WHITE, TITLE_FONT, Enum.TextXAlignment.Left)
 	dispTitle.Position = UDim2.fromOffset(16, 12)
 	dispTitle.Size = UDim2.new(1, -70, 0, 28)
 	local dispClose = button(dispenserModal, "X", RED, 18)
@@ -1258,10 +1244,11 @@ function UI.create(cb)
 	-- Pets Inventory modal
 	local petsModal = frame("PetsInventoryModal", true)
 	petsModal.Visible = false
+	modalHeader(petsModal, Color3.fromRGB(135, 74, 220), Color3.fromRGB(255, 113, 170))
 	petsModal.AnchorPoint = Vector2.new(0.5, 0.5)
 	petsModal.Position = UDim2.fromScale(0.5, 0.5)
 	petsModal.Size = UDim2.new(0.92, 0, 0.82, 0)
-	local petsTitle = label(petsModal, "PET INVENTORY", 22, YELLOW, TITLE_FONT, Enum.TextXAlignment.Left)
+	local petsTitle = label(petsModal, "BAG  |  PETS", 22, WHITE, TITLE_FONT, Enum.TextXAlignment.Left)
 	petsTitle.Position = UDim2.fromOffset(16, 12)
 	petsTitle.Size = UDim2.new(1, -70, 0, 28)
 	local petsClose = button(petsModal, "X", RED, 18)
@@ -1278,7 +1265,7 @@ function UI.create(cb)
 		ScrollBarThickness = 6,
 		Parent = petsModal,
 	})
-	local infoTitle = label(info, "SETTINGS", 24, YELLOW, TITLE_FONT, Enum.TextXAlignment.Left)
+	local infoTitle = label(info, "SETTINGS", 24, WHITE, TITLE_FONT, Enum.TextXAlignment.Left)
 	local infoClose = button(info, CLOSE_GLYPH, RED, 20)
 	local bestsTitle = label(info, "YOUR EXPEDITION", 14, MUTED, TEXT_FONT, Enum.TextXAlignment.Left)
 	local bestsText = label(info, "", 16, WHITE, TEXT_FONT, Enum.TextXAlignment.Left)
@@ -1289,7 +1276,7 @@ function UI.create(cb)
 		"Aim: drag the aim pad or tap Direction / Angle controls. Keyboard: Q/E, Z/X. Power: [ and ].",
 		"Launch: F/Return or the Launch button. Exit aim: Escape/Backspace or Exit Launcher.",
 		"Expedition: grab the egg with E/tap, follow the green lantern trail, and pass through the gate.",
-		"Menus: Upgrades, Pets, and this Settings panel. Hiding pet visuals never removes pet perks.",
+		"Menus: Upgrades, BAG (pets), and Settings. Hiding pet visuals never removes pet perks.",
 	}
 	helpLabel.Text = table.concat(helpLines, "\n")
 	-- OUTFIT: cycles the three original cosmetics. Session-only by design, so the button is the
@@ -1306,6 +1293,7 @@ function UI.create(cb)
 	local resetSettingsBtn = button(info, "RESET PREFERENCES", ORANGE, 13)
 	local settingsStatus = label(info, "", 11, MUTED, TEXT_FONT, Enum.TextXAlignment.Left)
 	local settingsValues = { music = true, soundEffects = true, cameraShake = true, reducedMotion = false, showPets = true, showGuidance = true }
+	local audioAvailability = { effects = false, music = false }
 
 	-- Sound has independent effects/music controls. The honest summary comes from the actual Sfx path.
 	local audioLabel = label(info, "", 11, MUTED, TEXT_FONT, Enum.TextXAlignment.Left)
@@ -1314,10 +1302,14 @@ function UI.create(cb)
 	local function refreshSettingLabels()
 		reducedBtn.Text = settingsValues.reducedMotion and "MOTION: REDUCED" or "MOTION: FULL"
 		reducedBtn.BackgroundColor3 = settingsValues.reducedMotion and GREEN or GREY
-		audioBtn.Text = settingsValues.soundEffects and "SFX: ON" or "SFX: OFF"
-		audioBtn.BackgroundColor3 = settingsValues.soundEffects and GREEN or GREY
-		musicBtn.Text = settingsValues.music and "MUSIC: ON" or "MUSIC: OFF"
-		musicBtn.BackgroundColor3 = settingsValues.music and GREEN or GREY
+		audioBtn.Text = audioAvailability.effects and (settingsValues.soundEffects and "SFX: ON" or "SFX: OFF") or "SFX: N/A"
+		audioBtn.BackgroundColor3 = audioAvailability.effects and (settingsValues.soundEffects and GREEN or GREY) or Color3.fromRGB(55, 60, 69)
+		audioBtn.Active = audioAvailability.effects
+		audioBtn.AutoButtonColor = audioAvailability.effects
+		musicBtn.Text = audioAvailability.music and (settingsValues.music and "MUSIC: ON" or "MUSIC: OFF") or "MUSIC: N/A"
+		musicBtn.BackgroundColor3 = audioAvailability.music and (settingsValues.music and GREEN or GREY) or Color3.fromRGB(55, 60, 69)
+		musicBtn.Active = audioAvailability.music
+		musicBtn.AutoButtonColor = audioAvailability.music
 		shakeBtn.Text = settingsValues.cameraShake and "SHAKE: ON" or "SHAKE: OFF"
 		shakeBtn.BackgroundColor3 = settingsValues.cameraShake and GREEN or GREY
 		petsVisualBtn.Text = settingsValues.showPets and "PETS: ON" or "PETS: HIDDEN"
@@ -1329,22 +1321,28 @@ function UI.create(cb)
 		settingsValues[key] = value == true
 		if key == "showGuidance" then
 			guidanceEnabled = settingsValues.showGuidance
-			if ui.refreshGuide then ui.refreshGuide() end
+			if guidanceEnabled then
+				tutorialDismissed = false -- Settings > Tips ON reopens the current derived step.
+				ui.guideDismissed = false
+			end
+			if ui.syncStatusStack then ui.syncStatusStack() end
 		end
 		refreshSettingLabels()
 		if cb.onSettingsApplied then cb.onSettingsApplied(table.clone(settingsValues)) end
 		if cb.onSettingsChanged then cb.onSettingsChanged(table.clone(settingsValues)) end
 	end
 	reducedBtn.Activated:Connect(function() changeSetting("reducedMotion", not settingsValues.reducedMotion) end)
-	audioBtn.Activated:Connect(function() changeSetting("soundEffects", not settingsValues.soundEffects) end)
-	musicBtn.Activated:Connect(function() changeSetting("music", not settingsValues.music) end)
+	audioBtn.Activated:Connect(function() if audioAvailability.effects then changeSetting("soundEffects", not settingsValues.soundEffects) end end)
+	musicBtn.Activated:Connect(function() if audioAvailability.music then changeSetting("music", not settingsValues.music) end end)
 	shakeBtn.Activated:Connect(function() changeSetting("cameraShake", not settingsValues.cameraShake) end)
 	petsVisualBtn.Activated:Connect(function() changeSetting("showPets", not settingsValues.showPets) end)
 	guidanceBtn.Activated:Connect(function() changeSetting("showGuidance", not settingsValues.showGuidance) end)
 	resetSettingsBtn.Activated:Connect(function()
 		settingsValues = { music = true, soundEffects = true, cameraShake = true, reducedMotion = false, showPets = true, showGuidance = true }
 		guidanceEnabled = true
-		if ui.refreshGuide then ui.refreshGuide() end
+		tutorialDismissed = false
+		ui.guideDismissed = false
+		if ui.syncStatusStack then ui.syncStatusStack() end
 		refreshSettingLabels()
 		if cb.onSettingsApplied then cb.onSettingsApplied(table.clone(settingsValues)) end
 		if cb.onSettingsChanged then cb.onSettingsChanged(table.clone(settingsValues)) end
@@ -1371,7 +1369,7 @@ function UI.create(cb)
 		guidanceEnabled = settingsValues.showGuidance
 		refreshSettingLabels()
 		if changed and cb.onSettingsApplied then cb.onSettingsApplied(table.clone(settingsValues)) end
-		if ui.refreshGuide then ui.refreshGuide() end
+		if ui.syncStatusStack then ui.syncStatusStack() end
 	end
 
 	-------------------------------------------------------------------------------------------------
@@ -1819,15 +1817,27 @@ function UI.create(cb)
 	local function layoutActions(rect)
 		local r = rect.actions
 		place(actions, r)
-		local launchH = math.floor(r.h * 0.56)
 		launchBtn.AnchorPoint = Vector2.new(0, 0)
-		launchBtn.Position = UDim2.fromOffset(0, 0)
-		launchBtn.Size = UDim2.fromOffset(r.w, launchH)
-		launchBtn.TextSize = math.min(rect.font(24), math.max(rect.font(15), math.floor(launchH * 0.40)))
 		resetBtn.AnchorPoint = Vector2.new(0, 0)
-		resetBtn.Position = UDim2.fromOffset(0, launchH + px(8))
-		resetBtn.Size = UDim2.fromOffset(r.w, r.h - launchH - px(8))
-		resetBtn.TextSize = math.min(rect.font(18), math.max(rect.font(12), math.floor((r.h - launchH - px(8)) * 0.40)))
+		if rect.menuVertical then
+			-- The desktop hotbar is one centered row: big primary action, small retry action.
+			local gap = px(8)
+			local launchW = math.floor((r.w - gap) * 0.68)
+			launchBtn.Position = UDim2.fromOffset(0, 0)
+			launchBtn.Size = UDim2.fromOffset(launchW, r.h)
+			launchBtn.TextSize = rect.font(18)
+			resetBtn.Position = UDim2.fromOffset(launchW + gap, 0)
+			resetBtn.Size = UDim2.fromOffset(r.w - launchW - gap, r.h)
+			resetBtn.TextSize = rect.font(13)
+		else
+			local launchH = math.floor(r.h * 0.56)
+			launchBtn.Position = UDim2.fromOffset(0, 0)
+			launchBtn.Size = UDim2.fromOffset(r.w, launchH)
+			launchBtn.TextSize = math.min(rect.font(24), math.max(rect.font(15), math.floor(launchH * 0.40)))
+			resetBtn.Position = UDim2.fromOffset(0, launchH + px(8))
+			resetBtn.Size = UDim2.fromOffset(r.w, r.h - launchH - px(8))
+			resetBtn.TextSize = math.min(rect.font(18), math.max(rect.font(12), math.floor((r.h - launchH - px(8)) * 0.40)))
+		end
 	end
 
 	local function layoutStats(rect)
@@ -1848,7 +1858,16 @@ function UI.create(cb)
 		shopBtn.AnchorPoint = Vector2.new(0, 0)
 		progressionBtn.AnchorPoint = Vector2.new(0, 0)
 		infoBtn.AnchorPoint = Vector2.new(0, 0)
-		if rect.menuTwoRow then
+		if rect.menuVertical then
+			local rowH = math.floor((r.h - gap * 3) / 4)
+			local items = { shopBtn, petsBtn, progressionBtn, infoBtn }
+			for index, item in ipairs(items) do
+				item.AnchorPoint = Vector2.new(0, 0)
+				item.Position = UDim2.fromOffset(0, (index - 1) * (rowH + gap))
+				item.Size = UDim2.fromOffset(r.w, rowH)
+				item.TextSize = rect.font(13)
+			end
+		elseif rect.menuTwoRow then
 			local half = math.floor((r.w - gap) / 2)
 			local rowH = math.floor((r.h - gap) / 2)
 			shopBtn.Position = UDim2.fromOffset(0, 0)
@@ -1865,7 +1884,6 @@ function UI.create(cb)
 			progressionBtn.TextSize = math.min(rect.font(15), math.max(rect.font(11), math.floor(rowH * 0.34)))
 			petsBtn.TextSize = math.min(rect.font(14), math.max(rect.font(11), math.floor(rowH * 0.32)))
 			infoBtn.TextSize = math.min(rect.font(14), math.max(rect.font(11), math.floor(rowH * 0.32)))
-			shopBadge.Position = UDim2.fromOffset(half - 20, 2)
 		else
 			local quarter = math.floor((r.w - gap * 3) / 4)
 			shopBtn.Position = UDim2.fromOffset(0, 0)
@@ -1881,7 +1899,24 @@ function UI.create(cb)
 			progressionBtn.TextSize = math.min(rect.font(14), math.max(rect.font(10), math.floor(r.h * 0.30)))
 			petsBtn.TextSize = math.min(rect.font(14), math.max(rect.font(10), math.floor(r.h * 0.30)))
 			infoBtn.TextSize = math.min(rect.font(13), math.max(rect.font(10), math.floor(r.h * 0.28)))
-			shopBadge.Position = UDim2.fromOffset(quarter - 20, 2)
+		end
+		for _, control in ipairs(navControls) do
+			if rect.menuVertical then
+				local badgeSize = math.min(px(30), math.max(px(26), r.h - px(12)))
+				control.icon.Visible = true
+				control.icon.Position = UDim2.fromOffset(px(6), math.floor((control.button.Size.Y.Offset - badgeSize) / 2))
+				control.icon.Size = UDim2.fromOffset(badgeSize, badgeSize)
+				control.title.Position = UDim2.fromOffset(badgeSize + px(13), 0)
+				control.title.Size = UDim2.new(1, -(badgeSize + px(18)), 1, 0)
+				control.title.TextXAlignment = Enum.TextXAlignment.Left
+				control.title.TextSize = rect.font(12)
+			else
+				control.icon.Visible = false
+				control.title.Position = UDim2.fromOffset(0, 0)
+				control.title.Size = UDim2.fromScale(1, 1)
+				control.title.TextXAlignment = Enum.TextXAlignment.Center
+				control.title.TextSize = rect.font(12)
+			end
 		end
 	end
 
@@ -1930,43 +1965,60 @@ function UI.create(cb)
 		aimTitle.Position = UDim2.fromOffset(0, 0)
 		aimTitle.Size = UDim2.fromScale(1, 1)
 		aimTitle.TextSize = math.max(12, rect.font(13))
-		place(guide, rect.guide)
-		guideLabel.TextSize = rect.font(14)
-		guideClose.AnchorPoint = Vector2.new(1, 0)
-		guideClose.Position = UDim2.new(1, -4, 0, (rect.guide.h - pxOf(24)) / 2)
-		guideClose.Size = UDim2.fromOffset(pxOf(24), pxOf(24))
-		guideClose.TextSize = rect.font(14)
+		local closeSize = math.min(rect.goal.h, math.max(28, rect.touchOnly and 36 or 28))
+		goalClose.AnchorPoint = Vector2.new(1, 0.5)
+		goalClose.Position = UDim2.new(1, -4, 0.5, 0)
+		goalClose.Size = UDim2.fromOffset(closeSize, closeSize)
+		goalClose.TextSize = rect.font(14)
+		goalLabel.Position = UDim2.fromOffset(8, 0)
+		goalLabel.Size = UDim2.new(1, -(closeSize + 16), 1, 0)
 
 		-- launcher prompt: lower centre, clear of both the aim panel and the action cluster
 		do
-			local pw = math.clamp(math.floor(rect.usableW * 0.40), px(230), px(360))
-			local ph = px(96)
-			local px0 = math.floor((rect.W - pw) / 2)
-			-- keep it between the aim panel and the action cluster where they exist
-			local leftLimit = (ui.launcherMode and rect.usableX0) or (rect.aim.x + (aim.Visible and rect.aim.w or 0) + 8)
-			local rightLimit = rect.usableX1 - rect.actions.w - 8
-			if pw > (rightLimit - leftLimit) then
-				pw = math.max(px(200), rightLimit - leftLimit)
-			end
-			px0 = math.clamp(px0, leftLimit, math.max(leftLimit, rightLimit - pw))
-			local py0 = rect.usableY1 - ph - px(12)
+			local pw, ph, px0, py0
 			prompt.AnchorPoint = Vector2.new(0, 0)
-			prompt.Position = UDim2.fromOffset(px0, py0)
-			prompt.Size = UDim2.fromOffset(pw, ph)
-			promptLabel.Position = UDim2.fromOffset(12, 6)
-			promptLabel.Size = UDim2.fromOffset(pw - 60, px(22))
-			promptLabel.TextSize = rect.font(17)
-			promptKeyHint.AnchorPoint = Vector2.new(1, 0)
-			promptKeyHint.Position = UDim2.fromOffset(pw - 10, px(6))
-			promptKeyHint.Size = UDim2.fromOffset(px(24), px(22))
-			promptKeyHint.TextSize = rect.font(14)
-			useBtn.AnchorPoint = Vector2.new(0, 0)
-			useBtn.Position = UDim2.fromOffset(12, ph - px(40))
-			useBtn.Size = UDim2.fromOffset(pw - 24, px(32))
-			useBtn.TextSize = rect.font(16)
-			promptSub.Position = UDim2.fromOffset(12, px(30))
-			promptSub.Size = UDim2.fromOffset(pw - 24, px(18))
-			promptSub.TextSize = rect.font(12)
+			if rect.menuVertical then
+				-- One obvious contextual action in the bottom-center dock, not another floating panel.
+				pw, ph = rect.actions.w, rect.actions.h
+				px0, py0 = rect.actions.x, rect.actions.y
+				promptLabel.Visible = false
+				promptSub.Visible = false
+				promptKeyHint.Visible = false
+				prompt.Position = UDim2.fromOffset(px0, py0)
+				prompt.Size = UDim2.fromOffset(pw, ph)
+				useBtn.Position = UDim2.fromOffset(0, 0)
+				useBtn.Size = UDim2.fromOffset(pw, ph)
+				useBtn.Text = "USE CANNON"
+				useBtn.TextSize = rect.font(17)
+			else
+				pw = math.clamp(math.floor(rect.usableW * 0.40), px(230), px(360))
+				ph = px(96)
+				px0 = math.floor((rect.W - pw) / 2)
+				local leftLimit = (ui.launcherMode and rect.usableX0) or (rect.aim.x + (aim.Visible and rect.aim.w or 0) + 8)
+				local rightLimit = rect.usableX1 - rect.actions.w - 8
+				if pw > (rightLimit - leftLimit) then pw = math.max(px(200), rightLimit - leftLimit) end
+				px0 = math.clamp(px0, leftLimit, math.max(leftLimit, rightLimit - pw))
+				py0 = rect.usableY1 - ph - px(12)
+				prompt.Position = UDim2.fromOffset(px0, py0)
+				prompt.Size = UDim2.fromOffset(pw, ph)
+				promptLabel.Visible = true
+				promptSub.Visible = true
+				promptKeyHint.Visible = true
+				promptLabel.Position = UDim2.fromOffset(12, 6)
+				promptLabel.Size = UDim2.fromOffset(pw - 60, px(22))
+				promptLabel.TextSize = rect.font(17)
+				promptKeyHint.AnchorPoint = Vector2.new(1, 0)
+				promptKeyHint.Position = UDim2.fromOffset(pw - 10, px(6))
+				promptKeyHint.Size = UDim2.fromOffset(px(24), px(22))
+				promptKeyHint.TextSize = rect.font(14)
+				useBtn.Position = UDim2.fromOffset(12, ph - px(40))
+				useBtn.Size = UDim2.fromOffset(pw - 24, px(32))
+				useBtn.Text = "Use Launcher"
+				useBtn.TextSize = rect.font(16)
+				promptSub.Position = UDim2.fromOffset(12, px(30))
+				promptSub.Size = UDim2.fromOffset(pw - 24, px(18))
+				promptSub.TextSize = rect.font(12)
+			end
 		end
 
 		-- exploring banner: its OWN slot in the left-edge stack, directly below the status band.
@@ -1983,7 +2035,7 @@ function UI.create(cb)
 		-- no meaning while walking around.
 		place(hint, rect.hint)
 		hintLabel.TextSize = rect.font(13)
-		hint.Visible = (not isTouch) and (not compact) and (ui.state == "Ready") and ui.launcherMode == true
+		hint.Visible = false -- controls are visible in the grouped aim panel; no extra floating cheat-sheet
 
 		-- compact aim toggle
 		place(aimToggle, rect.aimToggle)
@@ -1993,7 +2045,8 @@ function UI.create(cb)
 		-- toast + banner
 		local toastW = math.min(pxOf(520), rect.usableW)
 		toastFrame.AnchorPoint = Vector2.new(0.5, 1)
-		toastFrame.Position = UDim2.fromOffset(math.floor(vp.X / 2), rect.usableY1 - pxOf(8))
+		local toastBottom = (not compact and rect.aim.y - pxOf(8)) or (rect.usableY1 - pxOf(8))
+		toastFrame.Position = UDim2.fromOffset(math.floor(vp.X / 2), toastBottom)
 		toastFrame.Size = UDim2.fromOffset(toastW, pxOf(34))
 		toastLabel.TextSize = rect.font(16)
 
@@ -2078,30 +2131,40 @@ function UI.create(cb)
 		end)
 	end
 
-	local function fmtAngle(v)
-		if v == math.floor(v) then
-			return string.format("%d deg", v)
-		end
-		return string.format("%.1f deg", v)
+	local function aimBand(value, minimum, maximum)
+		local span = math.max(0.001, maximum - minimum)
+		local amount = math.clamp((value - minimum) / span, 0, 1)
+		if amount < 0.34 then return "LOW" end
+		if amount > 0.66 then return "HIGH" end
+		return "MID"
 	end
 
-	function ui.setWindStatus(windX, spreadRadius, _predictedDistance, starterReachable, fartherReachable)
+	function ui.setWindStatus(windX, spreadRadius, _predictedDistance, reachableNests)
 		local strength = math.floor(math.abs(windX or 0) + 0.5)
 		local direction = (windX or 0) > 0.5 and "WIND RIGHT" or ((windX or 0) < -0.5 and "WIND LEFT" or "CALM WIND")
 		local spread = LaunchMath.spreadLabel(spreadRadius or 0)
-		local nestStatus = fartherReachable and "SKYLINE NEST IN RANGE" or (starterReachable and "MOSSY NEST IN RANGE" or "NO NEST IN RANGE")
+		local names = {}
+		for _, nestId in ipairs(reachableNests or {}) do
+			local nest = Config.Nests.items[nestId]
+			if nest then table.insert(names, string.upper(string.gsub(nest.name, " Nest$", ""))) end
+		end
+		local nestStatus = #names > 0 and ("NESTS IN RANGE: " .. table.concat(names, ", ")) or "NO NEST CENTER IN RANGE"
 		aimTitle.Text = string.format("%s %d | SPREAD %s %.1f ST\n%s", direction, strength, string.upper(spread), spreadRadius or 0, nestStatus)
 		aimTitle.TextColor3 = spread == "Risky" and ORANGE or YELLOW
 	end
 
 	function ui.setAim(yaw, pitch, power)
-		yawLabel.Text = fmtAngle(yaw)
-		pitchLabel.Text = fmtAngle(pitch)
+		if math.abs(yaw) < Config.Aim.quantum then
+			yawLabel.Text = "CENTER"
+		else
+			yawLabel.Text = yaw < 0 and "LEFT" or "RIGHT"
+		end
+		pitchLabel.Text = aimBand(pitch, Config.Aim.pitchMin, Config.Aim.pitchMax)
 		if powerLabel then
 			if type(power) == "number" then
-				powerLabel.Text = string.format("%d%%", math.floor(power + 0.5))
+				powerLabel.Text = aimBand(power, Config.Power.min, Config.Power.max)
 			else
-				powerLabel.Text = "--"
+				powerLabel.Text = "MID"
 			end
 		end
 		if type(power) == "number" then
@@ -2220,7 +2283,7 @@ function UI.create(cb)
 	--- Aiming used to show two: a small "Launch" inside the aim panel and the large "Launch Buster"
 	--- on the right. Both were legal at the same time, so the player had to guess which one mattered.
 	--- There is now exactly one per layout:
-	---   * wide window : the large right-side "Launch Buster" (the obvious, thumb-sized primary)
+	---   * wide window : the bottom-center dock button (grouped with retry and aim controls)
 	---   * compact     : the in-panel "Launch Buster", because on a phone the action cluster sits
 	---                   under the movement thumb-stick and is a poor primary target
 	--- The loser is made INVISIBLE, so it cannot intercept input. Both buttons keep their single
@@ -2278,7 +2341,7 @@ function UI.create(cb)
 		aimExit.Visible = showAim
 		resetBtn.Visible = (state ~= "Loading") and (state ~= "Resolved") and ui.launcherMode
 		shopBtn.Visible = not flying
-		progressionBtn.Visible = false
+		progressionBtn.Visible = not flying
 		petsBtn.Visible = not flying
 		infoBtn.Visible = not flying
 		prompt.Visible = (state == "Ready") and (not ui.launcherMode) and ui.nearLauncher == true
@@ -2286,7 +2349,7 @@ function UI.create(cb)
 		-- there is exactly one place that decides whether they show. assign them nowhere else: doing
 		-- so is how the strips and the badge drifted out of sync (and overlapped) in the first place.
 		ui.syncStatusStack()
-		hint.Visible = (not compact) and (not isTouch) and (not flying) and ui.launcherMode
+		hint.Visible = false
 		if flying then
 			setModal(nil)
 		end
@@ -2299,6 +2362,9 @@ function UI.create(cb)
 	end
 
 	function ui.setSnapshot(snap)
+		if type(snap) ~= "table" then return end
+		ui.setTutorial(TutorialState.fromSnapshot(snap, os.time()))
+		if ui.setCampProgress then ui.setCampProgress(snap) end
 		if ui.applySettings then ui.applySettings(snap.settings) end
 		local p = Config.Progression
 		local level, pet, rebirths = snap.powerLevel or 0, snap.petTier or 0, snap.rebirths or 0
@@ -2440,22 +2506,6 @@ function UI.create(cb)
 			distLabel.Text = ui.lastNextStep
 		end
 		bestsText.Text = string.format("Banked %d | %s\nHatched %d | Last trip: %s", #(snap.bankedEggs or {}), incubating, #(snap.hatchedCreatures or {}), lastTripLabel)
-		if #carried > 0 then
-			local nest = Config.Nests.items[carried[1]]
-			local eggName = nest and nest.eggName or "EGG"
-			goalLabel.Text = string.format("CARRYING %s\nRETURN TO THE GREEN GATE", string.upper(eggName))
-		elseif snap.incubating then
-			local remaining = math.max(0, snap.incubating.startedAt + snap.incubating.duration - os.time())
-			goalLabel.Text = remaining > 0 and string.format("Incubating %s | %ds remaining", snap.incubating.eggId, remaining) or "Egg ready! Visit your incubator to see it hatched."
-		elseif #(snap.bankedEggs or {}) > 0 then
-			goalLabel.Text = string.format("Next: Hatch %s at your base.", Config.Nests.items[snap.bankedEggs[1]].eggName)
-		elseif #(snap.hatchedCreatures or {}) > 0 then
-			goalLabel.Text = "Your hatchery is earning coins. Visit the collector."
-		elseif lastTrip and lastTrip.outcome then
-			goalLabel.Text = string.format("Last trip: %s. Wallet: %s coins. Next: launch for Mossy Nest.", lastTripLabel, commas(coins))
-		else
-			goalLabel.Text = "Walk to the cannon. Your first target is Mossy Nest."
-		end
 		bestsText.Text = string.format("Banked %d eggs | %s\nHatched %d | Last trip: %s", #(snap.bankedEggs or {}), incubating, #(snap.hatchedCreatures or {}), lastTripLabel)
 		ui.setShopHint(nil)
 		ui.updateSaveStatus(snap.status)
@@ -2477,13 +2527,66 @@ function UI.create(cb)
 		shopNote.Visible = (text ~= nil and text ~= "")
 	end
 
-	-- Honest audio reporting. Pass Sfx.summary(); this panel never guesses.
+	-- Honest audio reporting. Pass configured capability, not just a saved preference.
 	function ui.setAudioStatus(text)
 		audioLabel.Text = tostring(text or "")
+	end
+	ui.setAudioAvailability = function(effectsAvailable, musicAvailable)
+		audioAvailability.effects = effectsAvailable == true
+		audioAvailability.music = musicAvailable == true
+		refreshSettingLabels()
+	end
+
+	ui.dailyLine = ""
+	ui.communityLine = ""
+	ui.tutorialInstruction = ""
+	function ui.refreshGoalText()
+		local lines = {}
+		if guidanceEnabled and not tutorialDismissed and ui.tutorialInstruction ~= "" then
+			table.insert(lines, ui.tutorialInstruction)
+		end
+		if ui.dailyLine ~= "" then table.insert(lines, ui.dailyLine) end
+		if ui.communityLine ~= "" then table.insert(lines, ui.communityLine) end
+		goalLabel.Text = table.concat(lines, "\n")
+		goalLabel.TextSize = (#lines >= 3 and 12) or (#lines == 2 and 13) or 15
+		if ui.syncStatusStack then ui.syncStatusStack() end
+	end
+	function ui.setCampProgress(snap)
+		local daily = snap and snap.dailyChallenge
+		if daily then
+			ui.dailyLine = daily.complete
+				and string.format("DAILY DONE! +%d coins", daily.reward or 0)
+				or string.format("DAILY: %s (%d/%d) · +%d", daily.title or "Challenge", daily.progress or 0, daily.target or 1, daily.reward or 0)
+		else
+			ui.dailyLine = ""
+		end
+		local target = snap and snap.communityTarget or 12
+		local count = snap and snap.communityEggs or 0
+		local shown = target > 0 and (count % target) or count
+		if count > 0 and shown == 0 then shown = target end
+		local reward = snap and snap.communityReward or 35
+		ui.communityLine = string.format("CAMP GOAL: %d/%d eggs · +%d coins each", shown, target, reward)
+		ui.refreshGoalText()
+	end
+	function ui.setTutorial(tutorial)
+		if type(tutorial) ~= "table" then return end
+		ui.tutorialState = tutorial.id
+		ui.tutorialInstruction = tutorial.instruction or ""
+		if tutorial.id == "approach" then
+			local starter = Config.Nests.items.starter
+			local coinsPerMinute = math.floor((starter.coinRate or 0) * 60)
+			ui.tutorialInstruction = string.format(
+				"Walk to the cannon and aim for %s. Bank and hatch its egg to earn %d coins/min.",
+				starter.name,
+				coinsPerMinute
+			)
+		end
+		ui.refreshGoalText()
 	end
 
 	-- Used by tests / the build to assert the control exists rather than assuming it does.
 	ui.audioControls = { label = audioLabel, button = audioBtn }
+	ui.tutorialControls = { objective = goalLabel, dismiss = goalClose }
 
 	--- Single source of truth for the left-edge status stack.
 	---
@@ -2492,14 +2595,15 @@ function UI.create(cb)
 	--- state machine has turned off, and cannot hide one it turned on.
 	function ui.syncStatusStack()
 		local ready = ui.state == "Ready"
-		local exploring = ready and (not ui.launcherMode)
 		local aiming = ready and ui.launcherMode == true
-		if exploringBanner then
-			exploringBanner.Visible = exploring and (not isTouch) and (not compact)
-		end
+		if exploringBanner then exploringBanner.Visible = false end
 		if goal then
-			goal.Visible = ready
-			goalLabel.Visible = ready and not aiming
+			local showObjective = ready and guidanceEnabled and not tutorialDismissed and not ui.photoMode
+			local showCampStatus = ready and not ui.photoMode and (ui.dailyLine ~= "" or ui.communityLine ~= "")
+			local showStatus = showObjective or showCampStatus
+			goal.Visible = showStatus
+			goalLabel.Visible = showStatus and not aiming
+			goalClose.Visible = showObjective and not aiming
 			aimTitle.Visible = aiming
 		end
 	end
@@ -2677,12 +2781,7 @@ function UI.create(cb)
 		end
 	end)
 	progressionBtn.Activated:Connect(function()
-		if shop.Visible and showingProgression then
-			setModal(nil)
-		else
-			setShopTab(true)
-			setModal("shop")
-		end
+		if cb.onCheer then cb.onCheer() end
 	end)
 	infoBtn.Activated:Connect(function()
 		if info.Visible then
@@ -2702,38 +2801,14 @@ function UI.create(cb)
 	end)
 
 	-------------------------------------------------------------------------------------------------
-	-- guide (session only)
+	-- dismissible objective (session-only dismissal; snapshot-derived tutorial state is retained)
 	-------------------------------------------------------------------------------------------------
-	local guideStep = 0
-	local function renderGuide()
-		if not guidanceEnabled or guideStep >= 3 or ui.guideDismissed then
-			guide.Visible = false
-			return
-		end
-		guide.Visible = true
-		if guideStep == 0 then
-			guideLabel.Text = "1/3  Aim for the starter nest."
-		elseif guideStep == 1 then
-			guideLabel.Text = "2/3  Launch, grab an egg, then escape."
-		else
-			guideLabel.Text = "3/3  Bank your egg and start its incubation."
-		end
-	end
-	ui.refreshGuide = renderGuide
-	guideClose.Activated:Connect(function()
+	ui.dismissTutorial = function()
+		tutorialDismissed = true
 		ui.guideDismissed = true
-		guide.Visible = false
-	end)
-	function ui.guideAdvance(step)
-		guideStep = math.max(guideStep, step)
-		renderGuide()
+		if ui.refreshGoalText then ui.refreshGoalText() elseif ui.syncStatusStack then ui.syncStatusStack() end
 	end
-	function ui.guideOfferUpgrade(show)
-		if show and guideStep < 2 then
-			guideStep = 2
-		end
-		renderGuide()
-	end
+	goalClose.Activated:Connect(ui.dismissTutorial)
 
 	-------------------------------------------------------------------------------------------------
 	-- banner
@@ -2862,11 +2937,10 @@ function UI.create(cb)
 	end
 
 	function ui.setPhotoMode(on)
-		-- During flight the flight HUD stays: coins, live score and distance must remain readable
-		-- (brief §4). Only the optional strips are hidden.
+		-- Keep one objective strip; photo mode may hide it without changing snapshot-derived progress.
 		stats.Visible = true
-		goal.Visible = (not on) and ui.state == "Ready"
-		guide.Visible = (not on) and guidanceEnabled and (guideStep < 3) and (not ui.guideDismissed)
+		ui.photoMode = on == true
+		ui.syncStatusStack()
 	end
 
 	applyLayoutNow()
@@ -2894,7 +2968,6 @@ function UI.create(cb)
 		end
 	end
 
-	renderGuide()
 	ui.canLaunch = false
 	ui.showPanel = setModal
 	ui.relayout = applyLayoutNow

@@ -30,14 +30,23 @@ Config.Data = {
 }
 
 ---------------------------------------------------------------------
--- Lanes (one private copy of the course per player, max 4)
+-- Lanes (private player sessions share one public course)
 ---------------------------------------------------------------------
 Config.Lanes = {
-	max = 4,
-	spacing = 150, -- studs between lane origins along +X (course is 90 wide)
-	originX = 1000, -- keeps lanes away from a default Baseplate at the world origin
+	max = 14,
+	spacing = 0,
+	originX = 1000,
 	originY = 0,
 	originZ = 0,
+}
+Config.World = { shared = true, maxPlayers = 14 }
+Config.Cannons = {
+	stations = {
+		{ id = "left", x = -30 },
+		{ id = "center", x = 0 },
+		{ id = "right", x = 30 },
+	},
+	reserveDistance = 16,
 }
 
 ---------------------------------------------------------------------

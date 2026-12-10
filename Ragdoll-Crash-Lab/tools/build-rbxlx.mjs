@@ -81,7 +81,7 @@ const sp = folderItem("StarterPlayer", "StarterPlayer", sps);
 // Keep instance streaming explicitly disabled until the private expedition route has been verified
 // in Studio: each lane owns its egg/guardian state and the current builder has no atomic section models.
 const workspaceItem = folderItem("Workspace", "Workspace", "", '<float name="Gravity">196.2</float><bool name="StreamingEnabled">false</bool>');
-const players = folderItem("Players", "Players", "", '<int name="MaxPlayersInternal">4</int>');
+const players = folderItem("Players", "Players", "", '<int name="MaxPlayersInternal">14</int>');
 
 const xml =
   `<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" ` +

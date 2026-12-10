@@ -63,9 +63,16 @@ for _, vp in ipairs(VIEWPORTS) do
 		or (L.stats.x + L.stats.w <= L.menu.x) or (L.menu.x + L.menu.w <= L.stats.x)
 	check(tag .. "stats and menu do not overlap", separated, true)
 
-	-- consistent edge margins: left margin == right margin for the anchored clusters
-	local leftMargin = L.actions.x + L.actions.w - vp.w
-	check(tag .. "right cluster keeps a real margin", leftMargin <= -L.margin + 0.01, true)
+	-- Desktop actions belong in the bottom-center dock. Compact touch keeps its right-side placement
+	-- so it clears Roblox's movement controls.
+	if L.menuVertical then
+		local actionCenter = L.actions.x + L.actions.w / 2
+		check(tag .. "desktop action dock is centered", math.abs(actionCenter - vp.w / 2) <= 2, true)
+		check(tag .. "navigation is a left-side vertical dock", L.menu.x <= L.usableX0 + 1 and L.menu.h > L.menu.w, true)
+	else
+		local rightMargin = vp.w - (L.actions.x + L.actions.w)
+		check(tag .. "compact action cluster keeps a real margin", rightMargin >= L.margin - 0.01, true)
+	end
 
 	-- readable text: the TEXT helper must never drop below 12 px, on any viewport. (L.px is the
 	-- geometry helper and may legitimately go smaller; text is the thing that must stay legible.)

@@ -50,34 +50,14 @@ local function destroyModel()
 	end
 end
 
+local buildVariantModel
+
 local function buildDuck()
 	destroyModel()
-	local model = Instance.new("Model")
-	model.Name = "SafetyDuckFollower"
-
-	local yellow = Color3.fromRGB(250, 210, 45)
-	local orange = Color3.fromRGB(245, 130, 32)
-	local dark = Color3.fromRGB(28, 30, 36)
-	local helmetColor = Color3.fromRGB(255, 255, 255)
-
-	local body = makePart(model, "Body", Vector3.new(1.3, 1.0, 1.5), yellow, Enum.PartType.Ball)
-	local head = makePart(model, "Head", Vector3.new(0.95, 0.95, 0.95), yellow, Enum.PartType.Ball)
-	local beak = makePart(model, "Beak", Vector3.new(0.45, 0.22, 0.5), orange, Enum.PartType.Block)
-	local helmet = makePart(model, "SafetyHelmet", Vector3.new(1.02, 0.42, 1.02), helmetColor, Enum.PartType.Ball)
-	local eyeL = makePart(model, "EyeL", Vector3.new(0.14, 0.14, 0.14), dark, Enum.PartType.Ball)
-	local eyeR = makePart(model, "EyeR", Vector3.new(0.14, 0.14, 0.14), dark, Enum.PartType.Ball)
-
-	model.PrimaryPart = body
+	local model, parts = buildVariantModel("SafetyDuckFollower", "safetyDuck")
 	model.Parent = Workspace
 	state.model = model
-	state.parts = {
-		{ part = body, offset = CFrame.new(0, 0, 0) },
-		{ part = head, offset = CFrame.new(0, 0.65, -0.45) },
-		{ part = beak, offset = CFrame.new(0, 0.58, -0.98) },
-		{ part = helmet, offset = CFrame.new(0, 0.98, -0.45) },
-		{ part = eyeL, offset = CFrame.new(-0.22, 0.74, -0.84) },
-		{ part = eyeR, offset = CFrame.new(0.22, 0.74, -0.84) },
-	}
+	state.parts = parts
 	return model
 end
 
@@ -178,51 +158,102 @@ function PetFollower.setShowPets(on)
 	for _, record in pairs(remoteFollowers) do setModelShown(record.model, showPets) end
 end
 
-local function buildVariantModel(name, petId)
+buildVariantModel = function(name, petId)
 	local model = Instance.new("Model")
 	model.Name = name or "PetFollower"
-	local yellow = Color3.fromRGB(250, 210, 45)
-	local orange = Color3.fromRGB(245, 130, 32)
-	local dark = Color3.fromRGB(28, 30, 36)
-	local white = Color3.fromRGB(255, 255, 255)
-	if petId == "conePup" then
-		local body = makePart(model, "Body", Vector3.new(1.2, 1.3, 1.2), orange, Enum.PartType.Ball)
-		local cone = makePart(model, "Cone", Vector3.new(1.1, 0.9, 1.1), white, Enum.PartType.Ball)
-		model.PrimaryPart = body
-		return model, {
-			{ part = body, offset = CFrame.new(0, 0, 0) },
-			{ part = cone, offset = CFrame.new(0, 0.75, -0.25) },
-		}
-	elseif petId == "springSlime" then
-		local body = makePart(model, "Body", Vector3.new(1.3, 1.1, 1.3), Color3.fromRGB(70, 215, 135), Enum.PartType.Ball)
-		local eyeL = makePart(model, "EyeL", Vector3.new(0.18, 0.18, 0.18), dark, Enum.PartType.Ball)
-		local eyeR = makePart(model, "EyeR", Vector3.new(0.18, 0.18, 0.18), dark, Enum.PartType.Ball)
-		model.PrimaryPart = body
-		return model, {
-			{ part = body, offset = CFrame.new(0, 0, 0) },
-			{ part = eyeL, offset = CFrame.new(-0.26, 0.22, -0.58) },
-			{ part = eyeR, offset = CFrame.new(0.26, 0.22, -0.58) },
-		}
-	elseif petId == "turboPigeon" then
-		local body = makePart(model, "Body", Vector3.new(1.1, 0.95, 1.4), Color3.fromRGB(145, 185, 235), Enum.PartType.Ball)
-		local beak = makePart(model, "Beak", Vector3.new(0.35, 0.2, 0.45), orange, Enum.PartType.Block)
-		model.PrimaryPart = body
-		return model, {
-			{ part = body, offset = CFrame.new(0, 0, 0) },
-			{ part = beak, offset = CFrame.new(0, 0.25, -0.78) },
-		}
+	local parts = {}
+	local function add(partName, size, color, shape, x, y, z, rotation)
+		local part = makePart(model, partName, size, color, shape)
+		local offset = CFrame.new(x or 0, y or 0, z or 0)
+		if rotation then offset = offset * rotation end
+		table.insert(parts, { part = part, offset = offset })
+		return part
 	end
-	local body = makePart(model, "Body", Vector3.new(1.3, 1.0, 1.5), yellow, Enum.PartType.Ball)
-	local head = makePart(model, "Head", Vector3.new(0.95, 0.95, 0.95), yellow, Enum.PartType.Ball)
-	local beak = makePart(model, "Beak", Vector3.new(0.45, 0.22, 0.5), orange, Enum.PartType.Block)
-	local helmet = makePart(model, "SafetyHelmet", Vector3.new(1.02, 0.42, 1.02), white, Enum.PartType.Ball)
+	local ball = Enum.PartType.Ball
+	local block = Enum.PartType.Block
+	local dark = Color3.fromRGB(31, 35, 43)
+	local cream = Color3.fromRGB(255, 239, 192)
+	local white = Color3.fromRGB(255, 255, 255)
+	local body
+
+	if petId == "conePup" then
+		local tan = Color3.fromRGB(214, 132, 67)
+		local caramel = Color3.fromRGB(161, 82, 49)
+		body = add("PupBody", Vector3.new(1.15, 1.0, 1.4), tan, ball, 0, 0, 0)
+		add("PupBelly", Vector3.new(0.74, 0.66, 0.22), cream, ball, 0, -0.08, -0.62)
+		add("PupHead", Vector3.new(1.05, 0.98, 0.94), Color3.fromRGB(235, 164, 87), ball, 0, 0.58, -0.48)
+		add("LeftFloppyEar", Vector3.new(0.36, 0.64, 0.28), caramel, ball, -0.48, 0.83, -0.35, CFrame.Angles(0, 0, math.rad(-25)))
+		add("RightFloppyEar", Vector3.new(0.36, 0.64, 0.28), caramel, ball, 0.48, 0.83, -0.35, CFrame.Angles(0, 0, math.rad(25)))
+		add("Muzzle", Vector3.new(0.56, 0.38, 0.32), cream, ball, 0, 0.39, -0.95)
+		add("Nose", Vector3.new(0.2, 0.14, 0.12), dark, ball, 0, 0.53, -1.1)
+		for _, side in ipairs({ -1, 1 }) do
+			add("EyeWhite", Vector3.new(0.28, 0.32, 0.14), white, ball, side * 0.22, 0.7, -0.88)
+			add("Pupil", Vector3.new(0.13, 0.18, 0.08), dark, ball, side * 0.22, 0.69, -0.99)
+			add("EyeSparkle", Vector3.new(0.055, 0.06, 0.035), white, ball, side * 0.22 - 0.025, 0.75, -1.04)
+			add("Blush", Vector3.new(0.2, 0.11, 0.06), Color3.fromRGB(255, 139, 122), ball, side * 0.39, 0.38, -0.91)
+			add("Paw", Vector3.new(0.42, 0.34, 0.42), caramel, ball, side * 0.42, -0.48, -0.42)
+		end
+		add("ConeCap", Vector3.new(0.78, 0.4, 0.78), Color3.fromRGB(255, 111, 51), ball, 0, 1.2, -0.4)
+		add("ConeStripe", Vector3.new(0.75, 0.13, 0.75), white, ball, 0, 1.12, -0.4)
+		add("ConePom", Vector3.new(0.2, 0.2, 0.2), Color3.fromRGB(255, 213, 71), ball, 0, 1.43, -0.4)
+		add("Tail", Vector3.new(0.34, 0.34, 0.52), caramel, ball, 0, 0.16, 0.82, CFrame.Angles(math.rad(-24), 0, 0))
+	elseif petId == "springSlime" then
+		local green = Color3.fromRGB(64, 215, 126)
+		body = add("SlimeBody", Vector3.new(1.48, 1.25, 1.35), green, ball, 0, 0, 0)
+		add("SlimeBelly", Vector3.new(0.92, 0.52, 0.24), Color3.fromRGB(168, 255, 143), ball, 0, -0.18, -0.58)
+		for _, side in ipairs({ -1, 1 }) do
+			add("EyeWhite", Vector3.new(0.37, 0.43, 0.16), white, ball, side * 0.29, 0.22, -0.59)
+			add("Pupil", Vector3.new(0.18, 0.24, 0.09), dark, ball, side * 0.29, 0.2, -0.71)
+			add("EyeSparkle", Vector3.new(0.07, 0.07, 0.04), white, ball, side * 0.29 - 0.035, 0.28, -0.76)
+			add("SlimeCheek", Vector3.new(0.22, 0.14, 0.07), Color3.fromRGB(255, 132, 158), ball, side * 0.52, -0.08, -0.48)
+			add("SlimeArm", Vector3.new(0.42, 0.5, 0.42), Color3.fromRGB(78, 231, 142), ball, side * 0.74, -0.12, -0.05)
+		end
+		add("SpringBase", Vector3.new(0.56, 0.2, 0.56), Color3.fromRGB(255, 202, 58), ball, 0, 0.73, -0.05)
+		add("SpringCoilA", Vector3.new(0.22, 0.22, 0.22), Color3.fromRGB(255, 154, 61), ball, 0, 0.91, -0.05)
+		add("SpringCoilB", Vector3.new(0.19, 0.19, 0.19), Color3.fromRGB(255, 220, 74), ball, 0, 1.08, -0.05)
+		add("SpringCoilC", Vector3.new(0.16, 0.16, 0.16), Color3.fromRGB(255, 154, 61), ball, 0, 1.23, -0.05)
+		add("SpringStar", Vector3.new(0.32, 0.32, 0.22), Color3.fromRGB(255, 245, 147), ball, 0, 1.39, -0.05)
+	else
+		local isPigeon = petId == "turboPigeon"
+		if isPigeon then
+			local blue = Color3.fromRGB(103, 157, 206)
+			body = add("PigeonBody", Vector3.new(1.2, 0.94, 1.44), blue, ball, 0, 0, 0)
+			add("PigeonChest", Vector3.new(0.78, 0.7, 0.32), Color3.fromRGB(219, 231, 229), ball, 0, -0.02, -0.57)
+			add("PigeonHead", Vector3.new(0.92, 0.9, 0.86), Color3.fromRGB(126, 185, 211), ball, 0, 0.58, -0.43)
+			add("GoggleBand", Vector3.new(1.12, 0.2, 0.2), Color3.fromRGB(255, 196, 61), block, 0, 0.72, -0.86)
+			add("Beak", Vector3.new(0.38, 0.25, 0.42), Color3.fromRGB(255, 136, 54), block, 0, 0.38, -0.91)
+			add("TailFeather", Vector3.new(0.48, 0.22, 0.78), Color3.fromRGB(64, 120, 184), ball, 0, 0.16, 0.89, CFrame.Angles(math.rad(-18), 0, 0))
+			for _, side in ipairs({ -1, 1 }) do
+				add("Wing", Vector3.new(0.42, 0.6, 0.9), Color3.fromRGB(77, 133, 189), ball, side * 0.65, 0.08, 0.03, CFrame.Angles(0, 0, side * math.rad(15)))
+				add("WingStripe", Vector3.new(0.4, 0.13, 0.54), Color3.fromRGB(255, 218, 82), ball, side * 0.7, 0.16, -0.12)
+				add("EyeWhite", Vector3.new(0.3, 0.34, 0.13), white, ball, side * 0.22, 0.65, -0.81)
+				add("Pupil", Vector3.new(0.14, 0.18, 0.08), dark, ball, side * 0.22, 0.64, -0.92)
+				add("EyeSparkle", Vector3.new(0.055, 0.06, 0.035), white, ball, side * 0.22 - 0.025, 0.7, -0.97)
+				add("Foot", Vector3.new(0.24, 0.15, 0.36), Color3.fromRGB(255, 133, 54), ball, side * 0.29, -0.5, -0.12)
+			end
+			add("PilotGoggleLensL", Vector3.new(0.19, 0.15, 0.05), Color3.fromRGB(143, 231, 255), ball, -0.22, 0.72, -1.0)
+			add("PilotGoggleLensR", Vector3.new(0.19, 0.15, 0.05), Color3.fromRGB(143, 231, 255), ball, 0.22, 0.72, -1.0)
+			add("Crest", Vector3.new(0.22, 0.38, 0.25), Color3.fromRGB(255, 102, 84), ball, 0, 1.05, -0.28)
+		else
+			local yellow = Color3.fromRGB(250, 210, 45)
+			body = add("DuckBody", Vector3.new(1.3, 1.0, 1.5), yellow, ball, 0, 0, 0)
+			add("DuckBelly", Vector3.new(0.85, 0.62, 0.3), Color3.fromRGB(255, 238, 167), ball, 0, -0.1, -0.58)
+			add("DuckHead", Vector3.new(0.98, 0.95, 0.94), yellow, ball, 0, 0.62, -0.47)
+			add("Beak", Vector3.new(0.48, 0.24, 0.5), Color3.fromRGB(255, 132, 38), block, 0, 0.48, -0.94)
+			add("Helmet", Vector3.new(1.08, 0.42, 1.06), white, ball, 0, 1.06, -0.44)
+			add("HelmetBrim", Vector3.new(1.12, 0.12, 0.88), Color3.fromRGB(245, 250, 255), block, 0, 0.9, -0.46)
+			for _, side in ipairs({ -1, 1 }) do
+				add("EyeWhite", Vector3.new(0.27, 0.3, 0.13), white, ball, side * 0.22, 0.69, -0.84)
+				add("Pupil", Vector3.new(0.13, 0.17, 0.08), dark, ball, side * 0.22, 0.68, -0.95)
+				add("EyeSparkle", Vector3.new(0.05, 0.055, 0.035), white, ball, side * 0.22 - 0.02, 0.73, -1.0)
+				add("Wing", Vector3.new(0.42, 0.5, 0.8), Color3.fromRGB(255, 187, 41), ball, side * 0.7, -0.02, 0.02, CFrame.Angles(0, 0, side * math.rad(12)))
+				add("Foot", Vector3.new(0.25, 0.14, 0.38), Color3.fromRGB(245, 130, 32), ball, side * 0.3, -0.53, -0.1)
+			end
+			add("TailFeather", Vector3.new(0.38, 0.26, 0.62), Color3.fromRGB(255, 183, 40), ball, 0, 0.18, 0.86)
+		end
+	end
 	model.PrimaryPart = body
-	return model, {
-		{ part = body, offset = CFrame.new(0, 0, 0) },
-		{ part = head, offset = CFrame.new(0, 0.65, -0.45) },
-		{ part = beak, offset = CFrame.new(0, 0.58, -0.98) },
-		{ part = helmet, offset = CFrame.new(0, 0.98, -0.45) },
-	}
+	return model, parts
 end
 
 function PetFollower.syncForPlayer(player, petId)

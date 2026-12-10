@@ -1,6 +1,6 @@
 --!nocheck
 -- CourseBuilder.lua (ModuleScript)
--- Builds one private Egg Retrieval expedition lane from primitive parts (no paid assets):
+-- Builds the shared Egg Retrieval course and community hub from primitive parts (no paid assets):
 --   buildStatic(lane) : hub, cannon, dispenser, nests, guardians, safe gate, treadmill, hatchery
 --   buildProps(lane)  : intentionally empty; there are no breakable crash targets in this mode.
 -- Distances are studs forward of the cannon; lane-local forward is -Z.
@@ -16,22 +16,44 @@ local C = Build.Colors
 local CourseBuilder = {}
 
 local function at(lane, x, y, d)
-	return lane.cf * CFrame.new(x, y, -d)
+	return lane.cf * CFrame.new((lane.stationX or 0) + x, y, -d)
 end
 
 ---------------------------------------------------------------------
 -- Launcher and vending machine
 ---------------------------------------------------------------------
-local function buildLauncher(root, lane)
+local function buildLauncher(root, worldLane, stationId, stationX)
+	local lane = { cf = worldLane.cf, stationX = stationX }
 	local L = Config.Launcher
 	local launcher = Instance.new("Model")
-	launcher.Name = "Launcher"
+	launcher.Name = "Launcher_" .. stationId
 	launcher.Parent = root
 	local solid = { CollisionGroup = "Launcher" }
 
-	-- static base
-	Build.part(launcher, "Plinth", Vector3.new(16, 2, 16), at(lane, 0, 1, 0), C.Blue, Enum.Material.Metal, solid)
+	-- Static base and an approachable station sign: players choose by position, not a long settings menu.
+	local plinth = Build.part(launcher, "Plinth", Vector3.new(16, 2, 16), at(lane, 0, 1, 0), C.Blue, Enum.Material.Metal, solid)
 	Build.part(launcher, "PlinthTrim", Vector3.new(16.4, 0.4, 16.4), at(lane, 0, 1.9, 0), C.Yellow, Enum.Material.Metal, solid)
+	local stationGui = Instance.new("BillboardGui")
+	stationGui.Name = "CannonNameplate"
+	stationGui.Size = UDim2.fromOffset(190, 44)
+	stationGui.StudsOffset = Vector3.new(0, 6.5, 0)
+	stationGui.MaxDistance = 90
+	stationGui.AlwaysOnTop = false
+	stationGui.Adornee = plinth
+	stationGui.Parent = plinth
+	local stationLabel = Instance.new("TextLabel")
+	stationLabel.Name = "Status"
+	stationLabel.Size = UDim2.fromScale(1, 1)
+	stationLabel.BackgroundColor3 = Color3.fromRGB(31, 55, 48)
+	stationLabel.BackgroundTransparency = 0.08
+	stationLabel.TextColor3 = Color3.fromRGB(244, 255, 219)
+	stationLabel.Text = string.upper(stationId) .. " CANNON  |  FREE"
+	stationLabel.TextScaled = true
+	stationLabel.Font = Enum.Font.GothamBlack
+	stationLabel.Parent = stationGui
+	local stationCorner = Instance.new("UICorner")
+	stationCorner.CornerRadius = UDim.new(0, 8)
+	stationCorner.Parent = stationLabel
 	Build.upright(launcher, "TurretRing", 1.4, 10, at(lane, 0, 2.7, 0), C.DarkBlue, Enum.Material.Metal, solid)
 	for _, side in ipairs({ -1, 1 }) do
 		Build.part(launcher, "Yoke", Vector3.new(1.4, 6, 4), at(lane, side * 3.8, 5.4, 0), C.Blue, Enum.Material.Metal, solid)
@@ -52,7 +74,7 @@ local function buildLauncher(root, lane)
 	-- to see and stop at, and a matching invisible wall (taller than a jump, non-colliding for Buster
 	-- and debris) makes it hold even if they try to vault it.
 	local deck = Instance.new("Model")
-	deck.Name = "ControlDeck"
+	deck.Name = "ControlDeck_" .. stationId
 	deck.Parent = root
 	lane.deck = deck
 	local course = Config.Course
@@ -73,10 +95,11 @@ local function buildLauncher(root, lane)
 	end
 	-- Invisible enforcement across the full width. It lives in the Launcher collision group, so
 	-- Buster and debris pass through it untouched; only characters collide. Taller than a jump.
-	-- Pet Dispenser vending machine beside the starter launch area, outside the crash lane
+	-- One shared dispenser sits behind the center cannon, not one copy at each station.
+	if stationId == "center" then
 	local dispenser = Instance.new("Model")
 	dispenser.Name = "PetDispenser"
-	local dispCF = at(lane, 34, 4.5, -6)
+	local dispCF = at(worldLane, 46, 4.5, -25)
 	local body = Build.part(dispenser, "Body", Vector3.new(5, 9, 4), dispCF, Color3.fromRGB(42, 118, 224), Enum.Material.SmoothPlastic, { CanCollide = true })
 	Build.part(dispenser, "Trim", Vector3.new(5.3, 1.0, 4.3), dispCF * CFrame.new(0, 4.6, 0), Color3.fromRGB(250, 200, 40), Enum.Material.SmoothPlastic, { CanCollide = false })
 	Build.part(dispenser, "Window", Vector3.new(3.8, 3.6, 0.3), dispCF * CFrame.new(0, 1.2, -2.0), Color3.fromRGB(190, 235, 255), Enum.Material.Glass, { CanCollide = false, Transparency = 0.25 })
@@ -108,9 +131,7 @@ local function buildLauncher(root, lane)
 	prompt.Parent = body
 	dispenser.PrimaryPart = body
 	dispenser.Parent = root
-
-	local barrier = Build.part(deck, "LaneBarrier", Vector3.new(railHalf * 2 + 4, 24, 1), at(lane, 0, 12, railD + 0.6), C.White, Enum.Material.SmoothPlastic, { Transparency = 1, CanCollide = true, CollisionGroup = "Launcher" })
-	barrier.CastShadow = false
+	end
 
 	-- the interaction zone: a non-colliding trigger volume covering the operator side of the deck.
 	-- The client only uses it to decide whether to show the "Use Launcher" prompt; touching it
@@ -123,8 +144,9 @@ local function buildLauncher(root, lane)
 	zone.CanQuery = false
 	zone.CanTouch = true
 	zone.Transparency = 1
-	zone.Size = Vector3.new(railHalf * 2, 14, zoneD1 - zoneD0)
+	zone.Size = Vector3.new(24, 14, zoneD1 - zoneD0)
 	zone.CFrame = at(lane, 0, 7, (zoneD0 + zoneD1) / 2)
+	zone:SetAttribute("CannonId", stationId)
 	zone.Parent = deck
 	lane.zone = zone
 
@@ -146,11 +168,22 @@ local function buildLauncher(root, lane)
 	Build.alongZ(barrel, "MuzzleHole", 0.2, L.barrelDiameter - 1.4, pivotCF * CFrame.new(0, 0, -L.barrelLength - 0.1), C.Black, Enum.Material.SmoothPlastic, solid)
 	barrel.PrimaryPart = pivot
 	lane.barrel = barrel
+	return {
+		id = stationId,
+		x = stationX,
+		cf = lane.cf * CFrame.new(stationX, 0, 0),
+		launcher = launcher,
+		barrel = barrel,
+		launcherUpgrades = lane.launcherUpgrades,
+		zone = zone,
+		statusLabel = stationLabel,
+		queue = {},
+	}
 end
 
 function CourseBuilder.aimLauncher(lane, yaw, pitch)
 	if lane.barrel and lane.barrel.Parent then
-		lane.barrel:PivotTo(LaunchMath.pivotCFrame(lane.cf, yaw, pitch))
+		lane.barrel:PivotTo(LaunchMath.pivotCFrame(lane.launchCF or lane.cf, yaw, pitch))
 	end
 end
 
@@ -189,11 +222,41 @@ function CourseBuilder.updateBoards(_lane, _snap)
 	-- No crash score boards exist in the redesigned hub.
 end
 
+-- Shared, visible camp cosmetics unlock as the group returns more eggs. These decorations are
+-- server-built once per shared world; players contribute progress but cannot overwrite each other.
+function CourseBuilder.updateCampDecorations(world, milestone)
+	local root = world and world.static
+	if not root then return end
+	local folder = root:FindFirstChild("CommunityPennants")
+	if not folder then
+		folder = Instance.new("Folder")
+		folder.Name = "CommunityPennants"
+		folder.Parent = root
+	end
+	folder:ClearAllChildren()
+	folder:SetAttribute("Milestone", milestone)
+	if milestone <= 0 then return end
+	local palettes = {
+		{ Color3.fromRGB(93, 207, 139), Color3.fromRGB(255, 211, 102) },
+		{ Color3.fromRGB(91, 170, 237), Color3.fromRGB(250, 162, 116) },
+		{ Color3.fromRGB(176, 122, 220), Color3.fromRGB(250, 215, 117) },
+	}
+	local palette = palettes[((milestone - 1) % #palettes) + 1]
+	local count = math.min(5, 2 + milestone)
+	for index = 1, count do
+		local x = (index - (count + 1) / 2) * 5
+		local poleCF = world.cf * CFrame.new(x, 4, 69)
+		Build.part(folder, "CommunityFlagPole", Vector3.new(0.35, 8, 0.35), poleCF, Color3.fromRGB(111, 82, 54), Enum.Material.Wood, { CanCollide = false })
+		local flag = Build.part(folder, "CommunityPennant", Vector3.new(3.4, 2.4, 0.18), poleCF * CFrame.new(1.65, 2.2, 0), index % 2 == 0 and palette[2] or palette[1], Enum.Material.Fabric, { CanCollide = false })
+		flag:SetAttribute("CampStyle", milestone)
+	end
+end
+
 ---------------------------------------------------------------------
 -- Static course
 ---------------------------------------------------------------------
 function CourseBuilder.buildStatic(lane)
-	-- Egg retrieval world: a compact, private expedition lane with visible destinations.
+	-- Egg retrieval world: one shared expedition course with visible destinations.
 	local root = Instance.new("Folder")
 	root.Name = "Static"
 	root.Parent = lane.folder
@@ -207,19 +270,70 @@ function CourseBuilder.buildStatic(lane)
 			Anchored = true,
 		})
 	end
+
+	-- A real, low-detail stone-and-timber courtyard frames the camp without closing the route to
+	-- either nest. The front wall has a broad central passage; the rear wall has a spawn-side entry.
+	-- Side walls sit outside the useful landing corridors, so they define the world rather than
+	-- becoming obstacles in play. Eight wall panels plus simple caps/piers stay inexpensive per lane.
+	local courtyard = Instance.new("Model")
+	courtyard.Name = "CourtyardWalls"
+	courtyard.Parent = root
+	local wallStone = Color3.fromRGB(101, 115, 104)
+	local wallTimber = Color3.fromRGB(153, 103, 61)
+	local wallHeight = 11
+	local wallCenterY = 5
+	local wallPanels = {
+		{ "WestWall", 3.2, 138, -63, -69 },
+		{ "EastWall", 3.2, 138, 63, -69 },
+		{ "RearWallLeft", 50, 3.2, -39, -69 },
+		{ "RearWallRight", 50, 3.2, 39, -69 },
+		{ "FrontWallLeft", 39, 3.2, -44.5, 69 },
+		{ "FrontWallRight", 39, 3.2, 44.5, 69 },
+	}
+	for _, panel in ipairs(wallPanels) do
+		local name, sx, sz, x, d = table.unpack(panel)
+		local wallCF = at(lane, x, wallCenterY, d)
+		local wall = worldPart(courtyard, name, Vector3.new(sx, wallHeight, sz), wallCF, wallStone, Enum.Material.Slate)
+		wall:SetAttribute("Boundary", true)
+		local cap = worldPart(courtyard, "TimberWallCap", Vector3.new(sx + 0.9, 0.7, sz + 0.9), wallCF * CFrame.new(0, wallHeight / 2 + 0.35, 0), wallTimber, Enum.Material.WoodPlanks, false)
+		cap:SetAttribute("BoundaryTrim", true)
+	end
+	-- Broad corner piers make the wall line legible from the spawn and give the camp a finished edge.
+	for _, pier in ipairs({
+		{ -63, -69 }, { -63, 0 }, { -63, 69 }, { 63, -69 }, { 63, 0 }, { 63, 69 },
+		{ -64, -69 }, { -14, -69 }, { 14, -69 }, { 64, -69 },
+		{ -64, 69 }, { -25, 69 }, { 25, 69 }, { 64, 69 },
+	}) do
+		local block = worldPart(courtyard, "StoneWallPier", Vector3.new(4.2, wallHeight + 1, 4.2), at(lane, pier[1], wallCenterY, pier[2]), Color3.fromRGB(96, 105, 96), Enum.Material.Slate)
+		block:SetAttribute("Boundary", true)
+	end
+	-- Warm threshold lamps mark both openings. They are decorative, non-colliding and shadowless.
+	for _, point in ipairs({ { -14, -69 }, { 14, -69 }, { -25, 69 }, { 25, 69 } }) do
+		local post = worldPart(courtyard, "GateLampPost", Vector3.new(0.65, 4.5, 0.65), at(lane, point[1], 2.25, point[2]), wallTimber, Enum.Material.Wood, false)
+		post.CastShadow = false
+		local lamp = Build.ball(courtyard, "GateLamp", 1.1, at(lane, point[1], 4.9, point[2]), Color3.fromRGB(255, 194, 112), Enum.Material.Neon, Build.decor())
+		lamp.CastShadow = false
+	end
+	worldPart(courtyard, "CampEntryArch", Vector3.new(53, 1.5, 2.6), at(lane, 0, 13, 69), wallTimber, Enum.Material.WoodPlanks, false)
+	worldPart(courtyard, "CampBackArch", Vector3.new(30, 1.5, 2.6), at(lane, 0, 12.5, -69), wallTimber, Enum.Material.WoodPlanks, false)
+	local runSign = worldPart(courtyard, "RunTrailSign", Vector3.new(26, 2.4, 0.45), at(lane, 0, 10.9, 69), Color3.fromRGB(31, 74, 50), Enum.Material.Wood, false)
+	Build.surfaceText(runSign, Enum.NormalId.Front, "RUN TRAIL  |  NESTS AHEAD", 25, Color3.fromRGB(241, 255, 220), Enum.Font.GothamBlack)
+	local campSign = worldPart(courtyard, "SafeCampSign", Vector3.new(20, 2.2, 0.45), at(lane, 0, 10.4, -69), Color3.fromRGB(32, 63, 55), Enum.Material.Wood, false)
+	Build.surfaceText(campSign, Enum.NormalId.Front, "SAFE CAMP", 25, Color3.fromRGB(240, 255, 223), Enum.Font.GothamBlack)
+
 	-- A compact forest camp with a direct spawn-to-cannon sightline. The route remains private
 	-- per lane because eggs/guardians are lane-owned; streaming stays disabled until the route has
 	-- been validated under real Studio streaming and physics.
-	local hub = worldPart(root, "HubGround", Vector3.new(132, 2, 142), at(lane, 0, -1, -2), Color3.fromRGB(82, 125, 84), Enum.Material.Grass)
+	local hub = worldPart(root, "HubGround", Vector3.new(132, 2, 142), at(lane, 0, -1, -2), Color3.fromRGB(105, 169, 88), Enum.Material.Grass)
 	hub:SetAttribute("Region", "Hub")
 	hub:SetAttribute("WorldBounds", "x=-66..66,d=-73..69")
-	local starterGround = worldPart(root, "StarterClearing", Vector3.new(100, 1, 76), at(lane, 0, -0.5, 98), Color3.fromRGB(103, 148, 91), Enum.Material.Grass)
+	local starterGround = worldPart(root, "StarterClearing", Vector3.new(100, 1, 76), at(lane, 0, -0.5, 98), Color3.fromRGB(132, 183, 91), Enum.Material.Grass)
 	starterGround:SetAttribute("Region", "Mossy Nest")
 	starterGround:SetAttribute("PlayableLandingBounds", "x=-50..50,d=60..136")
 	local ridge = worldPart(root, "OuterRidgeGround", Vector3.new(132, 1.5, 116), at(lane, 10, -0.75, 145), Color3.fromRGB(124, 111, 89), Enum.Material.Ground)
 	ridge:SetAttribute("Region", "Outer Ridge")
 	ridge:SetAttribute("PlayableLandingBounds", "x=-56..76,d=88..202")
-	local farGround = worldPart(root, "FarClearing", Vector3.new(74, 1, 62), at(lane, 18, -0.5, 176), Color3.fromRGB(82, 126, 119), Enum.Material.Grass)
+	local farGround = worldPart(root, "FarClearing", Vector3.new(74, 1, 62), at(lane, 18, -0.5, 176), Color3.fromRGB(94, 163, 151), Enum.Material.Grass)
 	farGround:SetAttribute("Region", "Skyline Nest")
 	farGround:SetAttribute("PlayableLandingBounds", "x=-19..55,d=145..207")
 
@@ -282,15 +396,18 @@ function CourseBuilder.buildStatic(lane)
 	end
 
 	-- Raised station plinths and a few warm, low-power lantern shapes make the hub read as a camp.
-	worldPart(root, "TreadmillStoneFoundation", Vector3.new(20, 0.8, 15), at(lane, -34, 0.15, -5), Color3.fromRGB(94, 91, 80), Enum.Material.Slate)
-	worldPart(root, "DispenserStoneFoundation", Vector3.new(18, 0.8, 16), at(lane, 34, 0.15, -6), Color3.fromRGB(94, 91, 80), Enum.Material.Slate)
+	worldPart(root, "TreadmillStoneFoundation", Vector3.new(20, 0.8, 15), at(lane, -47, 0.15, -25), Color3.fromRGB(94, 91, 80), Enum.Material.Slate)
+	worldPart(root, "DispenserStoneFoundation", Vector3.new(18, 0.8, 16), at(lane, 46, 0.15, -25), Color3.fromRGB(94, 91, 80), Enum.Material.Slate)
 	worldPart(root, "HatcheryStoneFoundation", Vector3.new(34, 0.8, 22), at(lane, 17, 0.15, -61), Color3.fromRGB(94, 91, 80), Enum.Material.Slate)
 	for _, point in ipairs({ { -48, -28 }, { 48, -28 }, { -48, 18 }, { 48, 18 } }) do
 		Build.upright(root, "CampLanternPost", 5.5, 0.7, at(lane, point[1], 2.75, point[2]), Color3.fromRGB(91, 70, 50), Enum.Material.Wood, Build.decor())
 		local lamp = Build.ball(root, "WarmCampLantern", 1.2, at(lane, point[1], 5.8, point[2]), Color3.fromRGB(255, 202, 115), Enum.Material.Neon, Build.decor())
 		lamp.Size = Vector3.new(1.2, 1.5, 1.2)
 	end
-	buildLauncher(root, lane)
+	lane.stations = {}
+	for _, stationSpec in ipairs(Config.Cannons.stations) do
+		lane.stations[stationSpec.id] = buildLauncher(root, lane, stationSpec.id, stationSpec.x)
+	end
 	local L = Config.Launcher
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "HubSpawn"
@@ -333,7 +450,8 @@ function CourseBuilder.buildStatic(lane)
 			local safeSign = worldPart(root, "SafeRouteSign", Vector3.new(8, 3, 0.4), at(lane, 25, 2, 140), Color3.fromRGB(35, 110, 76), Enum.Material.SmoothPlastic, false)
 			Build.surfaceText(safeSign, Enum.NormalId.Front, "LONG / SAFER", 18, Color3.fromRGB(220, 255, 220), Enum.Font.GothamBold)
 		end
-		local platform = worldPart(nest, "NestRing", Vector3.new(spec.radius * 2, 0.5, spec.radius * 2), center * CFrame.new(0, 0.35, 0), id == "starter" and Color3.fromRGB(78, 118, 78) or Color3.fromRGB(76, 155, 160), Enum.Material.Slate)
+		local ringColor = id == "starter" and Color3.fromRGB(78, 118, 78) or (id == "bramble" and Color3.fromRGB(138, 99, 59) or Color3.fromRGB(76, 155, 160))
+		local platform = worldPart(nest, "NestRing", Vector3.new(spec.radius * 2, 0.5, spec.radius * 2), center * CFrame.new(0, 0.35, 0), ringColor, Enum.Material.Slate)
 		platform.Shape = Enum.PartType.Cylinder
 		platform.CFrame = platform.CFrame * CFrame.Angles(0, 0, math.rad(90))
 		if id == "starter" then
@@ -347,29 +465,153 @@ function CourseBuilder.buildStatic(lane)
 				local stone = Build.ball(nest, "RootAndStoneRim", 1, center * CFrame.new(x, 1.2, z), rootIndex % 2 == 0 and Color3.fromRGB(113, 112, 89) or Color3.fromRGB(91, 67, 46), Enum.Material.Wood, Build.decor())
 				stone.Size = Vector3.new(5, 2.6, 4)
 			end
+		elseif id == "bramble" then
+			local halo = worldPart(nest, "BrambleEggHalo", Vector3.new(spec.radius * 2 + 1, 0.12, spec.radius * 2 + 1), center * CFrame.new(0, 0.68, 0), Color3.fromRGB(255, 190, 91), Enum.Material.Neon, false)
+			halo.Shape = Enum.PartType.Cylinder
+			halo.CFrame = halo.CFrame * CFrame.Angles(0, 0, math.rad(90))
+			halo.Transparency = 0.78
+			for thorn = 1, 5 do
+				local angle = thorn * math.pi * 2 / 5
+				local spike = worldPart(nest, "BrambleThorn", Vector3.new(1.2, 3.8, 1.2), center * CFrame.new(math.cos(angle) * (spec.radius + 2), 1.8, math.sin(angle) * (spec.radius + 2)) * CFrame.Angles(0, 0, math.rad((thorn % 2 == 0) and 12 or -12)), Color3.fromRGB(119, 91, 55), Enum.Material.Wood, false)
+				spike:SetAttribute("LandmarkIndex", thorn)
+			end
+		else
+			-- A cool, faint halo and three glassy standing stones give the farther reward its own
+			-- distant silhouette. All accents sit outside the landing circle and remain non-colliding.
+			local halo = worldPart(nest, "SkylineEggHalo", Vector3.new(spec.radius * 2 + 1, 0.12, spec.radius * 2 + 1), center * CFrame.new(0, 0.68, 0), Color3.fromRGB(112, 231, 255), Enum.Material.Neon, false)
+			halo.Shape = Enum.PartType.Cylinder
+			halo.CFrame = halo.CFrame * CFrame.Angles(0, 0, math.rad(90))
+			halo.Transparency = 0.88
+			for shardIndex, shard in ipairs({ { -21, 0, -0.18 }, { 21, 0, 0.18 }, { 0, 21, -0.12 } }) do
+				local shardCF = center * CFrame.new(shard[1], 2.6, shard[2]) * CFrame.Angles(0, shard[3], shard[3] * 0.5)
+				local crystal = worldPart(nest, "SkyglassShard", Vector3.new(1.5, 5.2, 1.5), shardCF, Color3.fromRGB(87, 183, 190), Enum.Material.Glass, false)
+				crystal.Transparency = 0.28
+				crystal.CastShadow = false
+				crystal:SetAttribute("LandmarkIndex", shardIndex)
+			end
 		end
-		local egg = worldPart(nest, "Egg", Vector3.new(5, 6, 4.5), center * CFrame.new(0, 3.5, 0), id == "starter" and Color3.fromRGB(123, 238, 139) or Color3.fromRGB(116, 220, 245), Enum.Material.Neon, false)
+		local eggColor = id == "starter" and Color3.fromRGB(123, 238, 139) or (id == "bramble" and Color3.fromRGB(255, 183, 91) or Color3.fromRGB(116, 220, 245))
+		local egg = worldPart(nest, "Egg", Vector3.new(5, 6, 4.5), center * CFrame.new(0, 3.5, 0), eggColor, Enum.Material.Neon, false)
 		egg.Shape = Enum.PartType.Ball
 		egg:SetAttribute("NestId", id)
-		local prompt = addPrompt(egg, "Take Egg", spec.eggName, 0.3)
+		local prompt = addPrompt(egg, "Pick Up", spec.eggName, 0.25)
+		prompt.GamepadKeyCode = Enum.KeyCode.ButtonX
+		prompt.MaxActivationDistance = 14
+		local pickupHint = Instance.new("BillboardGui")
+		pickupHint.Name = "EggPickupHint"
+		pickupHint.Size = UDim2.fromOffset(190, 48)
+		pickupHint.StudsOffset = Vector3.new(0, 5.1, 0)
+		pickupHint.AlwaysOnTop = true
+		pickupHint.MaxDistance = 110
+		pickupHint.Parent = egg
+		local pickupLabel = Instance.new("TextLabel")
+		pickupLabel.Name = "Hint"
+		pickupLabel.Size = UDim2.fromScale(1, 1)
+		pickupLabel.BackgroundColor3 = Color3.fromRGB(25, 48, 39)
+		pickupLabel.BackgroundTransparency = 0.08
+		pickupLabel.Text = "PICK UP THE EGG!"
+		pickupLabel.TextColor3 = Color3.fromRGB(246, 255, 220)
+		pickupLabel.TextStrokeTransparency = 0.65
+		pickupLabel.TextScaled = true
+		pickupLabel.Font = Enum.Font.GothamBlack
+		pickupLabel.Parent = pickupHint
+		local hintCorner = Instance.new("UICorner")
+		hintCorner.CornerRadius = UDim.new(0, 10)
+		hintCorner.Parent = pickupLabel
 		local guardian = Instance.new("Model")
 		guardian.Name = "Guardian_" .. id
 		guardian:SetAttribute("NestId", id)
 		guardian.Parent = root
-		-- The starter guardian begins behind the egg, away from the direct gate route. Its alert
-		-- gives the carrier time to turn toward the marked route before the chase starts.
-		local body = worldPart(guardian, "Body", Vector3.new(5, 6, 4), center * CFrame.new(0, 3, -9), Color3.fromRGB(145, 92, 62), Enum.Material.Wood, false)
+		-- Each nest has its own chunky, toy-like guardian silhouette. These decorative
+		-- face/limb details move with the guardian model; the original chase timing and hitbox stay put.
+		local guardianNames = { starter = "MOSS BEAR", bramble = "BRAMBLE FOX", farther = "SKY OWL" }
+		local guardianPalette = {
+			starter = { body = Color3.fromRGB(157, 103, 64), head = Color3.fromRGB(184, 127, 78), muzzle = Color3.fromRGB(247, 215, 163), accent = Color3.fromRGB(111, 190, 88) },
+			bramble = { body = Color3.fromRGB(216, 115, 57), head = Color3.fromRGB(245, 157, 73), muzzle = Color3.fromRGB(255, 225, 173), accent = Color3.fromRGB(111, 71, 47) },
+			farther = { body = Color3.fromRGB(82, 157, 202), head = Color3.fromRGB(122, 198, 225), muzzle = Color3.fromRGB(255, 206, 84), accent = Color3.fromRGB(101, 94, 175) },
+		}
+		local palette = guardianPalette[id] or guardianPalette.starter
+		local body = worldPart(guardian, "Body", Vector3.new(4.8, 4.6, 3.6), center * CFrame.new(0, 3, -9), palette.body, Enum.Material.SmoothPlastic, false)
 		body.Shape = Enum.PartType.Ball
+		body.CanTouch, body.CanQuery = false, false
 		guardian.PrimaryPart = body
+		local head = Build.ball(guardian, "GuardianHead", 1, body.CFrame * CFrame.new(0, 1.85, -1.05), palette.head, Enum.Material.SmoothPlastic, Build.decor())
+		head.Size = Vector3.new(3.5, 3.0, 2.5)
+		local belly = Build.ball(guardian, "GuardianBelly", 1, body.CFrame * CFrame.new(0, -0.55, -1.62), palette.muzzle, Enum.Material.SmoothPlastic, Build.decor())
+		belly.Size = Vector3.new(2.6, 2.4, 0.5)
 		for _, side in ipairs({ -1, 1 }) do
-			local eye = Build.ball(guardian, "AmberEye", 1, body.CFrame * CFrame.new(side * 0.82, 0.8, -1.92), Color3.fromRGB(255, 220, 105), Enum.Material.Neon, Build.decor())
-			eye.Size = Vector3.new(0.78, 0.9, 0.34)
-			local pupil = Build.ball(guardian, "GuardianPupil", 1, body.CFrame * CFrame.new(side * 0.82, 0.78, -2.13), Color3.fromRGB(35, 31, 28), Enum.Material.SmoothPlastic, Build.decor())
-			pupil.Size = Vector3.new(0.23, 0.35, 0.18)
-			worldPart(guardian, "GuardianBrow", Vector3.new(1.05, 0.2, 0.25), body.CFrame * CFrame.new(side * 0.82, 1.35, -2.03) * CFrame.Angles(0, 0, side * math.rad(12)), Color3.fromRGB(77, 49, 38), Enum.Material.Wood, false)
+			local arm = Build.ball(guardian, "GuardianPaw", 1, body.CFrame * CFrame.new(side * 2.15, -0.15, -0.45), palette.head, Enum.Material.SmoothPlastic, Build.decor())
+			arm.Size = Vector3.new(1.25, 1.9, 1.35)
+			local foot = Build.ball(guardian, "GuardianFoot", 1, body.CFrame * CFrame.new(side * 1.15, -2.0, -0.3), palette.accent, Enum.Material.SmoothPlastic, Build.decor())
+			foot.Size = Vector3.new(1.4, 0.75, 1.35)
+			local eyeWhite = Build.ball(guardian, "GuardianEyeWhite", 1, body.CFrame * CFrame.new(side * 0.72, 2.0, -2.05), Color3.fromRGB(255, 247, 220), Enum.Material.SmoothPlastic, Build.decor())
+			eyeWhite.Size = Vector3.new(0.72, 0.82, 0.3)
+			local iris = Build.ball(guardian, "AmberEye", 1, body.CFrame * CFrame.new(side * 0.72, 1.98, -2.25), Color3.fromRGB(255, 194, 63), Enum.Material.Neon, Build.decor())
+			iris.Size = Vector3.new(0.42, 0.52, 0.18)
+			local pupil = Build.ball(guardian, "GuardianPupil", 1, body.CFrame * CFrame.new(side * 0.72, 1.97, -2.36), Color3.fromRGB(35, 31, 28), Enum.Material.SmoothPlastic, Build.decor())
+			pupil.Size = Vector3.new(0.19, 0.31, 0.1)
+			local browColor = id == "farther" and Color3.fromRGB(59, 100, 142) or Color3.fromRGB(93, 56, 40)
+			local brow = worldPart(guardian, "GuardianBrow", Vector3.new(1.05, 0.22, 0.24), body.CFrame * CFrame.new(side * 0.76, 2.58, -2.09) * CFrame.Angles(0, 0, side * math.rad(12)), browColor, Enum.Material.SmoothPlastic, false)
+			brow.CanTouch, brow.CanQuery = false, false
 		end
-		local snout = Build.ball(guardian, "GuardianSnout", 1, body.CFrame * CFrame.new(0, -0.45, -2.05), Color3.fromRGB(198, 139, 87), Enum.Material.Wood, Build.decor())
-		snout.Size = Vector3.new(1.35, 0.9, 0.65)
+		local snout = Build.ball(guardian, "GuardianSnout", 1, body.CFrame * CFrame.new(0, 1.05, -2.12), palette.muzzle, Enum.Material.SmoothPlastic, Build.decor())
+		snout.Size = Vector3.new(1.55, 0.92, 0.72)
+		local nose = Build.ball(guardian, "GuardianNose", 1, body.CFrame * CFrame.new(0, 1.28, -2.54), id == "farther" and Color3.fromRGB(255, 154, 50) or Color3.fromRGB(74, 46, 40), Enum.Material.SmoothPlastic, Build.decor())
+		nose.Size = Vector3.new(0.38, 0.26, 0.18)
+		local tail = Build.ball(guardian, "GuardianTail", 1, body.CFrame * CFrame.new(0, -0.05, 1.95), palette.accent, Enum.Material.SmoothPlastic, Build.decor())
+		tail.Size = id == "bramble" and Vector3.new(1.25, 1.2, 2.2) or Vector3.new(0.9, 0.9, 1.5)
+		if id == "starter" then
+			for _, side in ipairs({ -1, 1 }) do
+				local ear = Build.ball(guardian, "BearEar", 1, body.CFrame * CFrame.new(side * 1.25, 3.0, -0.95), palette.body, Enum.Material.SmoothPlastic, Build.decor())
+				ear.Size = Vector3.new(0.92, 0.95, 0.58)
+				local inner = Build.ball(guardian, "BearEarInner", 1, body.CFrame * CFrame.new(side * 1.25, 3.0, -1.28), Color3.fromRGB(239, 158, 143), Enum.Material.SmoothPlastic, Build.decor())
+				inner.Size = Vector3.new(0.42, 0.48, 0.14)
+			end
+			for tuft = -1, 1 do
+				local leaf = Build.ball(guardian, "MossTuft", 1, body.CFrame * CFrame.new(tuft * 0.42, 3.05 + math.abs(tuft) * 0.12, -0.88), palette.accent, Enum.Material.SmoothPlastic, Build.decor())
+				leaf.Size = Vector3.new(0.55, 0.8, 0.35)
+			end
+		elseif id == "bramble" then
+			for _, side in ipairs({ -1, 1 }) do
+				local ear = Build.ball(guardian, "FoxEar", 1, body.CFrame * CFrame.new(side * 1.12, 3.12, -0.88) * CFrame.Angles(0, 0, side * math.rad(15)), palette.body, Enum.Material.SmoothPlastic, Build.decor())
+				ear.Size = Vector3.new(0.8, 1.55, 0.48)
+				local inner = Build.ball(guardian, "FoxEarInner", 1, body.CFrame * CFrame.new(side * 1.12, 3.13, -1.15), Color3.fromRGB(255, 190, 145), Enum.Material.SmoothPlastic, Build.decor())
+				inner.Size = Vector3.new(0.36, 0.92, 0.16)
+			end
+			local tailTip = Build.ball(guardian, "FoxTailTip", 1, body.CFrame * CFrame.new(0, 0.05, 2.85), palette.muzzle, Enum.Material.SmoothPlastic, Build.decor())
+			tailTip.Size = Vector3.new(0.98, 0.92, 0.95)
+		else
+			for _, side in ipairs({ -1, 1 }) do
+				local wing = Build.ball(guardian, "SkyOwlWing", 1, body.CFrame * CFrame.new(side * 2.35, 0.45, -0.15), palette.accent, Enum.Material.SmoothPlastic, Build.decor())
+				wing.Size = Vector3.new(1.45, 2.75, 0.82)
+				local feather = Build.ball(guardian, "SkyOwlFeather", 1, body.CFrame * CFrame.new(side * 2.43, -0.45, -0.6), Color3.fromRGB(144, 228, 246), Enum.Material.SmoothPlastic, Build.decor())
+				feather.Size = Vector3.new(0.66, 1.2, 0.3)
+				local tuft = Build.ball(guardian, "SkyOwlTuft", 1, body.CFrame * CFrame.new(side * 0.9, 3.0, -0.85), palette.accent, Enum.Material.SmoothPlastic, Build.decor())
+				tuft.Size = Vector3.new(0.6, 1.15, 0.5)
+			end
+		end
+		local nameGui = Instance.new("BillboardGui")
+		nameGui.Name = "GuardianNameplate"
+		nameGui.Size = UDim2.fromOffset(180, 34)
+		nameGui.StudsOffset = Vector3.new(0, 4.4, 0)
+		nameGui.MaxDistance = 85
+		nameGui.AlwaysOnTop = false
+		nameGui.Parent = body
+		local nameText = Instance.new("TextLabel")
+		nameText.Name = "Name"
+		nameText.Size = UDim2.fromScale(1, 1)
+		nameText.BackgroundColor3 = palette.body
+		nameText.BackgroundTransparency = 0.05
+		nameText.Text = guardianNames[id] or guardianNames.starter
+		nameText.TextColor3 = Color3.fromRGB(255, 248, 218)
+		nameText.TextStrokeColor3 = Color3.fromRGB(36, 36, 40)
+		nameText.TextStrokeTransparency = 0.12
+		nameText.TextScaled = true
+		nameText.Font = Enum.Font.FredokaOne
+		nameText.Parent = nameGui
+		local nameCorner = Instance.new("UICorner")
+		nameCorner.CornerRadius = UDim.new(0, 10)
+		nameCorner.Parent = nameText
 		local alertGui = Instance.new("BillboardGui")
 		alertGui.Name = "GuardianAlert"
 		alertGui.Size = UDim2.fromOffset(210, 54)
@@ -392,10 +634,10 @@ function CourseBuilder.buildStatic(lane)
 		alertText.Parent = alertGui
 		local sign = worldPart(nest, "NestSign", Vector3.new(12, 3, 0.5), center * CFrame.new(0, 5, spec.radius - 2), Color3.fromRGB(25, 46, 69), Enum.Material.SmoothPlastic, false)
 		Build.surfaceText(sign, Enum.NormalId.Front, string.format("%s\n%s  |  %d coins/min", spec.name, spec.eggName, spec.coinRate * 60), 22, Color3.new(1,1,1), Enum.Font.GothamBold)
-		lane.nests[id] = { model = nest, egg = egg, prompt = prompt, guardian = guardian, alert = alertGui, spec = spec, available = true }
+		lane.nests[id] = { model = nest, egg = egg, prompt = prompt, pickupHint = pickupHint, guardian = guardian, alert = alertGui, spec = spec, available = true }
 	end
 
-	-- Safe return gate, treadmill, and one personal incubator plot are part of this private lane.
+	-- Safe return gate, treadmill, and incubator plot are part of the shared camp.
 	-- The arch is the unmistakable end of the lantern route; its opening stays clear for a run-through.
 	for _, side in ipairs({ -1, 1 }) do
 		worldPart(root, "GatePost", Vector3.new(1.4, 9, 1.4), at(lane, 17 + side * 6, 4.5, -42), Color3.fromRGB(70, 176, 109), Enum.Material.Wood, false)
@@ -412,19 +654,19 @@ function CourseBuilder.buildStatic(lane)
 
 	-- Training occupies a side bay to the player's left. The belt, rails and compact sign read as
 	-- a treadmill instead of another generic flat pad.
-	local treadmill = worldPart(root, "Treadmill", Vector3.new(14, 1, 9), at(lane, -34, 0.5, -5), Color3.fromRGB(46, 62, 80), Enum.Material.Metal)
+	local treadmill = worldPart(root, "Treadmill", Vector3.new(14, 1, 9), at(lane, -47, 0.5, -25), Color3.fromRGB(46, 62, 80), Enum.Material.Metal)
 	Build.surfaceText(treadmill, Enum.NormalId.Top, "TRAIN", 26, Color3.fromRGB(255, 255, 255), Enum.Font.GothamBold)
 	for _, side in ipairs({ -1, 1 }) do
-		worldPart(root, "TreadmillRail", Vector3.new(0.7, 2, 10), at(lane, -34 + side * 7, 1.5, -5), Color3.fromRGB(103, 120, 139), Enum.Material.Metal, false)
+		worldPart(root, "TreadmillRail", Vector3.new(0.7, 2, 10), at(lane, -47 + side * 7, 1.5, -25), Color3.fromRGB(103, 120, 139), Enum.Material.Metal, false)
 	end
-	local trainSign = worldPart(root, "TrainingSign", Vector3.new(10, 2.2, 0.5), at(lane, -34, 4, -12), Color3.fromRGB(41, 61, 58), Enum.Material.Wood, false)
+	local trainSign = worldPart(root, "TrainingSign", Vector3.new(10, 2.2, 0.5), at(lane, -47, 4, -32), Color3.fromRGB(41, 61, 58), Enum.Material.Wood, false)
 	Build.surfaceText(trainSign, Enum.NormalId.Front, "TRAINING", 24, Color3.fromRGB(236, 255, 228), Enum.Font.GothamBold)
 	local treadmillGui = Instance.new("BillboardGui")
 	treadmillGui.Name = "TreadmillStatus"
 	treadmillGui.Size = UDim2.fromOffset(220, 44)
 	treadmillGui.StudsOffset = Vector3.new(0, 5.5, 0)
 	treadmillGui.MaxDistance = 32
-	treadmillGui.Enabled = false
+	treadmillGui.Enabled = true
 	treadmillGui.Parent = treadmill
 	local treadmillLabel = Instance.new("TextLabel")
 	treadmillLabel.Name = "Status"
@@ -434,7 +676,7 @@ function CourseBuilder.buildStatic(lane)
 	treadmillLabel.TextColor3 = Color3.fromRGB(244, 255, 230)
 	treadmillLabel.TextScaled = true
 	treadmillLabel.Font = Enum.Font.GothamBold
-	treadmillLabel.Text = "RUN SPEED | TRAIN +0.5"
+	treadmillLabel.Text = "TRAIN TO GET FASTER"
 	treadmillLabel.Parent = treadmillGui
 	lane.treadmillGui = treadmillGui
 	lane.treadmillLabel = treadmillLabel
@@ -463,7 +705,7 @@ function CourseBuilder.buildStatic(lane)
 	hatchText.TextColor3 = Color3.fromRGB(230, 250, 255)
 	hatchText.TextScaled = true
 	hatchText.Font = Enum.Font.GothamBold
-	hatchText.Text = "INCUBATOR EMPTY"
+	hatchText.Text = "YOUR EGG STATUS IS ON THE HUD"
 	hatchText.Parent = hatchGui
 	addPrompt(incubator, "Start / Collect", "INCUBATOR", 0.2)
 	local coinCollector = worldPart(root, "CoinCollector", Vector3.new(5, 3, 5), at(lane, hatchX + 7, 1.5, hatchD), Color3.fromRGB(205, 157, 62), Enum.Material.Metal, false)

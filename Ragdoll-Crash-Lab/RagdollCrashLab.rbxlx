@@ -1,4 +1,4 @@
-<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4"><Meta name="ExplicitAutoJoints">true</Meta><Item class="Workspace" referent="RBX34"><Properties><string name="Name">Workspace</string><float name="Gravity">196.2</float><bool name="StreamingEnabled">false</bool></Properties></Item><Item class="Players" referent="RBX35"><Properties><string name="Name">Players</string><int name="MaxPlayersInternal">4</int></Properties></Item><Item class="ReplicatedStorage" referent="RBX4"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX3"><Properties><string name="Name">CrashLab</string></Properties><Item class="ModuleScript" referent="RBX0"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[--!nocheck
+<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4"><Meta name="ExplicitAutoJoints">true</Meta><Item class="Workspace" referent="RBX36"><Properties><string name="Name">Workspace</string><float name="Gravity">196.2</float><bool name="StreamingEnabled">false</bool></Properties></Item><Item class="Players" referent="RBX37"><Properties><string name="Name">Players</string><int name="MaxPlayersInternal">14</int></Properties></Item><Item class="ReplicatedStorage" referent="RBX4"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX3"><Properties><string name="Name">CrashLab</string></Properties><Item class="ModuleScript" referent="RBX0"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Config.lua  (ModuleScript, ReplicatedStorage/CrashLab/Config)
 -- ONE place for every tunable value in RAGDOLL CRASH LAB.
 -- Server and client both require this module.
@@ -20,14 +20,29 @@ Config.Data = {
 }
 
 ---------------------------------------------------------------------
--- Lanes (one private copy of the course per player, max 4)
+-- Shared public world: up to fourteen players use three reservable community cannons.
 ---------------------------------------------------------------------
 Config.Lanes = {
-	max = 4,
-	spacing = 220, -- gives private forest lanes a 72-stud visual/physics buffer along +X
-	originX = 1000, -- keeps lanes away from a default Baseplate at the world origin
+	max = 14,
+	spacing = 220, -- retained for compatibility; player lanes are logical, not world copies
+	originX = 1000, -- keeps the shared forest away from a default Baseplate at the world origin
 	originY = 0,
 	originZ = 0,
+}
+Config.Cannons = {
+	stations = {
+		{ id = "left", x = -25 },
+		{ id = "center", x = 0 },
+		{ id = "right", x = 25 },
+	},
+	queueLimit = 14,
+	reserveDistance = 16,
+}
+Config.CommunityGoal = { eggsPerMilestone = 12, rewardCoins = 35 }
+Config.DailyChallenges = {
+	{ id = "launch", activity = "launch", title = "Take 3 cannon rides", target = 3, reward = 30 },
+	{ id = "pickup", activity = "pickup", title = "Collect 2 nest eggs", target = 2, reward = 45 },
+	{ id = "return", activity = "return", title = "Bring an egg home", target = 1, reward = 60 },
 }
 
 ---------------------------------------------------------------------
@@ -198,7 +213,7 @@ Config.Spread = {
 }
 
 Config.Nests = {
-	order = { "starter", "farther" },
+	order = { "starter", "bramble", "farther" },
 	items = {
 		starter = {
 			id = "starter",
@@ -208,12 +223,29 @@ Config.Nests = {
 			radius = 22,
 			eggId = "mossy",
 			eggName = "Mossy Egg",
+			hatchlingName = "Moss Hopper",
 			eggValue = 40,
 			hatchSeconds = 12,
 			coinRate = 3,
 			guardianSpeed = 13,
 			guardianRange = 5.5,
 			alertDelay = 2.5, -- gives a fresh, untrained carrier time to react and follow the marked route
+		},
+		bramble = {
+			id = "bramble",
+			name = "Bramble Nest",
+			d = 137,
+			x = -19,
+			radius = 15,
+			eggId = "bramble",
+			eggName = "Bramble Egg",
+			hatchlingName = "Bramble Sprout",
+			eggValue = 75,
+			hatchSeconds = 18,
+			coinRate = 5,
+			guardianSpeed = 14,
+			guardianRange = 5.8,
+			alertDelay = 1.2,
 		},
 		farther = {
 			id = "farther",
@@ -223,6 +255,7 @@ Config.Nests = {
 			radius = 14,
 			eggId = "skyline",
 			eggName = "Skyline Egg",
+			hatchlingName = "Skyglider",
 			eggValue = 110,
 			hatchSeconds = 25,
 			coinRate = 8,
@@ -237,7 +270,7 @@ Config.Upgrades = {
 	maxTier = 5,
 	order = { "power", "luck", "carry", "hatch" },
 	items = {
-		power = { name = "Cannon Power", costs = { 30, 75, 160, 320, 600 }, blurb = "+10% launch speed per level" },
+		power = { name = "Cannon Power", costs = { 30, 75, 160, 320, 600 }, blurb = "+15% launch speed per level" },
 		luck = { name = "Steady Sight", costs = { 35, 80, 175, 350, 650 }, blurb = "-12% landing spread per level" },
 		carry = { name = "Egg Satchel", costs = { 80, 200, 450, 900, 1600 }, blurb = "+1 egg carry capacity" },
 		hatch = { name = "Warm Incubator", costs = { 40, 100, 220, 440, 800 }, blurb = "+15% hatch speed per level" },
@@ -263,7 +296,7 @@ Config.Upgrades = {
 Config.Cosmetics = {
 	enabled = true,
 	-- Order is the cycle order on the button.
-	order = { "toaster", "banana", "cardboard" },
+	order = { "toaster", "banana", "cardboard", "campScout", "eggBuddy" },
 	variants = {
 		toaster = {
 			name = "TOAST-1",
@@ -288,6 +321,22 @@ Config.Cosmetics = {
 			primary = Color3.fromRGB(184, 138, 84), -- card
 			accent = Color3.fromRGB(245, 76, 86), -- sticker
 			face = "Cringe",
+		},
+		campScout = {
+			name = "CAMP SCOUT",
+			blurb = "Trail-ready colours and a tiny explorer cap.",
+			model = "buster-camp-scout",
+			primary = Color3.fromRGB(67, 142, 93),
+			accent = Color3.fromRGB(246, 193, 73),
+			face = "Happy",
+		},
+		eggBuddy = {
+			name = "EGG BUDDY",
+			blurb = "A wobbly egg-shell suit for brave nest runners.",
+			model = "buster-egg-buddy",
+			primary = Color3.fromRGB(245, 221, 170),
+			accent = Color3.fromRGB(104, 181, 134),
+			face = "Shocked",
 		},
 	},
 }
@@ -532,7 +581,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Remotes = {}
 
-local NAMES = { "SetAim", "Launch", "Reset", "Buy", "ClientReady", "State", "RunEvent", "Cosmetic", "HatchPet", "HatchResult", "EquipPet", "TrainSpeed", "StartIncubation", "CollectHatchery", "ExpeditionEvent", "UpdateSettings" }
+local NAMES = { "SetAim", "Launch", "Reset", "Buy", "ClientReady", "State", "RunEvent", "Cosmetic", "HatchPet", "HatchResult", "EquipPet", "TrainSpeed", "StartIncubation", "CollectHatchery", "ExpeditionEvent", "UpdateSettings", "CannonStation", "Cheer" }
 local cache = nil
 
 function Remotes.server()
@@ -569,7 +618,7 @@ function Remotes.client()
 end
 
 return Remotes
-]]></ProtectedString></Properties></Item></Item></Item><Item class="ServerScriptService" referent="RBX20"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Folder" referent="RBX19"><Properties><string name="Name">CrashLabServer</string></Properties><Item class="ModuleScript" referent="RBX5"><Properties><string name="Name">Build</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item></Item></Item><Item class="ServerScriptService" referent="RBX21"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Folder" referent="RBX20"><Properties><string name="Name">CrashLabServer</string></Properties><Item class="ModuleScript" referent="RBX5"><Properties><string name="Name">Build</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Build.lua (ModuleScript) - small helpers for creating parts, labels, debris and collision groups.
 
 local PhysicsService = game:GetService("PhysicsService")
@@ -779,10 +828,111 @@ function Build.puff(lane, position, color, startSize, endSize)
 end
 
 return Build
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX6"><Properties><string name="Name">Cosmetics</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX6"><Properties><string name="Name">CampService</string><ProtectedString name="Source"><![CDATA[-- Server-authoritative shared camp milestones and daily challenges.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local CrashLab = ReplicatedStorage:WaitForChild("CrashLab")
+local Config = require(CrashLab:WaitForChild("Config"))
+local DataService = require(script.Parent.DataService)
+local LaneService = require(script.Parent.LaneService)
+local PlayerState = require(script.Parent.PlayerState)
+local CourseBuilder = require(script.Parent.CourseBuilder)
+local Remotes = require(CrashLab:WaitForChild("Remotes")).server()
+
+local CampService = {}
+local function dayKey()
+	return tostring(math.floor(os.time() / 86400))
+end
+
+local function todayChallenge()
+	local list = Config.DailyChallenges or {}
+	if #list == 0 then return nil end
+	local index = (math.floor(os.time() / 86400) % #list) + 1
+	return list[index]
+end
+
+local function resetDailyIfNeeded(profile)
+	local data = profile and profile.data
+	if not data then return nil end
+	local today = dayKey()
+	if type(data.daily) ~= "table" or data.daily.day ~= today then
+		local challenge = todayChallenge()
+		data.daily = { day = today, id = challenge and challenge.id or "", progress = 0, claimed = false }
+		DataService.markDirty(profile)
+	end
+	return data.daily
+end
+
+function CampService.dailySnapshot(player)
+	local profile = DataService.get(player)
+	if not profile or not profile.ready then return nil end
+	local daily = resetDailyIfNeeded(profile)
+	local challenge = todayChallenge()
+	if not daily or not challenge then return nil end
+	return {
+		id = challenge.id,
+		title = challenge.title,
+		progress = math.min(daily.progress or 0, challenge.target),
+		target = challenge.target,
+		reward = challenge.reward,
+		complete = daily.claimed == true,
+	}
+end
+
+function CampService.progress(player, activity, amount)
+	local profile = DataService.get(player)
+	local challenge = todayChallenge()
+	if not profile or not profile.ready or not challenge or challenge.activity ~= activity then return false end
+	local daily = resetDailyIfNeeded(profile)
+	if daily.claimed then return false end
+	daily.progress = math.clamp((daily.progress or 0) + math.max(1, math.floor(amount or 1)), 0, challenge.target)
+	local completed = daily.progress >= challenge.target
+	if completed then
+		daily.claimed = true
+		profile.data.coins = math.min(Config.Data.maxCoins, profile.data.coins + challenge.reward)
+	end
+	DataService.markDirty(profile)
+	PlayerState.push(player)
+	if completed then
+		Remotes.ExpeditionEvent:FireClient(player, { t = "dailyCompleted", title = challenge.title, reward = challenge.reward })
+	end
+	return true
+end
+
+function CampService.recordSafeReturn(player, eggsReturned)
+	local world = LaneService.sharedWorld()
+	if not world then return end
+	local count = math.max(0, math.floor(eggsReturned or 0))
+	if count == 0 then return end
+	world.communityEggs = (world.communityEggs or 0) + count
+	CampService.progress(player, "return", 1)
+	local perMilestone = (Config.CommunityGoal and Config.CommunityGoal.eggsPerMilestone) or 12
+	local reward = (Config.CommunityGoal and Config.CommunityGoal.rewardCoins) or 35
+	local achieved = math.floor(world.communityEggs / perMilestone)
+	world.communityMilestone = world.communityMilestone or 0
+	if achieved > world.communityMilestone then
+		world.communityMilestone = achieved
+		CourseBuilder.updateCampDecorations(world, achieved)
+		for _, member in ipairs(Players:GetPlayers()) do
+			local profile = DataService.get(member)
+			if profile and profile.ready then
+				profile.data.coins = math.min(Config.Data.maxCoins, profile.data.coins + reward)
+				DataService.markDirty(profile)
+				PlayerState.push(member)
+				Remotes.ExpeditionEvent:FireClient(member, { t = "campMilestone", eggs = world.communityEggs, reward = reward })
+			end
+		end
+	else
+		for _, member in ipairs(Players:GetPlayers()) do PlayerState.push(member) end
+	end
+end
+
+return CampService
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX7"><Properties><string name="Name">Cosmetics</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Cosmetics.lua (ModuleScript)
 --
--- The three ORIGINAL Stage 5 outfits, built procedurally on the existing six-part rig.
+-- Five original outfits, built procedurally on the existing six-part rig.
 --
 -- Hard rules, enforced here rather than trusted:
 --   * every part is Massless, CanCollide false and welded to a rig part, so the outfit cannot
@@ -970,10 +1120,27 @@ local function buildCardboard(parts, model, v)
 	add(parts, model, "Beacon", Vector3.new(0.5, 0.5, 0.5), CFrame.new(0.85, 2.7, 0), sticker, "Head", "ball")
 end
 
+local function buildCampScout(parts, model, v)
+	add(parts, model, "ScoutVest", Vector3.new(3.2, 3.4, 2.8), CFrame.new(0, 0, 0), v.primary, "Torso", "ball")
+	add(parts, model, "ScoutBadge", Vector3.new(0.8, 0.8, 0.2), CFrame.new(0.65, 0.45, -1.52), v.accent, "Torso", "ball")
+	add(parts, model, "ScoutCap", Vector3.new(2.4, 0.5, 2.2), CFrame.new(0, 0.92, 0), v.accent, "Head")
+	add(parts, model, "ScoutBrim", Vector3.new(2.6, 0.16, 1.1), CFrame.new(0, 0.7, -0.68), v.accent, "Head")
+end
+
+local function buildEggBuddy(parts, model, v)
+	add(parts, model, "EggShell", Vector3.new(3.3, 4.1, 3.0), CFrame.new(0, -0.1, 0), v.primary, "Torso", "ball")
+	add(parts, model, "EggShellStripe", Vector3.new(3.12, 0.28, 2.9), CFrame.new(0, 0.1, -0.08), v.accent, "Torso")
+	add(parts, model, "EggShellTop", Vector3.new(2.6, 2.3, 2.6), CFrame.new(0, 1.35, 0), v.primary, "Torso", "ball")
+	add(parts, model, "EggBuddyEyeL", Vector3.new(0.3, 0.3, 0.12), CFrame.new(-0.28, 0.2, -1.25), C.Black, "Head", "ball")
+	add(parts, model, "EggBuddyEyeR", Vector3.new(0.3, 0.3, 0.12), CFrame.new(0.28, 0.2, -1.25), C.Black, "Head", "ball")
+end
+
 local BUILDERS = {
 	toaster = buildToaster,
 	banana = buildBanana,
 	cardboard = buildCardboard,
+	campScout = buildCampScout,
+	eggBuddy = buildEggBuddy,
 }
 
 --- Dress a rig in a variant. Safe to call with an unknown or nil id (does nothing).
@@ -1016,9 +1183,9 @@ function Cosmetics.apply(model, parts, id)
 end
 
 return Cosmetics
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX7"><Properties><string name="Name">CourseBuilder</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX8"><Properties><string name="Name">CourseBuilder</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- CourseBuilder.lua (ModuleScript)
--- Builds one private Egg Retrieval expedition lane from primitive parts (no paid assets):
+-- Builds the shared Egg Retrieval course and community hub from primitive parts (no paid assets):
 --   buildStatic(lane) : hub, cannon, dispenser, nests, guardians, safe gate, treadmill, hatchery
 --   buildProps(lane)  : intentionally empty; there are no breakable crash targets in this mode.
 -- Distances are studs forward of the cannon; lane-local forward is -Z.
@@ -1034,22 +1201,44 @@ local C = Build.Colors
 local CourseBuilder = {}
 
 local function at(lane, x, y, d)
-	return lane.cf * CFrame.new(x, y, -d)
+	return lane.cf * CFrame.new((lane.stationX or 0) + x, y, -d)
 end
 
 ---------------------------------------------------------------------
 -- Launcher and vending machine
 ---------------------------------------------------------------------
-local function buildLauncher(root, lane)
+local function buildLauncher(root, worldLane, stationId, stationX)
+	local lane = { cf = worldLane.cf, stationX = stationX }
 	local L = Config.Launcher
 	local launcher = Instance.new("Model")
-	launcher.Name = "Launcher"
+	launcher.Name = "Launcher_" .. stationId
 	launcher.Parent = root
 	local solid = { CollisionGroup = "Launcher" }
 
-	-- static base
-	Build.part(launcher, "Plinth", Vector3.new(16, 2, 16), at(lane, 0, 1, 0), C.Blue, Enum.Material.Metal, solid)
+	-- Static base and an approachable station sign: players choose by position, not a long settings menu.
+	local plinth = Build.part(launcher, "Plinth", Vector3.new(16, 2, 16), at(lane, 0, 1, 0), C.Blue, Enum.Material.Metal, solid)
 	Build.part(launcher, "PlinthTrim", Vector3.new(16.4, 0.4, 16.4), at(lane, 0, 1.9, 0), C.Yellow, Enum.Material.Metal, solid)
+	local stationGui = Instance.new("BillboardGui")
+	stationGui.Name = "CannonNameplate"
+	stationGui.Size = UDim2.fromOffset(190, 44)
+	stationGui.StudsOffset = Vector3.new(0, 6.5, 0)
+	stationGui.MaxDistance = 90
+	stationGui.AlwaysOnTop = false
+	stationGui.Adornee = plinth
+	stationGui.Parent = plinth
+	local stationLabel = Instance.new("TextLabel")
+	stationLabel.Name = "Status"
+	stationLabel.Size = UDim2.fromScale(1, 1)
+	stationLabel.BackgroundColor3 = Color3.fromRGB(31, 55, 48)
+	stationLabel.BackgroundTransparency = 0.08
+	stationLabel.TextColor3 = Color3.fromRGB(244, 255, 219)
+	stationLabel.Text = string.upper(stationId) .. " CANNON  |  FREE"
+	stationLabel.TextScaled = true
+	stationLabel.Font = Enum.Font.GothamBlack
+	stationLabel.Parent = stationGui
+	local stationCorner = Instance.new("UICorner")
+	stationCorner.CornerRadius = UDim.new(0, 8)
+	stationCorner.Parent = stationLabel
 	Build.upright(launcher, "TurretRing", 1.4, 10, at(lane, 0, 2.7, 0), C.DarkBlue, Enum.Material.Metal, solid)
 	for _, side in ipairs({ -1, 1 }) do
 		Build.part(launcher, "Yoke", Vector3.new(1.4, 6, 4), at(lane, side * 3.8, 5.4, 0), C.Blue, Enum.Material.Metal, solid)
@@ -1070,7 +1259,7 @@ local function buildLauncher(root, lane)
 	-- to see and stop at, and a matching invisible wall (taller than a jump, non-colliding for Buster
 	-- and debris) makes it hold even if they try to vault it.
 	local deck = Instance.new("Model")
-	deck.Name = "ControlDeck"
+	deck.Name = "ControlDeck_" .. stationId
 	deck.Parent = root
 	lane.deck = deck
 	local course = Config.Course
@@ -1091,10 +1280,11 @@ local function buildLauncher(root, lane)
 	end
 	-- Invisible enforcement across the full width. It lives in the Launcher collision group, so
 	-- Buster and debris pass through it untouched; only characters collide. Taller than a jump.
-	-- Pet Dispenser vending machine beside the starter launch area, outside the crash lane
+	-- One shared dispenser sits behind the center cannon, not one copy at each station.
+	if stationId == "center" then
 	local dispenser = Instance.new("Model")
 	dispenser.Name = "PetDispenser"
-	local dispCF = at(lane, 34, 4.5, -6)
+	local dispCF = at(worldLane, 46, 4.5, -25)
 	local body = Build.part(dispenser, "Body", Vector3.new(5, 9, 4), dispCF, Color3.fromRGB(42, 118, 224), Enum.Material.SmoothPlastic, { CanCollide = true })
 	Build.part(dispenser, "Trim", Vector3.new(5.3, 1.0, 4.3), dispCF * CFrame.new(0, 4.6, 0), Color3.fromRGB(250, 200, 40), Enum.Material.SmoothPlastic, { CanCollide = false })
 	Build.part(dispenser, "Window", Vector3.new(3.8, 3.6, 0.3), dispCF * CFrame.new(0, 1.2, -2.0), Color3.fromRGB(190, 235, 255), Enum.Material.Glass, { CanCollide = false, Transparency = 0.25 })
@@ -1126,9 +1316,7 @@ local function buildLauncher(root, lane)
 	prompt.Parent = body
 	dispenser.PrimaryPart = body
 	dispenser.Parent = root
-
-	local barrier = Build.part(deck, "LaneBarrier", Vector3.new(railHalf * 2 + 4, 24, 1), at(lane, 0, 12, railD + 0.6), C.White, Enum.Material.SmoothPlastic, { Transparency = 1, CanCollide = true, CollisionGroup = "Launcher" })
-	barrier.CastShadow = false
+	end
 
 	-- the interaction zone: a non-colliding trigger volume covering the operator side of the deck.
 	-- The client only uses it to decide whether to show the "Use Launcher" prompt; touching it
@@ -1141,8 +1329,9 @@ local function buildLauncher(root, lane)
 	zone.CanQuery = false
 	zone.CanTouch = true
 	zone.Transparency = 1
-	zone.Size = Vector3.new(railHalf * 2, 14, zoneD1 - zoneD0)
+	zone.Size = Vector3.new(24, 14, zoneD1 - zoneD0)
 	zone.CFrame = at(lane, 0, 7, (zoneD0 + zoneD1) / 2)
+	zone:SetAttribute("CannonId", stationId)
 	zone.Parent = deck
 	lane.zone = zone
 
@@ -1164,11 +1353,22 @@ local function buildLauncher(root, lane)
 	Build.alongZ(barrel, "MuzzleHole", 0.2, L.barrelDiameter - 1.4, pivotCF * CFrame.new(0, 0, -L.barrelLength - 0.1), C.Black, Enum.Material.SmoothPlastic, solid)
 	barrel.PrimaryPart = pivot
 	lane.barrel = barrel
+	return {
+		id = stationId,
+		x = stationX,
+		cf = lane.cf * CFrame.new(stationX, 0, 0),
+		launcher = launcher,
+		barrel = barrel,
+		launcherUpgrades = lane.launcherUpgrades,
+		zone = zone,
+		statusLabel = stationLabel,
+		queue = {},
+	}
 end
 
 function CourseBuilder.aimLauncher(lane, yaw, pitch)
 	if lane.barrel and lane.barrel.Parent then
-		lane.barrel:PivotTo(LaunchMath.pivotCFrame(lane.cf, yaw, pitch))
+		lane.barrel:PivotTo(LaunchMath.pivotCFrame(lane.launchCF or lane.cf, yaw, pitch))
 	end
 end
 
@@ -1207,11 +1407,41 @@ function CourseBuilder.updateBoards(_lane, _snap)
 	-- No crash score boards exist in the redesigned hub.
 end
 
+-- Shared, visible camp cosmetics unlock as the group returns more eggs. These decorations are
+-- server-built once per shared world; players contribute progress but cannot overwrite each other.
+function CourseBuilder.updateCampDecorations(world, milestone)
+	local root = world and world.static
+	if not root then return end
+	local folder = root:FindFirstChild("CommunityPennants")
+	if not folder then
+		folder = Instance.new("Folder")
+		folder.Name = "CommunityPennants"
+		folder.Parent = root
+	end
+	folder:ClearAllChildren()
+	folder:SetAttribute("Milestone", milestone)
+	if milestone <= 0 then return end
+	local palettes = {
+		{ Color3.fromRGB(93, 207, 139), Color3.fromRGB(255, 211, 102) },
+		{ Color3.fromRGB(91, 170, 237), Color3.fromRGB(250, 162, 116) },
+		{ Color3.fromRGB(176, 122, 220), Color3.fromRGB(250, 215, 117) },
+	}
+	local palette = palettes[((milestone - 1) % #palettes) + 1]
+	local count = math.min(5, 2 + milestone)
+	for index = 1, count do
+		local x = (index - (count + 1) / 2) * 5
+		local poleCF = world.cf * CFrame.new(x, 4, 69)
+		Build.part(folder, "CommunityFlagPole", Vector3.new(0.35, 8, 0.35), poleCF, Color3.fromRGB(111, 82, 54), Enum.Material.Wood, { CanCollide = false })
+		local flag = Build.part(folder, "CommunityPennant", Vector3.new(3.4, 2.4, 0.18), poleCF * CFrame.new(1.65, 2.2, 0), index % 2 == 0 and palette[2] or palette[1], Enum.Material.Fabric, { CanCollide = false })
+		flag:SetAttribute("CampStyle", milestone)
+	end
+end
+
 ---------------------------------------------------------------------
 -- Static course
 ---------------------------------------------------------------------
 function CourseBuilder.buildStatic(lane)
-	-- Egg retrieval world: a compact, private expedition lane with visible destinations.
+	-- Egg retrieval world: one shared expedition course with visible destinations.
 	local root = Instance.new("Folder")
 	root.Name = "Static"
 	root.Parent = lane.folder
@@ -1225,19 +1455,70 @@ function CourseBuilder.buildStatic(lane)
 			Anchored = true,
 		})
 	end
+
+	-- A real, low-detail stone-and-timber courtyard frames the camp without closing the route to
+	-- either nest. The front wall has a broad central passage; the rear wall has a spawn-side entry.
+	-- Side walls sit outside the useful landing corridors, so they define the world rather than
+	-- becoming obstacles in play. Eight wall panels plus simple caps/piers stay inexpensive per lane.
+	local courtyard = Instance.new("Model")
+	courtyard.Name = "CourtyardWalls"
+	courtyard.Parent = root
+	local wallStone = Color3.fromRGB(101, 115, 104)
+	local wallTimber = Color3.fromRGB(153, 103, 61)
+	local wallHeight = 11
+	local wallCenterY = 5
+	local wallPanels = {
+		{ "WestWall", 3.2, 138, -63, -69 },
+		{ "EastWall", 3.2, 138, 63, -69 },
+		{ "RearWallLeft", 50, 3.2, -39, -69 },
+		{ "RearWallRight", 50, 3.2, 39, -69 },
+		{ "FrontWallLeft", 39, 3.2, -44.5, 69 },
+		{ "FrontWallRight", 39, 3.2, 44.5, 69 },
+	}
+	for _, panel in ipairs(wallPanels) do
+		local name, sx, sz, x, d = table.unpack(panel)
+		local wallCF = at(lane, x, wallCenterY, d)
+		local wall = worldPart(courtyard, name, Vector3.new(sx, wallHeight, sz), wallCF, wallStone, Enum.Material.Slate)
+		wall:SetAttribute("Boundary", true)
+		local cap = worldPart(courtyard, "TimberWallCap", Vector3.new(sx + 0.9, 0.7, sz + 0.9), wallCF * CFrame.new(0, wallHeight / 2 + 0.35, 0), wallTimber, Enum.Material.WoodPlanks, false)
+		cap:SetAttribute("BoundaryTrim", true)
+	end
+	-- Broad corner piers make the wall line legible from the spawn and give the camp a finished edge.
+	for _, pier in ipairs({
+		{ -63, -69 }, { -63, 0 }, { -63, 69 }, { 63, -69 }, { 63, 0 }, { 63, 69 },
+		{ -64, -69 }, { -14, -69 }, { 14, -69 }, { 64, -69 },
+		{ -64, 69 }, { -25, 69 }, { 25, 69 }, { 64, 69 },
+	}) do
+		local block = worldPart(courtyard, "StoneWallPier", Vector3.new(4.2, wallHeight + 1, 4.2), at(lane, pier[1], wallCenterY, pier[2]), Color3.fromRGB(96, 105, 96), Enum.Material.Slate)
+		block:SetAttribute("Boundary", true)
+	end
+	-- Warm threshold lamps mark both openings. They are decorative, non-colliding and shadowless.
+	for _, point in ipairs({ { -14, -69 }, { 14, -69 }, { -25, 69 }, { 25, 69 } }) do
+		local post = worldPart(courtyard, "GateLampPost", Vector3.new(0.65, 4.5, 0.65), at(lane, point[1], 2.25, point[2]), wallTimber, Enum.Material.Wood, false)
+		post.CastShadow = false
+		local lamp = Build.ball(courtyard, "GateLamp", 1.1, at(lane, point[1], 4.9, point[2]), Color3.fromRGB(255, 194, 112), Enum.Material.Neon, Build.decor())
+		lamp.CastShadow = false
+	end
+	worldPart(courtyard, "CampEntryArch", Vector3.new(53, 1.5, 2.6), at(lane, 0, 13, 69), wallTimber, Enum.Material.WoodPlanks, false)
+	worldPart(courtyard, "CampBackArch", Vector3.new(30, 1.5, 2.6), at(lane, 0, 12.5, -69), wallTimber, Enum.Material.WoodPlanks, false)
+	local runSign = worldPart(courtyard, "RunTrailSign", Vector3.new(26, 2.4, 0.45), at(lane, 0, 10.9, 69), Color3.fromRGB(31, 74, 50), Enum.Material.Wood, false)
+	Build.surfaceText(runSign, Enum.NormalId.Front, "RUN TRAIL  |  NESTS AHEAD", 25, Color3.fromRGB(241, 255, 220), Enum.Font.GothamBlack)
+	local campSign = worldPart(courtyard, "SafeCampSign", Vector3.new(20, 2.2, 0.45), at(lane, 0, 10.4, -69), Color3.fromRGB(32, 63, 55), Enum.Material.Wood, false)
+	Build.surfaceText(campSign, Enum.NormalId.Front, "SAFE CAMP", 25, Color3.fromRGB(240, 255, 223), Enum.Font.GothamBlack)
+
 	-- A compact forest camp with a direct spawn-to-cannon sightline. The route remains private
 	-- per lane because eggs/guardians are lane-owned; streaming stays disabled until the route has
 	-- been validated under real Studio streaming and physics.
-	local hub = worldPart(root, "HubGround", Vector3.new(132, 2, 142), at(lane, 0, -1, -2), Color3.fromRGB(82, 125, 84), Enum.Material.Grass)
+	local hub = worldPart(root, "HubGround", Vector3.new(132, 2, 142), at(lane, 0, -1, -2), Color3.fromRGB(105, 169, 88), Enum.Material.Grass)
 	hub:SetAttribute("Region", "Hub")
 	hub:SetAttribute("WorldBounds", "x=-66..66,d=-73..69")
-	local starterGround = worldPart(root, "StarterClearing", Vector3.new(100, 1, 76), at(lane, 0, -0.5, 98), Color3.fromRGB(103, 148, 91), Enum.Material.Grass)
+	local starterGround = worldPart(root, "StarterClearing", Vector3.new(100, 1, 76), at(lane, 0, -0.5, 98), Color3.fromRGB(132, 183, 91), Enum.Material.Grass)
 	starterGround:SetAttribute("Region", "Mossy Nest")
 	starterGround:SetAttribute("PlayableLandingBounds", "x=-50..50,d=60..136")
 	local ridge = worldPart(root, "OuterRidgeGround", Vector3.new(132, 1.5, 116), at(lane, 10, -0.75, 145), Color3.fromRGB(124, 111, 89), Enum.Material.Ground)
 	ridge:SetAttribute("Region", "Outer Ridge")
 	ridge:SetAttribute("PlayableLandingBounds", "x=-56..76,d=88..202")
-	local farGround = worldPart(root, "FarClearing", Vector3.new(74, 1, 62), at(lane, 18, -0.5, 176), Color3.fromRGB(82, 126, 119), Enum.Material.Grass)
+	local farGround = worldPart(root, "FarClearing", Vector3.new(74, 1, 62), at(lane, 18, -0.5, 176), Color3.fromRGB(94, 163, 151), Enum.Material.Grass)
 	farGround:SetAttribute("Region", "Skyline Nest")
 	farGround:SetAttribute("PlayableLandingBounds", "x=-19..55,d=145..207")
 
@@ -1300,15 +1581,18 @@ function CourseBuilder.buildStatic(lane)
 	end
 
 	-- Raised station plinths and a few warm, low-power lantern shapes make the hub read as a camp.
-	worldPart(root, "TreadmillStoneFoundation", Vector3.new(20, 0.8, 15), at(lane, -34, 0.15, -5), Color3.fromRGB(94, 91, 80), Enum.Material.Slate)
-	worldPart(root, "DispenserStoneFoundation", Vector3.new(18, 0.8, 16), at(lane, 34, 0.15, -6), Color3.fromRGB(94, 91, 80), Enum.Material.Slate)
+	worldPart(root, "TreadmillStoneFoundation", Vector3.new(20, 0.8, 15), at(lane, -47, 0.15, -25), Color3.fromRGB(94, 91, 80), Enum.Material.Slate)
+	worldPart(root, "DispenserStoneFoundation", Vector3.new(18, 0.8, 16), at(lane, 46, 0.15, -25), Color3.fromRGB(94, 91, 80), Enum.Material.Slate)
 	worldPart(root, "HatcheryStoneFoundation", Vector3.new(34, 0.8, 22), at(lane, 17, 0.15, -61), Color3.fromRGB(94, 91, 80), Enum.Material.Slate)
 	for _, point in ipairs({ { -48, -28 }, { 48, -28 }, { -48, 18 }, { 48, 18 } }) do
 		Build.upright(root, "CampLanternPost", 5.5, 0.7, at(lane, point[1], 2.75, point[2]), Color3.fromRGB(91, 70, 50), Enum.Material.Wood, Build.decor())
 		local lamp = Build.ball(root, "WarmCampLantern", 1.2, at(lane, point[1], 5.8, point[2]), Color3.fromRGB(255, 202, 115), Enum.Material.Neon, Build.decor())
 		lamp.Size = Vector3.new(1.2, 1.5, 1.2)
 	end
-	buildLauncher(root, lane)
+	lane.stations = {}
+	for _, stationSpec in ipairs(Config.Cannons.stations) do
+		lane.stations[stationSpec.id] = buildLauncher(root, lane, stationSpec.id, stationSpec.x)
+	end
 	local L = Config.Launcher
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "HubSpawn"
@@ -1351,7 +1635,8 @@ function CourseBuilder.buildStatic(lane)
 			local safeSign = worldPart(root, "SafeRouteSign", Vector3.new(8, 3, 0.4), at(lane, 25, 2, 140), Color3.fromRGB(35, 110, 76), Enum.Material.SmoothPlastic, false)
 			Build.surfaceText(safeSign, Enum.NormalId.Front, "LONG / SAFER", 18, Color3.fromRGB(220, 255, 220), Enum.Font.GothamBold)
 		end
-		local platform = worldPart(nest, "NestRing", Vector3.new(spec.radius * 2, 0.5, spec.radius * 2), center * CFrame.new(0, 0.35, 0), id == "starter" and Color3.fromRGB(78, 118, 78) or Color3.fromRGB(76, 155, 160), Enum.Material.Slate)
+		local ringColor = id == "starter" and Color3.fromRGB(78, 118, 78) or (id == "bramble" and Color3.fromRGB(138, 99, 59) or Color3.fromRGB(76, 155, 160))
+		local platform = worldPart(nest, "NestRing", Vector3.new(spec.radius * 2, 0.5, spec.radius * 2), center * CFrame.new(0, 0.35, 0), ringColor, Enum.Material.Slate)
 		platform.Shape = Enum.PartType.Cylinder
 		platform.CFrame = platform.CFrame * CFrame.Angles(0, 0, math.rad(90))
 		if id == "starter" then
@@ -1365,29 +1650,153 @@ function CourseBuilder.buildStatic(lane)
 				local stone = Build.ball(nest, "RootAndStoneRim", 1, center * CFrame.new(x, 1.2, z), rootIndex % 2 == 0 and Color3.fromRGB(113, 112, 89) or Color3.fromRGB(91, 67, 46), Enum.Material.Wood, Build.decor())
 				stone.Size = Vector3.new(5, 2.6, 4)
 			end
+		elseif id == "bramble" then
+			local halo = worldPart(nest, "BrambleEggHalo", Vector3.new(spec.radius * 2 + 1, 0.12, spec.radius * 2 + 1), center * CFrame.new(0, 0.68, 0), Color3.fromRGB(255, 190, 91), Enum.Material.Neon, false)
+			halo.Shape = Enum.PartType.Cylinder
+			halo.CFrame = halo.CFrame * CFrame.Angles(0, 0, math.rad(90))
+			halo.Transparency = 0.78
+			for thorn = 1, 5 do
+				local angle = thorn * math.pi * 2 / 5
+				local spike = worldPart(nest, "BrambleThorn", Vector3.new(1.2, 3.8, 1.2), center * CFrame.new(math.cos(angle) * (spec.radius + 2), 1.8, math.sin(angle) * (spec.radius + 2)) * CFrame.Angles(0, 0, math.rad((thorn % 2 == 0) and 12 or -12)), Color3.fromRGB(119, 91, 55), Enum.Material.Wood, false)
+				spike:SetAttribute("LandmarkIndex", thorn)
+			end
+		else
+			-- A cool, faint halo and three glassy standing stones give the farther reward its own
+			-- distant silhouette. All accents sit outside the landing circle and remain non-colliding.
+			local halo = worldPart(nest, "SkylineEggHalo", Vector3.new(spec.radius * 2 + 1, 0.12, spec.radius * 2 + 1), center * CFrame.new(0, 0.68, 0), Color3.fromRGB(112, 231, 255), Enum.Material.Neon, false)
+			halo.Shape = Enum.PartType.Cylinder
+			halo.CFrame = halo.CFrame * CFrame.Angles(0, 0, math.rad(90))
+			halo.Transparency = 0.88
+			for shardIndex, shard in ipairs({ { -21, 0, -0.18 }, { 21, 0, 0.18 }, { 0, 21, -0.12 } }) do
+				local shardCF = center * CFrame.new(shard[1], 2.6, shard[2]) * CFrame.Angles(0, shard[3], shard[3] * 0.5)
+				local crystal = worldPart(nest, "SkyglassShard", Vector3.new(1.5, 5.2, 1.5), shardCF, Color3.fromRGB(87, 183, 190), Enum.Material.Glass, false)
+				crystal.Transparency = 0.28
+				crystal.CastShadow = false
+				crystal:SetAttribute("LandmarkIndex", shardIndex)
+			end
 		end
-		local egg = worldPart(nest, "Egg", Vector3.new(5, 6, 4.5), center * CFrame.new(0, 3.5, 0), id == "starter" and Color3.fromRGB(123, 238, 139) or Color3.fromRGB(116, 220, 245), Enum.Material.Neon, false)
+		local eggColor = id == "starter" and Color3.fromRGB(123, 238, 139) or (id == "bramble" and Color3.fromRGB(255, 183, 91) or Color3.fromRGB(116, 220, 245))
+		local egg = worldPart(nest, "Egg", Vector3.new(5, 6, 4.5), center * CFrame.new(0, 3.5, 0), eggColor, Enum.Material.Neon, false)
 		egg.Shape = Enum.PartType.Ball
 		egg:SetAttribute("NestId", id)
-		local prompt = addPrompt(egg, "Take Egg", spec.eggName, 0.3)
+		local prompt = addPrompt(egg, "Pick Up", spec.eggName, 0.25)
+		prompt.GamepadKeyCode = Enum.KeyCode.ButtonX
+		prompt.MaxActivationDistance = 14
+		local pickupHint = Instance.new("BillboardGui")
+		pickupHint.Name = "EggPickupHint"
+		pickupHint.Size = UDim2.fromOffset(190, 48)
+		pickupHint.StudsOffset = Vector3.new(0, 5.1, 0)
+		pickupHint.AlwaysOnTop = true
+		pickupHint.MaxDistance = 110
+		pickupHint.Parent = egg
+		local pickupLabel = Instance.new("TextLabel")
+		pickupLabel.Name = "Hint"
+		pickupLabel.Size = UDim2.fromScale(1, 1)
+		pickupLabel.BackgroundColor3 = Color3.fromRGB(25, 48, 39)
+		pickupLabel.BackgroundTransparency = 0.08
+		pickupLabel.Text = "PICK UP THE EGG!"
+		pickupLabel.TextColor3 = Color3.fromRGB(246, 255, 220)
+		pickupLabel.TextStrokeTransparency = 0.65
+		pickupLabel.TextScaled = true
+		pickupLabel.Font = Enum.Font.GothamBlack
+		pickupLabel.Parent = pickupHint
+		local hintCorner = Instance.new("UICorner")
+		hintCorner.CornerRadius = UDim.new(0, 10)
+		hintCorner.Parent = pickupLabel
 		local guardian = Instance.new("Model")
 		guardian.Name = "Guardian_" .. id
 		guardian:SetAttribute("NestId", id)
 		guardian.Parent = root
-		-- The starter guardian begins behind the egg, away from the direct gate route. Its alert
-		-- gives the carrier time to turn toward the marked route before the chase starts.
-		local body = worldPart(guardian, "Body", Vector3.new(5, 6, 4), center * CFrame.new(0, 3, -9), Color3.fromRGB(145, 92, 62), Enum.Material.Wood, false)
+		-- Each nest has its own chunky, toy-like guardian silhouette. These decorative
+		-- face/limb details move with the guardian model; the original chase timing and hitbox stay put.
+		local guardianNames = { starter = "MOSS BEAR", bramble = "BRAMBLE FOX", farther = "SKY OWL" }
+		local guardianPalette = {
+			starter = { body = Color3.fromRGB(157, 103, 64), head = Color3.fromRGB(184, 127, 78), muzzle = Color3.fromRGB(247, 215, 163), accent = Color3.fromRGB(111, 190, 88) },
+			bramble = { body = Color3.fromRGB(216, 115, 57), head = Color3.fromRGB(245, 157, 73), muzzle = Color3.fromRGB(255, 225, 173), accent = Color3.fromRGB(111, 71, 47) },
+			farther = { body = Color3.fromRGB(82, 157, 202), head = Color3.fromRGB(122, 198, 225), muzzle = Color3.fromRGB(255, 206, 84), accent = Color3.fromRGB(101, 94, 175) },
+		}
+		local palette = guardianPalette[id] or guardianPalette.starter
+		local body = worldPart(guardian, "Body", Vector3.new(4.8, 4.6, 3.6), center * CFrame.new(0, 3, -9), palette.body, Enum.Material.SmoothPlastic, false)
 		body.Shape = Enum.PartType.Ball
+		body.CanTouch, body.CanQuery = false, false
 		guardian.PrimaryPart = body
+		local head = Build.ball(guardian, "GuardianHead", 1, body.CFrame * CFrame.new(0, 1.85, -1.05), palette.head, Enum.Material.SmoothPlastic, Build.decor())
+		head.Size = Vector3.new(3.5, 3.0, 2.5)
+		local belly = Build.ball(guardian, "GuardianBelly", 1, body.CFrame * CFrame.new(0, -0.55, -1.62), palette.muzzle, Enum.Material.SmoothPlastic, Build.decor())
+		belly.Size = Vector3.new(2.6, 2.4, 0.5)
 		for _, side in ipairs({ -1, 1 }) do
-			local eye = Build.ball(guardian, "AmberEye", 1, body.CFrame * CFrame.new(side * 0.82, 0.8, -1.92), Color3.fromRGB(255, 220, 105), Enum.Material.Neon, Build.decor())
-			eye.Size = Vector3.new(0.78, 0.9, 0.34)
-			local pupil = Build.ball(guardian, "GuardianPupil", 1, body.CFrame * CFrame.new(side * 0.82, 0.78, -2.13), Color3.fromRGB(35, 31, 28), Enum.Material.SmoothPlastic, Build.decor())
-			pupil.Size = Vector3.new(0.23, 0.35, 0.18)
-			worldPart(guardian, "GuardianBrow", Vector3.new(1.05, 0.2, 0.25), body.CFrame * CFrame.new(side * 0.82, 1.35, -2.03) * CFrame.Angles(0, 0, side * math.rad(12)), Color3.fromRGB(77, 49, 38), Enum.Material.Wood, false)
+			local arm = Build.ball(guardian, "GuardianPaw", 1, body.CFrame * CFrame.new(side * 2.15, -0.15, -0.45), palette.head, Enum.Material.SmoothPlastic, Build.decor())
+			arm.Size = Vector3.new(1.25, 1.9, 1.35)
+			local foot = Build.ball(guardian, "GuardianFoot", 1, body.CFrame * CFrame.new(side * 1.15, -2.0, -0.3), palette.accent, Enum.Material.SmoothPlastic, Build.decor())
+			foot.Size = Vector3.new(1.4, 0.75, 1.35)
+			local eyeWhite = Build.ball(guardian, "GuardianEyeWhite", 1, body.CFrame * CFrame.new(side * 0.72, 2.0, -2.05), Color3.fromRGB(255, 247, 220), Enum.Material.SmoothPlastic, Build.decor())
+			eyeWhite.Size = Vector3.new(0.72, 0.82, 0.3)
+			local iris = Build.ball(guardian, "AmberEye", 1, body.CFrame * CFrame.new(side * 0.72, 1.98, -2.25), Color3.fromRGB(255, 194, 63), Enum.Material.Neon, Build.decor())
+			iris.Size = Vector3.new(0.42, 0.52, 0.18)
+			local pupil = Build.ball(guardian, "GuardianPupil", 1, body.CFrame * CFrame.new(side * 0.72, 1.97, -2.36), Color3.fromRGB(35, 31, 28), Enum.Material.SmoothPlastic, Build.decor())
+			pupil.Size = Vector3.new(0.19, 0.31, 0.1)
+			local browColor = id == "farther" and Color3.fromRGB(59, 100, 142) or Color3.fromRGB(93, 56, 40)
+			local brow = worldPart(guardian, "GuardianBrow", Vector3.new(1.05, 0.22, 0.24), body.CFrame * CFrame.new(side * 0.76, 2.58, -2.09) * CFrame.Angles(0, 0, side * math.rad(12)), browColor, Enum.Material.SmoothPlastic, false)
+			brow.CanTouch, brow.CanQuery = false, false
 		end
-		local snout = Build.ball(guardian, "GuardianSnout", 1, body.CFrame * CFrame.new(0, -0.45, -2.05), Color3.fromRGB(198, 139, 87), Enum.Material.Wood, Build.decor())
-		snout.Size = Vector3.new(1.35, 0.9, 0.65)
+		local snout = Build.ball(guardian, "GuardianSnout", 1, body.CFrame * CFrame.new(0, 1.05, -2.12), palette.muzzle, Enum.Material.SmoothPlastic, Build.decor())
+		snout.Size = Vector3.new(1.55, 0.92, 0.72)
+		local nose = Build.ball(guardian, "GuardianNose", 1, body.CFrame * CFrame.new(0, 1.28, -2.54), id == "farther" and Color3.fromRGB(255, 154, 50) or Color3.fromRGB(74, 46, 40), Enum.Material.SmoothPlastic, Build.decor())
+		nose.Size = Vector3.new(0.38, 0.26, 0.18)
+		local tail = Build.ball(guardian, "GuardianTail", 1, body.CFrame * CFrame.new(0, -0.05, 1.95), palette.accent, Enum.Material.SmoothPlastic, Build.decor())
+		tail.Size = id == "bramble" and Vector3.new(1.25, 1.2, 2.2) or Vector3.new(0.9, 0.9, 1.5)
+		if id == "starter" then
+			for _, side in ipairs({ -1, 1 }) do
+				local ear = Build.ball(guardian, "BearEar", 1, body.CFrame * CFrame.new(side * 1.25, 3.0, -0.95), palette.body, Enum.Material.SmoothPlastic, Build.decor())
+				ear.Size = Vector3.new(0.92, 0.95, 0.58)
+				local inner = Build.ball(guardian, "BearEarInner", 1, body.CFrame * CFrame.new(side * 1.25, 3.0, -1.28), Color3.fromRGB(239, 158, 143), Enum.Material.SmoothPlastic, Build.decor())
+				inner.Size = Vector3.new(0.42, 0.48, 0.14)
+			end
+			for tuft = -1, 1 do
+				local leaf = Build.ball(guardian, "MossTuft", 1, body.CFrame * CFrame.new(tuft * 0.42, 3.05 + math.abs(tuft) * 0.12, -0.88), palette.accent, Enum.Material.SmoothPlastic, Build.decor())
+				leaf.Size = Vector3.new(0.55, 0.8, 0.35)
+			end
+		elseif id == "bramble" then
+			for _, side in ipairs({ -1, 1 }) do
+				local ear = Build.ball(guardian, "FoxEar", 1, body.CFrame * CFrame.new(side * 1.12, 3.12, -0.88) * CFrame.Angles(0, 0, side * math.rad(15)), palette.body, Enum.Material.SmoothPlastic, Build.decor())
+				ear.Size = Vector3.new(0.8, 1.55, 0.48)
+				local inner = Build.ball(guardian, "FoxEarInner", 1, body.CFrame * CFrame.new(side * 1.12, 3.13, -1.15), Color3.fromRGB(255, 190, 145), Enum.Material.SmoothPlastic, Build.decor())
+				inner.Size = Vector3.new(0.36, 0.92, 0.16)
+			end
+			local tailTip = Build.ball(guardian, "FoxTailTip", 1, body.CFrame * CFrame.new(0, 0.05, 2.85), palette.muzzle, Enum.Material.SmoothPlastic, Build.decor())
+			tailTip.Size = Vector3.new(0.98, 0.92, 0.95)
+		else
+			for _, side in ipairs({ -1, 1 }) do
+				local wing = Build.ball(guardian, "SkyOwlWing", 1, body.CFrame * CFrame.new(side * 2.35, 0.45, -0.15), palette.accent, Enum.Material.SmoothPlastic, Build.decor())
+				wing.Size = Vector3.new(1.45, 2.75, 0.82)
+				local feather = Build.ball(guardian, "SkyOwlFeather", 1, body.CFrame * CFrame.new(side * 2.43, -0.45, -0.6), Color3.fromRGB(144, 228, 246), Enum.Material.SmoothPlastic, Build.decor())
+				feather.Size = Vector3.new(0.66, 1.2, 0.3)
+				local tuft = Build.ball(guardian, "SkyOwlTuft", 1, body.CFrame * CFrame.new(side * 0.9, 3.0, -0.85), palette.accent, Enum.Material.SmoothPlastic, Build.decor())
+				tuft.Size = Vector3.new(0.6, 1.15, 0.5)
+			end
+		end
+		local nameGui = Instance.new("BillboardGui")
+		nameGui.Name = "GuardianNameplate"
+		nameGui.Size = UDim2.fromOffset(180, 34)
+		nameGui.StudsOffset = Vector3.new(0, 4.4, 0)
+		nameGui.MaxDistance = 85
+		nameGui.AlwaysOnTop = false
+		nameGui.Parent = body
+		local nameText = Instance.new("TextLabel")
+		nameText.Name = "Name"
+		nameText.Size = UDim2.fromScale(1, 1)
+		nameText.BackgroundColor3 = palette.body
+		nameText.BackgroundTransparency = 0.05
+		nameText.Text = guardianNames[id] or guardianNames.starter
+		nameText.TextColor3 = Color3.fromRGB(255, 248, 218)
+		nameText.TextStrokeColor3 = Color3.fromRGB(36, 36, 40)
+		nameText.TextStrokeTransparency = 0.12
+		nameText.TextScaled = true
+		nameText.Font = Enum.Font.FredokaOne
+		nameText.Parent = nameGui
+		local nameCorner = Instance.new("UICorner")
+		nameCorner.CornerRadius = UDim.new(0, 10)
+		nameCorner.Parent = nameText
 		local alertGui = Instance.new("BillboardGui")
 		alertGui.Name = "GuardianAlert"
 		alertGui.Size = UDim2.fromOffset(210, 54)
@@ -1410,10 +1819,10 @@ function CourseBuilder.buildStatic(lane)
 		alertText.Parent = alertGui
 		local sign = worldPart(nest, "NestSign", Vector3.new(12, 3, 0.5), center * CFrame.new(0, 5, spec.radius - 2), Color3.fromRGB(25, 46, 69), Enum.Material.SmoothPlastic, false)
 		Build.surfaceText(sign, Enum.NormalId.Front, string.format("%s\n%s  |  %d coins/min", spec.name, spec.eggName, spec.coinRate * 60), 22, Color3.new(1,1,1), Enum.Font.GothamBold)
-		lane.nests[id] = { model = nest, egg = egg, prompt = prompt, guardian = guardian, alert = alertGui, spec = spec, available = true }
+		lane.nests[id] = { model = nest, egg = egg, prompt = prompt, pickupHint = pickupHint, guardian = guardian, alert = alertGui, spec = spec, available = true }
 	end
 
-	-- Safe return gate, treadmill, and one personal incubator plot are part of this private lane.
+	-- Safe return gate, treadmill, and incubator plot are part of the shared camp.
 	-- The arch is the unmistakable end of the lantern route; its opening stays clear for a run-through.
 	for _, side in ipairs({ -1, 1 }) do
 		worldPart(root, "GatePost", Vector3.new(1.4, 9, 1.4), at(lane, 17 + side * 6, 4.5, -42), Color3.fromRGB(70, 176, 109), Enum.Material.Wood, false)
@@ -1430,19 +1839,19 @@ function CourseBuilder.buildStatic(lane)
 
 	-- Training occupies a side bay to the player's left. The belt, rails and compact sign read as
 	-- a treadmill instead of another generic flat pad.
-	local treadmill = worldPart(root, "Treadmill", Vector3.new(14, 1, 9), at(lane, -34, 0.5, -5), Color3.fromRGB(46, 62, 80), Enum.Material.Metal)
+	local treadmill = worldPart(root, "Treadmill", Vector3.new(14, 1, 9), at(lane, -47, 0.5, -25), Color3.fromRGB(46, 62, 80), Enum.Material.Metal)
 	Build.surfaceText(treadmill, Enum.NormalId.Top, "TRAIN", 26, Color3.fromRGB(255, 255, 255), Enum.Font.GothamBold)
 	for _, side in ipairs({ -1, 1 }) do
-		worldPart(root, "TreadmillRail", Vector3.new(0.7, 2, 10), at(lane, -34 + side * 7, 1.5, -5), Color3.fromRGB(103, 120, 139), Enum.Material.Metal, false)
+		worldPart(root, "TreadmillRail", Vector3.new(0.7, 2, 10), at(lane, -47 + side * 7, 1.5, -25), Color3.fromRGB(103, 120, 139), Enum.Material.Metal, false)
 	end
-	local trainSign = worldPart(root, "TrainingSign", Vector3.new(10, 2.2, 0.5), at(lane, -34, 4, -12), Color3.fromRGB(41, 61, 58), Enum.Material.Wood, false)
+	local trainSign = worldPart(root, "TrainingSign", Vector3.new(10, 2.2, 0.5), at(lane, -47, 4, -32), Color3.fromRGB(41, 61, 58), Enum.Material.Wood, false)
 	Build.surfaceText(trainSign, Enum.NormalId.Front, "TRAINING", 24, Color3.fromRGB(236, 255, 228), Enum.Font.GothamBold)
 	local treadmillGui = Instance.new("BillboardGui")
 	treadmillGui.Name = "TreadmillStatus"
 	treadmillGui.Size = UDim2.fromOffset(220, 44)
 	treadmillGui.StudsOffset = Vector3.new(0, 5.5, 0)
 	treadmillGui.MaxDistance = 32
-	treadmillGui.Enabled = false
+	treadmillGui.Enabled = true
 	treadmillGui.Parent = treadmill
 	local treadmillLabel = Instance.new("TextLabel")
 	treadmillLabel.Name = "Status"
@@ -1452,7 +1861,7 @@ function CourseBuilder.buildStatic(lane)
 	treadmillLabel.TextColor3 = Color3.fromRGB(244, 255, 230)
 	treadmillLabel.TextScaled = true
 	treadmillLabel.Font = Enum.Font.GothamBold
-	treadmillLabel.Text = "RUN SPEED | TRAIN +0.5"
+	treadmillLabel.Text = "TRAIN TO GET FASTER"
 	treadmillLabel.Parent = treadmillGui
 	lane.treadmillGui = treadmillGui
 	lane.treadmillLabel = treadmillLabel
@@ -1481,7 +1890,7 @@ function CourseBuilder.buildStatic(lane)
 	hatchText.TextColor3 = Color3.fromRGB(230, 250, 255)
 	hatchText.TextScaled = true
 	hatchText.Font = Enum.Font.GothamBold
-	hatchText.Text = "INCUBATOR EMPTY"
+	hatchText.Text = "YOUR EGG STATUS IS ON THE HUD"
 	hatchText.Parent = hatchGui
 	addPrompt(incubator, "Start / Collect", "INCUBATOR", 0.2)
 	local coinCollector = worldPart(root, "CoinCollector", Vector3.new(5, 3, 5), at(lane, hatchX + 7, 1.5, hatchD), Color3.fromRGB(205, 157, 62), Enum.Material.Metal, false)
@@ -1506,7 +1915,7 @@ function CourseBuilder.releaseProps(_lane)
 end
 
 return CourseBuilder
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX8"><Properties><string name="Name">DataService</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX9"><Properties><string name="Name">DataService</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- DataService.lua (ModuleScript)
 -- Saves coins, upgrades, personal bests and the Golden Hardhat in a DataStore.
 -- SAFETY RULES:
@@ -1564,6 +1973,7 @@ local function defaultData()
 		hatchedCreatures = {},
 		trainSpeed = 0,
 		discoveredNests = {},
+		daily = {},
 		legacyTiers = { spring = 0, rubber = 0, bearings = 0 },
 		tiers = { power = 0, speed = 0, luck = 0, carry = 0, hatch = 0, spring = 0, rubber = 0, bearings = 0 },
 		best = { distance = 0, props = 0, score = 0 },
@@ -1633,7 +2043,7 @@ local function sanitize(raw)
 			if Config.Nests.items[eggId] and #d.bankedEggs < 24 then table.insert(d.bankedEggs, eggId) end
 		end
 	end
-	local tripOutcomes = { Banked = true, Captured = true, Fell = true }
+	local tripOutcomes = { Banked = true, Captured = true, Fell = true, Empty = true }
 	if type(raw.lastTrip) == "table" and type(raw.lastTrip.outcome) == "string" and tripOutcomes[raw.lastTrip.outcome] then
 		local eggs = {}
 		if type(raw.lastTrip.eggs) == "table" then
@@ -1651,6 +2061,16 @@ local function sanitize(raw)
 		for id, found in pairs(raw.discoveredNests) do
 			if Config.Nests.items[id] and found == true then d.discoveredNests[id] = true end
 		end
+	end
+	local dailyList = Config.DailyChallenges or {}
+	if #dailyList > 0 then
+		local dayNumber = math.floor(os.time() / 86400)
+		local today = tostring(dayNumber)
+		local challenge = dailyList[(dayNumber % #dailyList) + 1]
+		local rawDaily = type(raw.daily) == "table" and raw.daily or nil
+		local progress = rawDaily and rawDaily.day == today and rawDaily.id == challenge.id
+			and math.floor(num(rawDaily.progress, 0, challenge.target, 0)) or 0
+		d.daily = { day = today, id = challenge.id, progress = progress, claimed = progress >= challenge.target and rawDaily and rawDaily.claimed == true or false }
 	end
 	if type(raw.incubating) == "table" and Config.Nests.items[raw.incubating.eggId] then
 		d.incubating = {
@@ -1871,7 +2291,7 @@ end
 DataService._sanitize = sanitize -- pure schema conversion seam used by headless regression checks.
 
 return DataService
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX9"><Properties><string name="Name">DummyBuilder</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX10"><Properties><string name="Name">DummyBuilder</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- DummyBuilder.lua (ModuleScript)
 -- Builds "Buster", the crash-test dummy: 6 blocky body parts joined by BallSocketConstraints.
 -- There is NO Humanoid: the ragdoll is the constraint rig itself (nothing fights the physics).
@@ -2125,7 +2545,7 @@ function DummyBuilder.setAnchored(model, anchored)
 end
 
 return DummyBuilder
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX10"><Properties><string name="Name">ExpeditionService</string><ProtectedString name="Source"><![CDATA[-- Server-authoritative Egg-Retrieval Expedition, Treadmill, and Hatchery service.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX11"><Properties><string name="Name">ExpeditionService</string><ProtectedString name="Source"><![CDATA[-- Server-authoritative Egg-Retrieval Expedition, Treadmill, and Hatchery service.
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -2139,6 +2559,7 @@ local Remotes = require(CrashLab:WaitForChild("Remotes")).server()
 local DataService = require(script.Parent.DataService)
 local LaneService = require(script.Parent.LaneService)
 local PlayerState = require(script.Parent.PlayerState)
+local CampService = require(script.Parent.CampService)
 
 local ExpeditionService = {}
 local function effectiveHatchMult(data)
@@ -2323,6 +2744,7 @@ local function resetNest(lane, nestId)
 	nest.available = true
 	nest.egg.Transparency = 0
 	nest.prompt.Enabled = true
+	if nest.pickupHint then nest.pickupHint.Enabled = true end
 	if nest.alert then nest.alert.Enabled = false end
 	local body = nest.guardian:FindFirstChild("Body")
 	if body then
@@ -2333,12 +2755,26 @@ end
 
 local function bankCarried(player, lane)
 	local exp = lane.expedition
-	if not exp or #exp.carried == 0 then return 0 end
+	if not exp then return 0 end
+	if #exp.carried == 0 then
+		local emptyProfile = DataService.get(player)
+		if emptyProfile and emptyProfile.ready then
+			emptyProfile.data.lastTrip = { outcome = "Empty", eggs = {}, at = os.time() }
+			DataService.markDirty(emptyProfile)
+			PlayerState.push(player)
+			Remotes.ExpeditionEvent:FireClient(player, { t = "returnedEmpty" })
+		end
+		return 0
+	end
 	local profile = DataService.get(player)
 	if not profile or not profile.ready then return 0 end
 	local data = profile.data
 	data.bankedEggs = data.bankedEggs or {}
 	data.discoveredNests = data.discoveredNests or {}
+	-- The return prompt is server-side proof that the player reached the safe gate. Publish that
+	-- authoritative intermediate state while the egg is still carried; only then bank it below.
+	exp.state = "Returned"
+	PlayerState.push(player)
 	local count = #exp.carried
 	local bankedThisTrip = table.clone(exp.carried)
 	data.lastTrip = { outcome = "Banked", eggs = bankedThisTrip, at = os.time() }
@@ -2352,6 +2788,7 @@ local function bankCarried(player, lane)
 	if player.Character then PlayerState.applyCharacter(player, player.Character) end
 	DataService.markDirty(profile)
 	PlayerState.push(player)
+	CampService.recordSafeReturn(player, count)
 	Remotes.ExpeditionEvent:FireClient(player, { t = "returned", banked = count, eggs = bankedThisTrip })
 	return count
 end
@@ -2418,6 +2855,7 @@ function ExpeditionService.init()
 			if profile and profile.ready and nest.available and exp and #exp.carried < 1 + (profile.data.tiers.carry or 0) then
 				nest.available = false
 				nest.prompt.Enabled = false
+				if nest.pickupHint then nest.pickupHint.Enabled = false end
 				nest.egg.Transparency = 1
 				if nest.alert then
 					local alertText = nest.alert:FindFirstChild("AlertText")
@@ -2436,6 +2874,7 @@ function ExpeditionService.init()
 				DataService.markDirty(profile)
 				PlayerState.applyCharacter(player, player.Character)
 				PlayerState.push(player)
+				CampService.progress(player, "pickup", 1)
 				Remotes.ExpeditionEvent:FireClient(player, { t = "pickup", nestId = nestId, eggName = nest.spec.eggName, alertDelay = nest.spec.alertDelay })
 			end
 			return
@@ -2470,9 +2909,6 @@ function ExpeditionService.init()
 				PlayerState.push(lane.player)
 				Remotes.ExpeditionEvent:FireClient(lane.player, { t = "hatched", eggId = eggId })
 			end
-			local displayNow = os.clock()
-			updateIncubatorDisplay(lane, displayNow)
-			updateTreadmillDisplay(lane, displayNow)
 			local exp = lane.expedition
 			if exp and exp.state == "Chased" then
 				local alertNest = lane.nests and lane.nests[exp.guardianNest]
@@ -2552,9 +2988,9 @@ function ExpeditionService.init()
 end
 
 return ExpeditionService
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX11"><Properties><string name="Name">LaneService</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX12"><Properties><string name="Name">LaneService</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- LaneService.lua (ModuleScript)
--- Gives every player a private copy of CRASHYARD (max 4 lanes) and releases it on leave.
+-- Gives each player private run/expedition state in one shared CRASHYARD, then releases it on leave.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -2566,6 +3002,7 @@ local LaneService = {}
 local byIndex = {}
 local byPlayer = {}
 local lanesRoot = nil
+local sharedWorld = nil
 
 local function getRoot()
 	if lanesRoot and lanesRoot.Parent then
@@ -2578,6 +3015,30 @@ local function getRoot()
 		lanesRoot.Parent = workspace
 	end
 	return lanesRoot
+end
+
+local function getSharedWorld()
+	if sharedWorld and sharedWorld.folder and sharedWorld.folder.Parent then
+		return sharedWorld
+	end
+	local worldFolder = Instance.new("Folder")
+	worldFolder.Name = "SharedWorld"
+	worldFolder.Parent = getRoot()
+	local L = Config.Lanes
+	sharedWorld = {
+		cf = CFrame.new(L.originX, L.originY, L.originZ),
+		folder = worldFolder,
+		windX = math.random(Config.Wind.min, Config.Wind.max),
+		communityEggs = 0,
+		communityMilestone = 0,
+	}
+	worldFolder:SetAttribute("Origin", sharedWorld.cf)
+	CourseBuilder.buildStatic(sharedWorld)
+	return sharedWorld
+end
+
+function LaneService.sharedWorld()
+	return sharedWorld
 end
 
 function LaneService.get(player)
@@ -2626,12 +3087,17 @@ function LaneService.assign(player)
 		return nil
 	end
 
-	local L = Config.Lanes
+	local world = getSharedWorld()
 	local lane = {
 		index = index,
 		player = player,
-		cf = CFrame.new(L.originX + (index - 1) * L.spacing, L.originY, L.originZ),
-		state = "Loading", -- Loading | Ready | Flying | Resolved
+		cf = world.cf,
+		static = world.static,
+		nests = world.nests,
+		stations = world.stations,
+		spawnPart = world.spawnPart,
+		expedition = { carried = {}, state = "Hub" },
+		state = "Loading", -- each player's run state is private; the environment is shared
 		yaw = Config.Aim.defaultYaw,
 		pitch = Config.Aim.defaultPitch,
 		power = Config.Power.default,
@@ -2639,16 +3105,22 @@ function LaneService.assign(player)
 		propConns = {},
 		lastAim = 0,
 		lastLaunch = 0,
-		windX = math.random(Config.Wind.min, Config.Wind.max),
+		windX = world.windX,
 		windLabel = nil,
 	}
 
 	local folder = Instance.new("Folder")
 	folder.Name = "Lane" .. index
+	local spawnSlot = index - 1
+	local spawnColumn = spawnSlot % 7
+	local spawnRow = math.floor(spawnSlot / 7)
+	local spawnX = -48 + spawnColumn * 16
+	local spawnD = spawnRow == 0 and -53 or -38
+	lane.spawnCF = lane.cf * CFrame.new(spawnX, 3.5, -spawnD)
 	folder:SetAttribute("Origin", lane.cf)
+	folder:SetAttribute("CourseOrigin", lane.cf)
 	folder:SetAttribute("OwnerUserId", player.UserId)
 	lane.folder = folder
-
 	lane.propsFolder = Instance.new("Folder")
 	lane.propsFolder.Name = "Props"
 	lane.propsFolder.Parent = folder
@@ -2658,8 +3130,6 @@ function LaneService.assign(player)
 	lane.debris = Instance.new("Folder")
 	lane.debris.Name = "Debris"
 	lane.debris.Parent = folder
-
-	CourseBuilder.buildStatic(lane)
 	folder.Parent = getRoot()
 
 	byIndex[index] = lane
@@ -2690,6 +3160,16 @@ function LaneService.release(player)
 	if byIndex[lane.index] == lane then
 		byIndex[lane.index] = nil
 	end
+	if lane.station and lane.station.owner == player then
+		lane.station.owner = nil
+		if lane.station.zone then
+			lane.station.zone:SetAttribute("Busy", false)
+			lane.station.zone:SetAttribute("OwnerUserId", nil)
+		end
+		if lane.station.statusLabel then
+			lane.station.statusLabel.Text = string.upper(lane.station.id) .. " CANNON  |  FREE"
+		end
+	end
 	lane.state = "Released"
 	lane.run = nil
 	lane.propConns = {}
@@ -2713,7 +3193,7 @@ function LaneService.release(player)
 end
 
 return LaneService
-]]></ProtectedString></Properties></Item><Item class="Script" referent="RBX12"><Properties><string name="Name">Main</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="Script" referent="RBX13"><Properties><string name="Name">Main</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Main.server.lua (Script, ServerScriptService/CrashLabServer/Main)
 -- Entry point: wires players, lanes, remotes, the run monitor and saving together.
 
@@ -2737,32 +3217,74 @@ PetService.init()
 local ExpeditionService = require(script.Parent.ExpeditionService)
 ExpeditionService.init()
 local PlayerState = require(script.Parent.PlayerState)
+local CampService = require(script.Parent.CampService)
 local StudioQAService = require(script.Parent.StudioQAService)
 StudioQAService.init()
 
 Build.registerGroups()
 
--- A 4-lane server with a larger player allowance would put people into a lane-less server, so say
--- so plainly at startup rather than leaving it to be discovered in a live session.
+-- A server with more players than private player sessions would leave arrivals without state, so
+-- warn plainly at startup rather than leaving it to be discovered in a live session.
 do
 	local ok, maxPlayers = pcall(function()
 		return Players.MaxPlayers
 	end)
 	if ok and type(maxPlayers) == "number" and maxPlayers > Config.Lanes.max then
 		warn(string.format(
-			"[CrashLab] Server Size is %d but only %d lanes exist. Set Server Size to %d (or fewer) so nobody arrives without a lane.",
+			"[CrashLab] Server Size is %d but only %d player sessions are configured. Set Server Size to %d (or fewer) so nobody arrives without a session.",
 			maxPlayers, Config.Lanes.max, Config.Lanes.max))
 	end
 end
 
--- cheerful daylight
-Lighting.ClockTime = 14
-Lighting.Brightness = 3
-Lighting.Ambient = Color3.fromRGB(110, 120, 140)
-Lighting.OutdoorAmbient = Color3.fromRGB(130, 140, 160)
+-- Bright, friendly afternoon daylight: keep the camp colorful and legible at a glance,
+-- while soft shadows and restrained effects preserve detail on mobile screens.
+Lighting.ClockTime = 14.1
+Lighting.Brightness = 2.65
+Lighting.Ambient = Color3.fromRGB(104, 124, 112)
+Lighting.OutdoorAmbient = Color3.fromRGB(179, 198, 169)
+Lighting.ColorShift_Top = Color3.fromRGB(255, 250, 232)
+Lighting.ColorShift_Bottom = Color3.fromRGB(82, 126, 93)
+Lighting.EnvironmentDiffuseScale = 0.52
+Lighting.EnvironmentSpecularScale = 0.34
+Lighting.GlobalShadows = true
+
+local function getOrCreateLightingEffect(className, name)
+	local effect = Lighting:FindFirstChild(name)
+	if effect and not effect:IsA(className) then
+		effect:Destroy()
+		effect = nil
+	end
+	if not effect then
+		effect = Instance.new(className)
+		effect.Name = name
+		effect.Parent = Lighting
+	end
+	return effect
+end
+
+local atmosphere = getOrCreateLightingEffect("Atmosphere", "CrashLabAtmosphere")
+atmosphere.Color = Color3.fromRGB(218, 237, 255)
+atmosphere.Decay = Color3.fromRGB(142, 173, 132)
+atmosphere.Density = 0.12
+atmosphere.Offset = 0.18
+atmosphere.Haze = 0.38
+atmosphere.Glare = 0.025
+
+local grade = getOrCreateLightingEffect("ColorCorrectionEffect", "CrashLabColorGrade")
+grade.Brightness = 0.025
+grade.Contrast = 0.05
+grade.Saturation = 0.14
+grade.TintColor = Color3.fromRGB(255, 250, 236)
+
+local bloom = getOrCreateLightingEffect("BloomEffect", "CrashLabLanternBloom")
+bloom.Intensity = 0.12
+bloom.Size = 20
+bloom.Threshold = 1.15
 
 local connections = {} -- per-player connections, cleaned on leave
 local settingsRequestAt = {}
+local cannonRequestAt = {}
+local cheerRequestAt = {}
 
 local function placeCharacter(player, lane, character)
 	local root = character:WaitForChild("HumanoidRootPart", 10)
@@ -2792,8 +3314,8 @@ local function onPlayerAdded(player)
 		-- NOTE: this path is only reachable if Roblox lets more than Config.Lanes.max players into
 		-- the server (a misconfigured max player count). The real defence is the place's Server
 		-- Size, which MUST be <= Config.Lanes.max; Main warns loudly at startup if it is not.
-		warn(string.format("[CrashLab] %s arrived but all %d lanes are taken", player.Name, Config.Lanes.max))
-		player:Kick(string.format("CRASHYARD is full (%d lanes). Please join another server.", Config.Lanes.max))
+		warn(string.format("[CrashLab] %s arrived but all %d player sessions are occupied", player.Name, Config.Lanes.max))
+		player:Kick(string.format("CRASHYARD is full (%d players). Please join another server.", Config.Lanes.max))
 		return
 	end
 	RunController.initLane(lane)
@@ -2813,6 +3335,7 @@ local function onPlayerAdded(player)
 		if LaneService.get(player) ~= lane then
 			return
 		end
+		CampService.dailySnapshot(player)
 		RunController.refreshEquipment(lane)
 		PetService.syncAttribute(player)
 		if player.Character then
@@ -2829,6 +3352,8 @@ end
 
 local function onPlayerRemoving(player)
 	settingsRequestAt[player] = nil
+	cannonRequestAt[player] = nil
+	cheerRequestAt[player] = nil
 	local conns = connections[player]
 	if conns then
 		for _, c in ipairs(conns) do
@@ -2867,6 +3392,33 @@ Remotes.UpdateSettings.OnServerEvent:Connect(function(player, changes)
 		DataService.markDirty(profile)
 		PlayerState.push(player)
 	end
+end)
+
+Remotes.CannonStation.OnServerEvent:Connect(function(player, stationId)
+	if stationId == "release" then
+		RunController.releaseCannon(player)
+		return
+	end
+	local now = os.clock()
+	if now - (cannonRequestAt[player] or 0) < 0.12 then return end
+	cannonRequestAt[player] = now
+	local ok, result, queuePosition = RunController.selectCannon(player, stationId)
+	Remotes.RunEvent:FireClient(player, {
+		t = ok and "cannonSelected" or (result == "queued" and "cannonQueued" or "cannonDenied"),
+		stationId = (ok or result == "queued") and stationId or nil,
+		stationOrigin = ok and LaneService.get(player).launchCF or nil,
+		queuePosition = result == "queued" and queuePosition or nil,
+		reason = (not ok and result ~= "queued") and result or nil,
+	})
+end)
+
+Remotes.Cheer.OnServerEvent:Connect(function(player)
+	local now = os.clock()
+	if now - (cheerRequestAt[player] or 0) < 5 then return end
+	cheerRequestAt[player] = now
+	local lane = LaneService.get(player)
+	if not lane then return end
+	Remotes.RunEvent:FireAllClients({ t = "cheer", displayName = player.DisplayName })
 end)
 
 Remotes.SetAim.OnServerEvent:Connect(function(player, yaw, pitch, power)
@@ -2940,7 +3492,7 @@ end
 game:BindToClose(function()
 	DataService.saveAllBlocking()
 end)
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX13"><Properties><string name="Name">ModelImport</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX14"><Properties><string name="Name">ModelImport</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- ModelImport.lua (ModuleScript)
 --
 -- Turns the Sculta .glb models in art/sculta/out into a Roblox visual layer.
@@ -3050,7 +3602,7 @@ function ModelImport.attachRig(buster)
 end
 
 return ModelImport
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX14"><Properties><string name="Name">PetService</string><ProtectedString name="Source"><![CDATA[-- Server-owned Pet Dispenser hatching, inventory, and equip service.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX15"><Properties><string name="Name">PetService</string><ProtectedString name="Source"><![CDATA[-- Server-owned Pet Dispenser hatching, inventory, and equip service.
 -- All rolls, costs, inventory capacity, equip state, and rewards are server-validated.
 
 local HttpService = game:GetService("HttpService")
@@ -3207,7 +3759,7 @@ function PetService.init()
 end
 
 return PetService
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX15"><Properties><string name="Name">PlayerState</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX16"><Properties><string name="Name">PlayerState</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- PlayerState.lua (ModuleScript) - builds and pushes the per-player snapshot (coins, tiers, bests, save status).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -3252,10 +3804,26 @@ end
 function PlayerState.snapshot(player)
 	local lane = LaneService.get(player)
 	local profile = DataService.get(player)
+	local world = LaneService.sharedWorld()
 	if not lane then
 		return nil
 	end
 	local data = profile and profile.data
+	local dailySnapshot = nil
+	if data and data.daily then
+		for _, challenge in ipairs(Config.DailyChallenges or {}) do
+			if challenge.id == data.daily.id then
+				dailySnapshot = {
+					title = challenge.title,
+					progress = data.daily.progress or 0,
+					target = challenge.target,
+					reward = challenge.reward,
+					complete = data.daily.claimed == true,
+				}
+				break
+			end
+		end
+	end
 	return {
 		lane = lane.index,
 		ready = profile ~= nil and profile.ready,
@@ -3279,8 +3847,13 @@ function PlayerState.snapshot(player)
 		trainSpeed = data and data.trainSpeed or 0,
 		discoveredNests = data and data.discoveredNests or {},
 		carriedEggs = lane.expedition and lane.expedition.carried or {},
+		expeditionState = lane.expedition and lane.expedition.state or "Hub",
 		windX = lane.windX or 0,
 		windLabel = math.abs(lane.windX or 0) < 1 and "Calm" or ((lane.windX or 0) > 0 and "Right" or "Left"),
+		dailyChallenge = dailySnapshot,
+		communityEggs = world and (world.communityEggs or 0) or 0,
+		communityTarget = Config.CommunityGoal and Config.CommunityGoal.eggsPerMilestone or 12,
+		communityReward = Config.CommunityGoal and Config.CommunityGoal.rewardCoins or 35,
 		effectivePetPerk = effectivePet(data),
 		effectiveRunSpeed = effectiveRunSpeed(player, data),
 		best = data and { distance = data.best.distance, props = data.best.props, score = data.best.score } or { distance = 0, props = 0, score = 0 },
@@ -3314,7 +3887,7 @@ function PlayerState.event(player, payload)
 end
 
 return PlayerState
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX16"><Properties><string name="Name">RunController</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX17"><Properties><string name="Name">RunController</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- RunController.lua (ModuleScript)
 -- Server-authoritative cannon flight. The launched dummy is a short-lived flight representation;
 -- on a valid landing the same player's avatar is handed control at the landing point. There are no
@@ -3332,8 +3905,10 @@ local LaneService = require(script.Parent.LaneService)
 local CourseBuilder = require(script.Parent.CourseBuilder)
 local DummyBuilder = require(script.Parent.DummyBuilder)
 local PlayerState = require(script.Parent.PlayerState)
+local CampService = require(script.Parent.CampService)
 local C = Build.Colors
 local RunController = {}
+local dropStation
 
 local function tiersOf(player)
 	local profile = DataService.get(player)
@@ -3365,8 +3940,10 @@ end
 
 function RunController.loadDummy(lane)
 	destroyDummy(lane)
+	if not lane.station or lane.station.owner ~= lane.player then return end
 	local tiers, profile = tiersOf(lane.player)
-	local _, _, cf = LaunchMath.launchState(lane.cf, lane.yaw, lane.pitch, tiers.power or 0)
+	local origin = lane.launchCF or lane.station.cf
+	local _, _, cf = LaunchMath.launchState(origin, lane.yaw, lane.pitch, tiers.power or 0, lane.power)
 	lane.dummy = DummyBuilder.build(lane.dummyFolder, cf, tiers, profile and profile.data.hat, cosmeticOf(lane))
 end
 
@@ -3455,6 +4032,7 @@ local function resolve(lane, reason)
 	end
 	destroyDummy(lane)
 	lane.run = nil
+	dropStation(lane, true) -- keep the cannon reserved for the entire flight, release only on landing
 	lane.state = "Ready"
 	RunController.loadDummy(lane)
 	PlayerState.event(lane.player, {
@@ -3464,6 +4042,7 @@ local function resolve(lane, reason)
 		nestId = discovered,
 		windX = run.windX,
 		spread = run.spreadRadius,
+		rating = discovered and "NEST LANDING" or (run.maxDist >= 150 and "LONG SHOT" or "NICE FLIGHT"),
 	})
 	PlayerState.event(lane.player, { t = "state", state = "Ready", yaw = lane.yaw, pitch = lane.pitch, power = lane.power })
 	PlayerState.push(lane.player)
@@ -3562,9 +4141,136 @@ function RunController.initLane(lane)
 	RunController.refreshEquipment(lane)
 end
 
+local promoteNext
+local function queuePosition(station, player)
+	for index, queued in ipairs(station.queue or {}) do
+		if queued == player then return index end
+	end
+	return nil
+end
+
+local function updateStationStatus(station)
+	local count = #(station.queue or {})
+	if station.zone then station.zone:SetAttribute("QueueCount", count) end
+	if station.statusLabel then
+		local state = station.owner and "IN USE" or "FREE"
+		local suffix = count > 0 and string.format(" · %d WAITING", count) or ""
+		station.statusLabel.Text = string.upper(station.id) .. " CANNON  |  " .. state .. suffix
+		station.statusLabel.BackgroundColor3 = station.owner and Color3.fromRGB(112, 71, 36) or Color3.fromRGB(31, 55, 48)
+	end
+end
+
+local function removeFromQueues(player)
+	local world = LaneService.sharedWorld()
+	for _, station in pairs(world and world.stations or {}) do
+		for index = #(station.queue or {}), 1, -1 do
+			if station.queue[index] == player then
+				table.remove(station.queue, index)
+				updateStationStatus(station)
+			end
+		end
+	end
+end
+
+dropStation = function(lane, keepDummy)
+	local station = lane.station
+	if station and station.owner == lane.player then
+		station.owner = nil
+		if station.zone then
+			station.zone:SetAttribute("Busy", false)
+			station.zone:SetAttribute("OwnerUserId", nil)
+		end
+		updateStationStatus(station)
+	end
+	lane.station = nil
+	lane.barrel = nil
+	lane.launcherUpgrades = nil
+	lane.launchCF = lane.cf
+	lane.zone = nil
+	if lane.folder and lane.folder.Parent then lane.folder:SetAttribute("Origin", lane.cf) end
+	if not keepDummy and lane.state == "Ready" then destroyDummy(lane) end
+	if station and promoteNext then task.defer(promoteNext, station) end
+end
+
+function RunController.selectCannon(player, stationId)
+	local lane = LaneService.get(player)
+	local profile = DataService.get(player)
+	local station = lane and lane.stations and lane.stations[stationId]
+	if not lane or lane.state ~= "Ready" or not profile or not profile.ready or not station then
+		return false, "Cannon unavailable"
+	end
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local zone = station.zone
+	if not (root and zone and zone.Parent) then return false, "Walk up to a cannon first" end
+	local localPoint = zone.CFrame:PointToObjectSpace(root.Position)
+	if math.abs(localPoint.X) > zone.Size.X / 2 + 4 or math.abs(localPoint.Z) > zone.Size.Z / 2 + 4 or math.abs(localPoint.Y) > zone.Size.Y / 2 + 8 then
+		return false, "Walk up to the cannon first"
+	end
+	if station.owner and station.owner ~= player then
+		local existing = queuePosition(station, player)
+		if not existing then
+			removeFromQueues(player)
+			station.queue = station.queue or {}
+			if #station.queue >= (Config.Cannons.queueLimit or Config.Lanes.max) then
+				return false, "That line is full. Try another cannon!"
+			end
+			table.insert(station.queue, player)
+			existing = #station.queue
+		end
+		updateStationStatus(station)
+		return false, "queued", existing
+	end
+	removeFromQueues(player)
+	if lane.station == station then return true, stationId end
+	dropStation(lane, false)
+	station.owner = player
+	zone:SetAttribute("Busy", true)
+	zone:SetAttribute("OwnerUserId", player.UserId)
+	lane.station = station
+	lane.barrel = station.barrel
+	lane.launcherUpgrades = station.launcherUpgrades
+	lane.launchCF = station.cf
+	lane.zone = station.zone
+	lane.folder:SetAttribute("Origin", station.cf)
+	updateStationStatus(station)
+	local tiers = profile.data.tiers or {}
+	CourseBuilder.updateLauncherVisuals(lane, tiers)
+	CourseBuilder.aimLauncher(lane, lane.yaw, lane.pitch)
+	RunController.loadDummy(lane)
+	return true, stationId
+end
+
+promoteNext = function(station)
+	if station.owner then return end
+	while #(station.queue or {}) > 0 do
+		local player = table.remove(station.queue, 1)
+		updateStationStatus(station)
+		local lane = LaneService.get(player)
+		local ok, result = RunController.selectCannon(player, station.id)
+		if ok and lane and lane.station == station then
+			PlayerState.event(player, { t = "cannonSelected", stationId = station.id, stationOrigin = station.cf })
+			PlayerState.push(player)
+			return
+		elseif player and player.Parent then
+			PlayerState.event(player, { t = "cannonDenied", reason = result or "You left the cannon line." })
+		end
+	end
+	updateStationStatus(station)
+end
+
+function RunController.releaseCannon(player)
+	removeFromQueues(player)
+	local lane = LaneService.get(player)
+	if not lane or not lane.station then return false end
+	if lane.state == "Flying" then return false end
+	dropStation(lane, false)
+	return true
+end
+
 function RunController.setAim(player, yaw, pitch, power)
 	local lane = LaneService.get(player)
-	if not lane or lane.state ~= "Ready" then
+	if not lane or lane.state ~= "Ready" or not lane.station or lane.station.owner ~= player then
 		return
 	end
 	if not LaunchMath.isNumber(yaw) or not LaunchMath.isNumber(pitch) then
@@ -3584,7 +4290,7 @@ function RunController.setAim(player, yaw, pitch, power)
 	CourseBuilder.aimLauncher(lane, lane.yaw, lane.pitch)
 	if lane.dummy then
 		local tiers = tiersOf(player)
-		local _, _, cf = LaunchMath.launchState(lane.cf, lane.yaw, lane.pitch, tiers.power or 0, lane.power)
+		local _, _, cf = LaunchMath.launchState(lane.launchCF or lane.cf, lane.yaw, lane.pitch, tiers.power or 0, lane.power)
 		lane.dummy:PivotTo(cf)
 	end
 end
@@ -3595,7 +4301,7 @@ function RunController.launch(player, yaw, pitch, power)
 	if not lane or not profile or not profile.ready then
 		return
 	end
-	if lane.state ~= "Ready" or not lane.dummy or not lane.dummy.Parent then
+	if lane.state ~= "Ready" or not lane.station or lane.station.owner ~= player or not lane.dummy or not lane.dummy.Parent then
 		return
 	end
 	local now = os.clock()
@@ -3603,16 +4309,18 @@ function RunController.launch(player, yaw, pitch, power)
 		return
 	end
 	lane.lastLaunch = now
+	CampService.progress(player, "launch", 1)
 
 	lane.yaw, lane.pitch = LaunchMath.sanitizeAim(yaw, pitch, lane.yaw, lane.pitch)
 	lane.power = LaunchMath.sanitizePower(power, lane.power)
 	local tiers = profile.data.tiers
+	local launchCF = lane.launchCF or lane.cf
 	local powerLevel = 0 -- legacy powerLevel is preserved in the save but not double-counted with Cannon Power.
-	local _, baseVelocity, poseCF = LaunchMath.launchState(lane.cf, lane.yaw, lane.pitch, tiers.power or 0, lane.power, powerLevel)
+	local _, baseVelocity, poseCF = LaunchMath.launchState(launchCF, lane.yaw, lane.pitch, tiers.power or 0, lane.power, powerLevel)
 	local shotWind = lane.windX or 0
-	local velocity = LaunchMath.windAdjustedVelocity(baseVelocity, shotWind, lane.cf)
-	local startPos = select(1, LaunchMath.launchState(lane.cf, lane.yaw, lane.pitch, tiers.power or 0, lane.power, powerLevel))
-	local _, predictedDistance = LaunchMath.predictedLanding(lane.cf, startPos, baseVelocity, lane.cf.Position.Y + Config.Launch.hoverHeight, shotWind)
+	local velocity = LaunchMath.windAdjustedVelocity(baseVelocity, shotWind, launchCF)
+	local startPos = select(1, LaunchMath.launchState(launchCF, lane.yaw, lane.pitch, tiers.power or 0, lane.power, powerLevel))
+	local _, predictedDistance = LaunchMath.predictedLanding(launchCF, startPos, baseVelocity, lane.cf.Position.Y + Config.Launch.hoverHeight, shotWind)
 	local luckBonus = 0
 	if profile.data.equippedPetUid and Config.PetDispenser then
 		for _, entry in ipairs(profile.data.petInventory or {}) do
@@ -3626,7 +4334,7 @@ function RunController.launch(player, yaw, pitch, power)
 	local randomUnit = lane.qaSpreadRng and lane.qaSpreadRng:NextNumber() or math.random()
 	local sample = (randomUnit * 2 - 1) * spreadRadius
 	local flightSeconds = LaunchMath.flightTimeToGround(startPos, velocity, lane.cf.Position.Y + Config.Launch.hoverHeight)
-	velocity = LaunchMath.withSpread(velocity, sample, flightSeconds, lane.cf)
+	velocity = LaunchMath.withSpread(velocity, sample, flightSeconds, launchCF)
 
 	CourseBuilder.aimLauncher(lane, lane.yaw, lane.pitch)
 	lane.dummy:PivotTo(poseCF)
@@ -3669,8 +4377,9 @@ function RunController.launch(player, yaw, pitch, power)
 	local barrelPart = lane.barrel.PrimaryPart
 	local muzzle = barrelPart.Position + barrelPart.CFrame.LookVector * Config.Launcher.barrelLength
 	Build.puff(lane, muzzle, C.White, 3, 16)
+	-- Station ownership stays with this player through the flight and is released in resolve().
 
-	PlayerState.event(player, { t = "state", state = "Flying", yaw = lane.yaw, pitch = lane.pitch, power = lane.power })
+	PlayerState.event(player, { t = "state", state = "Flying", yaw = lane.yaw, pitch = lane.pitch, power = lane.power, origin = lane.cf })
 	PlayerState.push(player)
 end
 
@@ -3721,6 +4430,8 @@ end
 
 -- Called when a lane is being torn down (player left).
 function RunController.dispose(lane)
+	removeFromQueues(lane.player)
+	dropStation(lane, true)
 	if lane.run then
 		lane.run.resolved = true
 		lane.run = nil
@@ -3729,7 +4440,7 @@ function RunController.dispose(lane)
 end
 
 return RunController
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX17"><Properties><string name="Name">StudioQAService</string><ProtectedString name="Source"><![CDATA[-- Studio-only, disposable QA controls. No handler is created outside Studio, and every invoke
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX18"><Properties><string name="Name">StudioQAService</string><ProtectedString name="Source"><![CDATA[-- Studio-only, disposable QA controls. No handler is created outside Studio, and every invoke
 -- re-checks IsStudio before touching the requesting player's profile or lane.
 local RunService = game:GetService("RunService")
 local Players = game:GetService("Players")
@@ -3858,9 +4569,9 @@ local function teleportPlayer(player, lane, destination)
 		starter = function() return lane.cf:PointToWorldSpace(Vector3.new(Config.Nests.items.starter.x, 3, -(Config.Nests.items.starter.d - 10))) end,
 		farther = function() return lane.cf:PointToWorldSpace(Vector3.new(Config.Nests.items.farther.x, 3, -(Config.Nests.items.farther.d - 10))) end,
 		gate = function() return lane.cf:PointToWorldSpace(Vector3.new(17, 3, 42)) end,
-		treadmill = function() return lane.cf:PointToWorldSpace(Vector3.new(-34, 3, 5)) end,
+		treadmill = function() return lane.cf:PointToWorldSpace(Vector3.new(-47, 3, 25)) end,
 		hatchery = function() return lane.cf:PointToWorldSpace(Vector3.new(12, 3, 61)) end,
-		dispenser = function() return lane.cf:PointToWorldSpace(Vector3.new(34, 3, 6)) end,
+		dispenser = function() return lane.cf:PointToWorldSpace(Vector3.new(46, 3, 25)) end,
 	}
 	local getPosition = spots[destination]
 	local position = getPosition and getPosition()
@@ -4089,7 +4800,7 @@ function StudioQAService.init()
 end
 
 return StudioQAService
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX18"><Properties><string name="Name">UpgradeService</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX19"><Properties><string name="Name">UpgradeService</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- UpgradeService.lua (ModuleScript) - server-validated coin purchases.
 -- The whole purchase runs without yielding, so two quick clicks cannot both succeed.
 
@@ -4148,7 +4859,7 @@ function UpgradeService.buy(player, id)
 end
 
 return UpgradeService
-]]></ProtectedString></Properties></Item></Item></Item><Item class="StarterPlayer" referent="RBX33"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX32"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX31"><Properties><string name="Name">CrashLabClient</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item></Item></Item><Item class="StarterPlayer" referent="RBX35"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX34"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX33"><Properties><string name="Name">CrashLabClient</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- CrashLabClient (LocalScript, StarterPlayerScripts/CrashLabClient)
 -- Input (touch + keyboard), trajectory preview, camera mode switching, hit feedback.
 -- The server stays authoritative: the client only requests SetAim / Launch / Reset / Buy.
@@ -4224,17 +4935,18 @@ local S = {
 	lastSent = 0,
 	welcomed = false,      -- cinematic A plays once per session
 	springSeen = 0,        -- highest spring tier already celebrated
-	guideAim = false,
-	guideLaunched = false,
 	hitSinceLaunch = false, -- so CRT lines only fire once per run
 	crashCounted = 0,
 	power = Config.Power.default, -- operator power/distance setting, sent with every aim update
-	launcherMode = false,  -- true while aiming at the launcher, false while walking around
-	nearLauncher = false,  -- standing on the operator deck (drives the "Use Launcher" prompt)
+	launcherMode = false,  -- true while aiming at a reserved public cannon
+	nearLauncher = false,  -- standing by a public cannon (drives the "Use Launcher" prompt)
+	selectedCannon = nil,
+	cannonPending = false,
 }
 
 -- One reset request in flight at a time (the server also rejects duplicates).
 local resetPending = false
+local zoneConn, zonePart, zoneWarned, zoneDestroyConn = nil, nil, false, nil
 
 -- The airborne whistle. One handle, created on launch, stopped on resolve/reset: a loop that
 -- outlives its run is the classic audio bug this build refuses to ship.
@@ -4299,16 +5011,24 @@ local function refreshPreview()
 	local groundY = origin.Position.Y + Config.Launch.hoverHeight
 	local points, landed = LaunchMath.trajectory(startPos, velocity, groundY, 160, 0.05)
 	local _, predictedD, predictedX = LaunchMath.predictedLanding(origin, startPos, baseVelocity, groundY, windX)
+	local courseOrigin = folder:GetAttribute("CourseOrigin") or origin
+	local predictedWorld = origin:PointToWorldSpace(Vector3.new(predictedX, 0, -predictedD))
+	local courseD, courseX = LaunchMath.toLane(courseOrigin, predictedWorld)
 	local petLuck = S.snap.effectivePetPerk and S.snap.effectivePetPerk.type == "luck" and S.snap.effectivePetPerk.value or 0
 	local radius = LaunchMath.spreadRadius(predictedD, (S.snap.tiers and S.snap.tiers.luck) or 0, petLuck)
 	local function centerCanLandIn(nest)
-		local dx, dd = predictedX - nest.x, predictedD - nest.d
+		local dx, dd = courseX - nest.x, courseD - nest.d
 		return dx * dx + dd * dd <= nest.radius * nest.radius
 	end
 	-- Reachability describes this exact aim/power setting, not the cannon's theoretical maximum.
-	local starterReachable = centerCanLandIn(Config.Nests.items.starter)
-	local fartherReachable = centerCanLandIn(Config.Nests.items.farther)
-	if ui and ui.setWindStatus then ui.setWindStatus(windX, radius, predictedD, starterReachable, fartherReachable) end
+	-- Include every configured nest so Bramble is never omitted from the player's shot readout.
+	local reachableNests = {}
+	for _, nestId in ipairs(Config.Nests.order) do
+		if centerCanLandIn(Config.Nests.items[nestId]) then
+			table.insert(reachableNests, nestId)
+		end
+	end
+	if ui and ui.setWindStatus then ui.setWindStatus(windX, radius, predictedD, reachableNests) end
 	Effects.showPreview(points, landed, radius)
 end
 
@@ -4330,10 +5050,6 @@ local function setAim(yaw, pitch, power)
 		S.dirty = true
 		ui.setAim(yaw, pitch, S.power)
 		refreshPreview()
-		if not S.guideAim then
-			S.guideAim = true
-			ui.guideAdvance(1)
-		end
 		-- any aim input cancels cinematic A immediately (brief §4)
 		Cinematics.cancelAll()
 	end
@@ -4411,11 +5127,12 @@ end
 -- Where the cannon actually points. Used as the 3D origin for the launch cues; nil simply means
 -- "play it flat", so a missing model degrades the mix, never the game.
 local function muzzlePosition()
-	local folder = findLaneFolder()
-	if not folder then
-		return nil
-	end
-	local launcher = folder:FindFirstChild("Launcher")
+	local lanesRoot = workspace:FindFirstChild("CrashLabLanes")
+	local world = lanesRoot and lanesRoot:FindFirstChild("SharedWorld")
+	local static = world and world:FindFirstChild("Static")
+	if not static then return nil end
+	local stationId = S.selectedCannon or "center"
+	local launcher = static:FindFirstChild("Launcher_" .. stationId)
 	local barrel = launcher and launcher:FindFirstChild("Barrel")
 	local muzzle = barrel and barrel:FindFirstChild("MuzzleHole")
 	if muzzle and muzzle:IsA("BasePart") then
@@ -4447,6 +5164,11 @@ end
 
 --- Take the player out of aiming, back to normal walking. Never awards anything.
 local function leaveLauncher(quiet)
+	if S.selectedCannon or S.cannonPending then
+		remotes.CannonStation:FireServer("release")
+	end
+	S.selectedCannon = nil
+	S.cannonPending = false
 	if not S.launcherMode then
 		-- Still re-assert the default camera: this is the recovery path for errors and respawns.
 		CameraRig.explore()
@@ -4466,29 +5188,31 @@ local function leaveLauncher(quiet)
 	end
 end
 
---- Put the player into the framed aiming view. Refuses outside a launchable Ready state.
+--- Request a nearby public station. The server grants the reservation before the aim camera opens.
 local function enterLauncher()
-	if S.launcherMode then
-		return
-	end
-	if S.state ~= "Ready" then
-		return
-	end
+	if S.launcherMode or S.cannonPending or S.state ~= "Ready" then return end
 	local lane = findLaneFolder()
-	if not lane then
-		return -- nothing to aim at yet; stay walking rather than freeze in a dead camera
+	local stationId = zonePart and zonePart:GetAttribute("CannonId")
+	if not lane or type(stationId) ~= "string" then return end
+	S.cannonPending = true
+	remotes.CannonStation:FireServer(stationId)
+end
+
+local function acceptCannonSelection(stationId, stationOrigin)
+	if not S.cannonPending or S.state ~= "Ready" then
+		remotes.CannonStation:FireServer("release")
+		return
 	end
+	S.cannonPending = false
+	S.selectedCannon = stationId
 	S.launcherMode = true
-	-- Entering the aim view starts from a clean slate: no owner, no half-drained accumulator, so a
-	-- gesture that belonged to walking can never supply the first aim delta. Guarded because
-	-- clearTouchGestures is ASSIGNED later in the file (it is a global, not a forward-declared
-	-- local), so a call before that assignment would be indexing nil.
-	if clearTouchGestures then
-		clearTouchGestures()
-	end
+	if clearTouchGestures then clearTouchGestures() end
 	ui.setLauncherMode(true)
-	CameraRig.ready(lane)
+	local lane = findLaneFolder()
+	if lane and typeof(stationOrigin) == "CFrame" then lane:SetAttribute("Origin", stationOrigin) end
+	if lane then CameraRig.ready(lane) else CameraRig.explore() end
 	ui.setPhotoMode(false)
+	refreshPreview()
 	Sfx.play("uiClick")
 end
 
@@ -4511,10 +5235,6 @@ local function launch()
 		stopFallSfx()
 		if torso and torso:IsA("BasePart") then
 			fallSfx = Sfx.loop("streamerFly", torso)
-		end
-		if not S.guideLaunched then
-			S.guideLaunched = true
-			ui.guideAdvance(2)
 		end
 	end
 end
@@ -4545,6 +5265,9 @@ ui = UI.create({
 	onRetry = reset,
 	onEnterLauncher = enterLauncher,
 	onExitLauncher = leaveLauncher,
+	onCheer = function()
+		remotes.Cheer:FireServer()
+	end,
 	onBuy = function(id)
 		remotes.Buy:FireServer(id)
 	end,
@@ -4631,7 +5354,10 @@ ui.setAim(S.yaw, S.pitch)
 ui.setState("Loading", false)
 -- The help panel shows what the audio system actually resolves to, not what we wish it did.
 if ui.setAudioStatus then
-	ui.setAudioStatus(Sfx.summary())
+	local audio = Sfx.status()
+	local musicConfigured = Sfx.musicConfigured()
+	ui.setAudioStatus(Sfx.summary() .. " | Music: " .. (musicConfigured and "configured" or "not configured"))
+	if ui.setAudioAvailability then ui.setAudioAvailability(audio.audible, musicConfigured) end
 end
 -- One loop, started once, as soon as the HUD exists. Called behind the idempotent guard so a
 -- reconnect or a re-entry cannot add a second.
@@ -4679,11 +5405,22 @@ end)
 
 remotes.ExpeditionEvent.OnClientEvent:Connect(function(event)
 	if type(event) ~= "table" then return end
-	local eggLabel = "egg"
+	if event.t == "dailyCompleted" then
+		Sfx.play("goodShot")
+		ui.toast(string.format("Daily challenge complete! +%d coins", event.reward or 0), Color3.fromRGB(255, 222, 120))
+		return
+	elseif event.t == "campMilestone" then
+		Sfx.play("goodShot")
+		ui.toast(string.format("Camp goal reached! The whole group earned %d coins!", event.reward or 0), Color3.fromRGB(150, 255, 180))
+		return
+	end
+	local eggLabel, creatureLabel = "egg", "creature"
 	if event.eggs and event.eggs[1] and Config.Nests.items[event.eggs[1]] then
-		eggLabel = Config.Nests.items[event.eggs[1]].eggName
+		local nest = Config.Nests.items[event.eggs[1]]
+		eggLabel, creatureLabel = nest.eggName, nest.hatchlingName or "creature"
 	elseif event.eggId and Config.Nests.items[event.eggId] then
-		eggLabel = Config.Nests.items[event.eggId].eggName
+		local nest = Config.Nests.items[event.eggId]
+		eggLabel, creatureLabel = nest.eggName, nest.hatchlingName or "creature"
 	end
 	local messages = {
 		captured = "Caught! Your egg returned to its nest. Try another launch.",
@@ -4691,7 +5428,8 @@ remotes.ExpeditionEvent.OnClientEvent:Connect(function(event)
 		collected = string.format("Collected %d hatchery coins.", event.amount or 0),
 		hatchery = "Incubator updated.",
 		returned = string.format("Safe return! Banked %s. Hatch it just beyond the gate.", eggLabel),
-		hatched = string.format("%s hatched! It is earning coins at your collector.", eggLabel),
+		returnedEmpty = "No egg to bank. Return to the cannon and retry Mossy Nest.",
+		hatched = string.format("Your %s hatched from the %s! It is earning coins at your collector.", creatureLabel, eggLabel),
 	}
 	if event.t == "hatchery" then
 		messages.hatchery = event.started and "Incubation started! It will hatch automatically when the timer ends." or (event.hatched and "Egg hatched! Your creature is earning coins now." or string.format("Incubator ready in %d seconds.", event.remaining or 0))
@@ -4708,9 +5446,6 @@ remotes.ExpeditionEvent.OnClientEvent:Connect(function(event)
 		if event.t == "returned" then Sfx.play("goodShot") elseif event.t == "hatched" then Sfx.play("goodShot") end
 		ui.toast(messages[event.t])
 	end
-	if event.t == "expeditionLanding" then
-		ui.toast(event.nestId and ("Landed at " .. tostring(event.nestId) .. " Nest. Grab the egg!") or "Landed! Find the nearest egg nest.")
-	end
 end)
 
 local ProximityPromptService = game:GetService("ProximityPromptService")
@@ -4726,7 +5461,22 @@ remotes.RunEvent.OnClientEvent:Connect(function(ev)
 	if type(ev) ~= "table" then
 		return
 	end
-	if ev.t == "state" then
+	if ev.t == "cheer" then
+		local sender = tostring(ev.displayName or "A camper")
+		ui.toast(sender == player.DisplayName and "You sent a camp cheer!" or (sender .. " is cheering you on!"))
+	elseif ev.t == "cannonSelected" then
+		acceptCannonSelection(ev.stationId, ev.stationOrigin)
+	elseif ev.t == "cannonQueued" then
+		S.cannonPending = true
+		ui.toast(string.format("You’re in line for the cannon · place %d. Step away to leave the line.", ev.queuePosition or 1))
+	elseif ev.t == "cannonDenied" then
+		S.cannonPending = false
+		ui.toast(ev.reason or "That cannon is busy. Try another one!")
+	elseif ev.t == "state" then
+		if typeof(ev.origin) == "CFrame" then
+			local lane = findLaneFolder()
+			if lane then lane:SetAttribute("Origin", ev.origin) end
+		end
 		-- A server-flagged respawn means the character is being rebuilt: drop aiming first so the new
 		-- character gets the default camera and controls instead of a Scriptable camera nobody owns.
 		if ev.respawn then
@@ -4742,7 +5492,11 @@ remotes.RunEvent.OnClientEvent:Connect(function(ev)
 	elseif ev.t == "expeditionLanding" then
 		CameraRig.impulse(0.12)
 		leaveLauncher(true)
-		ui.toast(ev.nestId and ("Landed at " .. tostring(ev.nestId) .. " Nest. Grab the egg!") or "Landed! Find the nearest egg nest.")
+		local rating = ev.rating or "NICE FLIGHT"
+		local distance = math.floor(ev.distance or 0)
+		local nest = ev.nestId and Config.Nests.items[ev.nestId]
+		local landing = nest and ("Landed at " .. nest.name .. "! Grab the egg!") or "Landed! Find the nearest egg nest."
+		ui.toast(string.format("%s · %d studs! %s", rating, distance, landing))
 	elseif ev.t == "upgraded" then
 		-- server-confirmed purchase: play the "(installed)" presentation beat
 		Sfx.duck("upgrade")
@@ -5138,7 +5892,6 @@ end)
 -------------------------------------------------------------------------------------------------
 -- The server builds an invisible trigger volume over the deck. Standing in it (or very near it) is
 -- what makes the prompt appear, so the player is never invited to press a key that does nothing.
-local zoneConn, zonePart, zoneWarned, zoneDestroyConn = nil, nil, false, nil
 --- Pure proximity test: is this character inside (or just at the edge of) the trigger volume?
 --- Extracted from the Heartbeat callback so it can be tested directly rather than only inferred
 --- from a running game. A nil root or part is NOT near -- that is the "no character / zone
@@ -5158,23 +5911,27 @@ local function isInsideZone(zone, root)
 		and math.abs(rel.Y) <= zone.Size.Y / 2 + NEAR_PAD_Y
 end
 
--- Resolve the real trigger volume. The hierarchy is
---   Workspace.CrashLabLanes.Lane1.Static.ControlDeck.LauncherZone
--- and the previous version looked for ControlDeck as a direct child of the lane, which never
--- matched -- so the prompt could never appear and E could never enter aiming. `Static` is the
--- folder CourseBuilder.buildStatic creates, so it has to be resolved first.
+-- Resolve the nearest of the three server-built public cannon zones. The player still has a small
+-- personal data/run folder, but the camp and stations are shared by everyone in the server.
 local function findZone()
-	local lane = findLaneFolder()
-	if not lane then
-		return nil
+	local lanesRoot = workspace:FindFirstChild("CrashLabLanes")
+	local world = lanesRoot and lanesRoot:FindFirstChild("SharedWorld")
+	local static = world and world:FindFirstChild("Static")
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not static or not root then return nil end
+	local nearest, nearestDistance = nil, math.huge
+	for _, station in ipairs(Config.Cannons.stations) do
+		local deck = static:FindFirstChild("ControlDeck_" .. station.id)
+		local zone = deck and deck:FindFirstChild("LauncherZone")
+		if zone and zone:IsA("BasePart") then
+			local distance = (zone.Position - root.Position).Magnitude
+			if distance < nearestDistance then
+				nearest, nearestDistance = zone, distance
+			end
+		end
 	end
-	local static = lane:FindFirstChild("Static")
-	local deck = static and static:FindFirstChild("ControlDeck")
-	local zone = deck and deck:FindFirstChild("LauncherZone")
-	if zone and zone:IsA("BasePart") then
-		return zone
-	end
-	return nil
+	return nearest
 end
 
 local function clearZoneState()
@@ -5212,7 +5969,7 @@ local function watchZone()
 			zoneWarned = true
 			local lane = findLaneFolder()
 			if lane then
-				warn("[CrashLab] LauncherZone not found under " .. lane:GetFullName() .. ".Static.ControlDeck -- Use Launcher will be unavailable until it exists")
+				warn("[CrashLab] No shared CannonId zone found under Workspace.CrashLabLanes.SharedWorld.Static")
 			end
 		end
 		return
@@ -5255,11 +6012,17 @@ local function watchZone()
 		-- pinned to the launcher, so once they are clear of it we drop back to walking rather than
 		-- leave them behind a camera that no longer follows them. A short grace period avoids
 		-- exiting on the boundary jitter.
-		if S.launcherMode and not S.nearLauncher then
+		if (S.launcherMode or S.cannonPending) and not S.nearLauncher then
 			S.offDeckSince = S.offDeckSince or os.clock()
 			if os.clock() - S.offDeckSince > 1.2 then
 				S.offDeckSince = nil
-				leaveLauncher()
+				if S.launcherMode then
+					leaveLauncher()
+				else
+					remotes.CannonStation:FireServer("release")
+					S.cannonPending = false
+					ui.toast("You left the line. Head back to a cannon when you’re ready!")
+				end
 			end
 		else
 			S.offDeckSince = nil
@@ -5293,7 +6056,7 @@ task.spawn(function()
 end)
 
 remotes.ClientReady:FireServer()
-]]></ProtectedString></Properties><Item class="ModuleScript" referent="RBX21"><Properties><string name="Name">Announcer</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties><Item class="ModuleScript" referent="RBX22"><Properties><string name="Name">Announcer</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Announcer.lua (ModuleScript, client) - the PA intercom voice queue.
 --
 -- Rules implemented from the production brief:
@@ -5480,7 +6243,7 @@ function Announcer.resetQueue()
 end
 
 return Announcer
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX22"><Properties><string name="Name">CameraRig</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX23"><Properties><string name="Name">CameraRig</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- CameraRig.lua (ModuleScript, client)
 --
 -- TWO modes, one render-step binding each. They never run at the same time and every state change
@@ -6098,7 +6861,7 @@ function CameraRig.frameReady(folder)
 end
 
 return CameraRig
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX23"><Properties><string name="Name">Cinematics</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX24"><Properties><string name="Name">Cinematics</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Cinematics.lua (ModuleScript, client) - the three "cutscenes" from the production brief.
 --
 -- These are deliberately NOT camera cuts. The brief is explicit: the player keeps full
@@ -6298,7 +7061,7 @@ function Cinematics.cancelAll()
 end
 
 return Cinematics
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX24"><Properties><string name="Name">Effects</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX25"><Properties><string name="Name">Effects</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Effects.lua (ModuleScript, client) - trajectory preview beads + comic popups / stars (all local, bounded).
 
 local TweenService = game:GetService("TweenService")
@@ -6611,7 +7374,7 @@ end
 
 
 return Effects
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX25"><Properties><string name="Name">PetFollower</string><ProtectedString name="Source"><![CDATA[-- Client-side Safety Duck follower (Stage 6: first visible pet).
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX26"><Properties><string name="Name">PetFollower</string><ProtectedString name="Source"><![CDATA[-- Client-side Safety Duck follower (Stage 6: first visible pet).
 --
 -- Lightweight, zero-physics-cost follower:
 --   * Anchored, CanCollide = false, CanTouch = false, CanQuery = false, Massless = true
@@ -6663,34 +7426,14 @@ local function destroyModel()
 	end
 end
 
+local buildVariantModel
+
 local function buildDuck()
 	destroyModel()
-	local model = Instance.new("Model")
-	model.Name = "SafetyDuckFollower"
-
-	local yellow = Color3.fromRGB(250, 210, 45)
-	local orange = Color3.fromRGB(245, 130, 32)
-	local dark = Color3.fromRGB(28, 30, 36)
-	local helmetColor = Color3.fromRGB(255, 255, 255)
-
-	local body = makePart(model, "Body", Vector3.new(1.3, 1.0, 1.5), yellow, Enum.PartType.Ball)
-	local head = makePart(model, "Head", Vector3.new(0.95, 0.95, 0.95), yellow, Enum.PartType.Ball)
-	local beak = makePart(model, "Beak", Vector3.new(0.45, 0.22, 0.5), orange, Enum.PartType.Block)
-	local helmet = makePart(model, "SafetyHelmet", Vector3.new(1.02, 0.42, 1.02), helmetColor, Enum.PartType.Ball)
-	local eyeL = makePart(model, "EyeL", Vector3.new(0.14, 0.14, 0.14), dark, Enum.PartType.Ball)
-	local eyeR = makePart(model, "EyeR", Vector3.new(0.14, 0.14, 0.14), dark, Enum.PartType.Ball)
-
-	model.PrimaryPart = body
+	local model, parts = buildVariantModel("SafetyDuckFollower", "safetyDuck")
 	model.Parent = Workspace
 	state.model = model
-	state.parts = {
-		{ part = body, offset = CFrame.new(0, 0, 0) },
-		{ part = head, offset = CFrame.new(0, 0.65, -0.45) },
-		{ part = beak, offset = CFrame.new(0, 0.58, -0.98) },
-		{ part = helmet, offset = CFrame.new(0, 0.98, -0.45) },
-		{ part = eyeL, offset = CFrame.new(-0.22, 0.74, -0.84) },
-		{ part = eyeR, offset = CFrame.new(0.22, 0.74, -0.84) },
-	}
+	state.parts = parts
 	return model
 end
 
@@ -6791,51 +7534,102 @@ function PetFollower.setShowPets(on)
 	for _, record in pairs(remoteFollowers) do setModelShown(record.model, showPets) end
 end
 
-local function buildVariantModel(name, petId)
+buildVariantModel = function(name, petId)
 	local model = Instance.new("Model")
 	model.Name = name or "PetFollower"
-	local yellow = Color3.fromRGB(250, 210, 45)
-	local orange = Color3.fromRGB(245, 130, 32)
-	local dark = Color3.fromRGB(28, 30, 36)
-	local white = Color3.fromRGB(255, 255, 255)
-	if petId == "conePup" then
-		local body = makePart(model, "Body", Vector3.new(1.2, 1.3, 1.2), orange, Enum.PartType.Ball)
-		local cone = makePart(model, "Cone", Vector3.new(1.1, 0.9, 1.1), white, Enum.PartType.Ball)
-		model.PrimaryPart = body
-		return model, {
-			{ part = body, offset = CFrame.new(0, 0, 0) },
-			{ part = cone, offset = CFrame.new(0, 0.75, -0.25) },
-		}
-	elseif petId == "springSlime" then
-		local body = makePart(model, "Body", Vector3.new(1.3, 1.1, 1.3), Color3.fromRGB(70, 215, 135), Enum.PartType.Ball)
-		local eyeL = makePart(model, "EyeL", Vector3.new(0.18, 0.18, 0.18), dark, Enum.PartType.Ball)
-		local eyeR = makePart(model, "EyeR", Vector3.new(0.18, 0.18, 0.18), dark, Enum.PartType.Ball)
-		model.PrimaryPart = body
-		return model, {
-			{ part = body, offset = CFrame.new(0, 0, 0) },
-			{ part = eyeL, offset = CFrame.new(-0.26, 0.22, -0.58) },
-			{ part = eyeR, offset = CFrame.new(0.26, 0.22, -0.58) },
-		}
-	elseif petId == "turboPigeon" then
-		local body = makePart(model, "Body", Vector3.new(1.1, 0.95, 1.4), Color3.fromRGB(145, 185, 235), Enum.PartType.Ball)
-		local beak = makePart(model, "Beak", Vector3.new(0.35, 0.2, 0.45), orange, Enum.PartType.Block)
-		model.PrimaryPart = body
-		return model, {
-			{ part = body, offset = CFrame.new(0, 0, 0) },
-			{ part = beak, offset = CFrame.new(0, 0.25, -0.78) },
-		}
+	local parts = {}
+	local function add(partName, size, color, shape, x, y, z, rotation)
+		local part = makePart(model, partName, size, color, shape)
+		local offset = CFrame.new(x or 0, y or 0, z or 0)
+		if rotation then offset = offset * rotation end
+		table.insert(parts, { part = part, offset = offset })
+		return part
 	end
-	local body = makePart(model, "Body", Vector3.new(1.3, 1.0, 1.5), yellow, Enum.PartType.Ball)
-	local head = makePart(model, "Head", Vector3.new(0.95, 0.95, 0.95), yellow, Enum.PartType.Ball)
-	local beak = makePart(model, "Beak", Vector3.new(0.45, 0.22, 0.5), orange, Enum.PartType.Block)
-	local helmet = makePart(model, "SafetyHelmet", Vector3.new(1.02, 0.42, 1.02), white, Enum.PartType.Ball)
+	local ball = Enum.PartType.Ball
+	local block = Enum.PartType.Block
+	local dark = Color3.fromRGB(31, 35, 43)
+	local cream = Color3.fromRGB(255, 239, 192)
+	local white = Color3.fromRGB(255, 255, 255)
+	local body
+
+	if petId == "conePup" then
+		local tan = Color3.fromRGB(214, 132, 67)
+		local caramel = Color3.fromRGB(161, 82, 49)
+		body = add("PupBody", Vector3.new(1.15, 1.0, 1.4), tan, ball, 0, 0, 0)
+		add("PupBelly", Vector3.new(0.74, 0.66, 0.22), cream, ball, 0, -0.08, -0.62)
+		add("PupHead", Vector3.new(1.05, 0.98, 0.94), Color3.fromRGB(235, 164, 87), ball, 0, 0.58, -0.48)
+		add("LeftFloppyEar", Vector3.new(0.36, 0.64, 0.28), caramel, ball, -0.48, 0.83, -0.35, CFrame.Angles(0, 0, math.rad(-25)))
+		add("RightFloppyEar", Vector3.new(0.36, 0.64, 0.28), caramel, ball, 0.48, 0.83, -0.35, CFrame.Angles(0, 0, math.rad(25)))
+		add("Muzzle", Vector3.new(0.56, 0.38, 0.32), cream, ball, 0, 0.39, -0.95)
+		add("Nose", Vector3.new(0.2, 0.14, 0.12), dark, ball, 0, 0.53, -1.1)
+		for _, side in ipairs({ -1, 1 }) do
+			add("EyeWhite", Vector3.new(0.28, 0.32, 0.14), white, ball, side * 0.22, 0.7, -0.88)
+			add("Pupil", Vector3.new(0.13, 0.18, 0.08), dark, ball, side * 0.22, 0.69, -0.99)
+			add("EyeSparkle", Vector3.new(0.055, 0.06, 0.035), white, ball, side * 0.22 - 0.025, 0.75, -1.04)
+			add("Blush", Vector3.new(0.2, 0.11, 0.06), Color3.fromRGB(255, 139, 122), ball, side * 0.39, 0.38, -0.91)
+			add("Paw", Vector3.new(0.42, 0.34, 0.42), caramel, ball, side * 0.42, -0.48, -0.42)
+		end
+		add("ConeCap", Vector3.new(0.78, 0.4, 0.78), Color3.fromRGB(255, 111, 51), ball, 0, 1.2, -0.4)
+		add("ConeStripe", Vector3.new(0.75, 0.13, 0.75), white, ball, 0, 1.12, -0.4)
+		add("ConePom", Vector3.new(0.2, 0.2, 0.2), Color3.fromRGB(255, 213, 71), ball, 0, 1.43, -0.4)
+		add("Tail", Vector3.new(0.34, 0.34, 0.52), caramel, ball, 0, 0.16, 0.82, CFrame.Angles(math.rad(-24), 0, 0))
+	elseif petId == "springSlime" then
+		local green = Color3.fromRGB(64, 215, 126)
+		body = add("SlimeBody", Vector3.new(1.48, 1.25, 1.35), green, ball, 0, 0, 0)
+		add("SlimeBelly", Vector3.new(0.92, 0.52, 0.24), Color3.fromRGB(168, 255, 143), ball, 0, -0.18, -0.58)
+		for _, side in ipairs({ -1, 1 }) do
+			add("EyeWhite", Vector3.new(0.37, 0.43, 0.16), white, ball, side * 0.29, 0.22, -0.59)
+			add("Pupil", Vector3.new(0.18, 0.24, 0.09), dark, ball, side * 0.29, 0.2, -0.71)
+			add("EyeSparkle", Vector3.new(0.07, 0.07, 0.04), white, ball, side * 0.29 - 0.035, 0.28, -0.76)
+			add("SlimeCheek", Vector3.new(0.22, 0.14, 0.07), Color3.fromRGB(255, 132, 158), ball, side * 0.52, -0.08, -0.48)
+			add("SlimeArm", Vector3.new(0.42, 0.5, 0.42), Color3.fromRGB(78, 231, 142), ball, side * 0.74, -0.12, -0.05)
+		end
+		add("SpringBase", Vector3.new(0.56, 0.2, 0.56), Color3.fromRGB(255, 202, 58), ball, 0, 0.73, -0.05)
+		add("SpringCoilA", Vector3.new(0.22, 0.22, 0.22), Color3.fromRGB(255, 154, 61), ball, 0, 0.91, -0.05)
+		add("SpringCoilB", Vector3.new(0.19, 0.19, 0.19), Color3.fromRGB(255, 220, 74), ball, 0, 1.08, -0.05)
+		add("SpringCoilC", Vector3.new(0.16, 0.16, 0.16), Color3.fromRGB(255, 154, 61), ball, 0, 1.23, -0.05)
+		add("SpringStar", Vector3.new(0.32, 0.32, 0.22), Color3.fromRGB(255, 245, 147), ball, 0, 1.39, -0.05)
+	else
+		local isPigeon = petId == "turboPigeon"
+		if isPigeon then
+			local blue = Color3.fromRGB(103, 157, 206)
+			body = add("PigeonBody", Vector3.new(1.2, 0.94, 1.44), blue, ball, 0, 0, 0)
+			add("PigeonChest", Vector3.new(0.78, 0.7, 0.32), Color3.fromRGB(219, 231, 229), ball, 0, -0.02, -0.57)
+			add("PigeonHead", Vector3.new(0.92, 0.9, 0.86), Color3.fromRGB(126, 185, 211), ball, 0, 0.58, -0.43)
+			add("GoggleBand", Vector3.new(1.12, 0.2, 0.2), Color3.fromRGB(255, 196, 61), block, 0, 0.72, -0.86)
+			add("Beak", Vector3.new(0.38, 0.25, 0.42), Color3.fromRGB(255, 136, 54), block, 0, 0.38, -0.91)
+			add("TailFeather", Vector3.new(0.48, 0.22, 0.78), Color3.fromRGB(64, 120, 184), ball, 0, 0.16, 0.89, CFrame.Angles(math.rad(-18), 0, 0))
+			for _, side in ipairs({ -1, 1 }) do
+				add("Wing", Vector3.new(0.42, 0.6, 0.9), Color3.fromRGB(77, 133, 189), ball, side * 0.65, 0.08, 0.03, CFrame.Angles(0, 0, side * math.rad(15)))
+				add("WingStripe", Vector3.new(0.4, 0.13, 0.54), Color3.fromRGB(255, 218, 82), ball, side * 0.7, 0.16, -0.12)
+				add("EyeWhite", Vector3.new(0.3, 0.34, 0.13), white, ball, side * 0.22, 0.65, -0.81)
+				add("Pupil", Vector3.new(0.14, 0.18, 0.08), dark, ball, side * 0.22, 0.64, -0.92)
+				add("EyeSparkle", Vector3.new(0.055, 0.06, 0.035), white, ball, side * 0.22 - 0.025, 0.7, -0.97)
+				add("Foot", Vector3.new(0.24, 0.15, 0.36), Color3.fromRGB(255, 133, 54), ball, side * 0.29, -0.5, -0.12)
+			end
+			add("PilotGoggleLensL", Vector3.new(0.19, 0.15, 0.05), Color3.fromRGB(143, 231, 255), ball, -0.22, 0.72, -1.0)
+			add("PilotGoggleLensR", Vector3.new(0.19, 0.15, 0.05), Color3.fromRGB(143, 231, 255), ball, 0.22, 0.72, -1.0)
+			add("Crest", Vector3.new(0.22, 0.38, 0.25), Color3.fromRGB(255, 102, 84), ball, 0, 1.05, -0.28)
+		else
+			local yellow = Color3.fromRGB(250, 210, 45)
+			body = add("DuckBody", Vector3.new(1.3, 1.0, 1.5), yellow, ball, 0, 0, 0)
+			add("DuckBelly", Vector3.new(0.85, 0.62, 0.3), Color3.fromRGB(255, 238, 167), ball, 0, -0.1, -0.58)
+			add("DuckHead", Vector3.new(0.98, 0.95, 0.94), yellow, ball, 0, 0.62, -0.47)
+			add("Beak", Vector3.new(0.48, 0.24, 0.5), Color3.fromRGB(255, 132, 38), block, 0, 0.48, -0.94)
+			add("Helmet", Vector3.new(1.08, 0.42, 1.06), white, ball, 0, 1.06, -0.44)
+			add("HelmetBrim", Vector3.new(1.12, 0.12, 0.88), Color3.fromRGB(245, 250, 255), block, 0, 0.9, -0.46)
+			for _, side in ipairs({ -1, 1 }) do
+				add("EyeWhite", Vector3.new(0.27, 0.3, 0.13), white, ball, side * 0.22, 0.69, -0.84)
+				add("Pupil", Vector3.new(0.13, 0.17, 0.08), dark, ball, side * 0.22, 0.68, -0.95)
+				add("EyeSparkle", Vector3.new(0.05, 0.055, 0.035), white, ball, side * 0.22 - 0.02, 0.73, -1.0)
+				add("Wing", Vector3.new(0.42, 0.5, 0.8), Color3.fromRGB(255, 187, 41), ball, side * 0.7, -0.02, 0.02, CFrame.Angles(0, 0, side * math.rad(12)))
+				add("Foot", Vector3.new(0.25, 0.14, 0.38), Color3.fromRGB(245, 130, 32), ball, side * 0.3, -0.53, -0.1)
+			end
+			add("TailFeather", Vector3.new(0.38, 0.26, 0.62), Color3.fromRGB(255, 183, 40), ball, 0, 0.18, 0.86)
+		end
+	end
 	model.PrimaryPart = body
-	return model, {
-		{ part = body, offset = CFrame.new(0, 0, 0) },
-		{ part = head, offset = CFrame.new(0, 0.65, -0.45) },
-		{ part = beak, offset = CFrame.new(0, 0.58, -0.98) },
-		{ part = helmet, offset = CFrame.new(0, 0.98, -0.45) },
-	}
+	return model, parts
 end
 
 function PetFollower.syncForPlayer(player, petId)
@@ -6921,7 +7715,7 @@ function PetFollower.destroy()
 end
 
 return PetFollower
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX26"><Properties><string name="Name">PowerSlider</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX27"><Properties><string name="Name">PowerSlider</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- PowerSlider.lua (ModuleScript, client)
 --
 -- Pure maths for the labelled Power slider. No Roblox types, so it is unit-testable.
@@ -7029,7 +7823,7 @@ function PowerSlider:label(value)
 end
 
 return PowerSlider
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX27"><Properties><string name="Name">Sfx</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX28"><Properties><string name="Name">Sfx</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Sfx.lua (ModuleScript, client) - the sound engine for RAGDOLL CRASH LAB.
 --
 -- WHAT EXISTS HERE
@@ -7675,11 +8469,12 @@ function Sfx.reset()
 end
 
 return Sfx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX28"><Properties><string name="Name">StudioQA</string><ProtectedString name="Source"><![CDATA[-- A standalone Studio-only QA panel. The server remains authoritative and owns every mutation.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX29"><Properties><string name="Name">StudioQA</string><ProtectedString name="Source"><![CDATA[-- A standalone Studio-only QA panel. The server remains authoritative and owns every mutation.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
+local GuiService = game:GetService("GuiService")
 local Config = require(ReplicatedStorage:WaitForChild("CrashLab"):WaitForChild("Config"))
 
 local StudioQA = {}
@@ -7797,23 +8592,33 @@ function StudioQA.init()
 	local function layout()
 		local camera = workspace.CurrentCamera
 		local viewport = camera and camera.ViewportSize or Vector2.new(1280, 720)
-		local width = math.min(430, math.max(300, viewport.X - 20))
-		local height = math.min(720, math.max(420, viewport.Y - 80))
+		local topInset, bottomInset = Vector2.new(0, 0), Vector2.new(0, 0)
+		pcall(function() topInset, bottomInset = GuiService:GetGuiInset() end)
+		local compact = viewport.Y < 500 or viewport.X < 900
+		local sideInset = math.max(topInset.X, bottomInset.X)
+		local width = math.min(compact and 360 or 430, math.max(268, viewport.X - sideInset - 16))
+		local height = math.max(220, math.min(720, viewport.Y - topInset.Y - bottomInset.Y - 16))
+		local top = topInset.Y + 8
 		panel.Size = UDim2.fromOffset(width, height)
-		panel.Position = UDim2.new(1, -10, 0, 48)
-		toggle.Position = UDim2.new(1, -10, 0, 8)
-		if UserInputService.TouchEnabled or viewport.X < 540 then
-			toggle.AnchorPoint = Vector2.new(1, 0.5)
-			toggle.Position = UDim2.new(1, -8, 0.54, 0)
-		end
-		title.Position = UDim2.fromOffset(12, 7)
+		panel.Position = UDim2.new(1, -sideInset - 8, 0, top)
+		toggle.Size = UDim2.fromOffset(compact and 62 or 96, compact and 28 or 32)
+		toggle.Text = compact and "QA" or "QA TOOLS"
+		toggle.AnchorPoint = Vector2.new(1, 0)
+		toggle.Position = UDim2.new(1, -sideInset - 8, 0, top)
+		title.Position = UDim2.fromOffset(12, 6)
 		title.Size = UDim2.new(1, -100, 0, 28)
-		close.Position = UDim2.new(1, -42, 0, 8)
+		title.TextSize = compact and 15 or 18
+		close.Position = UDim2.new(1, -42, 0, 6)
 		close.Size = UDim2.fromOffset(30, 28)
-		status.Position = UDim2.fromOffset(10, 42)
-		status.Size = UDim2.new(1, -20, 0, 180)
-		scroll.Position = UDim2.fromOffset(8, 230)
-		scroll.Size = UDim2.new(1, -16, 1, -238)
+		local statusY = 38
+		local statusH = math.clamp(math.floor(height * (compact and 0.30 or 0.28)), compact and 64 or 90, compact and 112 or 170)
+		status.Position = UDim2.fromOffset(10, statusY)
+		status.Size = UDim2.new(1, -20, 0, statusH)
+		status.TextSize = compact and 10 or 11
+		status.TextTruncate = Enum.TextTruncate.AtEnd
+		local scrollY = statusY + statusH + 8
+		scroll.Position = UDim2.fromOffset(8, scrollY)
+		scroll.Size = UDim2.new(1, -16, 1, -scrollY - 8)
 	end
 
 	local requestBusy = false
@@ -7882,7 +8687,7 @@ function StudioQA.init()
 		return create("Frame", scroll, {
 			LayoutOrder = order,
 			BackgroundTransparency = 1,
-			Size = UDim2.new(1, -2, 0, height or 34),
+			Size = UDim2.new(1, -2, 0, height or 42),
 		})
 	end
 
@@ -7913,7 +8718,7 @@ function StudioQA.init()
 	end
 
 	local function inputRow(labelText, initial, width, callback)
-		local row = rowFrame(36)
+		local row = rowFrame(42)
 		local label = create("TextLabel", row, {
 			Text = labelText,
 			Font = BOLD,
@@ -7938,8 +8743,8 @@ function StudioQA.init()
 		})
 		corner(box, 4)
 		local set = actionButton(row, "SET", function() callback(box.Text) end, GREEN)
-		set.Position = UDim2.new(1, -38, 0, 0)
-		set.Size = UDim2.fromOffset(38, 36)
+		set.Position = UDim2.new(1, -42, 0, 0)
+		set.Size = UDim2.fromOffset(42, 42)
 		return box, label
 	end
 
@@ -8040,7 +8845,7 @@ function StudioQA.init()
 end
 
 return StudioQA
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX29"><Properties><string name="Name">TouchInput</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX30"><Properties><string name="Name">TouchInput</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- TouchInput.lua (ModuleScript, client)
 --
 -- The gesture arbiter for touch aiming. Deliberately contains NO Roblox types: it is a pure state
@@ -8202,7 +9007,89 @@ function TouchInput:isAimOwner(id)
 end
 
 return TouchInput
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX30"><Properties><string name="Name">UI</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX31"><Properties><string name="Name">TutorialState</string><ProtectedString name="Source"><![CDATA[-- Pure tutorial selector: every state comes from a server-authored player snapshot.
+-- No launch-attempt flags or UI-local progress counters belong here.
+local TutorialState = {}
+
+local function count(list)
+	return type(list) == "table" and #list or 0
+end
+
+local function step(id, instruction)
+	return { id = id, instruction = instruction }
+end
+
+function TutorialState.fromSnapshot(snapshot, now)
+	if type(snapshot) ~= "table" or snapshot.ready ~= true then
+		return step("loading", "Loading your expedition...")
+	end
+
+	local carriedCount = count(snapshot.carriedEggs)
+	local bankedCount = count(snapshot.bankedEggs)
+	local hatchedCount = count(snapshot.hatchedCreatures)
+	local expeditionState = snapshot.expeditionState
+
+	-- Flight status is authoritative too. Do not let an older trip result become the current
+	-- instruction while a retry launch is in progress.
+	if snapshot.state == "Flying" or snapshot.state == "Resolved" then
+		return step("flight", "Shot in progress. Watch the landing, then retrieve an egg.")
+	end
+
+	-- Return/banking copy is reserved for a server-confirmed safe-gate interaction. A pickup or
+	-- active chase alone must not claim that the player has returned safely.
+	if carriedCount > 0 then
+		if expeditionState == "Returned" then
+			local eggId = snapshot.carriedEggs[1]
+			local nest = snapshot.nestDetails and snapshot.nestDetails[eggId]
+			local eggName = nest and nest.eggName
+			if not eggName then
+				eggName = eggId == "starter" and "Mossy Egg" or (eggId == "farther" and "Skyline Egg" or "Egg")
+			end
+			return step("bankEgg", "Safely back at the gate. Bank your " .. eggName .. ".")
+		elseif expeditionState == "Chased" then
+			return step("chase", "Egg secured. Stay ahead of the guardian.")
+		end
+		return step("syncing", "Checking your egg status...")
+	end
+
+	if expeditionState == "Chased" or expeditionState == "Returned" then
+		return step("syncing", "Checking your egg status...")
+	end
+
+	-- Incubation is actionable only after the server has moved an egg out of the banked list and
+	-- created the incubation record. A completed timer is not collection-ready until the server
+	-- moves the egg into hatchedCreatures.
+	local incubation = snapshot.incubating
+	if type(incubation) == "table" then
+		local completedAt = (tonumber(incubation.startedAt) or 0) + (tonumber(incubation.duration) or 0)
+		local remaining = math.max(0, completedAt - (tonumber(now) or os.time()))
+		if remaining > 0 then
+			return step("incubating", string.format("Egg incubating — %ds left. It hatches automatically.", remaining))
+		end
+		return step("hatchPending", "Incubation is complete. Waiting for the hatchery update...")
+	end
+
+	if bankedCount > 0 then
+		return step("incubate", "Egg banked. Visit the incubator to start hatching it.")
+	end
+
+	if hatchedCount > 0 then
+		return step("collect", "Your creature hatched and is earning coins. Visit the collector.")
+	end
+
+	local lastTrip = snapshot.lastTrip
+	if type(lastTrip) == "table" and (lastTrip.outcome == "Captured" or lastTrip.outcome == "Fell" or lastTrip.outcome == "Empty") then
+		if count(lastTrip.eggs) > 0 then
+			return step("retryLostEgg", "Caught with the egg — it returned to its nest. Retry Mossy Nest.")
+		end
+		return step("retry", "No egg was banked. Return to the cannon and retry Mossy Nest.")
+	end
+
+	return step("approach", "Walk to the cannon and aim for Mossy Nest.")
+end
+
+return TutorialState
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX32"><Properties><string name="Name">UI</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- UI.lua (ModuleScript, client) - the whole HUD, built from code (no image assets).
 --
 -- WHY THIS FILE WAS REWRITTEN
@@ -8219,8 +9106,9 @@ return TouchInput
 --       independent, so a short 1024x768 window shrinks the panels without shrinking the text
 --     * modal CONTENTS are laid out from the same numbers as the modal frame
 --
--- Layout rules kept from the brief: never place an opaque panel across the centre of the action;
--- the stats card is top-centre; menus are their own row; the result card lives top-right.
+-- Layout rules: keep the stats in one top-center card, navigation in one left-side dock, and the
+-- current primary action in one bottom-center dock. Context cards stay grouped beside navigation;
+-- only the temporary result card uses the top-right corner.
 --
 -- ASCII ONLY. Roblox's default fonts have no glyph for '✕' / '·' / '°' / '→' / '×', which is why
 -- close buttons rendered as empty squares. Close buttons are now a literal "X", and every other
@@ -8238,6 +9126,7 @@ local LaunchMath = require(CrashLab:WaitForChild("LaunchMath"))
 -- Pure slider maths, shared with the input layer so the knob the player sees and the value the
 -- game sends can never disagree.
 local PowerSlider = require(script.Parent.PowerSlider)
+local TutorialState = require(script.Parent.TutorialState)
 
 local UI = {}
 
@@ -8245,11 +9134,14 @@ local TITLE_FONT = Enum.Font.FredokaOne
 local TEXT_FONT = Enum.Font.GothamBold
 local NAVY = Color3.fromRGB(10, 24, 58)
 local NAVY_LIGHT = Color3.fromRGB(22, 46, 96)
-local BLUE = Color3.fromRGB(0, 110, 255)
-local YELLOW = Color3.fromRGB(255, 205, 0)
-local GREEN = Color3.fromRGB(40, 190, 90)
-local ORANGE = Color3.fromRGB(255, 130, 20)
-local RED = Color3.fromRGB(220, 60, 50)
+local BLUE = Color3.fromRGB(0, 116, 255)
+local YELLOW = Color3.fromRGB(255, 207, 20)
+local GREEN = Color3.fromRGB(84, 218, 61)
+local ORANGE = Color3.fromRGB(255, 132, 22)
+local RED = Color3.fromRGB(238, 57, 61)
+local PURPLE = Color3.fromRGB(151, 76, 238)
+local PINK = Color3.fromRGB(255, 65, 148)
+local OUTLINE = Color3.fromRGB(20, 15, 15)
 local GREY = Color3.fromRGB(95, 100, 112)
 local WHITE = Color3.new(1, 1, 1)
 local MUTED = Color3.fromRGB(170, 182, 205)
@@ -8364,27 +9256,27 @@ function UI.computeLayout(W, H, insetL, insetT)
 	end
 	rect.font = fontOf
 
-	-- ---- stats card: top centre, capped so it never collides with the menu row ----
+	-- ---- stats card: one compact top-center HUD strip ----
 	local statsW = math.min(pxOf(430), math.floor(rect.usableW * (compact and 1.0 or 0.52)))
 	local statsH = pxOf(56)
-	local menuW = compact and rect.usableW or math.min(pxOf(420), rect.usableW)
+	-- Desktop gets one easy-to-scan button dock down the left, like a familiar game menu.
+	-- Touch keeps the full-width compact row so the dock doesn't steal the movement area.
+	local menuW = compact and rect.usableW or math.min(math.max(pxOf(116), 150), rect.usableW)
 	local twoRowMenu = compact and (menuW < pxOf(360))
-	local rowMenuH = compact and pxOf(44) or pxOf(52)
-	local menuH = twoRowMenu and (rowMenuH * 2 + 6) or rowMenuH
+	local rowMenuH = compact and math.max(pxOf(44), touchOnly and 42 or 36) or pxOf(46)
+	local menuH = compact and (twoRowMenu and (rowMenuH * 2 + 6) or rowMenuH) or (rowMenuH * 4 + pxOf(18))
 	rect.menuTwoRow = twoRowMenu
+	rect.menuVertical = not compact
+	rect.sideDockW = rect.menuVertical and menuW or 0
 
 	if compact then
 		-- phone / short window: stats on row 1, menu on row 2, both full usable width
 		rect.stats = { x = rect.usableX0, y = rect.usableY0, w = rect.usableW, h = statsH }
 		rect.menu = { x = rect.usableX0, y = rect.usableY0 + statsH + 6, w = rect.usableW, h = menuH }
 	else
-		-- desktop: stats centred, menu pinned to the top-right inside the usable rect
+		-- Desktop: stats stay in one top-center card; the four navigation buttons form a left dock.
 		rect.stats = { x = math.floor((W - statsW) / 2), y = rect.usableY0, w = statsW, h = statsH }
-		rect.menu = { x = rect.usableX1 - menuW, y = rect.usableY0, w = menuW, h = menuH }
-		-- if a narrow desktop would make them overlap, push the stats card down instead of clipping
-		if rect.stats.x + rect.stats.w > rect.menu.x - 8 then
-			rect.stats.y = rect.menu.y + rect.menu.h + 8
-		end
+		rect.menu = { x = rect.usableX0, y = rect.usableY0 + statsH + 12, w = menuW, h = menuH }
 	end
 
 	-- ---- short-window strip economy ----
@@ -8418,18 +9310,17 @@ function UI.computeLayout(W, H, insetL, insetT)
 	--
 	-- The status slot is sized for its TALLEST occupant so opening the explanation does not shift
 	-- everything below it; the badge simply centres inside the slot once the notice collapses.
-	local headerBottom = math.max(rect.stats.y + statsH, rect.menu.y + menuH)
+	-- Content cards share the stats header row. The left navigation dock extends below it,
+	-- but must not push the objective/result cards down the entire height of that dock.
+	local headerBottom = rect.stats.y + statsH
 	local statusH = pxOf(42)
-	local exploreH = pxOf(28)
-	-- On a short window the explanation slot collapses to exactly the badge height, and the tutorial
-	-- row is dropped. Both are re-derived from the same numbers the layout uses, so nothing downstream
-	-- has to know which mode it is in beyond reading these heights.
-	local guideInStack = not shortWindow
-	if shortWindow then
-		statusH = pxOf(28)
-	end
-	local slotX = rect.usableX0
-	local slotW = math.min(pxOf(430), rect.usableW)
+	-- The old walk-around banner duplicated the tutorial and the goal line. Use one authoritative
+	-- objective strip instead; this frees vertical room on landscape phones without hiding progress.
+	local exploreH = 0
+	local guideInStack = false
+	if shortWindow then statusH = pxOf(28) end
+	local slotX = rect.menuVertical and (rect.usableX0 + menuW + pxOf(12)) or rect.usableX0
+	local slotW = math.min(pxOf(430), rect.usableX1 - slotX)
 
 	local stackY = headerBottom + 8
 	rect.status = { x = slotX, y = stackY, w = slotW, h = statusH }
@@ -8443,44 +9334,31 @@ function UI.computeLayout(W, H, insetL, insetT)
 		h = pxOf(28),
 	}
 
-	-- Exploring instruction: its own slot directly under the status band.
-	rect.exploring = { x = slotX, y = stackY + statusH + 6, w = slotW, h = exploreH }
+	-- The walk-around banner duplicated the next-step message and consumed safe-area height.
+	rect.exploring = { x = slotX, y = stackY + statusH + 4, w = slotW, h = exploreH }
 
-	-- Objective + tutorial continue the stack.
-	local goalLineH = fontOf(15) + 4
-	local goalH = goalLineH * 2 + 6
-	local guideH = pxOf(34)
+	-- One safe-area objective/tutorial strip. It is the only place that displays the next action;
+	-- there is no parallel numbered tutorial that can drift from the server snapshot.
+	local goalLineH = fontOf(13) + 3
+	local goalH = math.max(goalLineH * 4 + 8, touchOnly and 68 or 60)
 	local goalW = math.min(math.max(pxOf(320), pxOf(240)), rect.usableW)
 	rect.goal = {
 		x = slotX,
-		y = rect.exploring.y + exploreH + 6,
+		y = rect.status.y + statusH + 6,
 		w = goalW,
 		h = goalH,
 	}
-	rect.guide = {
-		x = slotX,
-		y = rect.goal.y + goalH + 4,
-		w = math.min(pxOf(330), rect.usableW),
-		h = guideInStack and guideH or 0,
-	}
-	-- The bottom of the whole stack.
-	rect.statusStackBottom = rect.guide.y + guideH
-	-- The bottom edge the AIM panel actually has to clear. While aiming, the exploring instruction
-	-- is deliberately hidden (it is only meaningful while walking around), so its slot is free and
-	-- the panel may rise past it. Reserving the full stack instead cost the panel ~34 px on a short
-	-- window and pushed its tap targets under the 40 px floor on a 320x568 phone.
-	-- Derived from the rectangles that were actually placed rather than from an arithmetic guess at
-	-- where they landed: the old expression assumed the objective strip began exactly 6 px under the
-	-- status slot, so once the short-window economy changed the slot heights it under-reported the
-	-- stack's real bottom and the aim panel was allowed to ride up over the objective text.
-	rect.aimClearY = math.max(rect.goal.y + rect.goal.h, rect.status.y + statusH) + rect.guide.h
+	rect.guide = { x = slotX, y = rect.goal.y + goalH, w = goalW, h = 0 }
+	rect.statusStackBottom = rect.goal.y + rect.goal.h
+	rect.aimClearY = math.max(rect.goal.y + rect.goal.h, rect.status.y + statusH)
 
-	-- ---- action cluster: bottom-right, always fully inside the usable rect ----
-	local actionW = compact and math.floor(rect.usableW * 0.52) or pxOf(196)
-	actionW = math.max(math.min(actionW, pxOf(260)), pxOf(128))
-	local actionH = compact and pxOf(104) or pxOf(122)
+	-- ---- primary action dock: bottom-centre on desktop, touch-safe lower-right on compact screens ----
+	local actionW = compact and math.floor(rect.usableW * 0.52) or math.min(pxOf(320), rect.usableW)
+	local actionCap = compact and pxOf(260) or pxOf(320)
+	actionW = math.max(math.min(actionW, actionCap), pxOf(128))
+	local actionH = compact and pxOf(104) or math.max(54, pxOf(58))
 	rect.actions = {
-		x = rect.usableX1 - actionW,
+		x = compact and (rect.usableX1 - actionW) or math.floor((rect.usableX0 + rect.usableX1 - actionW) / 2),
 		y = rect.usableY1 - actionH,
 		w = actionW,
 		h = actionH,
@@ -8506,8 +9384,17 @@ function UI.computeLayout(W, H, insetL, insetT)
 	rect.aimRowH = rowNeed
 	-- Three axis rows now (DIRECTION, ANGLE, POWER / DISTANCE), plus the Launch/Exit row.
 	local aimRowCount = 3
-	rect.aimRowCount = aimRowCount
 	local aimH = pxOf(18) + rowNeed * aimRowCount + rect.actH + pxOf(12)
+	if not compact then
+		-- Two tidy rows above the bottom action bar: no control column stranded in a corner.
+		aimRowCount = 2
+		rect.aimTwoUp = true
+		rect.aimAboveActions = true
+		aimW = math.min(pxOf(520), rect.usableW - pxOf(24))
+		local panelNeed = pxOf(18) + rowNeed * aimRowCount + rect.actH + pxOf(12)
+		aimH = panelNeed
+	end
+	rect.aimRowCount = aimRowCount
 	-- Width: [-] value [+] plus the two gap columns, plus 16 px of panel padding. The button size in
 	-- layoutAim is inner*0.22, so the panel must also be wide enough for minTap to survive that
 	-- fraction -- otherwise the tap floor computed here is quietly overruled downstream.
@@ -8523,10 +9410,9 @@ function UI.computeLayout(W, H, insetL, insetT)
 	aimW = math.min(math.max(aimW, pxOf(150)), pxOf(330))
 	-- Never taller than the space actually available: the panel is pinned to the bottom, so a
 	-- too-tall panel would push its own title off the top of the screen.
-	-- Narrow screens cannot put the aim panel and the action cluster side by side without squeezing
-	-- the panel until its buttons fall under the tap floor. Stack them instead: the cluster keeps
-	-- the bottom-right corner and the panel takes its own band directly above it.
-	local narrow = (rect.usableW < pxOf(560))
+	-- Compact screens cannot put the aim panel and action cluster side by side without squeezing
+	-- the panel below a comfortable tap size. Stack them instead; desktop is centered above the dock.
+	local narrow = compact and (rect.usableW < pxOf(560))
 	-- The left-edge status stack sits under the header and a 3-row aim panel is tall enough to reach
 	-- it on a short landscape window, so reserve the stack's real height. This used to reserve only
 	-- the objective strip, which is why the panel could still ride up into the exploring instruction.
@@ -8534,7 +9420,7 @@ function UI.computeLayout(W, H, insetL, insetT)
 	if narrow then
 		aimW = math.max(aimW, pxOf(200))
 	end
-	local aimBottom = narrow and (rect.actions.y - 8) or rect.usableY1
+	local aimBottom = (not compact or narrow) and (rect.actions.y - 8) or rect.usableY1
 	-- Leave the objective strip its space. The floor is deliberately low (pxOf(120)) so this can
 	-- only ever trim slack, never the tap targets the panel was sized for.
 	local stripBottom = rect.status.y + goalReserve
@@ -8588,7 +9474,8 @@ function UI.computeLayout(W, H, insetL, insetT)
 	rect.aimRowSlots = rect.aimTwoUp and 2 or aimRowCount
 	rect.aimNarrow = narrow
 	rect.aimBottom = aimBottom
-	rect.aim = { x = rect.usableX0, y = aimBottom - aimH, w = aimW, h = aimH }
+	local aimX = (not compact) and math.floor((rect.usableX0 + rect.usableX1 - aimW) / 2) or rect.usableX0
+	rect.aim = { x = aimX, y = aimBottom - aimH, w = aimW, h = aimH }
 
 
 
@@ -8930,16 +9817,36 @@ function UI.create(cb)
 		local f = new("Frame", {
 			Name = name,
 			AnchorPoint = Vector2.new(0, 0),
-			BackgroundColor3 = NAVY,
-			BackgroundTransparency = solid and 0.08 or 1,
+			BackgroundColor3 = Color3.fromRGB(34, 27, 31),
+			BackgroundTransparency = solid and 0.04 or 1,
 			BorderSizePixel = 0,
 			Parent = parent or gui,
 		})
 		if solid then
-			corner(10).Parent = f
-			border(Color3.fromRGB(38, 62, 110), 2).Parent = f
+			corner(12).Parent = f
+			border(OUTLINE, 3).Parent = f
 		end
 		return f
+	end
+
+	local function modalHeader(parent, color, accent)
+		local header = new("Frame", {
+			Name = "ColorHeader",
+			BackgroundColor3 = color,
+			BorderSizePixel = 0,
+			Position = UDim2.fromOffset(3, 3),
+			Size = UDim2.new(1, -6, 0, 48),
+			Parent = parent,
+		}, { corner(9) })
+		new("Frame", {
+			Name = "HeaderAccent",
+			BackgroundColor3 = accent,
+			BorderSizePixel = 0,
+			Position = UDim2.new(0, 0, 1, -7),
+			Size = UDim2.new(1, 0, 0, 7),
+			Parent = header,
+		})
+		return header
 	end
 
 	local function label(parent, text, textSize, color, font, xAlign)
@@ -8948,6 +9855,8 @@ function UI.create(cb)
 			Text = text,
 			TextSize = textSize,
 			TextColor3 = color or WHITE,
+			TextStrokeColor3 = OUTLINE,
+			TextStrokeTransparency = 0.32,
 			Font = font or TEXT_FONT,
 			TextXAlignment = xAlign or Enum.TextXAlignment.Center,
 			TextWrapped = true,
@@ -8957,17 +9866,20 @@ function UI.create(cb)
 	end
 
 	local function button(parent, text, color, textSize)
+		local baseColor = color or GREY
 		local b = new("TextButton", {
 			Text = text,
-			BackgroundColor3 = color,
+			BackgroundColor3 = baseColor,
 			TextColor3 = WHITE,
-			Font = TEXT_FONT,
+			TextStrokeColor3 = OUTLINE,
+			TextStrokeTransparency = 0.08,
+			Font = TITLE_FONT,
 			TextSize = textSize or 20,
 			AutoButtonColor = true,
 			BorderSizePixel = 0,
 			TextWrapped = true,
 			Parent = parent,
-		}, { corner(8), border(Color3.fromRGB(0, 0, 0), 2) })
+		}, { corner(11), border(OUTLINE, 3) })
 		-- Uniform press feedback: every button gets its own listener, so a new button can never
 		-- be added silently without a click. The sound itself (and its rate limiting) lives in
 		-- Sfx.lua; this only reports that a press happened.
@@ -9023,74 +9935,36 @@ function UI.create(cb)
 	-- menu row
 	-------------------------------------------------------------------------------------------------
 	local menu = frame("Menu", false)
-	local shopBtn = button(menu, "  UPGRADES", BLUE, 16)
-	local progressionBtn = button(menu, "  PROGRESSION", BLUE, 16)
-	progressionBtn.Visible = false -- legacy rebirth/payout cards are not part of egg retrieval.
-	local petsBtn = button(menu, "[P] PETS", YELLOW, 15)
-	petsBtn.TextColor3 = Color3.fromRGB(24, 28, 36)
-	local infoBtn = button(menu, "SETTINGS", GREY, 15)
+	local shopBtn = button(menu, "UPGRADES", BLUE, 16)
+	local progressionBtn = button(menu, "CHEER!", PINK, 16)
+	progressionBtn.Name = "CampCheer"
+	local petsBtn = button(menu, "PETS", YELLOW, 15)
+	local infoBtn = button(menu, "SETTINGS", PURPLE, 15)
 
-	-- Original UI icon for Upgrades: orange spring coils + chunky wrench badge
-	local upgIcon = new("Frame", {
-		Name = "UpgradesIcon",
-		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(6, 0),
-		Size = UDim2.new(0, 20, 1, 0),
-		Parent = shopBtn,
-	})
-	for i = 1, 3 do
-		new("Frame", {
-			BackgroundColor3 = ORANGE,
+	-- Small high-contrast badges make the left-side actions scannable at a glance, while the
+	-- compact mobile row stays text-first so four controls still fit cleanly.
+	local navControls = {}
+	local function decorateNavButton(btn, title, badgeText, badgeColor)
+		btn.Text = ""
+		local icon = new("Frame", {
+			Name = "NavIcon",
+			BackgroundColor3 = badgeColor,
 			BorderSizePixel = 0,
-			Position = UDim2.new(0, 1, 0.5, -8 + (i - 1) * 5),
-			Size = UDim2.fromOffset(8, 3),
-			Parent = upgIcon,
-		}, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+			Parent = btn,
+		}, { corner(8), border(OUTLINE, 2) })
+		local iconText = label(icon, badgeText, 12, WHITE, TITLE_FONT)
+		iconText.TextSize = 12
+		iconText.Size = UDim2.fromScale(1, 1)
+		local titleLabel = label(btn, title, 13, WHITE, TITLE_FONT, Enum.TextXAlignment.Center)
+		titleLabel.Name = "NavTitle"
+		titleLabel.TextWrapped = false
+		table.insert(navControls, { button = btn, icon = icon, title = titleLabel })
 	end
-	new("Frame", {
-		BackgroundColor3 = YELLOW,
-		BorderSizePixel = 0,
-		Position = UDim2.new(0, 11, 0.5, -7),
-		Size = UDim2.fromOffset(6, 14),
-		Parent = upgIcon,
-	}, { new("UICorner", { CornerRadius = UDim.new(0, 2) }) })
+	decorateNavButton(shopBtn, "UPGRADES", "UP", BLUE)
+	decorateNavButton(petsBtn, "BAG", "B", ORANGE)
+	decorateNavButton(progressionBtn, "CHEER!", "!", PINK)
+	decorateNavButton(infoBtn, "SETTINGS", "SET", PURPLE)
 
-	-- Original UI icon for Progression: upward arrow + yellow coin badge
-	local progIcon = new("Frame", {
-		Name = "ProgressionIcon",
-		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(6, 0),
-		Size = UDim2.new(0, 20, 1, 0),
-		Parent = progressionBtn,
-	})
-	new("TextLabel", {
-		BackgroundTransparency = 1,
-		Position = UDim2.new(0, 0, 0.5, -9),
-		Size = UDim2.fromOffset(10, 18),
-		Font = TITLE_FONT,
-		Text = "^",
-		TextColor3 = GREEN,
-		TextSize = 18,
-		Parent = progIcon,
-	})
-	new("Frame", {
-		BackgroundColor3 = YELLOW,
-		BorderSizePixel = 0,
-		Position = UDim2.new(0, 9, 0.5, -6),
-		Size = UDim2.fromOffset(10, 10),
-		Parent = progIcon,
-	}, {
-		new("UICorner", { CornerRadius = UDim.new(1, 0) }),
-		new("UIStroke", { Color = ORANGE, Thickness = 1.5 }),
-	})
-	local shopBadge = new("Frame", {
-		Name = "ShopBadge",
-		BackgroundColor3 = YELLOW,
-		BorderSizePixel = 0,
-		Size = UDim2.fromOffset(14, 14),
-		Visible = false,
-		Parent = shopBtn,
-	}, { corner(7) })
 
 	-------------------------------------------------------------------------------------------------
 	-- save notice + badge
@@ -9110,29 +9984,25 @@ function UI.create(cb)
 	-------------------------------------------------------------------------------------------------
 	-- goal + guide strips
 	-------------------------------------------------------------------------------------------------
-	local goal = frame("Goal", false)
-	local goalLabel = label(goal, "", 15, AMBER_TEXT, TEXT_FONT, Enum.TextXAlignment.Left)
-	goalLabel.Size = UDim2.fromScale(1, 1)
-	-- Wrap rather than ellipsis: the next objective is the one line that tells the player what to
-	-- do next, so "Next: hit 5 props in one r..." is worse than two shorter lines.
+	local goal = frame("Goal", true)
+	goal.Visible = false
+	local goalLabel = label(goal, "", 15, WHITE, TEXT_FONT, Enum.TextXAlignment.Left)
 	goalLabel.TextWrapped = true
 	goalLabel.TextTruncate = Enum.TextTruncate.None
-
-
-	local guide = frame("Guide", true)
+	local goalClose = button(goal, CLOSE_GLYPH, GREY, 14)
+	goalClose.Name = "DismissObjective"
 	local guidanceEnabled = true
-	guide.Visible = false
-	local guideLabel = label(guide, "", 15, WHITE, TEXT_FONT, Enum.TextXAlignment.Left)
-	guideLabel.Position = UDim2.fromOffset(10, 0)
-	guideLabel.Size = UDim2.new(1, -44, 1, 0)
-	local guideClose = button(guide, CLOSE_GLYPH, GREY, 14)
-	guideClose.AnchorPoint = Vector2.new(1, 0)
-	guideClose.Size = UDim2.fromOffset(24, 24)
+	local tutorialDismissed = false
 
 	-------------------------------------------------------------------------------------------------
 	-- aim panel (bottom left)
 	-------------------------------------------------------------------------------------------------
 	local aim = frame("AimPanel", true)
+	aim.BackgroundColor3 = Color3.fromRGB(24, 47, 43)
+	aim.BackgroundTransparency = 0.03
+	for _, child in ipairs(aim:GetChildren()) do
+		if child:IsA("UIStroke") then child.Color = Color3.fromRGB(115, 174, 119) end
+	end
 	-- The readout is a sibling of the collapsible aim panel so compact-phone users can hide
 	-- controls without hiding the wind/reach status while the launcher is active.
 	local aimTitle = label(goal, "AIM", 13, YELLOW, TEXT_FONT, Enum.TextXAlignment.Left)
@@ -9147,7 +10017,7 @@ function UI.create(cb)
 		-- positioned them at row-relative coordinates, so they landed in the wrong place and the
 		-- ANGLE buttons fell outside the panel entirely (the angle row sits lowest, so its buttons
 		-- were the ones clipped away). Parenting to the row makes the positions mean what they say.
-		local b = button(parent, dir < 0 and "-" or "+", BLUE, 22)
+		local b = button(parent, dir < 0 and "-" or "+", Color3.fromRGB(70, 133, 99), 22)
 		b.InputBegan:Connect(function(input)
 			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 				ui.hold[axis] = dir
@@ -9167,11 +10037,11 @@ function UI.create(cb)
 		aimRows[axis] = { row = row, title = t, minus = minus, value = value, plus = plus }
 		return value
 	end
-	-- Renamed from YAW / PITCH to DIRECTION / ANGLE (brief §4).
-	yawLabel = buildAimRow(1, "DIRECTION", "yaw", "0 deg")
-	pitchLabel = buildAimRow(2, "ANGLE", "pitch", "25 deg")
-	-- Power/distance: a third axis the operator can set. It changes reach only, never scoring.
-	powerLabel = buildAimRow(3, "POWER / DISTANCE", "power", "50%")
+	-- Player-facing language, not instrument-panel terminology: simple side, arc, and throw controls.
+	yawLabel = buildAimRow(1, "AIM SIDE", "yaw", "CENTER")
+	pitchLabel = buildAimRow(2, "SHOT ARC", "pitch", "MID")
+	-- Throw power changes reach only. Keep the exact value in its slider; the row uses plain language.
+	powerLabel = buildAimRow(3, "THROW", "power", "MID")
 
 	-------------------------------------------------------------------------------------------------
 	-- Touch aiming surfaces: a bounded drag pad and a labelled Power slider.
@@ -9186,10 +10056,10 @@ function UI.create(cb)
 	touchPad.BackgroundColor3 = Color3.fromRGB(10, 16, 28)
 	touchPad.BackgroundTransparency = 0.35
 	touchPad.Visible = false
-	local touchPadLabel = label(touchPad, "DRAG TO AIM", 13, Color3.fromRGB(150, 180, 220), TEXT_FONT)
+	local touchPadLabel = label(touchPad, "SWIPE TO AIM", 13, Color3.fromRGB(184, 226, 194), TEXT_FONT)
 	touchPadLabel.TextWrapped = false
 	touchPadLabel.TextTruncate = Enum.TextTruncate.None
-	local touchPadHint = label(touchPad, "\u{2194} direction   \u{2195} angle", 13, MUTED, TEXT_FONT)
+	local touchPadHint = label(touchPad, "\u{2194} SIDE   \u{2195} ARC", 13, MUTED, TEXT_FONT)
 	touchPadHint.TextWrapped = false
 
 	local powerTrack = frame("PowerTrack", true)
@@ -9204,19 +10074,19 @@ function UI.create(cb)
 	powerKnob.Parent = powerTrack
 	powerKnob.BackgroundColor3 = WHITE
 	powerKnob.BackgroundTransparency = 0
-	local powerTitle = label(powerTrack, "POWER", 13, YELLOW, TEXT_FONT, Enum.TextXAlignment.Left)
+	local powerTitle = label(powerTrack, "THROW", 13, YELLOW, TEXT_FONT, Enum.TextXAlignment.Left)
 	powerTitle.TextWrapped = false
 	local powerValue = label(powerTrack, "50%", 16, WHITE, TITLE_FONT, Enum.TextXAlignment.Right)
 	powerValue.TextWrapped = false
 
 	-- Launch and Exit used to BOTH live in the aim panel as well as the action cluster, which put two
 	-- "Launch" buttons on screen at once while aiming. Exactly one primary launch control now exists
-	-- per layout (see ui.primaryLaunch): the large right-side "Launch Buster" on a wide window, and
-	-- the compact in-panel button on a phone / small window. The in-panel copy is created here but
+	-- per layout (see ui.primaryLaunch): the bottom-center action button on desktop, and the compact
+	-- in-panel button on a phone / small window. The in-panel copy is created here but
 	-- its visibility is driven by that one rule, and it is the SAME single instance -- there is still
 	-- exactly one onLaunch connection per button, so no launch can ever be fired twice.
 	local aimActions = new("Frame", { Name = "AimActions", BackgroundTransparency = 1, Parent = aim })
-	local aimLaunch = button(aimActions, "Launch to Nest", GREEN, 17)
+	local aimLaunch = button(aimActions, "LET'S GO!", GREEN, 17)
 	local aimExit = button(aimActions, "Exit Launcher", GREY, 13)
 	aimLaunch.Activated:Connect(function()
 		cb.onLaunch()
@@ -9237,7 +10107,7 @@ function UI.create(cb)
 	-- action cluster (bottom right)
 	-------------------------------------------------------------------------------------------------
 	local actions = frame("Actions", false)
-	local launchBtn = button(actions, "Launch to Nest", GREEN, 24)
+	local launchBtn = button(actions, "LAUNCH!", GREEN, 24)
 	local resetBtn = button(actions, "Reset Run", ORANGE, 17)
 	launchBtn.Activated:Connect(function()
 		cb.onLaunch()
@@ -9302,7 +10172,8 @@ function UI.create(cb)
 
 	local shop = frame("Shop", true)
 	shop.Visible = false
-	local shopTitle = label(shop, "UPGRADE BAY", 24, YELLOW, TITLE_FONT, Enum.TextXAlignment.Left)
+	modalHeader(shop, Color3.fromRGB(255, 169, 24), Color3.fromRGB(255, 219, 55))
+	local shopTitle = label(shop, "UPGRADE BAY", 24, WHITE, TITLE_FONT, Enum.TextXAlignment.Left)
 	local shopCoins = label(shop, "0 coins", 17, WHITE, TITLE_FONT, Enum.TextXAlignment.Right)
 	local shopClose = button(shop, CLOSE_GLYPH, RED, 20)
 	local shopNote = label(shop, "", 13, AMBER_TEXT, TEXT_FONT, Enum.TextXAlignment.Left)
@@ -9310,7 +10181,7 @@ function UI.create(cb)
 	local rows = {}
 	for _, id in ipairs(Config.Upgrades.order) do
 		local item = Config.Upgrades.items[id]
-		local row = new("Frame", { BackgroundColor3 = NAVY_LIGHT, BorderSizePixel = 0, Parent = shop }, { corner(8) })
+		local row = new("Frame", { BackgroundColor3 = Color3.fromRGB(29, 67, 124), BorderSizePixel = 0, Parent = shop }, { corner(8), border(Color3.fromRGB(88, 151, 232), 1) })
 		local nameLabel = label(row, item.name, 18, WHITE, TITLE_FONT, Enum.TextXAlignment.Left)
 		local blurbLabel = label(row, item.blurb, 13, YELLOW, TEXT_FONT, Enum.TextXAlignment.Left)
 		local effect = label(row, "", 13, MUTED, TEXT_FONT, Enum.TextXAlignment.Left)
@@ -9401,14 +10272,16 @@ function UI.create(cb)
 
 	local info = frame("Info", true)
 	info.Visible = false
+	modalHeader(info, Color3.fromRGB(0, 133, 218), Color3.fromRGB(69, 222, 255))
 
 	-- Pet Dispenser modal (Hatch 1, Hatch 3, Auto Hatch, Odds, Reveal + Skip + Equip)
 	local dispenserModal = frame("PetDispenserModal", true)
 	dispenserModal.Visible = false
+	modalHeader(dispenserModal, Color3.fromRGB(0, 133, 218), Color3.fromRGB(69, 222, 255))
 	dispenserModal.AnchorPoint = Vector2.new(0.5, 0.5)
 	dispenserModal.Position = UDim2.fromScale(0.5, 0.5)
 	dispenserModal.Size = UDim2.new(0.92, 0, 0.82, 0)
-	local dispTitle = label(dispenserModal, "PET DISPENSER", 22, YELLOW, TITLE_FONT, Enum.TextXAlignment.Left)
+	local dispTitle = label(dispenserModal, "PET DISPENSER", 22, WHITE, TITLE_FONT, Enum.TextXAlignment.Left)
 	dispTitle.Position = UDim2.fromOffset(16, 12)
 	dispTitle.Size = UDim2.new(1, -70, 0, 28)
 	local dispClose = button(dispenserModal, "X", RED, 18)
@@ -9462,10 +10335,11 @@ function UI.create(cb)
 	-- Pets Inventory modal
 	local petsModal = frame("PetsInventoryModal", true)
 	petsModal.Visible = false
+	modalHeader(petsModal, Color3.fromRGB(135, 74, 220), Color3.fromRGB(255, 113, 170))
 	petsModal.AnchorPoint = Vector2.new(0.5, 0.5)
 	petsModal.Position = UDim2.fromScale(0.5, 0.5)
 	petsModal.Size = UDim2.new(0.92, 0, 0.82, 0)
-	local petsTitle = label(petsModal, "PET INVENTORY", 22, YELLOW, TITLE_FONT, Enum.TextXAlignment.Left)
+	local petsTitle = label(petsModal, "BAG  |  PETS", 22, WHITE, TITLE_FONT, Enum.TextXAlignment.Left)
 	petsTitle.Position = UDim2.fromOffset(16, 12)
 	petsTitle.Size = UDim2.new(1, -70, 0, 28)
 	local petsClose = button(petsModal, "X", RED, 18)
@@ -9482,7 +10356,7 @@ function UI.create(cb)
 		ScrollBarThickness = 6,
 		Parent = petsModal,
 	})
-	local infoTitle = label(info, "SETTINGS", 24, YELLOW, TITLE_FONT, Enum.TextXAlignment.Left)
+	local infoTitle = label(info, "SETTINGS", 24, WHITE, TITLE_FONT, Enum.TextXAlignment.Left)
 	local infoClose = button(info, CLOSE_GLYPH, RED, 20)
 	local bestsTitle = label(info, "YOUR EXPEDITION", 14, MUTED, TEXT_FONT, Enum.TextXAlignment.Left)
 	local bestsText = label(info, "", 16, WHITE, TEXT_FONT, Enum.TextXAlignment.Left)
@@ -9493,7 +10367,7 @@ function UI.create(cb)
 		"Aim: drag the aim pad or tap Direction / Angle controls. Keyboard: Q/E, Z/X. Power: [ and ].",
 		"Launch: F/Return or the Launch button. Exit aim: Escape/Backspace or Exit Launcher.",
 		"Expedition: grab the egg with E/tap, follow the green lantern trail, and pass through the gate.",
-		"Menus: Upgrades, Pets, and this Settings panel. Hiding pet visuals never removes pet perks.",
+		"Menus: Upgrades, BAG (pets), and Settings. Hiding pet visuals never removes pet perks.",
 	}
 	helpLabel.Text = table.concat(helpLines, "\n")
 	-- OUTFIT: cycles the three original cosmetics. Session-only by design, so the button is the
@@ -9510,6 +10384,7 @@ function UI.create(cb)
 	local resetSettingsBtn = button(info, "RESET PREFERENCES", ORANGE, 13)
 	local settingsStatus = label(info, "", 11, MUTED, TEXT_FONT, Enum.TextXAlignment.Left)
 	local settingsValues = { music = true, soundEffects = true, cameraShake = true, reducedMotion = false, showPets = true, showGuidance = true }
+	local audioAvailability = { effects = false, music = false }
 
 	-- Sound has independent effects/music controls. The honest summary comes from the actual Sfx path.
 	local audioLabel = label(info, "", 11, MUTED, TEXT_FONT, Enum.TextXAlignment.Left)
@@ -9518,10 +10393,14 @@ function UI.create(cb)
 	local function refreshSettingLabels()
 		reducedBtn.Text = settingsValues.reducedMotion and "MOTION: REDUCED" or "MOTION: FULL"
 		reducedBtn.BackgroundColor3 = settingsValues.reducedMotion and GREEN or GREY
-		audioBtn.Text = settingsValues.soundEffects and "SFX: ON" or "SFX: OFF"
-		audioBtn.BackgroundColor3 = settingsValues.soundEffects and GREEN or GREY
-		musicBtn.Text = settingsValues.music and "MUSIC: ON" or "MUSIC: OFF"
-		musicBtn.BackgroundColor3 = settingsValues.music and GREEN or GREY
+		audioBtn.Text = audioAvailability.effects and (settingsValues.soundEffects and "SFX: ON" or "SFX: OFF") or "SFX: N/A"
+		audioBtn.BackgroundColor3 = audioAvailability.effects and (settingsValues.soundEffects and GREEN or GREY) or Color3.fromRGB(55, 60, 69)
+		audioBtn.Active = audioAvailability.effects
+		audioBtn.AutoButtonColor = audioAvailability.effects
+		musicBtn.Text = audioAvailability.music and (settingsValues.music and "MUSIC: ON" or "MUSIC: OFF") or "MUSIC: N/A"
+		musicBtn.BackgroundColor3 = audioAvailability.music and (settingsValues.music and GREEN or GREY) or Color3.fromRGB(55, 60, 69)
+		musicBtn.Active = audioAvailability.music
+		musicBtn.AutoButtonColor = audioAvailability.music
 		shakeBtn.Text = settingsValues.cameraShake and "SHAKE: ON" or "SHAKE: OFF"
 		shakeBtn.BackgroundColor3 = settingsValues.cameraShake and GREEN or GREY
 		petsVisualBtn.Text = settingsValues.showPets and "PETS: ON" or "PETS: HIDDEN"
@@ -9533,22 +10412,28 @@ function UI.create(cb)
 		settingsValues[key] = value == true
 		if key == "showGuidance" then
 			guidanceEnabled = settingsValues.showGuidance
-			if ui.refreshGuide then ui.refreshGuide() end
+			if guidanceEnabled then
+				tutorialDismissed = false -- Settings > Tips ON reopens the current derived step.
+				ui.guideDismissed = false
+			end
+			if ui.syncStatusStack then ui.syncStatusStack() end
 		end
 		refreshSettingLabels()
 		if cb.onSettingsApplied then cb.onSettingsApplied(table.clone(settingsValues)) end
 		if cb.onSettingsChanged then cb.onSettingsChanged(table.clone(settingsValues)) end
 	end
 	reducedBtn.Activated:Connect(function() changeSetting("reducedMotion", not settingsValues.reducedMotion) end)
-	audioBtn.Activated:Connect(function() changeSetting("soundEffects", not settingsValues.soundEffects) end)
-	musicBtn.Activated:Connect(function() changeSetting("music", not settingsValues.music) end)
+	audioBtn.Activated:Connect(function() if audioAvailability.effects then changeSetting("soundEffects", not settingsValues.soundEffects) end end)
+	musicBtn.Activated:Connect(function() if audioAvailability.music then changeSetting("music", not settingsValues.music) end end)
 	shakeBtn.Activated:Connect(function() changeSetting("cameraShake", not settingsValues.cameraShake) end)
 	petsVisualBtn.Activated:Connect(function() changeSetting("showPets", not settingsValues.showPets) end)
 	guidanceBtn.Activated:Connect(function() changeSetting("showGuidance", not settingsValues.showGuidance) end)
 	resetSettingsBtn.Activated:Connect(function()
 		settingsValues = { music = true, soundEffects = true, cameraShake = true, reducedMotion = false, showPets = true, showGuidance = true }
 		guidanceEnabled = true
-		if ui.refreshGuide then ui.refreshGuide() end
+		tutorialDismissed = false
+		ui.guideDismissed = false
+		if ui.syncStatusStack then ui.syncStatusStack() end
 		refreshSettingLabels()
 		if cb.onSettingsApplied then cb.onSettingsApplied(table.clone(settingsValues)) end
 		if cb.onSettingsChanged then cb.onSettingsChanged(table.clone(settingsValues)) end
@@ -9575,7 +10460,7 @@ function UI.create(cb)
 		guidanceEnabled = settingsValues.showGuidance
 		refreshSettingLabels()
 		if changed and cb.onSettingsApplied then cb.onSettingsApplied(table.clone(settingsValues)) end
-		if ui.refreshGuide then ui.refreshGuide() end
+		if ui.syncStatusStack then ui.syncStatusStack() end
 	end
 
 	-------------------------------------------------------------------------------------------------
@@ -10023,15 +10908,27 @@ function UI.create(cb)
 	local function layoutActions(rect)
 		local r = rect.actions
 		place(actions, r)
-		local launchH = math.floor(r.h * 0.56)
 		launchBtn.AnchorPoint = Vector2.new(0, 0)
-		launchBtn.Position = UDim2.fromOffset(0, 0)
-		launchBtn.Size = UDim2.fromOffset(r.w, launchH)
-		launchBtn.TextSize = math.min(rect.font(24), math.max(rect.font(15), math.floor(launchH * 0.40)))
 		resetBtn.AnchorPoint = Vector2.new(0, 0)
-		resetBtn.Position = UDim2.fromOffset(0, launchH + px(8))
-		resetBtn.Size = UDim2.fromOffset(r.w, r.h - launchH - px(8))
-		resetBtn.TextSize = math.min(rect.font(18), math.max(rect.font(12), math.floor((r.h - launchH - px(8)) * 0.40)))
+		if rect.menuVertical then
+			-- The desktop hotbar is one centered row: big primary action, small retry action.
+			local gap = px(8)
+			local launchW = math.floor((r.w - gap) * 0.68)
+			launchBtn.Position = UDim2.fromOffset(0, 0)
+			launchBtn.Size = UDim2.fromOffset(launchW, r.h)
+			launchBtn.TextSize = rect.font(18)
+			resetBtn.Position = UDim2.fromOffset(launchW + gap, 0)
+			resetBtn.Size = UDim2.fromOffset(r.w - launchW - gap, r.h)
+			resetBtn.TextSize = rect.font(13)
+		else
+			local launchH = math.floor(r.h * 0.56)
+			launchBtn.Position = UDim2.fromOffset(0, 0)
+			launchBtn.Size = UDim2.fromOffset(r.w, launchH)
+			launchBtn.TextSize = math.min(rect.font(24), math.max(rect.font(15), math.floor(launchH * 0.40)))
+			resetBtn.Position = UDim2.fromOffset(0, launchH + px(8))
+			resetBtn.Size = UDim2.fromOffset(r.w, r.h - launchH - px(8))
+			resetBtn.TextSize = math.min(rect.font(18), math.max(rect.font(12), math.floor((r.h - launchH - px(8)) * 0.40)))
+		end
 	end
 
 	local function layoutStats(rect)
@@ -10052,7 +10949,16 @@ function UI.create(cb)
 		shopBtn.AnchorPoint = Vector2.new(0, 0)
 		progressionBtn.AnchorPoint = Vector2.new(0, 0)
 		infoBtn.AnchorPoint = Vector2.new(0, 0)
-		if rect.menuTwoRow then
+		if rect.menuVertical then
+			local rowH = math.floor((r.h - gap * 3) / 4)
+			local items = { shopBtn, petsBtn, progressionBtn, infoBtn }
+			for index, item in ipairs(items) do
+				item.AnchorPoint = Vector2.new(0, 0)
+				item.Position = UDim2.fromOffset(0, (index - 1) * (rowH + gap))
+				item.Size = UDim2.fromOffset(r.w, rowH)
+				item.TextSize = rect.font(13)
+			end
+		elseif rect.menuTwoRow then
 			local half = math.floor((r.w - gap) / 2)
 			local rowH = math.floor((r.h - gap) / 2)
 			shopBtn.Position = UDim2.fromOffset(0, 0)
@@ -10069,7 +10975,6 @@ function UI.create(cb)
 			progressionBtn.TextSize = math.min(rect.font(15), math.max(rect.font(11), math.floor(rowH * 0.34)))
 			petsBtn.TextSize = math.min(rect.font(14), math.max(rect.font(11), math.floor(rowH * 0.32)))
 			infoBtn.TextSize = math.min(rect.font(14), math.max(rect.font(11), math.floor(rowH * 0.32)))
-			shopBadge.Position = UDim2.fromOffset(half - 20, 2)
 		else
 			local quarter = math.floor((r.w - gap * 3) / 4)
 			shopBtn.Position = UDim2.fromOffset(0, 0)
@@ -10085,7 +10990,24 @@ function UI.create(cb)
 			progressionBtn.TextSize = math.min(rect.font(14), math.max(rect.font(10), math.floor(r.h * 0.30)))
 			petsBtn.TextSize = math.min(rect.font(14), math.max(rect.font(10), math.floor(r.h * 0.30)))
 			infoBtn.TextSize = math.min(rect.font(13), math.max(rect.font(10), math.floor(r.h * 0.28)))
-			shopBadge.Position = UDim2.fromOffset(quarter - 20, 2)
+		end
+		for _, control in ipairs(navControls) do
+			if rect.menuVertical then
+				local badgeSize = math.min(px(30), math.max(px(26), r.h - px(12)))
+				control.icon.Visible = true
+				control.icon.Position = UDim2.fromOffset(px(6), math.floor((control.button.Size.Y.Offset - badgeSize) / 2))
+				control.icon.Size = UDim2.fromOffset(badgeSize, badgeSize)
+				control.title.Position = UDim2.fromOffset(badgeSize + px(13), 0)
+				control.title.Size = UDim2.new(1, -(badgeSize + px(18)), 1, 0)
+				control.title.TextXAlignment = Enum.TextXAlignment.Left
+				control.title.TextSize = rect.font(12)
+			else
+				control.icon.Visible = false
+				control.title.Position = UDim2.fromOffset(0, 0)
+				control.title.Size = UDim2.fromScale(1, 1)
+				control.title.TextXAlignment = Enum.TextXAlignment.Center
+				control.title.TextSize = rect.font(12)
+			end
 		end
 	end
 
@@ -10134,43 +11056,60 @@ function UI.create(cb)
 		aimTitle.Position = UDim2.fromOffset(0, 0)
 		aimTitle.Size = UDim2.fromScale(1, 1)
 		aimTitle.TextSize = math.max(12, rect.font(13))
-		place(guide, rect.guide)
-		guideLabel.TextSize = rect.font(14)
-		guideClose.AnchorPoint = Vector2.new(1, 0)
-		guideClose.Position = UDim2.new(1, -4, 0, (rect.guide.h - pxOf(24)) / 2)
-		guideClose.Size = UDim2.fromOffset(pxOf(24), pxOf(24))
-		guideClose.TextSize = rect.font(14)
+		local closeSize = math.min(rect.goal.h, math.max(28, rect.touchOnly and 36 or 28))
+		goalClose.AnchorPoint = Vector2.new(1, 0.5)
+		goalClose.Position = UDim2.new(1, -4, 0.5, 0)
+		goalClose.Size = UDim2.fromOffset(closeSize, closeSize)
+		goalClose.TextSize = rect.font(14)
+		goalLabel.Position = UDim2.fromOffset(8, 0)
+		goalLabel.Size = UDim2.new(1, -(closeSize + 16), 1, 0)
 
 		-- launcher prompt: lower centre, clear of both the aim panel and the action cluster
 		do
-			local pw = math.clamp(math.floor(rect.usableW * 0.40), px(230), px(360))
-			local ph = px(96)
-			local px0 = math.floor((rect.W - pw) / 2)
-			-- keep it between the aim panel and the action cluster where they exist
-			local leftLimit = (ui.launcherMode and rect.usableX0) or (rect.aim.x + (aim.Visible and rect.aim.w or 0) + 8)
-			local rightLimit = rect.usableX1 - rect.actions.w - 8
-			if pw > (rightLimit - leftLimit) then
-				pw = math.max(px(200), rightLimit - leftLimit)
-			end
-			px0 = math.clamp(px0, leftLimit, math.max(leftLimit, rightLimit - pw))
-			local py0 = rect.usableY1 - ph - px(12)
+			local pw, ph, px0, py0
 			prompt.AnchorPoint = Vector2.new(0, 0)
-			prompt.Position = UDim2.fromOffset(px0, py0)
-			prompt.Size = UDim2.fromOffset(pw, ph)
-			promptLabel.Position = UDim2.fromOffset(12, 6)
-			promptLabel.Size = UDim2.fromOffset(pw - 60, px(22))
-			promptLabel.TextSize = rect.font(17)
-			promptKeyHint.AnchorPoint = Vector2.new(1, 0)
-			promptKeyHint.Position = UDim2.fromOffset(pw - 10, px(6))
-			promptKeyHint.Size = UDim2.fromOffset(px(24), px(22))
-			promptKeyHint.TextSize = rect.font(14)
-			useBtn.AnchorPoint = Vector2.new(0, 0)
-			useBtn.Position = UDim2.fromOffset(12, ph - px(40))
-			useBtn.Size = UDim2.fromOffset(pw - 24, px(32))
-			useBtn.TextSize = rect.font(16)
-			promptSub.Position = UDim2.fromOffset(12, px(30))
-			promptSub.Size = UDim2.fromOffset(pw - 24, px(18))
-			promptSub.TextSize = rect.font(12)
+			if rect.menuVertical then
+				-- One obvious contextual action in the bottom-center dock, not another floating panel.
+				pw, ph = rect.actions.w, rect.actions.h
+				px0, py0 = rect.actions.x, rect.actions.y
+				promptLabel.Visible = false
+				promptSub.Visible = false
+				promptKeyHint.Visible = false
+				prompt.Position = UDim2.fromOffset(px0, py0)
+				prompt.Size = UDim2.fromOffset(pw, ph)
+				useBtn.Position = UDim2.fromOffset(0, 0)
+				useBtn.Size = UDim2.fromOffset(pw, ph)
+				useBtn.Text = "USE CANNON"
+				useBtn.TextSize = rect.font(17)
+			else
+				pw = math.clamp(math.floor(rect.usableW * 0.40), px(230), px(360))
+				ph = px(96)
+				px0 = math.floor((rect.W - pw) / 2)
+				local leftLimit = (ui.launcherMode and rect.usableX0) or (rect.aim.x + (aim.Visible and rect.aim.w or 0) + 8)
+				local rightLimit = rect.usableX1 - rect.actions.w - 8
+				if pw > (rightLimit - leftLimit) then pw = math.max(px(200), rightLimit - leftLimit) end
+				px0 = math.clamp(px0, leftLimit, math.max(leftLimit, rightLimit - pw))
+				py0 = rect.usableY1 - ph - px(12)
+				prompt.Position = UDim2.fromOffset(px0, py0)
+				prompt.Size = UDim2.fromOffset(pw, ph)
+				promptLabel.Visible = true
+				promptSub.Visible = true
+				promptKeyHint.Visible = true
+				promptLabel.Position = UDim2.fromOffset(12, 6)
+				promptLabel.Size = UDim2.fromOffset(pw - 60, px(22))
+				promptLabel.TextSize = rect.font(17)
+				promptKeyHint.AnchorPoint = Vector2.new(1, 0)
+				promptKeyHint.Position = UDim2.fromOffset(pw - 10, px(6))
+				promptKeyHint.Size = UDim2.fromOffset(px(24), px(22))
+				promptKeyHint.TextSize = rect.font(14)
+				useBtn.Position = UDim2.fromOffset(12, ph - px(40))
+				useBtn.Size = UDim2.fromOffset(pw - 24, px(32))
+				useBtn.Text = "Use Launcher"
+				useBtn.TextSize = rect.font(16)
+				promptSub.Position = UDim2.fromOffset(12, px(30))
+				promptSub.Size = UDim2.fromOffset(pw - 24, px(18))
+				promptSub.TextSize = rect.font(12)
+			end
 		end
 
 		-- exploring banner: its OWN slot in the left-edge stack, directly below the status band.
@@ -10187,7 +11126,7 @@ function UI.create(cb)
 		-- no meaning while walking around.
 		place(hint, rect.hint)
 		hintLabel.TextSize = rect.font(13)
-		hint.Visible = (not isTouch) and (not compact) and (ui.state == "Ready") and ui.launcherMode == true
+		hint.Visible = false -- controls are visible in the grouped aim panel; no extra floating cheat-sheet
 
 		-- compact aim toggle
 		place(aimToggle, rect.aimToggle)
@@ -10197,7 +11136,8 @@ function UI.create(cb)
 		-- toast + banner
 		local toastW = math.min(pxOf(520), rect.usableW)
 		toastFrame.AnchorPoint = Vector2.new(0.5, 1)
-		toastFrame.Position = UDim2.fromOffset(math.floor(vp.X / 2), rect.usableY1 - pxOf(8))
+		local toastBottom = (not compact and rect.aim.y - pxOf(8)) or (rect.usableY1 - pxOf(8))
+		toastFrame.Position = UDim2.fromOffset(math.floor(vp.X / 2), toastBottom)
 		toastFrame.Size = UDim2.fromOffset(toastW, pxOf(34))
 		toastLabel.TextSize = rect.font(16)
 
@@ -10282,30 +11222,40 @@ function UI.create(cb)
 		end)
 	end
 
-	local function fmtAngle(v)
-		if v == math.floor(v) then
-			return string.format("%d deg", v)
-		end
-		return string.format("%.1f deg", v)
+	local function aimBand(value, minimum, maximum)
+		local span = math.max(0.001, maximum - minimum)
+		local amount = math.clamp((value - minimum) / span, 0, 1)
+		if amount < 0.34 then return "LOW" end
+		if amount > 0.66 then return "HIGH" end
+		return "MID"
 	end
 
-	function ui.setWindStatus(windX, spreadRadius, _predictedDistance, starterReachable, fartherReachable)
+	function ui.setWindStatus(windX, spreadRadius, _predictedDistance, reachableNests)
 		local strength = math.floor(math.abs(windX or 0) + 0.5)
 		local direction = (windX or 0) > 0.5 and "WIND RIGHT" or ((windX or 0) < -0.5 and "WIND LEFT" or "CALM WIND")
 		local spread = LaunchMath.spreadLabel(spreadRadius or 0)
-		local nestStatus = fartherReachable and "SKYLINE NEST IN RANGE" or (starterReachable and "MOSSY NEST IN RANGE" or "NO NEST IN RANGE")
+		local names = {}
+		for _, nestId in ipairs(reachableNests or {}) do
+			local nest = Config.Nests.items[nestId]
+			if nest then table.insert(names, string.upper(string.gsub(nest.name, " Nest$", ""))) end
+		end
+		local nestStatus = #names > 0 and ("NESTS IN RANGE: " .. table.concat(names, ", ")) or "NO NEST CENTER IN RANGE"
 		aimTitle.Text = string.format("%s %d | SPREAD %s %.1f ST\n%s", direction, strength, string.upper(spread), spreadRadius or 0, nestStatus)
 		aimTitle.TextColor3 = spread == "Risky" and ORANGE or YELLOW
 	end
 
 	function ui.setAim(yaw, pitch, power)
-		yawLabel.Text = fmtAngle(yaw)
-		pitchLabel.Text = fmtAngle(pitch)
+		if math.abs(yaw) < Config.Aim.quantum then
+			yawLabel.Text = "CENTER"
+		else
+			yawLabel.Text = yaw < 0 and "LEFT" or "RIGHT"
+		end
+		pitchLabel.Text = aimBand(pitch, Config.Aim.pitchMin, Config.Aim.pitchMax)
 		if powerLabel then
 			if type(power) == "number" then
-				powerLabel.Text = string.format("%d%%", math.floor(power + 0.5))
+				powerLabel.Text = aimBand(power, Config.Power.min, Config.Power.max)
 			else
-				powerLabel.Text = "--"
+				powerLabel.Text = "MID"
 			end
 		end
 		if type(power) == "number" then
@@ -10424,7 +11374,7 @@ function UI.create(cb)
 	--- Aiming used to show two: a small "Launch" inside the aim panel and the large "Launch Buster"
 	--- on the right. Both were legal at the same time, so the player had to guess which one mattered.
 	--- There is now exactly one per layout:
-	---   * wide window : the large right-side "Launch Buster" (the obvious, thumb-sized primary)
+	---   * wide window : the bottom-center dock button (grouped with retry and aim controls)
 	---   * compact     : the in-panel "Launch Buster", because on a phone the action cluster sits
 	---                   under the movement thumb-stick and is a poor primary target
 	--- The loser is made INVISIBLE, so it cannot intercept input. Both buttons keep their single
@@ -10482,7 +11432,7 @@ function UI.create(cb)
 		aimExit.Visible = showAim
 		resetBtn.Visible = (state ~= "Loading") and (state ~= "Resolved") and ui.launcherMode
 		shopBtn.Visible = not flying
-		progressionBtn.Visible = false
+		progressionBtn.Visible = not flying
 		petsBtn.Visible = not flying
 		infoBtn.Visible = not flying
 		prompt.Visible = (state == "Ready") and (not ui.launcherMode) and ui.nearLauncher == true
@@ -10490,7 +11440,7 @@ function UI.create(cb)
 		-- there is exactly one place that decides whether they show. assign them nowhere else: doing
 		-- so is how the strips and the badge drifted out of sync (and overlapped) in the first place.
 		ui.syncStatusStack()
-		hint.Visible = (not compact) and (not isTouch) and (not flying) and ui.launcherMode
+		hint.Visible = false
 		if flying then
 			setModal(nil)
 		end
@@ -10503,6 +11453,9 @@ function UI.create(cb)
 	end
 
 	function ui.setSnapshot(snap)
+		if type(snap) ~= "table" then return end
+		ui.setTutorial(TutorialState.fromSnapshot(snap, os.time()))
+		if ui.setCampProgress then ui.setCampProgress(snap) end
 		if ui.applySettings then ui.applySettings(snap.settings) end
 		local p = Config.Progression
 		local level, pet, rebirths = snap.powerLevel or 0, snap.petTier or 0, snap.rebirths or 0
@@ -10644,22 +11597,6 @@ function UI.create(cb)
 			distLabel.Text = ui.lastNextStep
 		end
 		bestsText.Text = string.format("Banked %d | %s\nHatched %d | Last trip: %s", #(snap.bankedEggs or {}), incubating, #(snap.hatchedCreatures or {}), lastTripLabel)
-		if #carried > 0 then
-			local nest = Config.Nests.items[carried[1]]
-			local eggName = nest and nest.eggName or "EGG"
-			goalLabel.Text = string.format("CARRYING %s\nRETURN TO THE GREEN GATE", string.upper(eggName))
-		elseif snap.incubating then
-			local remaining = math.max(0, snap.incubating.startedAt + snap.incubating.duration - os.time())
-			goalLabel.Text = remaining > 0 and string.format("Incubating %s | %ds remaining", snap.incubating.eggId, remaining) or "Egg ready! Visit your incubator to see it hatched."
-		elseif #(snap.bankedEggs or {}) > 0 then
-			goalLabel.Text = string.format("Next: Hatch %s at your base.", Config.Nests.items[snap.bankedEggs[1]].eggName)
-		elseif #(snap.hatchedCreatures or {}) > 0 then
-			goalLabel.Text = "Your hatchery is earning coins. Visit the collector."
-		elseif lastTrip and lastTrip.outcome then
-			goalLabel.Text = string.format("Last trip: %s. Wallet: %s coins. Next: launch for Mossy Nest.", lastTripLabel, commas(coins))
-		else
-			goalLabel.Text = "Walk to the cannon. Your first target is Mossy Nest."
-		end
 		bestsText.Text = string.format("Banked %d eggs | %s\nHatched %d | Last trip: %s", #(snap.bankedEggs or {}), incubating, #(snap.hatchedCreatures or {}), lastTripLabel)
 		ui.setShopHint(nil)
 		ui.updateSaveStatus(snap.status)
@@ -10681,13 +11618,66 @@ function UI.create(cb)
 		shopNote.Visible = (text ~= nil and text ~= "")
 	end
 
-	-- Honest audio reporting. Pass Sfx.summary(); this panel never guesses.
+	-- Honest audio reporting. Pass configured capability, not just a saved preference.
 	function ui.setAudioStatus(text)
 		audioLabel.Text = tostring(text or "")
+	end
+	ui.setAudioAvailability = function(effectsAvailable, musicAvailable)
+		audioAvailability.effects = effectsAvailable == true
+		audioAvailability.music = musicAvailable == true
+		refreshSettingLabels()
+	end
+
+	ui.dailyLine = ""
+	ui.communityLine = ""
+	ui.tutorialInstruction = ""
+	function ui.refreshGoalText()
+		local lines = {}
+		if guidanceEnabled and not tutorialDismissed and ui.tutorialInstruction ~= "" then
+			table.insert(lines, ui.tutorialInstruction)
+		end
+		if ui.dailyLine ~= "" then table.insert(lines, ui.dailyLine) end
+		if ui.communityLine ~= "" then table.insert(lines, ui.communityLine) end
+		goalLabel.Text = table.concat(lines, "\n")
+		goalLabel.TextSize = (#lines >= 3 and 12) or (#lines == 2 and 13) or 15
+		if ui.syncStatusStack then ui.syncStatusStack() end
+	end
+	function ui.setCampProgress(snap)
+		local daily = snap and snap.dailyChallenge
+		if daily then
+			ui.dailyLine = daily.complete
+				and string.format("DAILY DONE! +%d coins", daily.reward or 0)
+				or string.format("DAILY: %s (%d/%d) · +%d", daily.title or "Challenge", daily.progress or 0, daily.target or 1, daily.reward or 0)
+		else
+			ui.dailyLine = ""
+		end
+		local target = snap and snap.communityTarget or 12
+		local count = snap and snap.communityEggs or 0
+		local shown = target > 0 and (count % target) or count
+		if count > 0 and shown == 0 then shown = target end
+		local reward = snap and snap.communityReward or 35
+		ui.communityLine = string.format("CAMP GOAL: %d/%d eggs · +%d coins each", shown, target, reward)
+		ui.refreshGoalText()
+	end
+	function ui.setTutorial(tutorial)
+		if type(tutorial) ~= "table" then return end
+		ui.tutorialState = tutorial.id
+		ui.tutorialInstruction = tutorial.instruction or ""
+		if tutorial.id == "approach" then
+			local starter = Config.Nests.items.starter
+			local coinsPerMinute = math.floor((starter.coinRate or 0) * 60)
+			ui.tutorialInstruction = string.format(
+				"Walk to the cannon and aim for %s. Bank and hatch its egg to earn %d coins/min.",
+				starter.name,
+				coinsPerMinute
+			)
+		end
+		ui.refreshGoalText()
 	end
 
 	-- Used by tests / the build to assert the control exists rather than assuming it does.
 	ui.audioControls = { label = audioLabel, button = audioBtn }
+	ui.tutorialControls = { objective = goalLabel, dismiss = goalClose }
 
 	--- Single source of truth for the left-edge status stack.
 	---
@@ -10696,14 +11686,15 @@ function UI.create(cb)
 	--- state machine has turned off, and cannot hide one it turned on.
 	function ui.syncStatusStack()
 		local ready = ui.state == "Ready"
-		local exploring = ready and (not ui.launcherMode)
 		local aiming = ready and ui.launcherMode == true
-		if exploringBanner then
-			exploringBanner.Visible = exploring and (not isTouch) and (not compact)
-		end
+		if exploringBanner then exploringBanner.Visible = false end
 		if goal then
-			goal.Visible = ready
-			goalLabel.Visible = ready and not aiming
+			local showObjective = ready and guidanceEnabled and not tutorialDismissed and not ui.photoMode
+			local showCampStatus = ready and not ui.photoMode and (ui.dailyLine ~= "" or ui.communityLine ~= "")
+			local showStatus = showObjective or showCampStatus
+			goal.Visible = showStatus
+			goalLabel.Visible = showStatus and not aiming
+			goalClose.Visible = showObjective and not aiming
 			aimTitle.Visible = aiming
 		end
 	end
@@ -10881,12 +11872,7 @@ function UI.create(cb)
 		end
 	end)
 	progressionBtn.Activated:Connect(function()
-		if shop.Visible and showingProgression then
-			setModal(nil)
-		else
-			setShopTab(true)
-			setModal("shop")
-		end
+		if cb.onCheer then cb.onCheer() end
 	end)
 	infoBtn.Activated:Connect(function()
 		if info.Visible then
@@ -10906,38 +11892,14 @@ function UI.create(cb)
 	end)
 
 	-------------------------------------------------------------------------------------------------
-	-- guide (session only)
+	-- dismissible objective (session-only dismissal; snapshot-derived tutorial state is retained)
 	-------------------------------------------------------------------------------------------------
-	local guideStep = 0
-	local function renderGuide()
-		if not guidanceEnabled or guideStep >= 3 or ui.guideDismissed then
-			guide.Visible = false
-			return
-		end
-		guide.Visible = true
-		if guideStep == 0 then
-			guideLabel.Text = "1/3  Aim for the starter nest."
-		elseif guideStep == 1 then
-			guideLabel.Text = "2/3  Launch, grab an egg, then escape."
-		else
-			guideLabel.Text = "3/3  Bank your egg and start its incubation."
-		end
-	end
-	ui.refreshGuide = renderGuide
-	guideClose.Activated:Connect(function()
+	ui.dismissTutorial = function()
+		tutorialDismissed = true
 		ui.guideDismissed = true
-		guide.Visible = false
-	end)
-	function ui.guideAdvance(step)
-		guideStep = math.max(guideStep, step)
-		renderGuide()
+		if ui.refreshGoalText then ui.refreshGoalText() elseif ui.syncStatusStack then ui.syncStatusStack() end
 	end
-	function ui.guideOfferUpgrade(show)
-		if show and guideStep < 2 then
-			guideStep = 2
-		end
-		renderGuide()
-	end
+	goalClose.Activated:Connect(ui.dismissTutorial)
 
 	-------------------------------------------------------------------------------------------------
 	-- banner
@@ -11066,11 +12028,10 @@ function UI.create(cb)
 	end
 
 	function ui.setPhotoMode(on)
-		-- During flight the flight HUD stays: coins, live score and distance must remain readable
-		-- (brief §4). Only the optional strips are hidden.
+		-- Keep one objective strip; photo mode may hide it without changing snapshot-derived progress.
 		stats.Visible = true
-		goal.Visible = (not on) and ui.state == "Ready"
-		guide.Visible = (not on) and guidanceEnabled and (guideStep < 3) and (not ui.guideDismissed)
+		ui.photoMode = on == true
+		ui.syncStatusStack()
 	end
 
 	applyLayoutNow()
@@ -11098,7 +12059,6 @@ function UI.create(cb)
 		end
 	end
 
-	renderGuide()
 	ui.canLaunch = false
 	ui.showPanel = setModal
 	ui.relayout = applyLayoutNow

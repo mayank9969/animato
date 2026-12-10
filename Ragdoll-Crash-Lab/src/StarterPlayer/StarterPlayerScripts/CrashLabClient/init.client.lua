@@ -74,17 +74,18 @@ local S = {
 	lastSent = 0,
 	welcomed = false,      -- cinematic A plays once per session
 	springSeen = 0,        -- highest spring tier already celebrated
-	guideAim = false,
-	guideLaunched = false,
 	hitSinceLaunch = false, -- so CRT lines only fire once per run
 	crashCounted = 0,
 	power = Config.Power.default, -- operator power/distance setting, sent with every aim update
-	launcherMode = false,  -- true while aiming at the launcher, false while walking around
-	nearLauncher = false,  -- standing on the operator deck (drives the "Use Launcher" prompt)
+	launcherMode = false,  -- true while aiming at a reserved public cannon
+	nearLauncher = false,  -- standing by a public cannon (drives the "Use Launcher" prompt)
+	selectedCannon = nil,
+	cannonPending = false,
 }
 
 -- One reset request in flight at a time (the server also rejects duplicates).
 local resetPending = false
+local zoneConn, zonePart, zoneWarned, zoneDestroyConn = nil, nil, false, nil
 
 -- The airborne whistle. One handle, created on launch, stopped on resolve/reset: a loop that
 -- outlives its run is the classic audio bug this build refuses to ship.
@@ -149,16 +150,24 @@ local function refreshPreview()
 	local groundY = origin.Position.Y + Config.Launch.hoverHeight
 	local points, landed = LaunchMath.trajectory(startPos, velocity, groundY, 160, 0.05)
 	local _, predictedD, predictedX = LaunchMath.predictedLanding(origin, startPos, baseVelocity, groundY, windX)
+	local courseOrigin = folder:GetAttribute("CourseOrigin") or origin
+	local predictedWorld = origin:PointToWorldSpace(Vector3.new(predictedX, 0, -predictedD))
+	local courseD, courseX = LaunchMath.toLane(courseOrigin, predictedWorld)
 	local petLuck = S.snap.effectivePetPerk and S.snap.effectivePetPerk.type == "luck" and S.snap.effectivePetPerk.value or 0
 	local radius = LaunchMath.spreadRadius(predictedD, (S.snap.tiers and S.snap.tiers.luck) or 0, petLuck)
 	local function centerCanLandIn(nest)
-		local dx, dd = predictedX - nest.x, predictedD - nest.d
+		local dx, dd = courseX - nest.x, courseD - nest.d
 		return dx * dx + dd * dd <= nest.radius * nest.radius
 	end
 	-- Reachability describes this exact aim/power setting, not the cannon's theoretical maximum.
-	local starterReachable = centerCanLandIn(Config.Nests.items.starter)
-	local fartherReachable = centerCanLandIn(Config.Nests.items.farther)
-	if ui and ui.setWindStatus then ui.setWindStatus(windX, radius, predictedD, starterReachable, fartherReachable) end
+	-- Include every configured nest so Bramble is never omitted from the player's shot readout.
+	local reachableNests = {}
+	for _, nestId in ipairs(Config.Nests.order) do
+		if centerCanLandIn(Config.Nests.items[nestId]) then
+			table.insert(reachableNests, nestId)
+		end
+	end
+	if ui and ui.setWindStatus then ui.setWindStatus(windX, radius, predictedD, reachableNests) end
 	Effects.showPreview(points, landed, radius)
 end
 
@@ -180,10 +189,6 @@ local function setAim(yaw, pitch, power)
 		S.dirty = true
 		ui.setAim(yaw, pitch, S.power)
 		refreshPreview()
-		if not S.guideAim then
-			S.guideAim = true
-			ui.guideAdvance(1)
-		end
 		-- any aim input cancels cinematic A immediately (brief §4)
 		Cinematics.cancelAll()
 	end
@@ -261,11 +266,12 @@ end
 -- Where the cannon actually points. Used as the 3D origin for the launch cues; nil simply means
 -- "play it flat", so a missing model degrades the mix, never the game.
 local function muzzlePosition()
-	local folder = findLaneFolder()
-	if not folder then
-		return nil
-	end
-	local launcher = folder:FindFirstChild("Launcher")
+	local lanesRoot = workspace:FindFirstChild("CrashLabLanes")
+	local world = lanesRoot and lanesRoot:FindFirstChild("SharedWorld")
+	local static = world and world:FindFirstChild("Static")
+	if not static then return nil end
+	local stationId = S.selectedCannon or "center"
+	local launcher = static:FindFirstChild("Launcher_" .. stationId)
 	local barrel = launcher and launcher:FindFirstChild("Barrel")
 	local muzzle = barrel and barrel:FindFirstChild("MuzzleHole")
 	if muzzle and muzzle:IsA("BasePart") then
@@ -297,6 +303,11 @@ end
 
 --- Take the player out of aiming, back to normal walking. Never awards anything.
 local function leaveLauncher(quiet)
+	if S.selectedCannon or S.cannonPending then
+		remotes.CannonStation:FireServer("release")
+	end
+	S.selectedCannon = nil
+	S.cannonPending = false
 	if not S.launcherMode then
 		-- Still re-assert the default camera: this is the recovery path for errors and respawns.
 		CameraRig.explore()
@@ -316,29 +327,31 @@ local function leaveLauncher(quiet)
 	end
 end
 
---- Put the player into the framed aiming view. Refuses outside a launchable Ready state.
+--- Request a nearby public station. The server grants the reservation before the aim camera opens.
 local function enterLauncher()
-	if S.launcherMode then
-		return
-	end
-	if S.state ~= "Ready" then
-		return
-	end
+	if S.launcherMode or S.cannonPending or S.state ~= "Ready" then return end
 	local lane = findLaneFolder()
-	if not lane then
-		return -- nothing to aim at yet; stay walking rather than freeze in a dead camera
+	local stationId = zonePart and zonePart:GetAttribute("CannonId")
+	if not lane or type(stationId) ~= "string" then return end
+	S.cannonPending = true
+	remotes.CannonStation:FireServer(stationId)
+end
+
+local function acceptCannonSelection(stationId, stationOrigin)
+	if not S.cannonPending or S.state ~= "Ready" then
+		remotes.CannonStation:FireServer("release")
+		return
 	end
+	S.cannonPending = false
+	S.selectedCannon = stationId
 	S.launcherMode = true
-	-- Entering the aim view starts from a clean slate: no owner, no half-drained accumulator, so a
-	-- gesture that belonged to walking can never supply the first aim delta. Guarded because
-	-- clearTouchGestures is ASSIGNED later in the file (it is a global, not a forward-declared
-	-- local), so a call before that assignment would be indexing nil.
-	if clearTouchGestures then
-		clearTouchGestures()
-	end
+	if clearTouchGestures then clearTouchGestures() end
 	ui.setLauncherMode(true)
-	CameraRig.ready(lane)
+	local lane = findLaneFolder()
+	if lane and typeof(stationOrigin) == "CFrame" then lane:SetAttribute("Origin", stationOrigin) end
+	if lane then CameraRig.ready(lane) else CameraRig.explore() end
 	ui.setPhotoMode(false)
+	refreshPreview()
 	Sfx.play("uiClick")
 end
 
@@ -361,10 +374,6 @@ local function launch()
 		stopFallSfx()
 		if torso and torso:IsA("BasePart") then
 			fallSfx = Sfx.loop("streamerFly", torso)
-		end
-		if not S.guideLaunched then
-			S.guideLaunched = true
-			ui.guideAdvance(2)
 		end
 	end
 end
@@ -395,6 +404,9 @@ ui = UI.create({
 	onRetry = reset,
 	onEnterLauncher = enterLauncher,
 	onExitLauncher = leaveLauncher,
+	onCheer = function()
+		remotes.Cheer:FireServer()
+	end,
 	onBuy = function(id)
 		remotes.Buy:FireServer(id)
 	end,
@@ -481,7 +493,10 @@ ui.setAim(S.yaw, S.pitch)
 ui.setState("Loading", false)
 -- The help panel shows what the audio system actually resolves to, not what we wish it did.
 if ui.setAudioStatus then
-	ui.setAudioStatus(Sfx.summary())
+	local audio = Sfx.status()
+	local musicConfigured = Sfx.musicConfigured()
+	ui.setAudioStatus(Sfx.summary() .. " | Music: " .. (musicConfigured and "configured" or "not configured"))
+	if ui.setAudioAvailability then ui.setAudioAvailability(audio.audible, musicConfigured) end
 end
 -- One loop, started once, as soon as the HUD exists. Called behind the idempotent guard so a
 -- reconnect or a re-entry cannot add a second.
@@ -529,11 +544,22 @@ end)
 
 remotes.ExpeditionEvent.OnClientEvent:Connect(function(event)
 	if type(event) ~= "table" then return end
-	local eggLabel = "egg"
+	if event.t == "dailyCompleted" then
+		Sfx.play("goodShot")
+		ui.toast(string.format("Daily challenge complete! +%d coins", event.reward or 0), Color3.fromRGB(255, 222, 120))
+		return
+	elseif event.t == "campMilestone" then
+		Sfx.play("goodShot")
+		ui.toast(string.format("Camp goal reached! The whole group earned %d coins!", event.reward or 0), Color3.fromRGB(150, 255, 180))
+		return
+	end
+	local eggLabel, creatureLabel = "egg", "creature"
 	if event.eggs and event.eggs[1] and Config.Nests.items[event.eggs[1]] then
-		eggLabel = Config.Nests.items[event.eggs[1]].eggName
+		local nest = Config.Nests.items[event.eggs[1]]
+		eggLabel, creatureLabel = nest.eggName, nest.hatchlingName or "creature"
 	elseif event.eggId and Config.Nests.items[event.eggId] then
-		eggLabel = Config.Nests.items[event.eggId].eggName
+		local nest = Config.Nests.items[event.eggId]
+		eggLabel, creatureLabel = nest.eggName, nest.hatchlingName or "creature"
 	end
 	local messages = {
 		captured = "Caught! Your egg returned to its nest. Try another launch.",
@@ -541,7 +567,8 @@ remotes.ExpeditionEvent.OnClientEvent:Connect(function(event)
 		collected = string.format("Collected %d hatchery coins.", event.amount or 0),
 		hatchery = "Incubator updated.",
 		returned = string.format("Safe return! Banked %s. Hatch it just beyond the gate.", eggLabel),
-		hatched = string.format("%s hatched! It is earning coins at your collector.", eggLabel),
+		returnedEmpty = "No egg to bank. Return to the cannon and retry Mossy Nest.",
+		hatched = string.format("Your %s hatched from the %s! It is earning coins at your collector.", creatureLabel, eggLabel),
 	}
 	if event.t == "hatchery" then
 		messages.hatchery = event.started and "Incubation started! It will hatch automatically when the timer ends." or (event.hatched and "Egg hatched! Your creature is earning coins now." or string.format("Incubator ready in %d seconds.", event.remaining or 0))
@@ -558,9 +585,6 @@ remotes.ExpeditionEvent.OnClientEvent:Connect(function(event)
 		if event.t == "returned" then Sfx.play("goodShot") elseif event.t == "hatched" then Sfx.play("goodShot") end
 		ui.toast(messages[event.t])
 	end
-	if event.t == "expeditionLanding" then
-		ui.toast(event.nestId and ("Landed at " .. tostring(event.nestId) .. " Nest. Grab the egg!") or "Landed! Find the nearest egg nest.")
-	end
 end)
 
 local ProximityPromptService = game:GetService("ProximityPromptService")
@@ -576,7 +600,22 @@ remotes.RunEvent.OnClientEvent:Connect(function(ev)
 	if type(ev) ~= "table" then
 		return
 	end
-	if ev.t == "state" then
+	if ev.t == "cheer" then
+		local sender = tostring(ev.displayName or "A camper")
+		ui.toast(sender == player.DisplayName and "You sent a camp cheer!" or (sender .. " is cheering you on!"))
+	elseif ev.t == "cannonSelected" then
+		acceptCannonSelection(ev.stationId, ev.stationOrigin)
+	elseif ev.t == "cannonQueued" then
+		S.cannonPending = true
+		ui.toast(string.format("You’re in line for the cannon · place %d. Step away to leave the line.", ev.queuePosition or 1))
+	elseif ev.t == "cannonDenied" then
+		S.cannonPending = false
+		ui.toast(ev.reason or "That cannon is busy. Try another one!")
+	elseif ev.t == "state" then
+		if typeof(ev.origin) == "CFrame" then
+			local lane = findLaneFolder()
+			if lane then lane:SetAttribute("Origin", ev.origin) end
+		end
 		-- A server-flagged respawn means the character is being rebuilt: drop aiming first so the new
 		-- character gets the default camera and controls instead of a Scriptable camera nobody owns.
 		if ev.respawn then
@@ -592,7 +631,11 @@ remotes.RunEvent.OnClientEvent:Connect(function(ev)
 	elseif ev.t == "expeditionLanding" then
 		CameraRig.impulse(0.12)
 		leaveLauncher(true)
-		ui.toast(ev.nestId and ("Landed at " .. tostring(ev.nestId) .. " Nest. Grab the egg!") or "Landed! Find the nearest egg nest.")
+		local rating = ev.rating or "NICE FLIGHT"
+		local distance = math.floor(ev.distance or 0)
+		local nest = ev.nestId and Config.Nests.items[ev.nestId]
+		local landing = nest and ("Landed at " .. nest.name .. "! Grab the egg!") or "Landed! Find the nearest egg nest."
+		ui.toast(string.format("%s · %d studs! %s", rating, distance, landing))
 	elseif ev.t == "upgraded" then
 		-- server-confirmed purchase: play the "(installed)" presentation beat
 		Sfx.duck("upgrade")
@@ -988,7 +1031,6 @@ end)
 -------------------------------------------------------------------------------------------------
 -- The server builds an invisible trigger volume over the deck. Standing in it (or very near it) is
 -- what makes the prompt appear, so the player is never invited to press a key that does nothing.
-local zoneConn, zonePart, zoneWarned, zoneDestroyConn = nil, nil, false, nil
 --- Pure proximity test: is this character inside (or just at the edge of) the trigger volume?
 --- Extracted from the Heartbeat callback so it can be tested directly rather than only inferred
 --- from a running game. A nil root or part is NOT near -- that is the "no character / zone
@@ -1008,23 +1050,27 @@ local function isInsideZone(zone, root)
 		and math.abs(rel.Y) <= zone.Size.Y / 2 + NEAR_PAD_Y
 end
 
--- Resolve the real trigger volume. The hierarchy is
---   Workspace.CrashLabLanes.Lane1.Static.ControlDeck.LauncherZone
--- and the previous version looked for ControlDeck as a direct child of the lane, which never
--- matched -- so the prompt could never appear and E could never enter aiming. `Static` is the
--- folder CourseBuilder.buildStatic creates, so it has to be resolved first.
+-- Resolve the nearest of the three server-built public cannon zones. The player still has a small
+-- personal data/run folder, but the camp and stations are shared by everyone in the server.
 local function findZone()
-	local lane = findLaneFolder()
-	if not lane then
-		return nil
+	local lanesRoot = workspace:FindFirstChild("CrashLabLanes")
+	local world = lanesRoot and lanesRoot:FindFirstChild("SharedWorld")
+	local static = world and world:FindFirstChild("Static")
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if not static or not root then return nil end
+	local nearest, nearestDistance = nil, math.huge
+	for _, station in ipairs(Config.Cannons.stations) do
+		local deck = static:FindFirstChild("ControlDeck_" .. station.id)
+		local zone = deck and deck:FindFirstChild("LauncherZone")
+		if zone and zone:IsA("BasePart") then
+			local distance = (zone.Position - root.Position).Magnitude
+			if distance < nearestDistance then
+				nearest, nearestDistance = zone, distance
+			end
+		end
 	end
-	local static = lane:FindFirstChild("Static")
-	local deck = static and static:FindFirstChild("ControlDeck")
-	local zone = deck and deck:FindFirstChild("LauncherZone")
-	if zone and zone:IsA("BasePart") then
-		return zone
-	end
-	return nil
+	return nearest
 end
 
 local function clearZoneState()
@@ -1062,7 +1108,7 @@ local function watchZone()
 			zoneWarned = true
 			local lane = findLaneFolder()
 			if lane then
-				warn("[CrashLab] LauncherZone not found under " .. lane:GetFullName() .. ".Static.ControlDeck -- Use Launcher will be unavailable until it exists")
+				warn("[CrashLab] No shared CannonId zone found under Workspace.CrashLabLanes.SharedWorld.Static")
 			end
 		end
 		return
@@ -1105,11 +1151,17 @@ local function watchZone()
 		-- pinned to the launcher, so once they are clear of it we drop back to walking rather than
 		-- leave them behind a camera that no longer follows them. A short grace period avoids
 		-- exiting on the boundary jitter.
-		if S.launcherMode and not S.nearLauncher then
+		if (S.launcherMode or S.cannonPending) and not S.nearLauncher then
 			S.offDeckSince = S.offDeckSince or os.clock()
 			if os.clock() - S.offDeckSince > 1.2 then
 				S.offDeckSince = nil
-				leaveLauncher()
+				if S.launcherMode then
+					leaveLauncher()
+				else
+					remotes.CannonStation:FireServer("release")
+					S.cannonPending = false
+					ui.toast("You left the line. Head back to a cannon when you’re ready!")
+				end
 			end
 		else
 			S.offDeckSince = nil
