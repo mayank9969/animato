@@ -172,6 +172,34 @@ do
 	truthy("the sound summary is available to the UI", env.audioSummary() ~= nil)
 end
 
+-------------------------------------------------------------------------------------------------
+-- 7. Pet Dispenser & Pets Inventory modal regression
+-------------------------------------------------------------------------------------------------
+do
+	local UI = env.loadedModules.UI
+	local hatchCalls = 0
+	local testUi = UI.create({
+		onHatchPet = function()
+			hatchCalls = hatchCalls + 1
+		end,
+	})
+	truthy("UI.create exposes openDispenser", type(testUi.openDispenser) == "function")
+	truthy("UI.create exposes closeDispenser", type(testUi.closeDispenser) == "function")
+
+	testUi.openDispenser()
+	check("openDispenser sets ui.modalOpen = true", testUi.modalOpen, true)
+
+	testUi.closeDispenser()
+	check("closeDispenser resets ui.modalOpen = false", testUi.modalOpen, false)
+
+	-- Dismissing dispenser stops Auto Hatch from scheduling another batch after an in-flight batch finishes
+	testUi.openDispenser()
+	testUi.onHatchResult({ ok = true, hatched = { { uid = "u1", id = "conePup" } }, coins = 300 })
+	testUi.closeDispenser()
+	check("closing dispenser leaves ui.modalOpen = false", testUi.modalOpen, false)
+	check("no extra hatch scheduled after close", hatchCalls, 0)
+end
+
 print("")
 if results.fail == 0 then
 	print("BOOT ORDER CHECKS PASSED")
