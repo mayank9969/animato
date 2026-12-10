@@ -22,6 +22,14 @@ PetService.init()
 local ExpeditionService = require(script.Parent.ExpeditionService)
 ExpeditionService.init()
 local PlayerState = require(script.Parent.PlayerState)
+-- Saving is asynchronous; publish status transitions from the authoritative profile so the client
+-- can distinguish unsaved, actively saving, confirmed saved, and failed states in real time.
+DataService.setStatusChanged(function(profile)
+	local player = profile and profile.player
+	if player and LaneService.get(player) then
+		PlayerState.push(player)
+	end
+end)
 local CampService = require(script.Parent.CampService)
 local StudioQAService = require(script.Parent.StudioQAService)
 StudioQAService.init()

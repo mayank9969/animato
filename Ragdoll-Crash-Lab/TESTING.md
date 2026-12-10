@@ -11,16 +11,18 @@ node tools/build-rbxlx.mjs
 cp RagdollCrashLab.rbxlx ../public/RagdollCrashLab.rbxlx
 ```
 
-The historical `run-scoring-tests.mjs` command now delegates to the redesign suite and actual client boot harness. Current headless coverage includes Luau compilation, launch reach and crosswind direction, Luck spread bounds, legacy v1 record migration, world/remote integration contracts, server reward retirement, and client startup. The separate Roblox API check validates used engine members against the checked-in API index. These checks do not simulate Roblox physics or a live DataStore.
+The historical `run-scoring-tests.mjs` command delegates to the egg-retrieval suite and actual client boot harness. Headless coverage includes Luau compilation, launch reach/crosswind/spread, migration, tutorial selection/render replacement, save-status transitions using a fake in-memory DataStore, Studio session isolation assertions, integration contracts, and client startup. The separate Roblox API check validates used engine members against the checked-in API index. These checks do not simulate Roblox physics, Roblox Studio, or a live DataStore.
 
 Latest validation in this branch:
 
-- Egg retrieval unit assertions: **26 passed**, including a simplified first-escape timing model and signed-crosswind landing predictions.
-- Integration assertions: **13 passed**, including readout visibility wiring, marked starter path and capture cleanup contracts.
-- Actual `init.client.lua` boot harness: **passed**.
-- Luau syntax: **26 source files compiled**.
-- Roblox API member check: **26 source files passed**.
-- `.rbxlx` build and copy: generated from current `src/` and copied to `public/`.
+- Egg retrieval assertions: **33 passed**.
+- Save-status assertions: **11 passed**, including `new → unsaved → saving → saved`, failed write, and fake Studio session with zero DataStore reads/writes.
+- Tutorial assertions: **14 passed**, including launcher entry, landing, caught with/without an egg, prior banked inventory, safe return/bank, incubation/hatch, reset, retry, and one instruction per selector result.
+- Integration assertions: **49 passed**.
+- Actual `init.client.lua` boot + rendered tutorial/save-label checks: **passed**; six responsive layout cases passed.
+- Luau syntax: **30 source files compiled**.
+- Roblox API member check: **30 source files passed**.
+- `.rbxlx` was rebuilt from current `src/`; root and `public/` copies match. Studio play-testing remains pending.
 
 ## Starter escape source audit (not a Studio measurement)
 
@@ -30,7 +32,12 @@ The lane-local geometry places Mossy Nest at `d=95`, its guardian 9 studs farthe
 
 Roblox Studio is not available in the headless authoring environment. Do not mark the following as passed until tested in Studio:
 
-- [ ] Open the rebuilt `RagdollCrashLab.rbxlx`, press Play, and check client/server Output for startup errors.
+- [ ] Open this branch's rebuilt `Ragdoll-CrashLab/RagdollCrashLab.rbxlx` (not an older `Test-*.rbxlx` copy), press Play, and check client/server Output for startup errors.
+- [ ] Verify tutorial order in Play: launch, reach nest, pick up egg, evade guardian, safe-gate return/bank, incubate; confirm each old instruction disappears.
+- [ ] Verify caught with no egg and caught while carrying an egg both clear carry guidance and show retry; check tutorial after reset/respawn and successful banking.
+- [ ] Confirm Studio shows a persistent `STUDIO TEST` status and performs no production DataStore reads/writes; disposable profiles are not persistence evidence.
+- [ ] Keep live DataStore tests separate. Production save transitions were exercised only against the suite's fake in-memory store; do not risk real player data.
+- [ ] Confirm silent audio configuration produces no invalid asset-type Output warning. Music is unverified while no authorized uploaded audio ID is configured.
 - [ ] Confirm walking, jumping, launcher interaction, aiming, wind arrow, predicted landing marker and spread ring.
 - [ ] Check fresh-player default shot reaches the starter nest; test Cannon Power reach to the farther nest.
 - [ ] Confirm Luck and pet Luck tighten spread without changing reach.

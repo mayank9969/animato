@@ -5,8 +5,8 @@
 --   Every effect is a real, project-owned .ogg under assets/audio/ (built by tools/gen-audio.mjs
 --   from oscillators and filtered noise - no samples, no borrowed ids). Each one is registered in
 --   Config.Audio.sfx. If an id is missing or empty, that cue is SIMPLY SILENT: nothing is
---   substituted, no placeholder id is guessed, and Config.Audio.enabled stays false so the HUD can
---   say "Not saving / no audio" honestly.
+	--   substituted, no placeholder id is guessed, and Config.Audio.enabled stays false so the HUD can
+--   report that audio is unavailable without making playback warnings for this expected state.
 --
 -- WHY IDS, NOT FILE PATHS
 --   A published place cannot read a file out of the repository. Sounds have to be uploaded to the
@@ -68,7 +68,6 @@ local MIN_GAP = 0.045 -- ignore a second identical cue within this window (touch
 local live = {}       -- [Sound] = cue name (so priority is enforceable, not decorative)
 local lastPlayed = {} -- [cue] = os.clock()
 local folder, uiFolder
-local warnShown = false
 local playedCount, suppressedCount = 0, 0
 
 local function now()
@@ -138,8 +137,6 @@ function Sfx.init()
 	if folder then
 		return
 	end
-	local enabled = A.enabled == true
-
 	folder = Instance.new("Folder")
 	folder.Name = "CrashLabSfx3D"
 	folder.Parent = SoundService
@@ -148,20 +145,8 @@ function Sfx.init()
 	uiFolder.Name = "CrashLabSfxUI"
 	uiFolder.Parent = SoundService
 
-	if not warnShown then
-		warnShown = true
-		local st = Sfx.status()
-		if not enabled then
-			warn("[CrashLab] Audio disabled in Config.Audio.enabled; the run will be silent.")
-		elseif not st.audible then
-			-- The honest version of "audio is not configured yet". Said once, not every frame.
-			warn(
-				"[CrashLab] No sound effects registered. assets/audio/*.ogg exist in the repository, "
-					.. "but a published place can only play uploaded assets: upload them and put the "
-					.. "rbxassetid:// ids in Config.Audio.sfx. Until then this build is silent by design."
-			)
-		end
-	end
+	-- Missing uploads are an expected configuration state, not a runtime fault. Settings reports
+	-- unavailable audio; keep Output quiet unless actual playback itself raises an error.
 	pcall(function()
 		RunService.Heartbeat:Connect(function()
 			-- cheap: only walks the table, and the table is bounded by MAX_LIVE
@@ -420,7 +405,6 @@ local effectsMuted = false
 local duckUntil = 0
 local musicTarget = nil      -- the volume we are fading toward, before mute/duck
 local musicTween = nil       -- { from, to, t0, dur }
-local musicMissingWarned = false
 
 --- Resolve the music id from Config.Audio.music, NOT from the effects table.
 ---
@@ -474,10 +458,7 @@ function Sfx.musicStart()
 		return music
 	end
 	if not Sfx.musicConfigured() then
-		if not musicMissingWarned then
-			musicMissingWarned = true
-			warn("[CrashLab] Music has no usable id in Config.Audio.music.id; running without music.")
-		end
+		-- Empty/unuploaded audio is a deliberate silent configuration, not a warning condition.
 		return nil
 	end
 	local started = nil

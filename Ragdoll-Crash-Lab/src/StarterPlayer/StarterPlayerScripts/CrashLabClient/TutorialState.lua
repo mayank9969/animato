@@ -47,6 +47,16 @@ function TutorialState.fromSnapshot(snapshot, now)
 		return step("syncing", "Checking your egg status...")
 	end
 
+	-- A completed expedition without a banked egg must explicitly lead to a retry. Check this
+	-- before old inventory/hatchery state so earlier progress cannot mask the latest trip result.
+	local lastTrip = snapshot.lastTrip
+	if type(lastTrip) == "table" and (lastTrip.outcome == "Captured" or lastTrip.outcome == "Fell" or lastTrip.outcome == "Empty") then
+		if count(lastTrip.eggs) > 0 then
+			return step("retryLostEgg", "Caught with the egg — it returned to its nest. Retry Mossy Nest.")
+		end
+		return step("retry", "No egg was banked. Return to the cannon and retry Mossy Nest.")
+	end
+
 	-- Incubation is actionable only after the server has moved an egg out of the banked list and
 	-- created the incubation record. A completed timer is not collection-ready until the server
 	-- moves the egg into hatchedCreatures.
@@ -68,15 +78,7 @@ function TutorialState.fromSnapshot(snapshot, now)
 		return step("collect", "Your creature hatched and is earning coins. Visit the collector.")
 	end
 
-	local lastTrip = snapshot.lastTrip
-	if type(lastTrip) == "table" and (lastTrip.outcome == "Captured" or lastTrip.outcome == "Fell" or lastTrip.outcome == "Empty") then
-		if count(lastTrip.eggs) > 0 then
-			return step("retryLostEgg", "Caught with the egg — it returned to its nest. Retry Mossy Nest.")
-		end
-		return step("retry", "No egg was banked. Return to the cannon and retry Mossy Nest.")
-	end
-
-	return step("approach", "Walk to the cannon and aim for Mossy Nest.")
+	return step("approach", "Walk to the cannon and launch toward Mossy Nest.")
 end
 
 return TutorialState

@@ -1933,7 +1933,21 @@ local DataService = {}
 
 local profiles = {}
 local store = nil
+local statusChanged = nil
 local studioSession = false
+
+local function setStatus(profile, status)
+	if profile.status == status then return end
+	profile.status = status
+	if statusChanged then
+		-- Status reporting must never interrupt persistence work.
+		pcall(statusChanged, profile)
+	end
+end
+
+function DataService.setStatusChanged(callback)
+	statusChanged = type(callback) == "function" and callback or nil
+end
 pcall(function()
 	studioSession = RunService:IsStudio()
 end)
@@ -2126,8 +2140,9 @@ function DataService.load(player)
 		sessionOnly = false,
 		ready = false,
 		dirty = false,
+		revision = 0,
 		saving = false,
-		status = "loading", -- "loading" | "saved" | "session"
+		status = "loading", -- loading | new | unsaved | saving | saved | failed | session
 		qaGrantedEggs = {}, -- Studio-session annotations; never part of profile.data or a save
 		qaGrantedPets = 0,
 		qaLastPayout = 0,
@@ -2165,7 +2180,9 @@ function DataService.load(player)
 	if ok then
 		profile.data = sanitize(result)
 		profile.loaded = true
-		profile.status = "saved"
+		-- A successful nil read confirms this is a new profile, not a persisted save. Only a
+		-- subsequently successful UpdateAsync may move it to "saved".
+		profile.status = result == nil and "new" or "saved"
 	else
 		profile.sessionOnly = true
 		profile.status = "session"
@@ -2203,6 +2220,10 @@ end
 function DataService.markDirty(profile)
 	if profile then
 		profile.dirty = true
+		profile.revision = (profile.revision or 0) + 1
+		if not profile.sessionOnly then
+			setStatus(profile, "unsaved")
+		end
 	end
 end
 
@@ -2215,8 +2236,10 @@ function DataService.save(profile)
 		return false
 	end
 	profile.saving = true
+	local savedRevision = profile.revision or 0
 	local snapshot = deepCopy(profile.data)
 	profile.dirty = false
+	setStatus(profile, "saving")
 	local ok, err = false, nil
 	for attempt = 1, Config.Data.saveAttempts do
 		ok, err = pcall(function()
@@ -2233,8 +2256,18 @@ function DataService.save(profile)
 		end
 	end
 	profile.saving = false
-	if not ok then
+	if ok then
+		-- Changes made while UpdateAsync yielded were not in this snapshot. Keep them visibly
+		-- unsaved instead of falsely reporting that the newest profile state reached the store.
+		if (profile.revision or 0) == savedRevision and not profile.dirty then
+			setStatus(profile, "saved")
+		else
+			profile.dirty = true
+			setStatus(profile, "unsaved")
+		end
+	else
 		profile.dirty = true
+		setStatus(profile, "failed")
 	end
 	return ok
 end
@@ -3217,6 +3250,14 @@ PetService.init()
 local ExpeditionService = require(script.Parent.ExpeditionService)
 ExpeditionService.init()
 local PlayerState = require(script.Parent.PlayerState)
+-- Saving is asynchronous; publish status transitions from the authoritative profile so the client
+-- can distinguish unsaved, actively saving, confirmed saved, and failed states in real time.
+DataService.setStatusChanged(function(profile)
+	local player = profile and profile.player
+	if player and LaneService.get(player) then
+		PlayerState.push(player)
+	end
+end)
 local CampService = require(script.Parent.CampService)
 local StudioQAService = require(script.Parent.StudioQAService)
 StudioQAService.init()
@@ -3827,7 +3868,9 @@ function PlayerState.snapshot(player)
 	return {
 		lane = lane.index,
 		ready = profile ~= nil and profile.ready,
-		status = profile and profile.status or "loading", -- loading | saved | session
+		status = profile and profile.status or "loading", -- loading | new | unsaved | saving | saved | failed | session
+		dirty = profile and profile.dirty == true or false,
+		studioSession = DataService.isStudioSession(),
 		coins = data and data.coins or 0,
 		settings = data and data.settings or { music = true, soundEffects = true, cameraShake = true, reducedMotion = false, showPets = true, showGuidance = true },
 		powerLevel = data and data.powerLevel or 0,
@@ -7830,8 +7873,8 @@ return PowerSlider
 --   Every effect is a real, project-owned .ogg under assets/audio/ (built by tools/gen-audio.mjs
 --   from oscillators and filtered noise - no samples, no borrowed ids). Each one is registered in
 --   Config.Audio.sfx. If an id is missing or empty, that cue is SIMPLY SILENT: nothing is
---   substituted, no placeholder id is guessed, and Config.Audio.enabled stays false so the HUD can
---   say "Not saving / no audio" honestly.
+	--   substituted, no placeholder id is guessed, and Config.Audio.enabled stays false so the HUD can
+--   report that audio is unavailable without making playback warnings for this expected state.
 --
 -- WHY IDS, NOT FILE PATHS
 --   A published place cannot read a file out of the repository. Sounds have to be uploaded to the
@@ -7893,7 +7936,6 @@ local MIN_GAP = 0.045 -- ignore a second identical cue within this window (touch
 local live = {}       -- [Sound] = cue name (so priority is enforceable, not decorative)
 local lastPlayed = {} -- [cue] = os.clock()
 local folder, uiFolder
-local warnShown = false
 local playedCount, suppressedCount = 0, 0
 
 local function now()
@@ -7963,8 +8005,6 @@ function Sfx.init()
 	if folder then
 		return
 	end
-	local enabled = A.enabled == true
-
 	folder = Instance.new("Folder")
 	folder.Name = "CrashLabSfx3D"
 	folder.Parent = SoundService
@@ -7973,20 +8013,8 @@ function Sfx.init()
 	uiFolder.Name = "CrashLabSfxUI"
 	uiFolder.Parent = SoundService
 
-	if not warnShown then
-		warnShown = true
-		local st = Sfx.status()
-		if not enabled then
-			warn("[CrashLab] Audio disabled in Config.Audio.enabled; the run will be silent.")
-		elseif not st.audible then
-			-- The honest version of "audio is not configured yet". Said once, not every frame.
-			warn(
-				"[CrashLab] No sound effects registered. assets/audio/*.ogg exist in the repository, "
-					.. "but a published place can only play uploaded assets: upload them and put the "
-					.. "rbxassetid:// ids in Config.Audio.sfx. Until then this build is silent by design."
-			)
-		end
-	end
+	-- Missing uploads are an expected configuration state, not a runtime fault. Settings reports
+	-- unavailable audio; keep Output quiet unless actual playback itself raises an error.
 	pcall(function()
 		RunService.Heartbeat:Connect(function()
 			-- cheap: only walks the table, and the table is bounded by MAX_LIVE
@@ -8245,7 +8273,6 @@ local effectsMuted = false
 local duckUntil = 0
 local musicTarget = nil      -- the volume we are fading toward, before mute/duck
 local musicTween = nil       -- { from, to, t0, dur }
-local musicMissingWarned = false
 
 --- Resolve the music id from Config.Audio.music, NOT from the effects table.
 ---
@@ -8299,10 +8326,7 @@ function Sfx.musicStart()
 		return music
 	end
 	if not Sfx.musicConfigured() then
-		if not musicMissingWarned then
-			musicMissingWarned = true
-			warn("[CrashLab] Music has no usable id in Config.Audio.music.id; running without music.")
-		end
+		-- Empty/unuploaded audio is a deliberate silent configuration, not a warning condition.
 		return nil
 	end
 	local started = nil
@@ -9056,6 +9080,16 @@ function TutorialState.fromSnapshot(snapshot, now)
 		return step("syncing", "Checking your egg status...")
 	end
 
+	-- A completed expedition without a banked egg must explicitly lead to a retry. Check this
+	-- before old inventory/hatchery state so earlier progress cannot mask the latest trip result.
+	local lastTrip = snapshot.lastTrip
+	if type(lastTrip) == "table" and (lastTrip.outcome == "Captured" or lastTrip.outcome == "Fell" or lastTrip.outcome == "Empty") then
+		if count(lastTrip.eggs) > 0 then
+			return step("retryLostEgg", "Caught with the egg — it returned to its nest. Retry Mossy Nest.")
+		end
+		return step("retry", "No egg was banked. Return to the cannon and retry Mossy Nest.")
+	end
+
 	-- Incubation is actionable only after the server has moved an egg out of the banked list and
 	-- created the incubation record. A completed timer is not collection-ready until the server
 	-- moves the egg into hatchedCreatures.
@@ -9077,15 +9111,7 @@ function TutorialState.fromSnapshot(snapshot, now)
 		return step("collect", "Your creature hatched and is earning coins. Visit the collector.")
 	end
 
-	local lastTrip = snapshot.lastTrip
-	if type(lastTrip) == "table" and (lastTrip.outcome == "Captured" or lastTrip.outcome == "Fell" or lastTrip.outcome == "Empty") then
-		if count(lastTrip.eggs) > 0 then
-			return step("retryLostEgg", "Caught with the egg — it returned to its nest. Retry Mossy Nest.")
-		end
-		return step("retry", "No egg was banked. Return to the cannon and retry Mossy Nest.")
-	end
-
-	return step("approach", "Walk to the cannon and aim for Mossy Nest.")
+	return step("approach", "Walk to the cannon and launch toward Mossy Nest.")
 end
 
 return TutorialState
@@ -9286,7 +9312,7 @@ function UI.computeLayout(W, H, insetL, insetT)
 	-- the ~240 px of usable height. On such a window the two strips that duplicate information already
 	-- on screen give way, so the aiming surfaces get real room instead of a sliver:
 	--
-	--   * the TUTORIAL step repeats the objective's job ("Aim at the crates" vs "Next: ..."), and
+	--   * the tutorial is one authoritative expedition step, and
 	--   * the save-status notice is a one-time explanation the player can still open from the badge.
 	--
 	-- Neither is removed; they are laid out at zero height and simply do not draw on a short window.
@@ -9306,7 +9332,7 @@ function UI.computeLayout(W, H, insetL, insetT)
 	--   1. status      - the explanation (when open) OR the compact "Not saving" badge, never both
 	--   2. exploring   - the walk-around instruction
 	--   3. objective   - the "Next: ..." line
-	--   4. tutorial    - the 1/3 2/3 3/3 step, when one applies
+	--   4. tutorial    - the one current snapshot-derived expedition instruction
 	--
 	-- The status slot is sized for its TALLEST occupant so opening the explanation does not shift
 	-- everything below it; the badge simply centres inside the slot once the notice collapses.
@@ -9928,7 +9954,7 @@ function UI.create(cb)
 	end
 	local coinsLabel, coinsTitle = cell(1, "COINS")
 	local scoreLabel, scoreTitle = cell(2, "LAST TRIP")
-	local distLabel, distTitle = cell(3, "NEXT TARGET")
+	local distLabel, distTitle = cell(3, "EXPEDITION")
 	ui.statsHidden = false
 
 	-------------------------------------------------------------------------------------------------
@@ -10137,11 +10163,6 @@ function UI.create(cb)
 	end)
 	local promptKeyHint = label(prompt, "E", 14, YELLOW, TITLE_FONT)
 
-	local exploringBanner = label(gui, "Walk to the launcher and press E  |  Drag to look around", 14, Color3.fromRGB(220, 232, 255), TEXT_FONT)
-	exploringBanner.Visible = false
-	exploringBanner.BackgroundColor3 = Color3.fromRGB(16, 22, 38)
-	exploringBanner.BackgroundTransparency = 0.25
-	corner(8).Parent = exploringBanner
 
 	-------------------------------------------------------------------------------------------------
 	-- compact aim toggle
@@ -11112,16 +11133,6 @@ function UI.create(cb)
 			end
 		end
 
-		-- exploring banner: its OWN slot in the left-edge stack, directly below the status band.
-		-- It used to be placed at rect.notice.y, i.e. exactly on top of the "Not saving" badge.
-		do
-			exploringBanner.AnchorPoint = Vector2.new(0, 0)
-			exploringBanner.Position = UDim2.fromOffset(rect.exploring.x, rect.exploring.y)
-			exploringBanner.Size = UDim2.fromOffset(rect.exploring.w, rect.exploring.h)
-			exploringBanner.TextSize = rect.font(13)
-			exploringBanner.TextXAlignment = Enum.TextXAlignment.Left
-		end
-
 		-- hint (never on touch). Only while aiming: this is the Q/E Z/X [ ] cheat-sheet and it has
 		-- no meaning while walking around.
 		place(hint, rect.hint)
@@ -11411,8 +11422,8 @@ function UI.create(cb)
 		if flying then
 			distTitle.Text = "FLIGHT"
 		else
-			distTitle.Text = "NEXT STEP"
-			if ui.lastNextStep then distLabel.Text = ui.lastNextStep end
+			distTitle.Text = "EXPEDITION"
+			if ui.expeditionStatus then distLabel.Text = ui.expeditionStatus end
 		end
 		local showAim = ui.aimVisible(state)
 		if compact then
@@ -11589,23 +11600,23 @@ function UI.create(cb)
 			lastTripLabel = lastTrip.outcome == "Banked" and ("Banked " .. (#names > 0 and table.concat(names, ", ") or "egg")) or lastTrip.outcome
 		end
 		scoreLabel.Text = lastTrip and (lastTrip.outcome == "Banked" and "BANKED" or lastTrip.outcome == "Captured" and "CAUGHT" or "FELL") or "NONE"
-		ui.lastNextStep = #carried > 0 and "GATE" or ((#(snap.bankedEggs or {}) > 0 or snap.incubating) and "HATCH" or (#(snap.hatchedCreatures or {}) > 0 and "COINS" or "MOSSY"))
+		ui.expeditionStatus = string.upper(tostring(snap.expeditionState or "Hub"))
 		if ui.state == "Flying" or ui.state == "Resolved" then
 			distTitle.Text = "FLIGHT"
 		else
-			distTitle.Text = "NEXT STEP"
-			distLabel.Text = ui.lastNextStep
+			distTitle.Text = "EXPEDITION"
+			distLabel.Text = ui.expeditionStatus
 		end
 		bestsText.Text = string.format("Banked %d | %s\nHatched %d | Last trip: %s", #(snap.bankedEggs or {}), incubating, #(snap.hatchedCreatures or {}), lastTripLabel)
 		bestsText.Text = string.format("Banked %d eggs | %s\nHatched %d | Last trip: %s", #(snap.bankedEggs or {}), incubating, #(snap.hatchedCreatures or {}), lastTripLabel)
 		ui.setShopHint(nil)
-		ui.updateSaveStatus(snap.status)
+		ui.updateSaveStatus(snap.status, snap.studioSession == true, snap.dirty == true)
 	end
 
 	-------------------------------------------------------------------------------------------------
-	-- SAVE STATUS (brief §5)
-	-- One explanation when temporary-session mode begins, then a compact badge only. The notice is
-	-- never reopened by later snapshots, and nothing ever claims data was saved when it was not.
+	-- SAVE STATUS
+	-- Server-reported profile transitions are shown as one notice or one persistent badge at a time.
+	-- Studio sessions are explicitly disposable; SAVED is only shown after a confirmed read/write.
 	-------------------------------------------------------------------------------------------------
 	ui.saveStatus = nil
 	ui.sessionExplained = false
@@ -11661,22 +11672,15 @@ function UI.create(cb)
 	end
 	function ui.setTutorial(tutorial)
 		if type(tutorial) ~= "table" then return end
+		-- Replace, never append: the selector returns one current step from the latest server snapshot.
 		ui.tutorialState = tutorial.id
 		ui.tutorialInstruction = tutorial.instruction or ""
-		if tutorial.id == "approach" then
-			local starter = Config.Nests.items.starter
-			local coinsPerMinute = math.floor((starter.coinRate or 0) * 60)
-			ui.tutorialInstruction = string.format(
-				"Walk to the cannon and aim for %s. Bank and hatch its egg to earn %d coins/min.",
-				starter.name,
-				coinsPerMinute
-			)
-		end
 		ui.refreshGoalText()
 	end
 
 	-- Used by tests / the build to assert the control exists rather than assuming it does.
 	ui.audioControls = { label = audioLabel, button = audioBtn }
+	ui.saveControls = { notice = noticeLabel, badge = saveBadge, noticeFrame = notice }
 	ui.tutorialControls = { objective = goalLabel, dismiss = goalClose }
 
 	--- Single source of truth for the left-edge status stack.
@@ -11687,7 +11691,6 @@ function UI.create(cb)
 	function ui.syncStatusStack()
 		local ready = ui.state == "Ready"
 		local aiming = ready and ui.launcherMode == true
-		if exploringBanner then exploringBanner.Visible = false end
 		if goal then
 			local showObjective = ready and guidanceEnabled and not tutorialDismissed and not ui.photoMode
 			local showCampStatus = ready and not ui.photoMode and (ui.dailyLine ~= "" or ui.communityLine ~= "")
@@ -11699,49 +11702,81 @@ function UI.create(cb)
 		end
 	end
 
-	function ui.updateSaveStatus(status)
+	local saveStatusCopy = {
+		loading = { "Loading profile status from the server...", Color3.fromRGB(30, 60, 120) },
+		new = { "No saved profile exists yet. Progress is not saved until the first save succeeds.", Color3.fromRGB(150, 104, 16) },
+		unsaved = { "Progress has changed and is not confirmed saved yet. The server will retry during autosave.", Color3.fromRGB(150, 104, 16) },
+		saving = { "Saving progress to the server...", Color3.fromRGB(30, 80, 130) },
+		saved = { "Saved progress confirmed by the server.", Color3.fromRGB(28, 112, 66) },
+		failed = { "Save failed. Recent progress is not confirmed in storage; the server will retry.", Color3.fromRGB(145, 45, 35) },
+		session = { "Temporary session. Saved data could not be loaded, so this session will not be written.", Color3.fromRGB(145, 76, 20) },
+	}
+	local function saveBadgeText(status, studioSession)
+		if status == "session" and studioSession then return "STUDIO TEST" end
+		local labels = { loading = "LOADING", new = "NOT SAVED", unsaved = "UNSAVED", saving = "SAVING", saved = "SAVED", failed = "SAVE FAILED", session = "NOT SAVING" }
+		return labels[status] or "SAVE STATUS"
+	end
+	local function saveStatusColor(status)
+		if status == "saved" then return Color3.fromRGB(28, 112, 66) end
+		if status == "failed" then return Color3.fromRGB(145, 45, 35) end
+		if status == "saving" or status == "loading" then return Color3.fromRGB(30, 80, 130) end
+		return Color3.fromRGB(150, 104, 16)
+	end
+	function ui.showSaveNotice()
+		local copy = saveStatusCopy[ui.saveStatus] or { "Save status is unavailable.", Color3.fromRGB(96, 62, 10) }
+		if ui.saveStatus == "session" and ui.studioSession then
+			copy = { "STUDIO TEST SESSION: progress is disposable. This place does not read or write player DataStores.", Color3.fromRGB(96, 62, 10) }
+		end
+		notice.BackgroundColor3 = copy[2]
+		noticeLabel.Text = copy[1]
+		notice.Visible = true
+		saveBadge.Visible = false
+		local token = (ui.noticeToken or 0) + 1
+		ui.noticeToken = token
+		if ui.saveStatus ~= "loading" then
+			task.delay(10, function()
+				if ui.noticeToken == token and ui.saveStatus ~= "loading" then
+					notice.Visible = false
+				saveBadge.Visible = true
+				end
+			end)
+		end
+	end
+	function ui.updateSaveStatus(status, studioSession, dirty)
+		studioSession = studioSession == true
+		local changed = ui.saveStatus ~= status or ui.studioSession ~= studioSession
 		ui.saveStatus = status
+		ui.studioSession = studioSession
+		ui.saveDirty = dirty == true
+		if not changed then return end
+
+		saveBadge.Text = saveBadgeText(status, studioSession)
+		saveBadge.BackgroundColor3 = saveStatusColor(status)
 		if status == "session" then
 			if not ui.sessionExplained then
 				ui.sessionExplained = true
-				notice.Visible = true
-				notice.BackgroundColor3 = Color3.fromRGB(96, 62, 10)
-				noticeLabel.Text = "Temporary session - progress will NOT be saved."
-				-- auto-collapse after a short read, but the badge stays for the whole session
-				local token = (ui.noticeToken or 0) + 1
-				ui.noticeToken = token
-				task.delay(10, function()
-					if ui.noticeToken == token and ui.saveStatus == "session" then
-						notice.Visible = false
-					end
-				end)
+				ui.showSaveNotice()
+			else
+				notice.Visible = false
+				saveBadge.Visible = true
 			end
-			saveBadge.Visible = true
-			saveBadge.Text = "Not saving"
-		elseif status == "loading" then
-			notice.Visible = true
-			notice.BackgroundColor3 = Color3.fromRGB(30, 60, 120)
-			noticeLabel.Text = "Loading your saved progress..."
-			saveBadge.Visible = false
-		elseif status == "saved" then
-			notice.Visible = false
-			saveBadge.Visible = false
+		elseif status == "loading" or status == "new" or status == "unsaved" or status == "saving" or status == "failed" then
+			ui.showSaveNotice()
 		else
+			-- SAVED is only sent after a successful DataStore read of an existing record or a
+			-- successful UpdateAsync. Keep the truthful state visible after the notice closes.
 			notice.Visible = false
-			saveBadge.Visible = false
+			saveBadge.Visible = true
 		end
 	end
 
 	noticeClose.Activated:Connect(function()
 		ui.noticeToken = (ui.noticeToken or 0) + 1
 		notice.Visible = false
+		saveBadge.Visible = ui.saveStatus ~= "loading"
 	end)
 	saveBadge.Activated:Connect(function()
-		-- tapping the badge re-opens the explanation, but it is never automatic
-		if ui.saveStatus == "session" then
-			notice.Visible = true
-			ui.noticeToken = (ui.noticeToken or 0) + 1
-		end
+		ui.showSaveNotice()
 	end)
 
 	petsBtn.Activated:Connect(function()

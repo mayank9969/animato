@@ -195,7 +195,7 @@ function UI.computeLayout(W, H, insetL, insetT)
 	-- the ~240 px of usable height. On such a window the two strips that duplicate information already
 	-- on screen give way, so the aiming surfaces get real room instead of a sliver:
 	--
-	--   * the TUTORIAL step repeats the objective's job ("Aim at the crates" vs "Next: ..."), and
+	--   * the tutorial is one authoritative expedition step, and
 	--   * the save-status notice is a one-time explanation the player can still open from the badge.
 	--
 	-- Neither is removed; they are laid out at zero height and simply do not draw on a short window.
@@ -215,7 +215,7 @@ function UI.computeLayout(W, H, insetL, insetT)
 	--   1. status      - the explanation (when open) OR the compact "Not saving" badge, never both
 	--   2. exploring   - the walk-around instruction
 	--   3. objective   - the "Next: ..." line
-	--   4. tutorial    - the 1/3 2/3 3/3 step, when one applies
+	--   4. tutorial    - the one current snapshot-derived expedition instruction
 	--
 	-- The status slot is sized for its TALLEST occupant so opening the explanation does not shift
 	-- everything below it; the badge simply centres inside the slot once the notice collapses.
@@ -837,7 +837,7 @@ function UI.create(cb)
 	end
 	local coinsLabel, coinsTitle = cell(1, "COINS")
 	local scoreLabel, scoreTitle = cell(2, "LAST TRIP")
-	local distLabel, distTitle = cell(3, "NEXT TARGET")
+	local distLabel, distTitle = cell(3, "EXPEDITION")
 	ui.statsHidden = false
 
 	-------------------------------------------------------------------------------------------------
@@ -1046,11 +1046,6 @@ function UI.create(cb)
 	end)
 	local promptKeyHint = label(prompt, "E", 14, YELLOW, TITLE_FONT)
 
-	local exploringBanner = label(gui, "Walk to the launcher and press E  |  Drag to look around", 14, Color3.fromRGB(220, 232, 255), TEXT_FONT)
-	exploringBanner.Visible = false
-	exploringBanner.BackgroundColor3 = Color3.fromRGB(16, 22, 38)
-	exploringBanner.BackgroundTransparency = 0.25
-	corner(8).Parent = exploringBanner
 
 	-------------------------------------------------------------------------------------------------
 	-- compact aim toggle
@@ -2021,16 +2016,6 @@ function UI.create(cb)
 			end
 		end
 
-		-- exploring banner: its OWN slot in the left-edge stack, directly below the status band.
-		-- It used to be placed at rect.notice.y, i.e. exactly on top of the "Not saving" badge.
-		do
-			exploringBanner.AnchorPoint = Vector2.new(0, 0)
-			exploringBanner.Position = UDim2.fromOffset(rect.exploring.x, rect.exploring.y)
-			exploringBanner.Size = UDim2.fromOffset(rect.exploring.w, rect.exploring.h)
-			exploringBanner.TextSize = rect.font(13)
-			exploringBanner.TextXAlignment = Enum.TextXAlignment.Left
-		end
-
 		-- hint (never on touch). Only while aiming: this is the Q/E Z/X [ ] cheat-sheet and it has
 		-- no meaning while walking around.
 		place(hint, rect.hint)
@@ -2320,8 +2305,8 @@ function UI.create(cb)
 		if flying then
 			distTitle.Text = "FLIGHT"
 		else
-			distTitle.Text = "NEXT STEP"
-			if ui.lastNextStep then distLabel.Text = ui.lastNextStep end
+			distTitle.Text = "EXPEDITION"
+			if ui.expeditionStatus then distLabel.Text = ui.expeditionStatus end
 		end
 		local showAim = ui.aimVisible(state)
 		if compact then
@@ -2498,23 +2483,23 @@ function UI.create(cb)
 			lastTripLabel = lastTrip.outcome == "Banked" and ("Banked " .. (#names > 0 and table.concat(names, ", ") or "egg")) or lastTrip.outcome
 		end
 		scoreLabel.Text = lastTrip and (lastTrip.outcome == "Banked" and "BANKED" or lastTrip.outcome == "Captured" and "CAUGHT" or "FELL") or "NONE"
-		ui.lastNextStep = #carried > 0 and "GATE" or ((#(snap.bankedEggs or {}) > 0 or snap.incubating) and "HATCH" or (#(snap.hatchedCreatures or {}) > 0 and "COINS" or "MOSSY"))
+		ui.expeditionStatus = string.upper(tostring(snap.expeditionState or "Hub"))
 		if ui.state == "Flying" or ui.state == "Resolved" then
 			distTitle.Text = "FLIGHT"
 		else
-			distTitle.Text = "NEXT STEP"
-			distLabel.Text = ui.lastNextStep
+			distTitle.Text = "EXPEDITION"
+			distLabel.Text = ui.expeditionStatus
 		end
 		bestsText.Text = string.format("Banked %d | %s\nHatched %d | Last trip: %s", #(snap.bankedEggs or {}), incubating, #(snap.hatchedCreatures or {}), lastTripLabel)
 		bestsText.Text = string.format("Banked %d eggs | %s\nHatched %d | Last trip: %s", #(snap.bankedEggs or {}), incubating, #(snap.hatchedCreatures or {}), lastTripLabel)
 		ui.setShopHint(nil)
-		ui.updateSaveStatus(snap.status)
+		ui.updateSaveStatus(snap.status, snap.studioSession == true, snap.dirty == true)
 	end
 
 	-------------------------------------------------------------------------------------------------
-	-- SAVE STATUS (brief §5)
-	-- One explanation when temporary-session mode begins, then a compact badge only. The notice is
-	-- never reopened by later snapshots, and nothing ever claims data was saved when it was not.
+	-- SAVE STATUS
+	-- Server-reported profile transitions are shown as one notice or one persistent badge at a time.
+	-- Studio sessions are explicitly disposable; SAVED is only shown after a confirmed read/write.
 	-------------------------------------------------------------------------------------------------
 	ui.saveStatus = nil
 	ui.sessionExplained = false
@@ -2570,22 +2555,15 @@ function UI.create(cb)
 	end
 	function ui.setTutorial(tutorial)
 		if type(tutorial) ~= "table" then return end
+		-- Replace, never append: the selector returns one current step from the latest server snapshot.
 		ui.tutorialState = tutorial.id
 		ui.tutorialInstruction = tutorial.instruction or ""
-		if tutorial.id == "approach" then
-			local starter = Config.Nests.items.starter
-			local coinsPerMinute = math.floor((starter.coinRate or 0) * 60)
-			ui.tutorialInstruction = string.format(
-				"Walk to the cannon and aim for %s. Bank and hatch its egg to earn %d coins/min.",
-				starter.name,
-				coinsPerMinute
-			)
-		end
 		ui.refreshGoalText()
 	end
 
 	-- Used by tests / the build to assert the control exists rather than assuming it does.
 	ui.audioControls = { label = audioLabel, button = audioBtn }
+	ui.saveControls = { notice = noticeLabel, badge = saveBadge, noticeFrame = notice }
 	ui.tutorialControls = { objective = goalLabel, dismiss = goalClose }
 
 	--- Single source of truth for the left-edge status stack.
@@ -2596,7 +2574,6 @@ function UI.create(cb)
 	function ui.syncStatusStack()
 		local ready = ui.state == "Ready"
 		local aiming = ready and ui.launcherMode == true
-		if exploringBanner then exploringBanner.Visible = false end
 		if goal then
 			local showObjective = ready and guidanceEnabled and not tutorialDismissed and not ui.photoMode
 			local showCampStatus = ready and not ui.photoMode and (ui.dailyLine ~= "" or ui.communityLine ~= "")
@@ -2608,49 +2585,81 @@ function UI.create(cb)
 		end
 	end
 
-	function ui.updateSaveStatus(status)
+	local saveStatusCopy = {
+		loading = { "Loading profile status from the server...", Color3.fromRGB(30, 60, 120) },
+		new = { "No saved profile exists yet. Progress is not saved until the first save succeeds.", Color3.fromRGB(150, 104, 16) },
+		unsaved = { "Progress has changed and is not confirmed saved yet. The server will retry during autosave.", Color3.fromRGB(150, 104, 16) },
+		saving = { "Saving progress to the server...", Color3.fromRGB(30, 80, 130) },
+		saved = { "Saved progress confirmed by the server.", Color3.fromRGB(28, 112, 66) },
+		failed = { "Save failed. Recent progress is not confirmed in storage; the server will retry.", Color3.fromRGB(145, 45, 35) },
+		session = { "Temporary session. Saved data could not be loaded, so this session will not be written.", Color3.fromRGB(145, 76, 20) },
+	}
+	local function saveBadgeText(status, studioSession)
+		if status == "session" and studioSession then return "STUDIO TEST" end
+		local labels = { loading = "LOADING", new = "NOT SAVED", unsaved = "UNSAVED", saving = "SAVING", saved = "SAVED", failed = "SAVE FAILED", session = "NOT SAVING" }
+		return labels[status] or "SAVE STATUS"
+	end
+	local function saveStatusColor(status)
+		if status == "saved" then return Color3.fromRGB(28, 112, 66) end
+		if status == "failed" then return Color3.fromRGB(145, 45, 35) end
+		if status == "saving" or status == "loading" then return Color3.fromRGB(30, 80, 130) end
+		return Color3.fromRGB(150, 104, 16)
+	end
+	function ui.showSaveNotice()
+		local copy = saveStatusCopy[ui.saveStatus] or { "Save status is unavailable.", Color3.fromRGB(96, 62, 10) }
+		if ui.saveStatus == "session" and ui.studioSession then
+			copy = { "STUDIO TEST SESSION: progress is disposable. This place does not read or write player DataStores.", Color3.fromRGB(96, 62, 10) }
+		end
+		notice.BackgroundColor3 = copy[2]
+		noticeLabel.Text = copy[1]
+		notice.Visible = true
+		saveBadge.Visible = false
+		local token = (ui.noticeToken or 0) + 1
+		ui.noticeToken = token
+		if ui.saveStatus ~= "loading" then
+			task.delay(10, function()
+				if ui.noticeToken == token and ui.saveStatus ~= "loading" then
+					notice.Visible = false
+				saveBadge.Visible = true
+				end
+			end)
+		end
+	end
+	function ui.updateSaveStatus(status, studioSession, dirty)
+		studioSession = studioSession == true
+		local changed = ui.saveStatus ~= status or ui.studioSession ~= studioSession
 		ui.saveStatus = status
+		ui.studioSession = studioSession
+		ui.saveDirty = dirty == true
+		if not changed then return end
+
+		saveBadge.Text = saveBadgeText(status, studioSession)
+		saveBadge.BackgroundColor3 = saveStatusColor(status)
 		if status == "session" then
 			if not ui.sessionExplained then
 				ui.sessionExplained = true
-				notice.Visible = true
-				notice.BackgroundColor3 = Color3.fromRGB(96, 62, 10)
-				noticeLabel.Text = "Temporary session - progress will NOT be saved."
-				-- auto-collapse after a short read, but the badge stays for the whole session
-				local token = (ui.noticeToken or 0) + 1
-				ui.noticeToken = token
-				task.delay(10, function()
-					if ui.noticeToken == token and ui.saveStatus == "session" then
-						notice.Visible = false
-					end
-				end)
+				ui.showSaveNotice()
+			else
+				notice.Visible = false
+				saveBadge.Visible = true
 			end
-			saveBadge.Visible = true
-			saveBadge.Text = "Not saving"
-		elseif status == "loading" then
-			notice.Visible = true
-			notice.BackgroundColor3 = Color3.fromRGB(30, 60, 120)
-			noticeLabel.Text = "Loading your saved progress..."
-			saveBadge.Visible = false
-		elseif status == "saved" then
-			notice.Visible = false
-			saveBadge.Visible = false
+		elseif status == "loading" or status == "new" or status == "unsaved" or status == "saving" or status == "failed" then
+			ui.showSaveNotice()
 		else
+			-- SAVED is only sent after a successful DataStore read of an existing record or a
+			-- successful UpdateAsync. Keep the truthful state visible after the notice closes.
 			notice.Visible = false
-			saveBadge.Visible = false
+			saveBadge.Visible = true
 		end
 	end
 
 	noticeClose.Activated:Connect(function()
 		ui.noticeToken = (ui.noticeToken or 0) + 1
 		notice.Visible = false
+		saveBadge.Visible = ui.saveStatus ~= "loading"
 	end)
 	saveBadge.Activated:Connect(function()
-		-- tapping the badge re-opens the explanation, but it is never automatic
-		if ui.saveStatus == "session" then
-			notice.Visible = true
-			ui.noticeToken = (ui.noticeToken or 0) + 1
-		end
+		ui.showSaveNotice()
 	end)
 
 	petsBtn.Activated:Connect(function()

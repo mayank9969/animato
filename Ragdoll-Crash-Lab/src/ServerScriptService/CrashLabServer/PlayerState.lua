@@ -66,7 +66,9 @@ function PlayerState.snapshot(player)
 	return {
 		lane = lane.index,
 		ready = profile ~= nil and profile.ready,
-		status = profile and profile.status or "loading", -- loading | saved | session
+		status = profile and profile.status or "loading", -- loading | new | unsaved | saving | saved | failed | session
+		dirty = profile and profile.dirty == true or false,
+		studioSession = DataService.isStudioSession(),
 		coins = data and data.coins or 0,
 		settings = data and data.settings or { music = true, soundEffects = true, cameraShake = true, reducedMotion = false, showPets = true, showGuidance = true },
 		powerLevel = data and data.powerLevel or 0,

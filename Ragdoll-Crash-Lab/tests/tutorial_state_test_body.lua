@@ -19,16 +19,18 @@ local function check(name, snapshot, now, expectedId, expectedText)
 end
 
 local spawn = { ready = true, state = "Ready", expeditionState = "Hub", carriedEggs = {}, bankedEggs = {}, hatchedCreatures = {} }
-check("fresh spawn", spawn, 100, "approach", "Walk to the cannon and aim for Mossy Nest.")
+check("fresh spawn", spawn, 100, "approach", "Walk to the cannon and launch toward Mossy Nest.")
 check("launcher entered does not advance", { ready = true, state = "Ready", launcherMode = true, expeditionState = "Hub", carriedEggs = {}, bankedEggs = {}, hatchedCreatures = {} },
-	100, "approach", "Walk to the cannon and aim for Mossy Nest.")
+	100, "approach", "Walk to the cannon and launch toward Mossy Nest.")
 check("landing alone does not advance", { ready = true, state = "Ready", expeditionState = "Hub", carriedEggs = {}, bankedEggs = {}, hatchedCreatures = {} },
-	100, "approach", "Walk to the cannon and aim for Mossy Nest.")
+	100, "approach", "Walk to the cannon and launch toward Mossy Nest.")
 check("authoritative pickup during chase", { ready = true, state = "Ready", expeditionState = "Chased", carriedEggs = { "starter" }, bankedEggs = {}, hatchedCreatures = {} },
 	100, "chase", "Egg secured. Stay ahead of the guardian.")
 check("safe gate return while carrying egg", { ready = true, state = "Ready", expeditionState = "Returned", carriedEggs = { "starter" }, bankedEggs = {}, hatchedCreatures = {} },
 	100, "bankEgg", "Safely back at the gate. Bank your Mossy Egg.")
 check("caught with no egg clears carry and retries", { ready = true, state = "Ready", expeditionState = "Hub", carriedEggs = {}, bankedEggs = {}, hatchedCreatures = {}, lastTrip = { outcome = "Captured", eggs = {} } },
+	100, "retry", "No egg was banked. Return to the cannon and retry Mossy Nest.")
+check("caught with no egg does not surface an older banked step", { ready = true, state = "Ready", expeditionState = "Hub", carriedEggs = {}, bankedEggs = { "starter" }, hatchedCreatures = {}, lastTrip = { outcome = "Captured", eggs = {} } },
 	100, "retry", "No egg was banked. Return to the cannon and retry Mossy Nest.")
 check("caught carrying egg clears stale carry guidance", { ready = true, state = "Ready", expeditionState = "Hub", carriedEggs = {}, bankedEggs = {}, hatchedCreatures = {}, lastTrip = { outcome = "Captured", eggs = { "starter" } } },
 	100, "retryLostEgg", "Caught with the egg — it returned to its nest. Retry Mossy Nest.")

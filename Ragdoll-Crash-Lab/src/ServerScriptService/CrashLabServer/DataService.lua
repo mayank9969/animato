@@ -16,7 +16,21 @@ local DataService = {}
 
 local profiles = {}
 local store = nil
+local statusChanged = nil
 local studioSession = false
+
+local function setStatus(profile, status)
+	if profile.status == status then return end
+	profile.status = status
+	if statusChanged then
+		-- Status reporting must never interrupt persistence work.
+		pcall(statusChanged, profile)
+	end
+end
+
+function DataService.setStatusChanged(callback)
+	statusChanged = type(callback) == "function" and callback or nil
+end
 pcall(function()
 	studioSession = RunService:IsStudio()
 end)
@@ -209,8 +223,9 @@ function DataService.load(player)
 		sessionOnly = false,
 		ready = false,
 		dirty = false,
+		revision = 0,
 		saving = false,
-		status = "loading", -- "loading" | "saved" | "session"
+		status = "loading", -- loading | new | unsaved | saving | saved | failed | session
 		qaGrantedEggs = {}, -- Studio-session annotations; never part of profile.data or a save
 		qaGrantedPets = 0,
 		qaLastPayout = 0,
@@ -248,7 +263,9 @@ function DataService.load(player)
 	if ok then
 		profile.data = sanitize(result)
 		profile.loaded = true
-		profile.status = "saved"
+		-- A successful nil read confirms this is a new profile, not a persisted save. Only a
+		-- subsequently successful UpdateAsync may move it to "saved".
+		profile.status = result == nil and "new" or "saved"
 	else
 		profile.sessionOnly = true
 		profile.status = "session"
@@ -286,6 +303,10 @@ end
 function DataService.markDirty(profile)
 	if profile then
 		profile.dirty = true
+		profile.revision = (profile.revision or 0) + 1
+		if not profile.sessionOnly then
+			setStatus(profile, "unsaved")
+		end
 	end
 end
 
@@ -298,8 +319,10 @@ function DataService.save(profile)
 		return false
 	end
 	profile.saving = true
+	local savedRevision = profile.revision or 0
 	local snapshot = deepCopy(profile.data)
 	profile.dirty = false
+	setStatus(profile, "saving")
 	local ok, err = false, nil
 	for attempt = 1, Config.Data.saveAttempts do
 		ok, err = pcall(function()
@@ -316,8 +339,18 @@ function DataService.save(profile)
 		end
 	end
 	profile.saving = false
-	if not ok then
+	if ok then
+		-- Changes made while UpdateAsync yielded were not in this snapshot. Keep them visibly
+		-- unsaved instead of falsely reporting that the newest profile state reached the store.
+		if (profile.revision or 0) == savedRevision and not profile.dirty then
+			setStatus(profile, "saved")
+		else
+			profile.dirty = true
+			setStatus(profile, "unsaved")
+		end
+	else
 		profile.dirty = true
+		setStatus(profile, "failed")
 	end
 	return ok
 end

@@ -40,20 +40,46 @@ end
 local Config = loadConfig()
 script = { Parent = { Config = Config } }
 function require(target) return target end
+warn = function() end -- the standalone Luau CLI has no Roblox Output warning sink
 workspace = { Gravity = 196.2 }
 local function loadLaunchMath()
 ${read("src/ReplicatedStorage/CrashLab/LaunchMath.lua")}
 end
 local LaunchMath = loadLaunchMath()
-local DataStoreService = { GetDataStore = function() return {} end }
+local studioMode = false
+local storeReads, storeWrites, getStoreCalls = 0, 0, 0
+local storeRecords, failStoreWrites = {}, false
+local fakeStore = {
+	GetAsync = function(_, key)
+		storeReads += 1
+		return storeRecords[key]
+	end,
+	UpdateAsync = function(_, key, transform)
+		storeWrites += 1
+		if failStoreWrites then error("fake DataStore write failure") end
+		storeRecords[key] = transform(storeRecords[key])
+		return storeRecords[key]
+	end,
+}
+local DataStoreService = { GetDataStore = function()
+	getStoreCalls += 1
+	return fakeStore
+end }
+local RunServiceStub = { IsStudio = function() return studioMode end }
 local CrashLabStub = { WaitForChild = function(_, name) if name == "Config" then return Config end return CrashLabStub end }
 local ReplicatedStorage = { WaitForChild = function(_, name) if name == "CrashLab" then return CrashLabStub end return nil end }
-game = { GetService = function(_, name) if name == "DataStoreService" then return DataStoreService elseif name == "ReplicatedStorage" then return ReplicatedStorage end return {} end }
+game = { GetService = function(_, name)
+	if name == "DataStoreService" then return DataStoreService
+	elseif name == "ReplicatedStorage" then return ReplicatedStorage
+	elseif name == "RunService" then return RunServiceStub end
+	return {}
+end }
 local function loadDataService()
 ${read("src/ServerScriptService/CrashLabServer/DataService.lua")}
 end
 local DataService = loadDataService()
 ${read("tests/egg_retrieval_test_body.lua")}
+${read("tests/save_status_test_body.lua")}
 local TutorialState = (function()
 ${read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/TutorialState.lua")}
 end)()
@@ -77,10 +103,11 @@ const checks = [
   ["tutorial is snapshot-derived, not advanced by launch/aim attempts", read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/TutorialState.lua").includes("function TutorialState.fromSnapshot") && read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/UI.lua").includes("TutorialState.fromSnapshot(snap") && !read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/init.client.lua").includes("guideAdvance")],
   ["tutorial return/bank step requires server-confirmed safe-gate state with a carried egg", read("src/ServerScriptService/CrashLabServer/PlayerState.lua").includes('expeditionState = lane.expedition and lane.expedition.state or "Hub"') && read("src/ServerScriptService/CrashLabServer/ExpeditionService.lua").includes('exp.state = "Returned"') && read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/TutorialState.lua").includes('expeditionState == "Returned"') && read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/TutorialState.lua").includes('expeditionState == "Chased"')],
   ["tutorial UI replaces the prior step with exactly one derived instruction", read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/UI.lua").includes("ui.tutorialInstruction = tutorial.instruction or \"\"") && read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/UI.lua").includes("ui.setTutorial(TutorialState.fromSnapshot(snap")],
+  ["legacy numbered tutorial, stale walk banner, and duplicate next-step prompt are absent", !["1/3 2/3 3/3", "Walk to the cannon. Your first target is Mossy Nest.", "Walk to the launcher and press E", "NEXT STEP", "NEXT TARGET", "lastNextStep"].some((text) => read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/UI.lua").includes(text)) && !read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/TutorialState.lua").includes("Walk to the cannon. Your first target is Mossy Nest.")],
   ["the compact objective dismisses and can reopen without changing tutorial state", read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/UI.lua").includes("ui.dismissTutorial") && read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/UI.lua").includes("Settings > Tips ON reopens the current derived step")],
   ["audio settings report unavailable until actual IDs are configured", read("src/ReplicatedStorage/CrashLab/Config.lua").includes("enabled = false") && read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/UI.lua").includes('"SFX: N/A"') && read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/UI.lua").includes('"MUSIC: N/A"') && read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/init.client.lua").includes("Sfx.musicConfigured()")],
   ["RunController no longer scores crash targets or pays run coins", !read("src/ServerScriptService/CrashLabServer/RunController.lua").includes("Scoring.compute") && !read("src/ServerScriptService/CrashLabServer/RunController.lua").includes("data.coins =")],
-  ["snapshot-derived tutorial recommends the starter nest and no Try the Pins control", read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/TutorialState.lua").includes("Walk to the cannon and aim for Mossy Nest") && !read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/UI.lua").includes('button(result, "Try the Pins"')],
+  ["snapshot-derived tutorial recommends the starter nest and no Try the Pins control", read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/TutorialState.lua").includes("Walk to the cannon and launch toward Mossy Nest") && !read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/UI.lua").includes('button(result, "Try the Pins"')],
   ["legacy session scoreboard and scoring HUD are removed", !read("src/ReplicatedStorage/CrashLab/Remotes.lua").includes('"Scoreboard"') && !read("src/ServerScriptService/CrashLabServer/Main.server.lua").includes("ScoreboardService") && !read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/UI.lua").includes("THIS SERVER")],
   ["wind readout shares the objective strip and appears only while aiming", read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/UI.lua").includes('label(goal, "AIM"') && read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/UI.lua").includes("aimTitle.Visible = aiming") && read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/UI.lua").includes("goalLabel.Visible = showStatus and not aiming")],
   ["aim readout reports wind, numeric spread and exact-power nest reach", read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/UI.lua").includes("SPREAD %s %.1f ST") && read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/init.client.lua").includes("for _, nestId in ipairs(Config.Nests.order)") && read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/UI.lua").includes("NESTS IN RANGE:") && !read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/init.client.lua").includes("maxReach")],
@@ -95,7 +122,7 @@ const checks = [
   ["camp cheers are fixed-message, cooldown-limited, and have a visible HUD action", read("src/ServerScriptService/CrashLabServer/Main.server.lua").includes("Remotes.Cheer.OnServerEvent") && read("src/ServerScriptService/CrashLabServer/Main.server.lua").includes("< 5 then return end") && read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/UI.lua").includes('button(menu, "CHEER!"') && read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/UI.lua").includes("progressionBtn.Visible = not flying")],
   ["HUD buttons use bold outlined high-saturation game styling with readable nav badges", read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/UI.lua").includes("TextStrokeTransparency = 0.08") && read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/UI.lua").includes("border(OUTLINE, 3)") && read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/UI.lua").includes("decorateNavButton(shopBtn, \"UPGRADES\", \"UP\", BLUE)")],
   ["one-tap BAG opens the existing pet inventory without creating new categories", read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/UI.lua").includes('decorateNavButton(petsBtn, "BAG", "B", ORANGE)') && read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/UI.lua").includes('label(petsModal, "BAG  |  PETS"')],
-  ["first-run objective names its real configured post-hatch income", read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/UI.lua").includes("starter.coinRate or 0) * 60") && read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/UI.lua").includes("Bank and hatch its egg to earn %d coins/min.")],
+  ["the expedition selector owns the first action and UI does not append a conflicting legacy objective", read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/TutorialState.lua").includes("Walk to the cannon and launch toward Mossy Nest") && read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/UI.lua").includes("ui.tutorialInstruction = tutorial.instruction or \"\"") && !read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/UI.lua").includes("starter.coinRate or 0) * 60")],
   ["Cannon Power copy matches configured launch-speed effect", read("src/ReplicatedStorage/CrashLab/Config.lua").includes('blurb = "+15% launch speed per level"') && read("src/ReplicatedStorage/CrashLab/Config.lua").includes("springBonusPerTier = 0.15")],
   ["pet companions have expressive cartoon faces, themed silhouettes, and readable accents", read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/PetFollower.lua").includes("PupBelly") && read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/PetFollower.lua").includes("SpringCoil") && read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/PetFollower.lua").includes("PilotGoggleLensL") && read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/PetFollower.lua").includes("EyeSparkle")],
   ["nest guardians have three distinct animal silhouettes and habitat nameplates", read("src/ServerScriptService/CrashLabServer/CourseBuilder.lua").includes("MOSS BEAR") && read("src/ServerScriptService/CrashLabServer/CourseBuilder.lua").includes("BRAMBLE FOX") && read("src/ServerScriptService/CrashLabServer/CourseBuilder.lua").includes("SKY OWL") && read("src/ServerScriptService/CrashLabServer/CourseBuilder.lua").includes("GuardianNameplate")],
@@ -109,6 +136,8 @@ const checks = [
   ["capture resets nest egg and never banks carried eggs", read("src/ServerScriptService/CrashLabServer/ExpeditionService.lua").includes("for _, id in ipairs(carried) do resetNest(lane, id) end") && read("src/ServerScriptService/CrashLabServer/ExpeditionService.lua").includes("exp.carried = {}") && read("src/ServerScriptService/CrashLabServer/ExpeditionService.lua").includes("data.bankedEggs")],
   ["completed eggs auto-hatch at completion timestamp and begin income then", read("src/ServerScriptService/CrashLabServer/ExpeditionService.lua").includes("completedAt = incubation.startedAt + incubation.duration") && read("src/ServerScriptService/CrashLabServer/ExpeditionService.lua").includes("lastCollect = completedAt") && read("src/ServerScriptService/CrashLabServer/ExpeditionService.lua").includes('t = "hatched"')],
   ["QA profile loading bypasses production DataStore in Studio", read("src/ServerScriptService/CrashLabServer/DataService.lua").includes("if not studioSession then") && read("src/ServerScriptService/CrashLabServer/DataService.lua").includes("profile.sessionOnly = true") && read("src/ServerScriptService/CrashLabServer/DataService.lua").includes("function DataService.resetForQA")],
+  ["save status distinguishes new, unsaved, saving, confirmed saved, failure, and Studio session", ["profile.status = result == nil and \"new\" or \"saved\"", 'profile.status = "session"', 'setStatus(profile, "unsaved")', 'setStatus(profile, "saving")', 'setStatus(profile, "saved")', 'setStatus(profile, "failed")'].every((token) => read("src/ServerScriptService/CrashLabServer/DataService.lua").includes(token)) && read("src/ServerScriptService/CrashLabServer/Main.server.lua").includes("DataService.setStatusChanged") && read("src/ServerScriptService/CrashLabServer/PlayerState.lua").includes("studioSession = DataService.isStudioSession()") && read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/UI.lua").includes("STUDIO TEST SESSION")],
+  ["audio remains intentionally unconfigured and silent without expected-state warnings", read("src/ReplicatedStorage/CrashLab/Config.lua").includes('enabled = false') && read("src/ReplicatedStorage/CrashLab/Config.lua").includes('id = "", -- music.ogg') && !read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/Sfx.lua").includes("Music has no usable id") && !read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/Sfx.lua").includes("Audio disabled in Config.Audio.enabled")],
   ["QA action remote is Studio-gated both when created and when invoked", read("src/ServerScriptService/CrashLabServer/StudioQAService.lua").includes("if not isStudio() then return false end") && read("src/ServerScriptService/CrashLabServer/StudioQAService.lua").includes("if not isStudio() then return { ok = false")],
   ["QA actions validate disposable requester profile and owned lane", read("src/ServerScriptService/CrashLabServer/StudioQAService.lua").includes("not profile.sessionOnly") && read("src/ServerScriptService/CrashLabServer/StudioQAService.lua").includes("lane.player ~= player")],
   ["QA coin grants are bounded named amounts and separate from pet grants", read("src/ServerScriptService/CrashLabServer/StudioQAService.lua").includes("amount ~= 150 and amount ~= 450 and amount ~= 1000") && read("src/ServerScriptService/CrashLabServer/StudioQAService.lua").includes('action == "grantPet"')],
