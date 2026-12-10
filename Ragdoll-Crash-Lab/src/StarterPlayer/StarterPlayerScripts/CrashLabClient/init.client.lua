@@ -383,6 +383,14 @@ local function reset()
 	end)
 end
 
+local function selectContract(cid)
+	S.contractId = cid
+	if ui and ui.setContract then
+		ui.setContract(cid)
+	end
+	pcall(Effects.highlightContract, findLaneFolder(), cid)
+end
+
 ui = UI.create({
 	onClick = function()
 		Sfx.ui("uiClick")
@@ -390,12 +398,9 @@ ui = UI.create({
 	onLaunch = launch,
 	onReset = reset,
 	onRetry = reset,
-	onSelectContract = function(cid)
-		S.contractId = cid
-		pcall(Effects.highlightContract, findLaneFolder(), cid)
-	end,
+	onSelectContract = selectContract,
 	onTryPins = function()
-		S.pendingContractId = "pinShot"
+		selectContract("pinShot")
 		reset()
 	end,
 	onEnterLauncher = enterLauncher,
@@ -484,17 +489,12 @@ remotes.State.OnClientEvent:Connect(function(snap)
 	onSnapshot(snap)
 	if S.state == "Loading" or snap.state ~= S.state then
 		applyState(snap.state, snap.yaw, snap.pitch, snap.power)
-		if snap.state == "Ready" and S.pendingContractId then
-			S.contractId = S.pendingContractId
-			S.pendingContractId = nil
-			ui.setContract(S.contractId)
-			pcall(Effects.highlightContract, findLaneFolder(), S.contractId)
-		elseif snap.state == "Ready" and S.contractId then
-			pcall(Effects.highlightContract, findLaneFolder(), S.contractId)
-		end
 	else
 		ui.setState(S.state, snap.ready)
 		refreshPreview()
+	end
+	if snap.state == "Ready" and S.contractId then
+		pcall(Effects.highlightContract, findLaneFolder(), S.contractId)
 	end
 end)
 
