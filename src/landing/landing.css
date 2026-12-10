@@ -1,0 +1,92 @@
+@theme {
+  --color-paper: #fafaf8;
+  --color-mist: #f1f2f3;
+  --color-slate: #737780;
+  --color-cobalt: #4055e8;
+  --color-cobalt-dark: #3144c9;
+  --color-cobalt-soft: #eef0fd;
+  --color-ok: #3f8a63;
+  --color-ok-soft: #e8f3ed;
+  --color-warn: #b9791f;
+  --color-warn-soft: #fbf1de;
+  --color-rev: #b4533f;
+  --color-rev-soft: #faebe7;
+  --shadow-card: 0 1px 2px rgba(23, 25, 29, 0.04), 0 8px 24px -12px rgba(23, 25, 29, 0.12);
+  --shadow-frame: 0 1px 2px rgba(23, 25, 29, 0.05), 0 30px 60px -30px rgba(23, 25, 29, 0.25);
+}
+html:has(.draftly-landing) {
+  scroll-behavior: smooth;
+  scroll-padding-top: 88px;
+  -webkit-text-size-adjust: 100%;
+}
+.draftly-landing {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-size: 16px;
+  line-height: 1.6;
+  text-rendering: optimizeLegibility;
+}
+.draftly-landing ::selection { background: var(--color-cobalt); color: white; }
+.draftly-landing :focus-visible { outline: 2px solid var(--color-cobalt); outline-offset: 2px; border-radius: 6px; }
+/* Entrance animation */
+.reveal {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 0.6s cubic-bezier(0.2, 0.7, 0.2, 1), transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+.reveal.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+/* Accordion */
+.acc-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.3s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.acc-panel[data-open="true"] {
+  grid-template-rows: 1fr;
+}
+
+/* Pins pulse */
+@keyframes pulse-ring {
+  0% { box-shadow: 0 0 0 0 rgba(64, 85, 232, 0.35); }
+  100% { box-shadow: 0 0 0 10px rgba(64, 85, 232, 0); }
+}
+.pin-pulse { animation: pulse-ring 2.2s ease-out infinite; }
+
+@keyframes modal-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+.modal-in { animation: modal-in 0.22s cubic-bezier(0.2, 0.7, 0.2, 1); }
+
+@keyframes landing-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.landing-fade-in { animation: landing-fade-in 0.2s ease-out; }
+
+@keyframes bar-grow {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+.bar-grow { transform-origin: left; animation: bar-grow 1s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: 0.3s; }
+
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  html:has(.draftly-landing) { scroll-behavior: auto; }
+  .draftly-landing *,
+  .draftly-landing *::before,
+  .draftly-landing *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    transition-delay: 0ms !important;
+  }
+  .reveal { opacity: 1; transform: none; }
+}
