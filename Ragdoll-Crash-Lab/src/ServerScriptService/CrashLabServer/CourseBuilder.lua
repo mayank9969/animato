@@ -213,6 +213,14 @@ function CourseBuilder.buildStatic(lane)
 			worldPart(root, "TrailStone", Vector3.new(2, 1.2, 5), at(lane, x, 0.55, d), Color3.fromRGB(110, 112, 102), Enum.Material.Slate, false)
 		end
 	end
+	-- Continuous green, non-colliding beacons make the starter escape route obvious from Mossy
+	-- Nest to the return gate. The trail and hub floor meet beneath them, so there are no jumps.
+	for d = 80, -25, -15 do
+		for _, x in ipairs({ -6, 6 }) do
+			local beacon = worldPart(root, "ReturnPathBeacon", Vector3.new(0.8, 2.4, 0.8), at(lane, x, 1.2, d), Color3.fromRGB(72, 255, 156), Enum.Material.Neon, false)
+			beacon.CastShadow = false
+		end
+	end
 
 	buildLauncher(root, lane)
 	local L = Config.Launcher
@@ -268,18 +276,42 @@ function CourseBuilder.buildStatic(lane)
 		guardian.Name = "Guardian_" .. id
 		guardian:SetAttribute("NestId", id)
 		guardian.Parent = root
+		-- The starter guardian begins behind the egg, away from the direct gate route. Its alert
+		-- gives the carrier time to turn toward the marked route before the chase starts.
 		local body = worldPart(guardian, "Body", Vector3.new(5, 6, 4), center * CFrame.new(0, 3, -9), Color3.fromRGB(145, 92, 62), Enum.Material.Wood, false)
 		body.Shape = Enum.PartType.Ball
 		guardian.PrimaryPart = body
 		worldPart(guardian, "Eyes", Vector3.new(3, 0.7, 0.5), body.CFrame * CFrame.new(0, 0.7, -2.0), Color3.fromRGB(255, 218, 70), Enum.Material.Neon, false)
+		local alertGui = Instance.new("BillboardGui")
+		alertGui.Name = "GuardianAlert"
+		alertGui.Size = UDim2.fromOffset(210, 54)
+		alertGui.StudsOffset = Vector3.new(0, 5.5, 0)
+		alertGui.AlwaysOnTop = true
+		alertGui.MaxDistance = 140
+		alertGui.Enabled = false
+		alertGui.Parent = body
+		local alertText = Instance.new("TextLabel")
+		alertText.Name = "AlertText"
+		alertText.Size = UDim2.fromScale(1, 1)
+		alertText.BackgroundColor3 = Color3.fromRGB(118, 34, 24)
+		alertText.BackgroundTransparency = 0.12
+		alertText.Text = "GUARDIAN ALERTED!\nRUN TO GREEN LIGHTS"
+		alertText.TextColor3 = Color3.fromRGB(255, 245, 210)
+		alertText.TextStrokeTransparency = 0.35
+		alertText.TextScaled = true
+		alertText.TextWrapped = true
+		alertText.Font = Enum.Font.GothamBlack
+		alertText.Parent = alertGui
 		local sign = worldPart(nest, "NestSign", Vector3.new(12, 3, 0.5), center * CFrame.new(0, 5, spec.radius - 2), Color3.fromRGB(25, 46, 69), Enum.Material.SmoothPlastic, false)
 		Build.surfaceText(sign, Enum.NormalId.Front, string.format("%s\n%s  |  %d coins/min", spec.name, spec.eggName, spec.coinRate * 60), 22, Color3.new(1,1,1), Enum.Font.GothamBold)
-		lane.nests[id] = { model = nest, egg = egg, prompt = prompt, guardian = guardian, spec = spec, available = true }
+		lane.nests[id] = { model = nest, egg = egg, prompt = prompt, guardian = guardian, alert = alertGui, spec = spec, available = true }
 	end
 
 	-- Safe return gate, treadmill, and one personal incubator plot are part of this private lane.
 	local gate = worldPart(root, "SafeReturnGate", Vector3.new(14, 9, 2), at(lane, 0, 4.5, -30), Color3.fromRGB(66, 220, 155), Enum.Material.Neon, false)
 	gate:SetAttribute("ExpeditionAction", "return")
+	local gateSign = worldPart(root, "SafeReturnSign", Vector3.new(14, 2.4, 0.5), at(lane, 0, 10.2, -30), Color3.fromRGB(17, 67, 54), Enum.Material.SmoothPlastic, false)
+	Build.surfaceText(gateSign, Enum.NormalId.Front, "SAFE RETURN GATE\nFOLLOW GREEN LIGHTS", 28, Color3.fromRGB(225, 255, 235), Enum.Font.GothamBlack)
 	addPrompt(gate, "Bank Eggs", "SAFE RETURN GATE", 0)
 	local treadmill = worldPart(root, "Treadmill", Vector3.new(12, 1, 7), at(lane, 26, 0.5, -4), Color3.fromRGB(46, 62, 80), Enum.Material.Metal)
 	Build.surfaceText(treadmill, Enum.NormalId.Top, "TREADMILL | TRAIN RUN SPEED", 18, Color3.fromRGB(255, 255, 255), Enum.Font.GothamBold)

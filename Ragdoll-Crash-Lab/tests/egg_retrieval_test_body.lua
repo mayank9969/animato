@@ -10,6 +10,21 @@ end
 check("Crash Contracts are not configured", Config.Contracts == nil)
 check("starter nest is configured", Config.Nests.items.starter.id == "starter")
 check("farther nest has its own valuable egg", Config.Nests.items.farther.eggValue > Config.Nests.items.starter.eggValue)
+local starter = Config.Nests.items.starter
+local baseWalkSpeed = 16
+local pickupReaction = 1.5
+local gatePromptD = -30 + 11 -- safe gate center plus its default prompt range
+local routeDistance = starter.d - gatePromptD
+local initialGuardianGap = 9 -- guardian stands 9 studs behind the egg, away from the gate
+local preChaseDistance = baseWalkSpeed * math.max(0, starter.alertDelay - pickupReaction)
+local chaseStartGap = initialGuardianGap + preChaseDistance
+local chaseTravel = math.max(0, (routeDistance - preChaseDistance) / baseWalkSpeed)
+local gateGap = chaseStartGap + (baseWalkSpeed - starter.guardianSpeed) * chaseTravel
+local stationaryCaptureTime = starter.alertDelay + math.max(0, initialGuardianGap - starter.guardianRange) / starter.guardianSpeed
+check("starter grace covers a 1.5s pickup-and-turn reaction", starter.alertDelay > pickupReaction)
+check("fresh base-speed carrier clears capture range on marked route", gateGap > starter.guardianRange)
+check("waiting carrier remains capturable in under 3 seconds", stationaryCaptureTime < 3)
+check("farther guardian retains its separate chase tuning", Config.Nests.items.farther.alertDelay == 0.6 and Config.Nests.items.farther.guardianSpeed == 16)
 check("new expedition upgrades are configured", table.find(Config.Upgrades.order, "power") ~= nil and table.find(Config.Upgrades.order, "luck") ~= nil)
 check("power settings change launch reach", LaunchMath.powerMultiplier(Config.Power.max) > LaunchMath.powerMultiplier(Config.Power.min))
 
@@ -37,6 +52,16 @@ check("fresh-player default center lands inside starter nest", math.abs(starterR
 check("Luck cannot unlock the farther nest reach", farRangeAtLowPower + Config.Nests.items.farther.radius < Config.Nests.items.farther.d)
 check("Cannon Power can reach farther nest", farRangeUpgraded + Config.Nests.items.farther.radius >= Config.Nests.items.farther.d)
 check("crosswinds move the center in opposite directions", (Config.Wind.max * crosswindTime) > 0 and (Config.Wind.min * crosswindTime) < 0)
+local laneFrame = { RightVector = Vector3.new(1, 0, 0), PointToObjectSpace = function(_, p) return p end }
+local previewStart = Vector3.new(0, 8, 0)
+local previewVelocity = Vector3.new(0, 50, -30)
+local _, _, calmX = LaunchMath.predictedLanding(laneFrame, previewStart, previewVelocity, 0, 0)
+local _, _, rightWindX, previewAdjusted = LaunchMath.predictedLanding(laneFrame, previewStart, previewVelocity, 0, 6)
+local _, _, leftWindX = LaunchMath.predictedLanding(laneFrame, previewStart, previewVelocity, 0, -6)
+local actualAdjusted = LaunchMath.windAdjustedVelocity(previewVelocity, 6, laneFrame)
+check("positive crosswind moves the predicted landing to lane right", rightWindX > calmX)
+check("negative crosswind moves the predicted landing to lane left", leftWindX < calmX)
+check("predicted and actual launch wind velocities are identical", previewAdjusted.X == actualAdjusted.X and previewAdjusted.Y == actualAdjusted.Y and previewAdjusted.Z == actualAdjusted.Z)
 
 local migrated = DataService._sanitize({
 	version = 1,

@@ -56,14 +56,13 @@ function Effects.init()
 	for i = 1, BEAD_COUNT do
 		beads[i] = localPart("Bead", Vector3.new(0.9, 0.9, 0.9), Color3.fromRGB(255, 220, 40))
 	end
-	-- Prediction marker: a tall translucent column plus a ground ring. Both are visually distinct
-	-- from the small round beads, so the landing point cannot be mistaken for another trajectory
-	-- step (brief §6). Colour is red-orange; the beads are yellow.
-	marker = localPart("PredictedLanding", Vector3.new(0.6, 9, 9), Color3.fromRGB(255, 70, 50), Enum.PartType.Cylinder)
-	marker.Material = Enum.Material.SmoothPlastic
+	-- Prediction marker: a bright column and contrasting ground band. Distinct shape and cyan/yellow
+	-- contrast keep the landing center readable over grass, soil, and the white trajectory beads.
+	marker = localPart("PredictedLanding", Vector3.new(0.6, 9, 9), Color3.fromRGB(255, 242, 92), Enum.PartType.Cylinder)
+	marker.Material = Enum.Material.Neon
 	marker.Transparency = 1
-	markerRing = localPart("PredictedLandingRing", Vector3.new(0.35, 11, 11), Color3.fromRGB(255, 70, 50), Enum.PartType.Cylinder)
-	markerRing.Material = Enum.Material.ForceField
+	markerRing = localPart("PredictedLandingRing", Vector3.new(0.35, 11, 11), Color3.fromRGB(40, 250, 240), Enum.PartType.Cylinder)
+	markerRing.Material = Enum.Material.Neon
 	markerRing.Transparency = 1
 
 	local landingGui = Instance.new("BillboardGui")
@@ -81,9 +80,11 @@ function Effects.init()
 	-- The brief asks that this be unmistakably a prediction, not a promise: collisions and
 	-- bouncing move the real landing. Two lines so it still reads at chase-camera distance.
 	landingText.Text = "PREDICTED LANDING\n(no obstacles hit)"
-	landingText.TextColor3 = Color3.fromRGB(255, 120, 90)
+	landingText.BackgroundColor3 = Color3.fromRGB(10, 24, 42)
+	landingText.BackgroundTransparency = 0.12
+	landingText.TextColor3 = Color3.fromRGB(255, 246, 150)
 	landingText.TextStrokeColor3 = Color3.new(0, 0, 0)
-	landingText.TextStrokeTransparency = 0.15
+	landingText.TextStrokeTransparency = 0.08
 	landingText.Font = Enum.Font.GothamBlack
 	-- TextScaled alone does NOT wrap: the two-line label would be laid out on one line and scaled
 	-- down until it was unreadable. Wrapping + a little more height keeps both lines legible.
@@ -162,12 +163,12 @@ function Effects.showPreview(points, landed, spreadRadius)
 		local last = points[n]
 		-- The column stands ON the ground at the prediction; the ring lies flat around it.
 		marker.CFrame = CFrame.new(last.X, last.Y + 4.5, last.Z) * CFrame.Angles(0, 0, math.pi / 2)
-		marker.Transparency = 0.55
+		marker.Transparency = 0.38
 		if markerRing then
 			local diameter = math.max(2, (spreadRadius or 5) * 2)
 			markerRing.Size = Vector3.new(0.35, diameter, diameter)
 			markerRing.CFrame = CFrame.new(last.X, last.Y + 0.2, last.Z) * CFrame.Angles(0, 0, math.pi / 2)
-			markerRing.Transparency = 0.35
+			markerRing.Transparency = 0.16
 		end
 		if markerLabel then
 			markerLabel.Enabled = true

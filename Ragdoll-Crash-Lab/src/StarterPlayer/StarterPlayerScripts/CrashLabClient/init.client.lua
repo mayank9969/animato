@@ -145,13 +145,16 @@ local function refreshPreview()
 	local velocity = LaunchMath.windAdjustedVelocity(baseVelocity, windX, origin)
 	local groundY = origin.Position.Y + Config.Launch.hoverHeight
 	local points, landed = LaunchMath.trajectory(startPos, velocity, groundY, 160, 0.05)
-	local _, predictedD = LaunchMath.predictedLanding(origin, startPos, baseVelocity, groundY, windX)
+	local _, predictedD, predictedX = LaunchMath.predictedLanding(origin, startPos, baseVelocity, groundY, windX)
 	local petLuck = S.snap.effectivePetPerk and S.snap.effectivePetPerk.type == "luck" and S.snap.effectivePetPerk.value or 0
 	local radius = LaunchMath.spreadRadius(predictedD, (S.snap.tiers and S.snap.tiers.luck) or 0, petLuck)
-	local _, maxVelocity = LaunchMath.launchState(origin, S.yaw, S.pitch, S.snap.tiers.power or 0, Config.Power.max, 0)
-	local _, maxReach = LaunchMath.predictedLanding(origin, startPos, maxVelocity, groundY, windX)
-	local starterReachable = maxReach + Config.Nests.items.starter.radius >= Config.Nests.items.starter.d
-	local fartherReachable = maxReach + Config.Nests.items.farther.radius >= Config.Nests.items.farther.d
+	local function centerCanLandIn(nest)
+		local dx, dd = predictedX - nest.x, predictedD - nest.d
+		return dx * dx + dd * dd <= nest.radius * nest.radius
+	end
+	-- Reachability describes this exact aim/power setting, not the cannon's theoretical maximum.
+	local starterReachable = centerCanLandIn(Config.Nests.items.starter)
+	local fartherReachable = centerCanLandIn(Config.Nests.items.farther)
 	if ui and ui.setWindStatus then ui.setWindStatus(windX, radius, predictedD, starterReachable, fartherReachable) end
 	Effects.showPreview(points, landed, radius)
 end
@@ -503,7 +506,6 @@ end)
 remotes.ExpeditionEvent.OnClientEvent:Connect(function(event)
 	if type(event) ~= "table" then return end
 	local messages = {
-		pickup = "Egg secured! Run to the green Safe Return Gate!",
 		captured = "Guardian caught you. Your egg returned to the nest.",
 		fell = "You fell! Your egg returned to its nest.",
 		returned = string.format("Safe! Banked %d egg(s) at your hatchery.", event.banked or 0),
@@ -518,7 +520,12 @@ remotes.ExpeditionEvent.OnClientEvent:Connect(function(event)
 	elseif event.t == "captured" or event.t == "fell" then
 		Sfx.ui("uiClick")
 	end
-	if messages[event.t] then ui.toast(messages[event.t]) end
+	if event.t == "pickup" then
+		local routeCue = event.nestId == "starter" and "FOLLOW GREEN LIGHTS" or "RUN TO THE GATE"
+		ui.toast(string.format("ALERT! %.1fs HEAD START - %s", event.alertDelay or 0, routeCue))
+	elseif messages[event.t] then
+		ui.toast(messages[event.t])
+	end
 	if event.t == "expeditionLanding" then
 		ui.toast(event.nestId and ("Landed at " .. tostring(event.nestId) .. " Nest. Grab the egg!") or "Landed! Find the nearest egg nest.")
 	end

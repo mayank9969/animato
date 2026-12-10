@@ -160,6 +160,7 @@ local function resetNest(lane, nestId)
 	nest.available = true
 	nest.egg.Transparency = 0
 	nest.prompt.Enabled = true
+	if nest.alert then nest.alert.Enabled = false end
 	local body = nest.guardian:FindFirstChild("Body")
 	if body then
 		nest.guardian:PivotTo(lane.cf * CFrame.new(nest.spec.x, 3, -nest.spec.d - 16))
@@ -221,6 +222,14 @@ function ExpeditionService.init()
 				nest.available = false
 				nest.prompt.Enabled = false
 				nest.egg.Transparency = 1
+				if nest.alert then
+					local alertText = nest.alert:FindFirstChild("AlertText")
+					if alertText then
+						local routeCue = nestId == "starter" and "FOLLOW GREEN LIGHTS" or "ESCAPE TO THE GATE"
+						alertText.Text = string.format("ALERT! %.1fs HEAD START\n%s", nest.spec.alertDelay, routeCue)
+					end
+					nest.alert.Enabled = true
+				end
 				table.insert(exp.carried, nestId)
 				exp.state = "Chased"
 				exp.chaseAt = os.clock() + nest.spec.alertDelay
@@ -229,7 +238,7 @@ function ExpeditionService.init()
 				DataService.markDirty(profile)
 				PlayerState.applyCharacter(player, player.Character)
 				PlayerState.push(player)
-				Remotes.ExpeditionEvent:FireClient(player, { t = "pickup", nestId = nestId, eggName = nest.spec.eggName })
+				Remotes.ExpeditionEvent:FireClient(player, { t = "pickup", nestId = nestId, eggName = nest.spec.eggName, alertDelay = nest.spec.alertDelay })
 			end
 			return
 		end
@@ -259,6 +268,12 @@ function ExpeditionService.init()
 		for _, lane in pairs(LaneService.all()) do
 			updateIncubatorDisplay(lane, os.clock())
 			local exp = lane.expedition
+			if exp and exp.state == "Chased" then
+				local alertNest = lane.nests and lane.nests[exp.guardianNest]
+				if alertNest and alertNest.alert and os.clock() >= (exp.chaseAt or 0) then
+					alertNest.alert.Enabled = false
+				end
+			end
 			if exp and exp.state == "Chased" and os.clock() >= (exp.chaseAt or 0) then
 				local player = lane.player
 				local char = player.Character

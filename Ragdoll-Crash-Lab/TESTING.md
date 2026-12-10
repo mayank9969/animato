@@ -15,12 +15,16 @@ The historical `run-scoring-tests.mjs` command now delegates to the redesign sui
 
 Latest validation in this branch:
 
-- Egg retrieval unit assertions: **19 passed**.
-- Integration assertions: **8 passed**.
+- Egg retrieval unit assertions: **26 passed**, including a simplified first-escape timing model and signed-crosswind landing predictions.
+- Integration assertions: **13 passed**, including readout visibility wiring, marked starter path and capture cleanup contracts.
 - Actual `init.client.lua` boot harness: **passed**.
 - Luau syntax: **26 source files compiled**.
 - Roblox API member check: **26 source files passed**.
 - `.rbxlx` build and copy: generated from current `src/` and copied to `public/`.
+
+## Starter escape source audit (not a Studio measurement)
+
+The lane-local geometry places Mossy Nest at `d=95`, its guardian 9 studs farther downrange at approximately `d=104` (away from the gate), and the safe gate at `d=-30`. The gate prompt's 11-stud activation radius leaves about 114 studs from the pickup point to its trigger range on a direct, continuous trail. Base walk speed is 16; the starter guardian remains at 13 studs/s with a 5.5-stud capture radius. This source geometry does not put the guardian between the egg and gate or start it inside capture range. The old 0.8-second alert left little time to finish the pickup/turn-around; it is now 2.5 seconds. A simple timing model with a 1.5-second pickup/turn reaction predicts a base-speed carrier clears the gate trigger outside capture range, while a stationary carrier is caught in roughly 2.8 seconds. This is a simplified 1D estimate, not a measured Roblox chase or proof of a live escape.
 
 ## Studio checklist — still pending
 

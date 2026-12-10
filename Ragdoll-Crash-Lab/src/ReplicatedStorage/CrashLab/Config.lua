@@ -213,7 +213,7 @@ Config.Nests = {
 			coinRate = 3,
 			guardianSpeed = 13,
 			guardianRange = 5.5,
-			alertDelay = 0.8,
+			alertDelay = 2.5, -- gives a fresh, untrained carrier time to react and follow the marked route
 		},
 		farther = {
 			id = "farther",

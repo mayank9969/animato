@@ -20,6 +20,7 @@ function walk(dir) {
 walk(srcRoot);
 
 const enumStub = `local enumRoot = {}; setmetatable(enumRoot, {__index=function(t,k) local child={}; setmetatable(child,{__index=function(_,k2) return k.."."..k2 end}); rawset(t,k,child); return child end}); Enum=enumRoot`;
+const vectorStub = `local vm={}; vm.__index={Lerp=function(a,b,t) return Vector3.new(a.X+(b.X-a.X)*t,a.Y+(b.Y-a.Y)*t,a.Z+(b.Z-a.Z)*t) end}; vm.__add=function(a,b) return Vector3.new(a.X+b.X,a.Y+b.Y,a.Z+b.Z) end; vm.__mul=function(a,b) if type(a)=="number" then a,b=b,a end; return Vector3.new(a.X*b,a.Y*b,a.Z*b) end; Vector3={new=function(x,y,z) return setmetatable({X=x,Y=y,Z=z},vm) end}`;
 const colorStub = `Color3={fromRGB=function(r,g,b) return {r=r,g=g,b=b} end,new=function(r,g,b) return {r=r,g=g,b=b} end}`;
 const embed = (s) => `[====[${s}]====]`;
 const compileChecks = luaFiles.map((p) => {
@@ -30,6 +31,7 @@ const compileChecks = luaFiles.map((p) => {
 const program = `
 ${colorStub}
 ${enumStub}
+${vectorStub}
 ${compileChecks}
 print("PASS syntax compile: " .. ${luaFiles.length} .. " Luau source files")
 local function loadConfig()
@@ -70,6 +72,11 @@ const checks = [
   ["RunController no longer scores crash targets or pays run coins", !read("src/ServerScriptService/CrashLabServer/RunController.lua").includes("Scoring.compute") && !read("src/ServerScriptService/CrashLabServer/RunController.lua").includes("data.coins =")],
   ["client guide uses egg expedition flow and no Try the Pins control", read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/UI.lua").includes("Aim for the starter nest") && !read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/UI.lua").includes('button(result, "Try the Pins"')],
   ["legacy session scoreboard and scoring HUD are removed", !read("src/ReplicatedStorage/CrashLab/Remotes.lua").includes('"Scoreboard"') && !read("src/ServerScriptService/CrashLabServer/Main.server.lua").includes("ScoreboardService") && !read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/UI.lua").includes("THIS SERVER")],
+  ["wind readout is outside the collapsible aim controls and shown only while aiming", read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/UI.lua").includes('label(goal, "AIM"') && read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/UI.lua").includes("aimTitle.Visible = aiming") && read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/UI.lua").includes("goalLabel.Visible = ready and not aiming")],
+  ["aim readout reports wind, numeric spread and exact-power nest reach", read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/UI.lua").includes("SPREAD %s %.1f ST") && read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/init.client.lua").includes("centerCanLandIn(Config.Nests.items.starter)") && !read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/init.client.lua").includes("maxReach")],
+  ["client preview and server launch share lane-relative crosswind math", read("src/ReplicatedStorage/CrashLab/LaunchMath.lua").includes("windAdjustedVelocity(velocity, windX, laneCF)") && read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/init.client.lua").includes("windAdjustedVelocity(baseVelocity, windX, origin)") && read("src/ServerScriptService/CrashLabServer/RunController.lua").includes("windAdjustedVelocity(baseVelocity, shotWind, lane.cf)")],
+  ["starter route has continuous gate markers and guardian alert signage", read("src/ServerScriptService/CrashLabServer/CourseBuilder.lua").includes('for d = 80, -25, -15 do') && read("src/ServerScriptService/CrashLabServer/CourseBuilder.lua").includes("SAFE RETURN GATE") && read("src/ServerScriptService/CrashLabServer/CourseBuilder.lua").includes('"GuardianAlert"')],
+  ["capture resets nest egg and never banks carried eggs", read("src/ServerScriptService/CrashLabServer/ExpeditionService.lua").includes("for _, id in ipairs(carried) do resetNest(lane, id) end") && read("src/ServerScriptService/CrashLabServer/ExpeditionService.lua").includes("exp.carried = {}") && read("src/ServerScriptService/CrashLabServer/ExpeditionService.lua").includes("data.bankedEggs")],
 ];
 let failed = 0;
 for (const [name, ok] of checks) {

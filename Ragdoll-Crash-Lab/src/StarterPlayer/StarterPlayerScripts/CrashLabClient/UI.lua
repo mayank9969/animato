@@ -928,7 +928,13 @@ function UI.create(cb)
 	-- aim panel (bottom left)
 	-------------------------------------------------------------------------------------------------
 	local aim = frame("AimPanel", true)
-	local aimTitle = label(aim, "AIM", 13, YELLOW, TEXT_FONT, Enum.TextXAlignment.Left)
+	-- The readout is a sibling of the collapsible aim panel so compact-phone users can hide
+	-- controls without hiding the wind/reach status while the launcher is active.
+	local aimTitle = label(goal, "AIM", 13, YELLOW, TEXT_FONT, Enum.TextXAlignment.Left)
+	aimTitle.Visible = false
+	aimTitle.TextWrapped = true
+	aimTitle.TextTruncate = Enum.TextTruncate.None
+	aimTitle.TextYAlignment = Enum.TextYAlignment.Center
 	local yawLabel, pitchLabel, powerLabel
 	local aimRows = {}
 	local function holdButton(parent, axis, dir)
@@ -1626,9 +1632,6 @@ function UI.create(cb)
 	local function layoutAim(rect)
 		local r = rect.aim
 		place(aim, r)
-		aimTitle.Position = UDim2.fromOffset(10, 4)
-		aimTitle.Size = UDim2.fromOffset(math.max(px(120), r.w - px(20)), px(14))
-		aimTitle.TextSize = math.max(9, rect.font(10))
 		local inner = r.w - 16 -- 8 px padding each side
 		-- third row: the Launch / Exit pair, pinned to the bottom of the panel.
 		-- actH comes from computeLayout, which floors it at a tappable size on touch devices.
@@ -1885,7 +1888,12 @@ function UI.create(cb)
 
 		-- goal + guide
 		place(goal, rect.goal)
+		goalLabel.Position = UDim2.fromOffset(0, 0)
+		goalLabel.Size = UDim2.fromScale(1, 1)
 		goalLabel.TextSize = rect.font(15)
+		aimTitle.Position = UDim2.fromOffset(0, 0)
+		aimTitle.Size = UDim2.fromScale(1, 1)
+		aimTitle.TextSize = math.max(12, rect.font(13))
 		place(guide, rect.guide)
 		guideLabel.TextSize = rect.font(14)
 		guideClose.AnchorPoint = Vector2.new(1, 0)
@@ -1972,9 +1980,8 @@ function UI.create(cb)
 			aim.Visible = showAim
 			aimToggle.Visible = false
 		end
-		-- Everything in the aim panel is meaningless while exploring, so keep it in lockstep with
-		-- the panel itself rather than relying on the parent alone.
-		aimTitle.Visible = aim.Visible
+		-- The wind/reach readout lives in the always-visible objective slot while aiming, independent
+		-- of whether compact controls have been collapsed.
 		-- Keep the primary-launch rule in lockstep with setState so a resize cannot expose both
 		-- launch controls at once, nor hide the only one that should be there.
 		--
@@ -2042,11 +2049,12 @@ function UI.create(cb)
 		return string.format("%.1f deg", v)
 	end
 
-	function ui.setWindStatus(windX, spreadRadius, predictedDistance, starterReachable, fartherReachable)
-		local arrow = (windX or 0) > 0.5 and "WIND RIGHT" or ((windX or 0) < -0.5 and "WIND LEFT" or "CALM WIND")
+	function ui.setWindStatus(windX, spreadRadius, _predictedDistance, starterReachable, fartherReachable)
+		local strength = math.floor(math.abs(windX or 0) + 0.5)
+		local direction = (windX or 0) > 0.5 and "WIND RIGHT" or ((windX or 0) < -0.5 and "WIND LEFT" or "CALM WIND")
 		local spread = LaunchMath.spreadLabel(spreadRadius or 0)
-		local state = fartherReachable and "FAR NEST REACHABLE" or (starterReachable and "STARTER REACHABLE" or "OUT OF RANGE")
-		aimTitle.Text = string.format("AIM | %s %d | %s | %s", arrow, math.floor(math.abs(windX or 0) + 0.5), spread, state)
+		local nestStatus = fartherReachable and "SKYLINE NEST IN RANGE" or (starterReachable and "MOSSY NEST IN RANGE" or "NO NEST IN RANGE")
+		aimTitle.Text = string.format("%s %d | SPREAD %s %.1f ST\n%s", direction, strength, string.upper(spread), spreadRadius or 0, nestStatus)
 		aimTitle.TextColor3 = spread == "Risky" and ORANGE or YELLOW
 	end
 
@@ -2374,7 +2382,14 @@ function UI.create(cb)
 			end
 		end
 
-		goalLabel.Text = string.format("Next trip: aim for a nest, recover an egg, and return safely. Wallet: %s coins.", commas(coins))
+		local carried = snap.carriedEggs or {}
+		if #carried > 0 then
+			local nest = Config.Nests.items[carried[1]]
+			local eggName = nest and nest.eggName or "EGG"
+			goalLabel.Text = string.format("CARRYING %s\nRETURN TO THE GREEN GATE", string.upper(eggName))
+		else
+			goalLabel.Text = string.format("Next trip: aim for a nest, recover an egg, and return safely. Wallet: %s coins.", commas(coins))
+		end
 		ui.setShopHint(nil)
 		ui.updateSaveStatus(snap.status)
 	end
@@ -2409,12 +2424,16 @@ function UI.create(cb)
 	--- resize (which runs applyLayout without a state change) cannot resurrect a strip that the
 	--- state machine has turned off, and cannot hide one it turned on.
 	function ui.syncStatusStack()
-		local exploring = (ui.state == "Ready") and (not ui.launcherMode)
+		local ready = ui.state == "Ready"
+		local exploring = ready and (not ui.launcherMode)
+		local aiming = ready and ui.launcherMode == true
 		if exploringBanner then
 			exploringBanner.Visible = exploring and (not isTouch) and (not compact)
 		end
 		if goal then
-			goal.Visible = (ui.state == "Ready")
+			goal.Visible = ready
+			goalLabel.Visible = ready and not aiming
+			aimTitle.Visible = aiming
 		end
 	end
 

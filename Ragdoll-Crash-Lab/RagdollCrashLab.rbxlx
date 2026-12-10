@@ -213,7 +213,7 @@ Config.Nests = {
 			coinRate = 3,
 			guardianSpeed = 13,
 			guardianRange = 5.5,
-			alertDelay = 0.8,
+			alertDelay = 2.5, -- gives a fresh, untrained carrier time to react and follow the marked route
 		},
 		farther = {
 			id = "farther",
@@ -491,7 +491,7 @@ function LaunchMath.flightTimeToGround(startPos, velocity, groundY)
 end
 
 function LaunchMath.predictedLanding(laneCF, startPos, velocity, groundY, windX)
-	local adjusted = LaunchMath.windAdjustedVelocity(velocity, windX)
+	local adjusted = LaunchMath.windAdjustedVelocity(velocity, windX, laneCF)
 	local points = LaunchMath.trajectory(startPos, adjusted, groundY, 160, 0.05)
 	local world = points[#points]
 	local d, x = LaunchMath.toLane(laneCF, world)
@@ -1231,6 +1231,14 @@ function CourseBuilder.buildStatic(lane)
 			worldPart(root, "TrailStone", Vector3.new(2, 1.2, 5), at(lane, x, 0.55, d), Color3.fromRGB(110, 112, 102), Enum.Material.Slate, false)
 		end
 	end
+	-- Continuous green, non-colliding beacons make the starter escape route obvious from Mossy
+	-- Nest to the return gate. The trail and hub floor meet beneath them, so there are no jumps.
+	for d = 80, -25, -15 do
+		for _, x in ipairs({ -6, 6 }) do
+			local beacon = worldPart(root, "ReturnPathBeacon", Vector3.new(0.8, 2.4, 0.8), at(lane, x, 1.2, d), Color3.fromRGB(72, 255, 156), Enum.Material.Neon, false)
+			beacon.CastShadow = false
+		end
+	end
 
 	buildLauncher(root, lane)
 	local L = Config.Launcher
@@ -1286,18 +1294,42 @@ function CourseBuilder.buildStatic(lane)
 		guardian.Name = "Guardian_" .. id
 		guardian:SetAttribute("NestId", id)
 		guardian.Parent = root
+		-- The starter guardian begins behind the egg, away from the direct gate route. Its alert
+		-- gives the carrier time to turn toward the marked route before the chase starts.
 		local body = worldPart(guardian, "Body", Vector3.new(5, 6, 4), center * CFrame.new(0, 3, -9), Color3.fromRGB(145, 92, 62), Enum.Material.Wood, false)
 		body.Shape = Enum.PartType.Ball
 		guardian.PrimaryPart = body
 		worldPart(guardian, "Eyes", Vector3.new(3, 0.7, 0.5), body.CFrame * CFrame.new(0, 0.7, -2.0), Color3.fromRGB(255, 218, 70), Enum.Material.Neon, false)
+		local alertGui = Instance.new("BillboardGui")
+		alertGui.Name = "GuardianAlert"
+		alertGui.Size = UDim2.fromOffset(210, 54)
+		alertGui.StudsOffset = Vector3.new(0, 5.5, 0)
+		alertGui.AlwaysOnTop = true
+		alertGui.MaxDistance = 140
+		alertGui.Enabled = false
+		alertGui.Parent = body
+		local alertText = Instance.new("TextLabel")
+		alertText.Name = "AlertText"
+		alertText.Size = UDim2.fromScale(1, 1)
+		alertText.BackgroundColor3 = Color3.fromRGB(118, 34, 24)
+		alertText.BackgroundTransparency = 0.12
+		alertText.Text = "GUARDIAN ALERTED!\nRUN TO GREEN LIGHTS"
+		alertText.TextColor3 = Color3.fromRGB(255, 245, 210)
+		alertText.TextStrokeTransparency = 0.35
+		alertText.TextScaled = true
+		alertText.TextWrapped = true
+		alertText.Font = Enum.Font.GothamBlack
+		alertText.Parent = alertGui
 		local sign = worldPart(nest, "NestSign", Vector3.new(12, 3, 0.5), center * CFrame.new(0, 5, spec.radius - 2), Color3.fromRGB(25, 46, 69), Enum.Material.SmoothPlastic, false)
 		Build.surfaceText(sign, Enum.NormalId.Front, string.format("%s\n%s  |  %d coins/min", spec.name, spec.eggName, spec.coinRate * 60), 22, Color3.new(1,1,1), Enum.Font.GothamBold)
-		lane.nests[id] = { model = nest, egg = egg, prompt = prompt, guardian = guardian, spec = spec, available = true }
+		lane.nests[id] = { model = nest, egg = egg, prompt = prompt, guardian = guardian, alert = alertGui, spec = spec, available = true }
 	end
 
 	-- Safe return gate, treadmill, and one personal incubator plot are part of this private lane.
 	local gate = worldPart(root, "SafeReturnGate", Vector3.new(14, 9, 2), at(lane, 0, 4.5, -30), Color3.fromRGB(66, 220, 155), Enum.Material.Neon, false)
 	gate:SetAttribute("ExpeditionAction", "return")
+	local gateSign = worldPart(root, "SafeReturnSign", Vector3.new(14, 2.4, 0.5), at(lane, 0, 10.2, -30), Color3.fromRGB(17, 67, 54), Enum.Material.SmoothPlastic, false)
+	Build.surfaceText(gateSign, Enum.NormalId.Front, "SAFE RETURN GATE\nFOLLOW GREEN LIGHTS", 28, Color3.fromRGB(225, 255, 235), Enum.Font.GothamBlack)
 	addPrompt(gate, "Bank Eggs", "SAFE RETURN GATE", 0)
 	local treadmill = worldPart(root, "Treadmill", Vector3.new(12, 1, 7), at(lane, 26, 0.5, -4), Color3.fromRGB(46, 62, 80), Enum.Material.Metal)
 	Build.surfaceText(treadmill, Enum.NormalId.Top, "TREADMILL | TRAIN RUN SPEED", 18, Color3.fromRGB(255, 255, 255), Enum.Font.GothamBold)
@@ -2060,6 +2092,7 @@ local function resetNest(lane, nestId)
 	nest.available = true
 	nest.egg.Transparency = 0
 	nest.prompt.Enabled = true
+	if nest.alert then nest.alert.Enabled = false end
 	local body = nest.guardian:FindFirstChild("Body")
 	if body then
 		nest.guardian:PivotTo(lane.cf * CFrame.new(nest.spec.x, 3, -nest.spec.d - 16))
@@ -2121,6 +2154,14 @@ function ExpeditionService.init()
 				nest.available = false
 				nest.prompt.Enabled = false
 				nest.egg.Transparency = 1
+				if nest.alert then
+					local alertText = nest.alert:FindFirstChild("AlertText")
+					if alertText then
+						local routeCue = nestId == "starter" and "FOLLOW GREEN LIGHTS" or "ESCAPE TO THE GATE"
+						alertText.Text = string.format("ALERT! %.1fs HEAD START\n%s", nest.spec.alertDelay, routeCue)
+					end
+					nest.alert.Enabled = true
+				end
 				table.insert(exp.carried, nestId)
 				exp.state = "Chased"
 				exp.chaseAt = os.clock() + nest.spec.alertDelay
@@ -2129,7 +2170,7 @@ function ExpeditionService.init()
 				DataService.markDirty(profile)
 				PlayerState.applyCharacter(player, player.Character)
 				PlayerState.push(player)
-				Remotes.ExpeditionEvent:FireClient(player, { t = "pickup", nestId = nestId, eggName = nest.spec.eggName })
+				Remotes.ExpeditionEvent:FireClient(player, { t = "pickup", nestId = nestId, eggName = nest.spec.eggName, alertDelay = nest.spec.alertDelay })
 			end
 			return
 		end
@@ -2159,6 +2200,12 @@ function ExpeditionService.init()
 		for _, lane in pairs(LaneService.all()) do
 			updateIncubatorDisplay(lane, os.clock())
 			local exp = lane.expedition
+			if exp and exp.state == "Chased" then
+				local alertNest = lane.nests and lane.nests[exp.guardianNest]
+				if alertNest and alertNest.alert and os.clock() >= (exp.chaseAt or 0) then
+					alertNest.alert.Enabled = false
+				end
+			end
 			if exp and exp.state == "Chased" and os.clock() >= (exp.chaseAt or 0) then
 				local player = lane.player
 				local char = player.Character
@@ -3579,13 +3626,16 @@ local function refreshPreview()
 	local velocity = LaunchMath.windAdjustedVelocity(baseVelocity, windX, origin)
 	local groundY = origin.Position.Y + Config.Launch.hoverHeight
 	local points, landed = LaunchMath.trajectory(startPos, velocity, groundY, 160, 0.05)
-	local _, predictedD = LaunchMath.predictedLanding(origin, startPos, baseVelocity, groundY, windX)
+	local _, predictedD, predictedX = LaunchMath.predictedLanding(origin, startPos, baseVelocity, groundY, windX)
 	local petLuck = S.snap.effectivePetPerk and S.snap.effectivePetPerk.type == "luck" and S.snap.effectivePetPerk.value or 0
 	local radius = LaunchMath.spreadRadius(predictedD, (S.snap.tiers and S.snap.tiers.luck) or 0, petLuck)
-	local _, maxVelocity = LaunchMath.launchState(origin, S.yaw, S.pitch, S.snap.tiers.power or 0, Config.Power.max, 0)
-	local _, maxReach = LaunchMath.predictedLanding(origin, startPos, maxVelocity, groundY, windX)
-	local starterReachable = maxReach + Config.Nests.items.starter.radius >= Config.Nests.items.starter.d
-	local fartherReachable = maxReach + Config.Nests.items.farther.radius >= Config.Nests.items.farther.d
+	local function centerCanLandIn(nest)
+		local dx, dd = predictedX - nest.x, predictedD - nest.d
+		return dx * dx + dd * dd <= nest.radius * nest.radius
+	end
+	-- Reachability describes this exact aim/power setting, not the cannon's theoretical maximum.
+	local starterReachable = centerCanLandIn(Config.Nests.items.starter)
+	local fartherReachable = centerCanLandIn(Config.Nests.items.farther)
 	if ui and ui.setWindStatus then ui.setWindStatus(windX, radius, predictedD, starterReachable, fartherReachable) end
 	Effects.showPreview(points, landed, radius)
 end
@@ -3937,7 +3987,6 @@ end)
 remotes.ExpeditionEvent.OnClientEvent:Connect(function(event)
 	if type(event) ~= "table" then return end
 	local messages = {
-		pickup = "Egg secured! Run to the green Safe Return Gate!",
 		captured = "Guardian caught you. Your egg returned to the nest.",
 		fell = "You fell! Your egg returned to its nest.",
 		returned = string.format("Safe! Banked %d egg(s) at your hatchery.", event.banked or 0),
@@ -3952,7 +4001,12 @@ remotes.ExpeditionEvent.OnClientEvent:Connect(function(event)
 	elseif event.t == "captured" or event.t == "fell" then
 		Sfx.ui("uiClick")
 	end
-	if messages[event.t] then ui.toast(messages[event.t]) end
+	if event.t == "pickup" then
+		local routeCue = event.nestId == "starter" and "FOLLOW GREEN LIGHTS" or "RUN TO THE GATE"
+		ui.toast(string.format("ALERT! %.1fs HEAD START - %s", event.alertDelay or 0, routeCue))
+	elseif messages[event.t] then
+		ui.toast(messages[event.t])
+	end
 	if event.t == "expeditionLanding" then
 		ui.toast(event.nestId and ("Landed at " .. tostring(event.nestId) .. " Nest. Grab the egg!") or "Landed! Find the nearest egg nest.")
 	end
@@ -5560,14 +5614,13 @@ function Effects.init()
 	for i = 1, BEAD_COUNT do
 		beads[i] = localPart("Bead", Vector3.new(0.9, 0.9, 0.9), Color3.fromRGB(255, 220, 40))
 	end
-	-- Prediction marker: a tall translucent column plus a ground ring. Both are visually distinct
-	-- from the small round beads, so the landing point cannot be mistaken for another trajectory
-	-- step (brief §6). Colour is red-orange; the beads are yellow.
-	marker = localPart("PredictedLanding", Vector3.new(0.6, 9, 9), Color3.fromRGB(255, 70, 50), Enum.PartType.Cylinder)
-	marker.Material = Enum.Material.SmoothPlastic
+	-- Prediction marker: a bright column and contrasting ground band. Distinct shape and cyan/yellow
+	-- contrast keep the landing center readable over grass, soil, and the white trajectory beads.
+	marker = localPart("PredictedLanding", Vector3.new(0.6, 9, 9), Color3.fromRGB(255, 242, 92), Enum.PartType.Cylinder)
+	marker.Material = Enum.Material.Neon
 	marker.Transparency = 1
-	markerRing = localPart("PredictedLandingRing", Vector3.new(0.35, 11, 11), Color3.fromRGB(255, 70, 50), Enum.PartType.Cylinder)
-	markerRing.Material = Enum.Material.ForceField
+	markerRing = localPart("PredictedLandingRing", Vector3.new(0.35, 11, 11), Color3.fromRGB(40, 250, 240), Enum.PartType.Cylinder)
+	markerRing.Material = Enum.Material.Neon
 	markerRing.Transparency = 1
 
 	local landingGui = Instance.new("BillboardGui")
@@ -5585,9 +5638,11 @@ function Effects.init()
 	-- The brief asks that this be unmistakably a prediction, not a promise: collisions and
 	-- bouncing move the real landing. Two lines so it still reads at chase-camera distance.
 	landingText.Text = "PREDICTED LANDING\n(no obstacles hit)"
-	landingText.TextColor3 = Color3.fromRGB(255, 120, 90)
+	landingText.BackgroundColor3 = Color3.fromRGB(10, 24, 42)
+	landingText.BackgroundTransparency = 0.12
+	landingText.TextColor3 = Color3.fromRGB(255, 246, 150)
 	landingText.TextStrokeColor3 = Color3.new(0, 0, 0)
-	landingText.TextStrokeTransparency = 0.15
+	landingText.TextStrokeTransparency = 0.08
 	landingText.Font = Enum.Font.GothamBlack
 	-- TextScaled alone does NOT wrap: the two-line label would be laid out on one line and scaled
 	-- down until it was unreadable. Wrapping + a little more height keeps both lines legible.
@@ -5666,12 +5721,12 @@ function Effects.showPreview(points, landed, spreadRadius)
 		local last = points[n]
 		-- The column stands ON the ground at the prediction; the ring lies flat around it.
 		marker.CFrame = CFrame.new(last.X, last.Y + 4.5, last.Z) * CFrame.Angles(0, 0, math.pi / 2)
-		marker.Transparency = 0.55
+		marker.Transparency = 0.38
 		if markerRing then
 			local diameter = math.max(2, (spreadRadius or 5) * 2)
 			markerRing.Size = Vector3.new(0.35, diameter, diameter)
 			markerRing.CFrame = CFrame.new(last.X, last.Y + 0.2, last.Z) * CFrame.Angles(0, 0, math.pi / 2)
-			markerRing.Transparency = 0.35
+			markerRing.Transparency = 0.16
 		end
 		if markerLabel then
 			markerLabel.Enabled = true
@@ -7890,7 +7945,13 @@ function UI.create(cb)
 	-- aim panel (bottom left)
 	-------------------------------------------------------------------------------------------------
 	local aim = frame("AimPanel", true)
-	local aimTitle = label(aim, "AIM", 13, YELLOW, TEXT_FONT, Enum.TextXAlignment.Left)
+	-- The readout is a sibling of the collapsible aim panel so compact-phone users can hide
+	-- controls without hiding the wind/reach status while the launcher is active.
+	local aimTitle = label(goal, "AIM", 13, YELLOW, TEXT_FONT, Enum.TextXAlignment.Left)
+	aimTitle.Visible = false
+	aimTitle.TextWrapped = true
+	aimTitle.TextTruncate = Enum.TextTruncate.None
+	aimTitle.TextYAlignment = Enum.TextYAlignment.Center
 	local yawLabel, pitchLabel, powerLabel
 	local aimRows = {}
 	local function holdButton(parent, axis, dir)
@@ -8588,9 +8649,6 @@ function UI.create(cb)
 	local function layoutAim(rect)
 		local r = rect.aim
 		place(aim, r)
-		aimTitle.Position = UDim2.fromOffset(10, 4)
-		aimTitle.Size = UDim2.fromOffset(math.max(px(120), r.w - px(20)), px(14))
-		aimTitle.TextSize = math.max(9, rect.font(10))
 		local inner = r.w - 16 -- 8 px padding each side
 		-- third row: the Launch / Exit pair, pinned to the bottom of the panel.
 		-- actH comes from computeLayout, which floors it at a tappable size on touch devices.
@@ -8847,7 +8905,12 @@ function UI.create(cb)
 
 		-- goal + guide
 		place(goal, rect.goal)
+		goalLabel.Position = UDim2.fromOffset(0, 0)
+		goalLabel.Size = UDim2.fromScale(1, 1)
 		goalLabel.TextSize = rect.font(15)
+		aimTitle.Position = UDim2.fromOffset(0, 0)
+		aimTitle.Size = UDim2.fromScale(1, 1)
+		aimTitle.TextSize = math.max(12, rect.font(13))
 		place(guide, rect.guide)
 		guideLabel.TextSize = rect.font(14)
 		guideClose.AnchorPoint = Vector2.new(1, 0)
@@ -8934,9 +8997,8 @@ function UI.create(cb)
 			aim.Visible = showAim
 			aimToggle.Visible = false
 		end
-		-- Everything in the aim panel is meaningless while exploring, so keep it in lockstep with
-		-- the panel itself rather than relying on the parent alone.
-		aimTitle.Visible = aim.Visible
+		-- The wind/reach readout lives in the always-visible objective slot while aiming, independent
+		-- of whether compact controls have been collapsed.
 		-- Keep the primary-launch rule in lockstep with setState so a resize cannot expose both
 		-- launch controls at once, nor hide the only one that should be there.
 		--
@@ -9004,11 +9066,12 @@ function UI.create(cb)
 		return string.format("%.1f deg", v)
 	end
 
-	function ui.setWindStatus(windX, spreadRadius, predictedDistance, starterReachable, fartherReachable)
-		local arrow = (windX or 0) > 0.5 and "WIND RIGHT" or ((windX or 0) < -0.5 and "WIND LEFT" or "CALM WIND")
+	function ui.setWindStatus(windX, spreadRadius, _predictedDistance, starterReachable, fartherReachable)
+		local strength = math.floor(math.abs(windX or 0) + 0.5)
+		local direction = (windX or 0) > 0.5 and "WIND RIGHT" or ((windX or 0) < -0.5 and "WIND LEFT" or "CALM WIND")
 		local spread = LaunchMath.spreadLabel(spreadRadius or 0)
-		local state = fartherReachable and "FAR NEST REACHABLE" or (starterReachable and "STARTER REACHABLE" or "OUT OF RANGE")
-		aimTitle.Text = string.format("AIM | %s %d | %s | %s", arrow, math.floor(math.abs(windX or 0) + 0.5), spread, state)
+		local nestStatus = fartherReachable and "SKYLINE NEST IN RANGE" or (starterReachable and "MOSSY NEST IN RANGE" or "NO NEST IN RANGE")
+		aimTitle.Text = string.format("%s %d | SPREAD %s %.1f ST\n%s", direction, strength, string.upper(spread), spreadRadius or 0, nestStatus)
 		aimTitle.TextColor3 = spread == "Risky" and ORANGE or YELLOW
 	end
 
@@ -9336,7 +9399,14 @@ function UI.create(cb)
 			end
 		end
 
-		goalLabel.Text = string.format("Next trip: aim for a nest, recover an egg, and return safely. Wallet: %s coins.", commas(coins))
+		local carried = snap.carriedEggs or {}
+		if #carried > 0 then
+			local nest = Config.Nests.items[carried[1]]
+			local eggName = nest and nest.eggName or "EGG"
+			goalLabel.Text = string.format("CARRYING %s\nRETURN TO THE GREEN GATE", string.upper(eggName))
+		else
+			goalLabel.Text = string.format("Next trip: aim for a nest, recover an egg, and return safely. Wallet: %s coins.", commas(coins))
+		end
 		ui.setShopHint(nil)
 		ui.updateSaveStatus(snap.status)
 	end
@@ -9371,12 +9441,16 @@ function UI.create(cb)
 	--- resize (which runs applyLayout without a state change) cannot resurrect a strip that the
 	--- state machine has turned off, and cannot hide one it turned on.
 	function ui.syncStatusStack()
-		local exploring = (ui.state == "Ready") and (not ui.launcherMode)
+		local ready = ui.state == "Ready"
+		local exploring = ready and (not ui.launcherMode)
+		local aiming = ready and ui.launcherMode == true
 		if exploringBanner then
 			exploringBanner.Visible = exploring and (not isTouch) and (not compact)
 		end
 		if goal then
-			goal.Visible = (ui.state == "Ready")
+			goal.Visible = ready
+			goalLabel.Visible = ready and not aiming
+			aimTitle.Visible = aiming
 		end
 	end
 

@@ -117,7 +117,7 @@ function LaunchMath.flightTimeToGround(startPos, velocity, groundY)
 end
 
 function LaunchMath.predictedLanding(laneCF, startPos, velocity, groundY, windX)
-	local adjusted = LaunchMath.windAdjustedVelocity(velocity, windX)
+	local adjusted = LaunchMath.windAdjustedVelocity(velocity, windX, laneCF)
 	local points = LaunchMath.trajectory(startPos, adjusted, groundY, 160, 0.05)
 	local world = points[#points]
 	local d, x = LaunchMath.toLane(laneCF, world)
