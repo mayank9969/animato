@@ -22,7 +22,6 @@ PetService.init()
 local ExpeditionService = require(script.Parent.ExpeditionService)
 ExpeditionService.init()
 local PlayerState = require(script.Parent.PlayerState)
-local ScoreboardService = require(script.Parent.ScoreboardService)
 
 Build.registerGroups()
 
@@ -52,6 +51,7 @@ local function placeCharacter(player, lane, character)
 	if root and lane.spawnCF and LaneService.get(player) == lane then
 		character:PivotTo(lane.spawnCF)
 	end
+	PlayerState.applyCharacter(player, character)
 	local profile = DataService.get(player)
 	if profile and profile.data.hat then
 		DummyBuilder.attachHatToCharacter(character)
@@ -78,7 +78,6 @@ local function onPlayerAdded(player)
 		player:Kick(string.format("CRASHYARD is full (%d lanes). Please join another server.", Config.Lanes.max))
 		return
 	end
-	ScoreboardService.send(player)
 	RunController.initLane(lane)
 
 	local conns = {}
@@ -97,7 +96,9 @@ local function onPlayerAdded(player)
 			return
 		end
 		RunController.refreshEquipment(lane)
+		PetService.syncAttribute(player)
 		if player.Character then
+			PlayerState.applyCharacter(player, player.Character)
 			local profile = DataService.get(player)
 			if profile and profile.data.hat then
 				DummyBuilder.attachHatToCharacter(player.Character)
@@ -121,7 +122,6 @@ local function onPlayerRemoving(player)
 		RunController.dispose(lane)
 		LaneService.release(player) -- destroys lane, dummy, props, debris and frees the lane index
 	end
-	ScoreboardService.remove(player) -- drop their row so nobody sees a ghost on the board
 	DataService.release(player) -- final save (skipped for temporary sessions)
 end
 
@@ -132,8 +132,8 @@ Remotes.SetAim.OnServerEvent:Connect(function(player, yaw, pitch, power)
 	RunController.setAim(player, yaw, pitch, power)
 end)
 
-Remotes.Launch.OnServerEvent:Connect(function(player, yaw, pitch, power, contractId)
-	RunController.launch(player, yaw, pitch, power, contractId)
+Remotes.Launch.OnServerEvent:Connect(function(player, yaw, pitch, power)
+	RunController.launch(player, yaw, pitch, power)
 end)
 
 Remotes.Reset.OnServerEvent:Connect(function(player)

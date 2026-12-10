@@ -39,7 +39,7 @@ Config.Aim = {
 	pitchMin = 10,
 	pitchMax = 60,
 	defaultYaw = 0,
-	defaultPitch = 25, -- default shot is tuned to reach Crate Alley stack A
+	defaultPitch = 30, -- starter nest is the first reliable flight at default cannon power
 	quantum = 0.5, -- aim snaps to 0.5 degree steps on the client
 	holdRate = 14, -- degrees per second while a button/key is held
 	sendInterval = 0.1, -- client -> server aim sync throttle
@@ -47,12 +47,9 @@ Config.Aim = {
 }
 
 ---------------------------------------------------------------------
--- Power (operator setting, layered on top of the Heavy Spring upgrade)
+-- Aim Power (short-term cannon control layered on permanent Cannon Power).
 ---------------------------------------------------------------------
--- 0..100. The default maps to a x1.0 multiplier, so the tuned default shot is untouched; the ends
--- of the range give -18% / +18% of the speed the player's spring tier already provides. Power changes
--- REACH ONLY -- Config.Scoring is deliberately not touched by it, so a strong shot is not worth more
--- per crate than a weak one and the existing best-score records stay comparable.
+-- Power changes reach only; Luck changes landing spread and never increases reach.
 Config.Power = {
 	min = 0,
 	max = 100,
@@ -78,7 +75,7 @@ Config.Launcher = {
 -- Launch physics
 ---------------------------------------------------------------------
 Config.Launch = {
-	baseSpeed = 105, -- studs/second at tier 0
+	baseSpeed = 125, -- tuned so a default aim can reach the forgiving starter nest
 	springBonusPerTier = 0.15, -- Heavy Spring: +15% per tier
 	spin = 3, -- rad/s of forward tumble given to the torso
 	minInterval = 0.3, -- server-side launch request throttle
@@ -117,54 +114,12 @@ Config.Physics = {
 }
 
 ---------------------------------------------------------------------
--- Course (distances are studs forward of the launch origin)
+-- Egg expedition lane bounds and local VFX tuning
 ---------------------------------------------------------------------
 Config.Course = {
-	halfWidth = 45,
-	wallHeight = 14,
-	startD = -25,
-	endD = 335,
-	floorSegments = {
-		{ from = -25, to = 40, color = Color3.fromRGB(160, 160, 166), material = Enum.Material.Concrete },
-		{ from = 40, to = 150, color = Color3.fromRGB(88, 94, 104), material = Enum.Material.Concrete },
-		{ from = 150, to = 240, color = Color3.fromRGB(205, 160, 100), material = Enum.Material.WoodPlanks },
-		{ from = 240, to = 335, color = Color3.fromRGB(226, 208, 150), material = Enum.Material.Concrete },
-	},
-	-- Crate Alley: 3 stacks x 5 crates = 15 scoring crates
-	-- Three stacks, one per reward tier (Stage 3). Distances are the "reach" of each stack and map
-	-- 1:1 onto Config.Scoring.crateTiers, so a tier's points and its position can never disagree.
-	-- The three are spread across the existing length of the yard rather than moved to a new map.
-	crateStacks = {
-		{ d = 66, x = -8, tier = 1 },  -- Near staggered front-left
-		{ d = 66, x = 8, tier = 1 },   -- Near staggered front-right
-		{ d = 72, x = 0, tier = 1 },   -- Near center (lined up with default shot)
-		{ d = 78, x = -6, tier = 1 },  -- Near staggered back-left
-		{ d = 78, x = 6, tier = 1 },   -- Near staggered back-right
-		{ d = 126, x = -14, tier = 2 }, -- Mid
-		{ d = 168, x = 14, tier = 3 },  -- Far
-	},
-	-- Bowling Yard: 4-3-2-1 triangle = 10 pins
-	pins = { frontD = 172, rowSpacing = 9, lateralSpacing = 7, rows = 4 },
-	-- Bullseye Basin pads. Radii chosen so pads never overlap.
-	pads = {
-		{ name = "Bronze", d = 260, radius = 12, color = Color3.fromRGB(205, 127, 50) },
-		{ name = "Silver", d = 285, radius = 11, color = Color3.fromRGB(200, 205, 215) },
-		{ name = "Gold", d = 310, radius = 9, color = Color3.fromRGB(255, 200, 30) },
-	},
-	sign = { d = 315, width = 36, panelHeight = 8, thickness = 2 },
-	-- Zone name boards live at the LEFT roadside, 5 studs outside the playable edge and
-	-- 7 studs up, so nothing decorative ever crosses the chase camera. Point values are
-	-- deliberately NOT printed here: they belong in Help, not in giant floating text.
-	zoneBoards = {
-		{ d = 60, text = "CRATE ALLEY", color = Color3.fromRGB(255, 195, 40) },
-		{ d = 150, text = "BOWLING YARD", color = Color3.fromRGB(140, 225, 255) },
-		{ d = 236, text = "LANDING ZONE", color = Color3.fromRGB(120, 235, 150) },
-	},
-	-- Zone boards live BESIDE the course, outside the 14-stud wall, so nothing decorative ever
-	-- crosses the chase camera's line of sight (brief §6). They still face the incoming player:
-	-- the truck faces each board toward -forward, i.e. straight back at the launcher.
-	-- setback is measured outward from the road edge (>= 2 studs clears the wall footprint).
-	zoneBoardSize = { width = 30, height = 7, postHeight = 14, setback = 5 },
+	halfWidth = 40,
+	startD = -38,
+	endD = 248,
 	vfx = {
 		popupLifetime = 0.7,
 		maxPopups = 6,
@@ -173,41 +128,6 @@ Config.Course = {
 		shakeDecay = 0.12,
 		reducedMotionParticles = 3,
 	},
-}
-
----------------------------------------------------------------------
--- Props
----------------------------------------------------------------------
-Config.Props = {
-	crateSize = 4,
-	crateMinHitSpeed = 12, -- studs/s the dummy must be moving to count as a direct hit
-	pinMinHitSpeed = 8,
-	signBreakSpeed = 35,
-	crate = { density = 0.25, friction = 0.5, elasticity = 0.2 },
-	pin = { density = 0.3, friction = 0.5, elasticity = 0.2 },
-}
-
----------------------------------------------------------------------
--- Scoring: the ONE source of truth (see Scoring.lua)
----------------------------------------------------------------------
-Config.Scoring = {
-	distanceMultiplier = 2, -- floor(distance * 2)
-	-- Crate value is NOT uniform any more (Stage 3): a crate's points depend on the tier of the
-	-- stack it belongs to, so distance from the launcher pays more. `tiers` is ordered near -> far
-	-- and each entry carries its own points. Config.crate tier assignment lives in
-	-- CourseBuilder, which stamps the value onto the prop model as an attribute; the server reads
-	-- it back from there, so a client can never supply a reward value.
-	crate = 50, -- legacy/compat only: distance-only clients and old saved runs. Scoring never uses it
-	crateTiers = {
-		{ id = "Near", distance = 72, points = 50, color = "Red", label = "50" },
-		{ id = "Mid", distance = 126, points = 75, color = "Orange", label = "75" },
-		{ id = "Far", distance = 168, points = 100, color = "Purple", label = "100" },
-	},
-	crateTierMax = 3,
-	pin = 100,
-	landing = { Bronze = 200, Silver = 400, Gold = 800 },
-	sign = 1500,
-	coinDivisor = 10, -- coins = ceil(score / 10)
 }
 
 ---------------------------------------------------------------------
@@ -238,7 +158,6 @@ Config.PetDispenser = {
 			name = "Cone Pup",
 			rarity = "Common",
 			weight = 70,
-			multiplier = 1.10,
 			perkType = "speed",
 			perkValue = 0.12,
 			perkLabel = "+12% run speed",
@@ -248,7 +167,6 @@ Config.PetDispenser = {
 			name = "Spring Slime",
 			rarity = "Rare",
 			weight = 25,
-			multiplier = 1.25,
 			perkType = "luck",
 			perkValue = 0.20,
 			perkLabel = "-20% landing spread",
@@ -258,35 +176,9 @@ Config.PetDispenser = {
 			name = "Turbo Pigeon",
 			rarity = "Epic",
 			weight = 5,
-			multiplier = 1.50,
 			perkType = "hatch",
 			perkValue = 0.25,
 			perkLabel = "+25% hatch speed",
-		},
-	},
-}
-
--- Crash Contracts (provisional prototype): optional target challenges locked at launch.
-Config.Contracts = {
-	order = { "crateSweep", "pinShot" },
-	items = {
-		crateSweep = {
-			id = "crateSweep",
-			name = "Crate Sweep",
-			shortLabel = "Crate Sweep (4+)",
-			goalText = "Hit 4 crates",
-			targetType = "crates",
-			targetCount = 4,
-			bonusCoins = 5,
-		},
-		pinShot = {
-			id = "pinShot",
-			name = "Pin Shot",
-			shortLabel = "Pin Shot (1+)",
-			goalText = "Hit 1 pin",
-			targetType = "pins",
-			targetCount = 1,
-			bonusCoins = 8,
 		},
 	},
 }
@@ -343,10 +235,9 @@ Config.Nests = {
 
 Config.Upgrades = {
 	maxTier = 5,
-	order = { "power", "speed", "luck", "carry", "hatch" },
+	order = { "power", "luck", "carry", "hatch" },
 	items = {
 		power = { name = "Cannon Power", costs = { 30, 75, 160, 320, 600 }, blurb = "+10% launch speed per level" },
-		speed = { name = "Runner Boots", costs = { 25, 65, 140, 280, 520 }, blurb = "+1.5 walkspeed per level" },
 		luck = { name = "Steady Sight", costs = { 35, 80, 175, 350, 650 }, blurb = "-12% landing spread per level" },
 		carry = { name = "Egg Satchel", costs = { 80, 200, 450, 900, 1600 }, blurb = "+1 egg carry capacity" },
 		hatch = { name = "Warm Incubator", costs = { 40, 100, 220, 440, 800 }, blurb = "+15% hatch speed per level" },
@@ -356,13 +247,6 @@ Config.Upgrades = {
 ---------------------------------------------------------------------
 -- Bounds on active physics objects
 ---------------------------------------------------------------------
----------------------------------------------------------------------
--- Session scoreboard (name + best score this session; nothing persists)
----------------------------------------------------------------------
-Config.Scoreboard = {
-	maxRows = 8, -- how many rows the HUD renders
-}
-
 ---------------------------------------------------------------------
 -- Stage 5: ORIGINAL cosmetic variants
 --
@@ -410,43 +294,8 @@ Config.Cosmetics = {
 
 Config.Limits = {
 	maxDebris = 24, -- live debris parts per lane
-	crateDebrisPieces = 3,
 	debrisLifetime = 4,
 	maxClientFx = 14,
-}
-
----------------------------------------------------------------------
--- Text
----------------------------------------------------------------------
-Config.Text = {
-	-- Impact lines, by tier, so a far crate sounds like a bigger deal than a near one.
-	crate = { "Safety Third!", "Crate expectations!", "Warranty voided!" },
-	crateNear = { "Cardboard, mostly.", "That one was empty.", "Gentle. Very gentle." },
-	crateMid = { "Now we're testing!", "Somebody heard that!", "Mid-yard carnage!" },
-	crateFar = { "THAT one counts!", "Maximum distance! Maximum noise!", "The far end is now shorter!" },
-	pin = { "Pin-credible!", "Strike-ish!", "Bowled over!" },
-	sign = { "UNBREAKABLE? Not anymore!", "Certified... broken!" },
-	landing = { Bronze = "Bronze landing!", Silver = "Silver landing!", Gold = "GOLD LANDING!" },
-	reset = {
-		"Don't worry, we have more Busters.",
-		"Safety Third!",
-		"Buster is fine. Probably.",
-		"Recalibrating the Bust-o-matic...",
-		-- Stage 5, in the voice of the absurd testing company
-		"Test inconclusive. Again.",
-		"Please sign the waiver. Anywhere.",
-		"That was a data point!",
-		"The clipboard says no.",
-		"Head office has been notified. They are thrilled.",
-		"Somewhere, an inspector just fainted.",
-	},
-	hat = "Golden Hardhat unlocked!",
-	-- Short result-card reactions, keyed by outcome. Brief by design: one line, never a cutscene.
-	reaction = {
-		newBest = { "PERSONAL BEST. Tell someone.", "That is going on the wall." },
-		hat = { "The sign broke. The hat is yours.", "Corporate will hear about this." },
-		zero = { "Buster did not move. Bold choice.", "Zero studs. A statement." },
-	},
 }
 
 ---------------------------------------------------------------------

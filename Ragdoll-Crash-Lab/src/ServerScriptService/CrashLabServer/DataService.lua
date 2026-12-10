@@ -40,7 +40,8 @@ local function defaultData()
 		hatchedCreatures = {},
 		trainSpeed = 0,
 		discoveredNests = {},
-		tiers = { power = 0, speed = 0, luck = 0, carry = 0, hatch = 0 },
+		legacyTiers = { spring = 0, rubber = 0, bearings = 0 },
+		tiers = { power = 0, speed = 0, luck = 0, carry = 0, hatch = 0, spring = 0, rubber = 0, bearings = 0 },
 		best = { distance = 0, props = 0, score = 0 },
 		hat = false,
 		runs = 0,
@@ -80,11 +81,57 @@ local function sanitize(raw)
 		end
 	end
 	d.equippedPetUid = validEquipped and raw.equippedPetUid or nil
-	if type(raw.tiers) == "table" then
-		for _, id in ipairs(Config.Upgrades.order) do
-			d.tiers[id] = math.floor(num(raw.tiers[id], 0, Config.Upgrades.maxTier, 0))
+	local oldTiers = type(raw.tiers) == "table" and raw.tiers or {}
+	for _, id in ipairs({ "spring", "rubber", "bearings" }) do
+		d.legacyTiers[id] = math.floor(num(oldTiers[id], 0, 10, 0))
+	end
+	-- Deliberate v1 -> v2 migration. Spring investment becomes Cannon Power. Legacy bounce and
+	-- friction investments are retained in legacyTiers for record integrity and together grant a
+	-- conservative Luck level; no ownership or wallet balance is discarded.
+	local newTiers = { "power", "speed", "luck", "carry", "hatch" }
+	for _, id in ipairs(newTiers) do
+		d.tiers[id] = math.floor(num(oldTiers[id], 0, Config.Upgrades.maxTier, 0))
+	end
+	if oldTiers.power == nil then
+		d.tiers.power = math.clamp(d.legacyTiers.spring, 0, Config.Upgrades.maxTier)
+	end
+	if oldTiers.luck == nil then
+		d.tiers.luck = math.clamp(math.max(d.legacyTiers.rubber, d.legacyTiers.bearings), 0, Config.Upgrades.maxTier)
+	end
+	d.trainSpeed = math.floor(num(raw.trainSpeed, 0, 20, 0))
+	if type(raw.bankedEggs) == "table" then
+		for _, eggId in ipairs(raw.bankedEggs) do
+			if Config.Nests.items[eggId] and #d.bankedEggs < 24 then table.insert(d.bankedEggs, eggId) end
 		end
 	end
+	if type(raw.discoveredNests) == "table" then
+		for id, found in pairs(raw.discoveredNests) do
+			if Config.Nests.items[id] and found == true then d.discoveredNests[id] = true end
+		end
+	end
+	if type(raw.incubating) == "table" and Config.Nests.items[raw.incubating.eggId] then
+		d.incubating = {
+			eggId = raw.incubating.eggId,
+			startedAt = math.floor(num(raw.incubating.startedAt, 0, 4102444800, os.time())),
+			duration = math.floor(num(raw.incubating.duration, 3, 86400, 12)),
+		}
+	end
+	if type(raw.hatchedCreatures) == "table" then
+		for _, creature in ipairs(raw.hatchedCreatures) do
+			if type(creature) == "table" and Config.Nests.items[creature.eggId] then
+				table.insert(d.hatchedCreatures, {
+					eggId = creature.eggId,
+					hatchedAt = math.floor(num(creature.hatchedAt, 0, 4102444800, os.time())),
+					lastCollect = math.floor(num(creature.lastCollect, 0, 4102444800, os.time())),
+				})
+			end
+		end
+	end
+	-- Retain named v1 tier fields for systems still reading legacy launcher cosmetics while the
+	-- redesign transitions them out; these are not purchaseable v2 upgrades.
+	d.tiers.spring = d.legacyTiers.spring
+	d.tiers.rubber = d.legacyTiers.rubber
+	d.tiers.bearings = d.legacyTiers.bearings
 	if type(raw.best) == "table" then
 		d.best.distance = num(raw.best.distance, 0, 100000, 0)
 		d.best.props = math.floor(num(raw.best.props, 0, 1000, 0))
@@ -245,5 +292,7 @@ function DataService.saveAllBlocking()
 		waited = waited + 0.25
 	end
 end
+
+DataService._sanitize = sanitize -- pure schema conversion seam used by headless regression checks.
 
 return DataService

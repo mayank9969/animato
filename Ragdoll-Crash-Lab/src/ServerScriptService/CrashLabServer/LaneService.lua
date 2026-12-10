@@ -85,6 +85,8 @@ function LaneService.assign(player)
 		propConns = {},
 		lastAim = 0,
 		lastLaunch = 0,
+		windX = math.random(Config.Wind.min, Config.Wind.max),
+		windLabel = nil,
 	}
 
 	local folder = Instance.new("Folder")

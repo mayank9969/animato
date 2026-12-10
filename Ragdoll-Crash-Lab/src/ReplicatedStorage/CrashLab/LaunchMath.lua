@@ -101,8 +101,33 @@ function LaunchMath.trajectory(startPos, velocity, groundY, maxPoints, dt)
 	return pts, false
 end
 
-function LaunchMath.windAdjustedVelocity(velocity, windX)
-	return velocity + Vector3.new(windX or 0, 0, 0)
+function LaunchMath.windAdjustedVelocity(velocity, windX, laneCF)
+	local right = laneCF and laneCF.RightVector or Vector3.new(1, 0, 0)
+	return velocity + right * (windX or 0)
+end
+
+function LaunchMath.flightTime(velocity)
+	return math.max(0.1, (2 * math.max(0, velocity.Y)) / workspace.Gravity)
+end
+
+function LaunchMath.flightTimeToGround(startPos, velocity, groundY)
+	local g = workspace.Gravity
+	local discriminant = velocity.Y * velocity.Y + 2 * g * math.max(0, startPos.Y - groundY)
+	return math.max(0.1, (velocity.Y + math.sqrt(discriminant)) / g)
+end
+
+function LaunchMath.predictedLanding(laneCF, startPos, velocity, groundY, windX)
+	local adjusted = LaunchMath.windAdjustedVelocity(velocity, windX)
+	local points = LaunchMath.trajectory(startPos, adjusted, groundY, 160, 0.05)
+	local world = points[#points]
+	local d, x = LaunchMath.toLane(laneCF, world)
+	return world, d, x, adjusted
+end
+
+function LaunchMath.withSpread(velocity, offsetX, flightSeconds, laneCF)
+	local duration = math.max(0.1, flightSeconds or LaunchMath.flightTime(velocity))
+	local right = laneCF and laneCF.RightVector or Vector3.new(1, 0, 0)
+	return velocity + right * ((offsetX or 0) / duration)
 end
 
 function LaunchMath.spreadRadius(distance, luckLevel, petLuckBonus)

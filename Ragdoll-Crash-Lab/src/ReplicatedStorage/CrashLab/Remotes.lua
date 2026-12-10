@@ -3,13 +3,13 @@
 -- Server creates the RemoteEvents once; the client waits for them.
 --   Client -> Server: SetAim(yaw, pitch), Launch(yaw, pitch), Reset(), Buy(upgradeId), ClientReady(),
 --                     Cosmetic(variantId) - presentation only, never a reward
---   Server -> Client: State(snapshot), RunEvent(payload), Scoreboard(entries)
+--   Server -> Client: State(snapshot), RunEvent(payload), ExpeditionEvent(payload)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Remotes = {}
 
-local NAMES = { "SetAim", "Launch", "Reset", "Buy", "ClientReady", "State", "RunEvent", "Scoreboard", "Cosmetic", "HatchPet", "HatchResult", "EquipPet", "TrainSpeed", "StartIncubation", "CollectHatchery", "ExpeditionEvent" }
+local NAMES = { "SetAim", "Launch", "Reset", "Buy", "ClientReady", "State", "RunEvent", "Cosmetic", "HatchPet", "HatchResult", "EquipPet", "TrainSpeed", "StartIncubation", "CollectHatchery", "ExpeditionEvent" }
 local cache = nil
 
 function Remotes.server()

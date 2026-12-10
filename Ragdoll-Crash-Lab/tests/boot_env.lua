@@ -222,7 +222,7 @@ local function buildEnvironment(opts)
 		"Reset",
 		"Buy",
 		"ClientReady",
-		"Cosmetic", "HatchPet", "HatchResult", "EquipPet",
+		"Cosmetic", "HatchPet", "HatchResult", "EquipPet", "TrainSpeed", "StartIncubation", "CollectHatchery", "ExpeditionEvent",
 		"SetPower",
 	}
 	local remoteFolder = newInstance("Folder", "CrashLab")
@@ -784,7 +784,7 @@ function env.run(opts)
 	-- RemoteEvents to already exist. Provide them, with FireServer recorded so the suite can prove
 	-- the ClientReady handshake actually happened.
 	local remotesFolder = newInstance("Folder", "CrashLabRemotes")
-	local REMOTE_NAMES = { "SetAim", "Launch", "Reset", "Buy", "ClientReady", "State", "RunEvent", "Scoreboard", "Cosmetic", "HatchPet", "HatchResult", "EquipPet" }
+	local REMOTE_NAMES = { "SetAim", "Launch", "Reset", "Buy", "ClientReady", "State", "RunEvent", "Scoreboard", "Cosmetic", "HatchPet", "HatchResult", "EquipPet", "TrainSpeed", "StartIncubation", "CollectHatchery", "ExpeditionEvent" }
 	for _, n in ipairs(REMOTE_NAMES) do
 		local r = newInstance("RemoteEvent", n)
 		local sig = newSignal(n)

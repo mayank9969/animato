@@ -33,10 +33,10 @@ local history = {}      -- last MAX_HISTORY ids
 -- Lines: id -> { text = ..., priority = n, once = true? }
 local LINES = {
 	-- welcome
-	["WEL-01"] = { text = "Test subject prepped. Point him at something breakable.", priority = 2, once = true },
-	["WEL-02"] = { text = "Safety gear remains entirely optional. Proceed.", priority = 3, once = true },
+	["WEL-01"] = { text = "Welcome! Aim for a nest, collect its egg, and bring it home safely.", priority = 2, once = true },
+	["WEL-02"] = { text = "Your expedition is ready. A safe return banks the eggs you carry.", priority = 3, once = true },
 	-- launch
-	["LCH-01"] = { text = "There he goes.", priority = 3 },
+	["LCH-01"] = { text = "Off to the nest! Watch the wind and mind the guardians.", priority = 3 },
 	["LCH-02"] = { text = "Pneumatics clear. Off he goes.", priority = 3 },
 	["LCH-03"] = { text = "Hold your ears.", priority = 3 },
 	["LCH-04"] = { text = "High-pressure release confirmed.", priority = 3 },
@@ -57,7 +57,7 @@ local LINES = {
 	["BST-02"] = { text = "Unprecedented yardage. Good data.", priority = 1 },
 	["BST-03"] = { text = "New personal best. Buster is thrilled.", priority = 1 },
 	-- upgrades
-	["UPG-01"] = { text = "Spring installed. Stand clear.", priority = 2, once = true },
+	["UPG-01"] = { text = "Upgrade installed. Your next expedition is ready.", priority = 2, once = true },
 	["UPG-02"] = { text = "Hardware mounted. Let us see what breaks first.", priority = 2 },
 	-- sign
 	["SGN-01"] = { text = "Sign destroyed. Laboratory management denies it existed.", priority = 1 },
@@ -69,13 +69,14 @@ local LINES = {
 
 -- Hinglish cues: authored, identical wiring, same asset situation (silent until real audio).
 local HINGLISH = {
-	["WEL-01"] = "Test subject ready hai. Kisi kamzor cheez pe aim karo.",
-	["LCH-01"] = "Yeh gaya!",
+	["WEL-01"] = "Welcome! Nest par aim karo, egg uthao, aur safely ghar lao.",
+	["WEL-02"] = "Expedition ready hai. Safe return par eggs bank honge.",
+	["LCH-01"] = "Nest ki taraf! Wind aur guardians ka dhyan rakho.",
 	["CRT-01"] = "Solid takkar. Boxes ka kaam khatam.",
 	["PIN-01"] = "Kya strike hai! Pins poore yard mein phail gaye.",
 	["MIS-01"] = "Shot thoda pehle hi ruk gaya. Road ko kuch nahi hua.",
 	["BST-01"] = "Naya record ban gaya! Shandar shot.",
-	["UPG-01"] = "Spring fit ho gaya. Thoda peeche hato.",
+	["UPG-01"] = "Upgrade install ho gaya. Agli expedition ke liye ready!",
 	["SGN-01"] = "Sign board toot gaya! Unbreakable toh bilkul nahi tha.",
 	["RST-01"] = "Cannon ready hai. Agla dummy load ho chuka hai.",
 }

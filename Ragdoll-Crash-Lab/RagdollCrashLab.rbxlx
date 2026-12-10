@@ -1,4 +1,4 @@
-<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4"><Meta name="ExplicitAutoJoints">true</Meta><Item class="Workspace" referent="RBX35"><Properties><string name="Name">Workspace</string><float name="Gravity">196.2</float></Properties></Item><Item class="Players" referent="RBX36"><Properties><string name="Name">Players</string><int name="MaxPlayersInternal">4</int></Properties></Item><Item class="ReplicatedStorage" referent="RBX6"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX5"><Properties><string name="Name">CrashLab</string></Properties><Item class="ModuleScript" referent="RBX0"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[--!nocheck
+<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4"><Meta name="ExplicitAutoJoints">true</Meta><Item class="Workspace" referent="RBX32"><Properties><string name="Name">Workspace</string><float name="Gravity">196.2</float></Properties></Item><Item class="Players" referent="RBX33"><Properties><string name="Name">Players</string><int name="MaxPlayersInternal">4</int></Properties></Item><Item class="ReplicatedStorage" referent="RBX4"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX3"><Properties><string name="Name">CrashLab</string></Properties><Item class="ModuleScript" referent="RBX0"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Config.lua  (ModuleScript, ReplicatedStorage/CrashLab/Config)
 -- ONE place for every tunable value in RAGDOLL CRASH LAB.
 -- Server and client both require this module.
@@ -39,7 +39,7 @@ Config.Aim = {
 	pitchMin = 10,
 	pitchMax = 60,
 	defaultYaw = 0,
-	defaultPitch = 25, -- default shot is tuned to reach Crate Alley stack A
+	defaultPitch = 30, -- starter nest is the first reliable flight at default cannon power
 	quantum = 0.5, -- aim snaps to 0.5 degree steps on the client
 	holdRate = 14, -- degrees per second while a button/key is held
 	sendInterval = 0.1, -- client -> server aim sync throttle
@@ -47,12 +47,9 @@ Config.Aim = {
 }
 
 ---------------------------------------------------------------------
--- Power (operator setting, layered on top of the Heavy Spring upgrade)
+-- Aim Power (short-term cannon control layered on permanent Cannon Power).
 ---------------------------------------------------------------------
--- 0..100. The default maps to a x1.0 multiplier, so the tuned default shot is untouched; the ends
--- of the range give -18% / +18% of the speed the player's spring tier already provides. Power changes
--- REACH ONLY -- Config.Scoring is deliberately not touched by it, so a strong shot is not worth more
--- per crate than a weak one and the existing best-score records stay comparable.
+-- Power changes reach only; Luck changes landing spread and never increases reach.
 Config.Power = {
 	min = 0,
 	max = 100,
@@ -78,7 +75,7 @@ Config.Launcher = {
 -- Launch physics
 ---------------------------------------------------------------------
 Config.Launch = {
-	baseSpeed = 105, -- studs/second at tier 0
+	baseSpeed = 125, -- tuned so a default aim can reach the forgiving starter nest
 	springBonusPerTier = 0.15, -- Heavy Spring: +15% per tier
 	spin = 3, -- rad/s of forward tumble given to the torso
 	minInterval = 0.3, -- server-side launch request throttle
@@ -117,54 +114,12 @@ Config.Physics = {
 }
 
 ---------------------------------------------------------------------
--- Course (distances are studs forward of the launch origin)
+-- Egg expedition lane bounds and local VFX tuning
 ---------------------------------------------------------------------
 Config.Course = {
-	halfWidth = 45,
-	wallHeight = 14,
-	startD = -25,
-	endD = 335,
-	floorSegments = {
-		{ from = -25, to = 40, color = Color3.fromRGB(160, 160, 166), material = Enum.Material.Concrete },
-		{ from = 40, to = 150, color = Color3.fromRGB(88, 94, 104), material = Enum.Material.Concrete },
-		{ from = 150, to = 240, color = Color3.fromRGB(205, 160, 100), material = Enum.Material.WoodPlanks },
-		{ from = 240, to = 335, color = Color3.fromRGB(226, 208, 150), material = Enum.Material.Concrete },
-	},
-	-- Crate Alley: 3 stacks x 5 crates = 15 scoring crates
-	-- Three stacks, one per reward tier (Stage 3). Distances are the "reach" of each stack and map
-	-- 1:1 onto Config.Scoring.crateTiers, so a tier's points and its position can never disagree.
-	-- The three are spread across the existing length of the yard rather than moved to a new map.
-	crateStacks = {
-		{ d = 66, x = -8, tier = 1 },  -- Near staggered front-left
-		{ d = 66, x = 8, tier = 1 },   -- Near staggered front-right
-		{ d = 72, x = 0, tier = 1 },   -- Near center (lined up with default shot)
-		{ d = 78, x = -6, tier = 1 },  -- Near staggered back-left
-		{ d = 78, x = 6, tier = 1 },   -- Near staggered back-right
-		{ d = 126, x = -14, tier = 2 }, -- Mid
-		{ d = 168, x = 14, tier = 3 },  -- Far
-	},
-	-- Bowling Yard: 4-3-2-1 triangle = 10 pins
-	pins = { frontD = 172, rowSpacing = 9, lateralSpacing = 7, rows = 4 },
-	-- Bullseye Basin pads. Radii chosen so pads never overlap.
-	pads = {
-		{ name = "Bronze", d = 260, radius = 12, color = Color3.fromRGB(205, 127, 50) },
-		{ name = "Silver", d = 285, radius = 11, color = Color3.fromRGB(200, 205, 215) },
-		{ name = "Gold", d = 310, radius = 9, color = Color3.fromRGB(255, 200, 30) },
-	},
-	sign = { d = 315, width = 36, panelHeight = 8, thickness = 2 },
-	-- Zone name boards live at the LEFT roadside, 5 studs outside the playable edge and
-	-- 7 studs up, so nothing decorative ever crosses the chase camera. Point values are
-	-- deliberately NOT printed here: they belong in Help, not in giant floating text.
-	zoneBoards = {
-		{ d = 60, text = "CRATE ALLEY", color = Color3.fromRGB(255, 195, 40) },
-		{ d = 150, text = "BOWLING YARD", color = Color3.fromRGB(140, 225, 255) },
-		{ d = 236, text = "LANDING ZONE", color = Color3.fromRGB(120, 235, 150) },
-	},
-	-- Zone boards live BESIDE the course, outside the 14-stud wall, so nothing decorative ever
-	-- crosses the chase camera's line of sight (brief §6). They still face the incoming player:
-	-- the truck faces each board toward -forward, i.e. straight back at the launcher.
-	-- setback is measured outward from the road edge (>= 2 studs clears the wall footprint).
-	zoneBoardSize = { width = 30, height = 7, postHeight = 14, setback = 5 },
+	halfWidth = 40,
+	startD = -38,
+	endD = 248,
 	vfx = {
 		popupLifetime = 0.7,
 		maxPopups = 6,
@@ -173,41 +128,6 @@ Config.Course = {
 		shakeDecay = 0.12,
 		reducedMotionParticles = 3,
 	},
-}
-
----------------------------------------------------------------------
--- Props
----------------------------------------------------------------------
-Config.Props = {
-	crateSize = 4,
-	crateMinHitSpeed = 12, -- studs/s the dummy must be moving to count as a direct hit
-	pinMinHitSpeed = 8,
-	signBreakSpeed = 35,
-	crate = { density = 0.25, friction = 0.5, elasticity = 0.2 },
-	pin = { density = 0.3, friction = 0.5, elasticity = 0.2 },
-}
-
----------------------------------------------------------------------
--- Scoring: the ONE source of truth (see Scoring.lua)
----------------------------------------------------------------------
-Config.Scoring = {
-	distanceMultiplier = 2, -- floor(distance * 2)
-	-- Crate value is NOT uniform any more (Stage 3): a crate's points depend on the tier of the
-	-- stack it belongs to, so distance from the launcher pays more. `tiers` is ordered near -> far
-	-- and each entry carries its own points. Config.crate tier assignment lives in
-	-- CourseBuilder, which stamps the value onto the prop model as an attribute; the server reads
-	-- it back from there, so a client can never supply a reward value.
-	crate = 50, -- legacy/compat only: distance-only clients and old saved runs. Scoring never uses it
-	crateTiers = {
-		{ id = "Near", distance = 72, points = 50, color = "Red", label = "50" },
-		{ id = "Mid", distance = 126, points = 75, color = "Orange", label = "75" },
-		{ id = "Far", distance = 168, points = 100, color = "Purple", label = "100" },
-	},
-	crateTierMax = 3,
-	pin = 100,
-	landing = { Bronze = 200, Silver = 400, Gold = 800 },
-	sign = 1500,
-	coinDivisor = 10, -- coins = ceil(score / 10)
 }
 
 ---------------------------------------------------------------------
@@ -238,7 +158,6 @@ Config.PetDispenser = {
 			name = "Cone Pup",
 			rarity = "Common",
 			weight = 70,
-			multiplier = 1.10,
 			perkType = "speed",
 			perkValue = 0.12,
 			perkLabel = "+12% run speed",
@@ -248,7 +167,6 @@ Config.PetDispenser = {
 			name = "Spring Slime",
 			rarity = "Rare",
 			weight = 25,
-			multiplier = 1.25,
 			perkType = "luck",
 			perkValue = 0.20,
 			perkLabel = "-20% landing spread",
@@ -258,35 +176,9 @@ Config.PetDispenser = {
 			name = "Turbo Pigeon",
 			rarity = "Epic",
 			weight = 5,
-			multiplier = 1.50,
 			perkType = "hatch",
 			perkValue = 0.25,
 			perkLabel = "+25% hatch speed",
-		},
-	},
-}
-
--- Crash Contracts (provisional prototype): optional target challenges locked at launch.
-Config.Contracts = {
-	order = { "crateSweep", "pinShot" },
-	items = {
-		crateSweep = {
-			id = "crateSweep",
-			name = "Crate Sweep",
-			shortLabel = "Crate Sweep (4+)",
-			goalText = "Hit 4 crates",
-			targetType = "crates",
-			targetCount = 4,
-			bonusCoins = 5,
-		},
-		pinShot = {
-			id = "pinShot",
-			name = "Pin Shot",
-			shortLabel = "Pin Shot (1+)",
-			goalText = "Hit 1 pin",
-			targetType = "pins",
-			targetCount = 1,
-			bonusCoins = 8,
 		},
 	},
 }
@@ -343,10 +235,9 @@ Config.Nests = {
 
 Config.Upgrades = {
 	maxTier = 5,
-	order = { "power", "speed", "luck", "carry", "hatch" },
+	order = { "power", "luck", "carry", "hatch" },
 	items = {
 		power = { name = "Cannon Power", costs = { 30, 75, 160, 320, 600 }, blurb = "+10% launch speed per level" },
-		speed = { name = "Runner Boots", costs = { 25, 65, 140, 280, 520 }, blurb = "+1.5 walkspeed per level" },
 		luck = { name = "Steady Sight", costs = { 35, 80, 175, 350, 650 }, blurb = "-12% landing spread per level" },
 		carry = { name = "Egg Satchel", costs = { 80, 200, 450, 900, 1600 }, blurb = "+1 egg carry capacity" },
 		hatch = { name = "Warm Incubator", costs = { 40, 100, 220, 440, 800 }, blurb = "+15% hatch speed per level" },
@@ -356,13 +247,6 @@ Config.Upgrades = {
 ---------------------------------------------------------------------
 -- Bounds on active physics objects
 ---------------------------------------------------------------------
----------------------------------------------------------------------
--- Session scoreboard (name + best score this session; nothing persists)
----------------------------------------------------------------------
-Config.Scoreboard = {
-	maxRows = 8, -- how many rows the HUD renders
-}
-
 ---------------------------------------------------------------------
 -- Stage 5: ORIGINAL cosmetic variants
 --
@@ -410,43 +294,8 @@ Config.Cosmetics = {
 
 Config.Limits = {
 	maxDebris = 24, -- live debris parts per lane
-	crateDebrisPieces = 3,
 	debrisLifetime = 4,
 	maxClientFx = 14,
-}
-
----------------------------------------------------------------------
--- Text
----------------------------------------------------------------------
-Config.Text = {
-	-- Impact lines, by tier, so a far crate sounds like a bigger deal than a near one.
-	crate = { "Safety Third!", "Crate expectations!", "Warranty voided!" },
-	crateNear = { "Cardboard, mostly.", "That one was empty.", "Gentle. Very gentle." },
-	crateMid = { "Now we're testing!", "Somebody heard that!", "Mid-yard carnage!" },
-	crateFar = { "THAT one counts!", "Maximum distance! Maximum noise!", "The far end is now shorter!" },
-	pin = { "Pin-credible!", "Strike-ish!", "Bowled over!" },
-	sign = { "UNBREAKABLE? Not anymore!", "Certified... broken!" },
-	landing = { Bronze = "Bronze landing!", Silver = "Silver landing!", Gold = "GOLD LANDING!" },
-	reset = {
-		"Don't worry, we have more Busters.",
-		"Safety Third!",
-		"Buster is fine. Probably.",
-		"Recalibrating the Bust-o-matic...",
-		-- Stage 5, in the voice of the absurd testing company
-		"Test inconclusive. Again.",
-		"Please sign the waiver. Anywhere.",
-		"That was a data point!",
-		"The clipboard says no.",
-		"Head office has been notified. They are thrilled.",
-		"Somewhere, an inspector just fainted.",
-	},
-	hat = "Golden Hardhat unlocked!",
-	-- Short result-card reactions, keyed by outcome. Brief by design: one line, never a cutscene.
-	reaction = {
-		newBest = { "PERSONAL BEST. Tell someone.", "That is going on the wall." },
-		hat = { "The sign broke. The hat is yours.", "Corporate will hear about this." },
-		zero = { "Buster did not move. Bold choice.", "Zero studs. A statement." },
-	},
 }
 
 ---------------------------------------------------------------------
@@ -626,8 +475,33 @@ function LaunchMath.trajectory(startPos, velocity, groundY, maxPoints, dt)
 	return pts, false
 end
 
-function LaunchMath.windAdjustedVelocity(velocity, windX)
-	return velocity + Vector3.new(windX or 0, 0, 0)
+function LaunchMath.windAdjustedVelocity(velocity, windX, laneCF)
+	local right = laneCF and laneCF.RightVector or Vector3.new(1, 0, 0)
+	return velocity + right * (windX or 0)
+end
+
+function LaunchMath.flightTime(velocity)
+	return math.max(0.1, (2 * math.max(0, velocity.Y)) / workspace.Gravity)
+end
+
+function LaunchMath.flightTimeToGround(startPos, velocity, groundY)
+	local g = workspace.Gravity
+	local discriminant = velocity.Y * velocity.Y + 2 * g * math.max(0, startPos.Y - groundY)
+	return math.max(0.1, (velocity.Y + math.sqrt(discriminant)) / g)
+end
+
+function LaunchMath.predictedLanding(laneCF, startPos, velocity, groundY, windX)
+	local adjusted = LaunchMath.windAdjustedVelocity(velocity, windX)
+	local points = LaunchMath.trajectory(startPos, adjusted, groundY, 160, 0.05)
+	local world = points[#points]
+	local d, x = LaunchMath.toLane(laneCF, world)
+	return world, d, x, adjusted
+end
+
+function LaunchMath.withSpread(velocity, offsetX, flightSeconds, laneCF)
+	local duration = math.max(0.1, flightSeconds or LaunchMath.flightTime(velocity))
+	local right = laneCF and laneCF.RightVector or Vector3.new(1, 0, 0)
+	return velocity + right * ((offsetX or 0) / duration)
 end
 
 function LaunchMath.spreadRadius(distance, luckLevel, petLuckBonus)
@@ -652,13 +526,13 @@ return LaunchMath
 -- Server creates the RemoteEvents once; the client waits for them.
 --   Client -> Server: SetAim(yaw, pitch), Launch(yaw, pitch), Reset(), Buy(upgradeId), ClientReady(),
 --                     Cosmetic(variantId) - presentation only, never a reward
---   Server -> Client: State(snapshot), RunEvent(payload), Scoreboard(entries)
+--   Server -> Client: State(snapshot), RunEvent(payload), ExpeditionEvent(payload)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Remotes = {}
 
-local NAMES = { "SetAim", "Launch", "Reset", "Buy", "ClientReady", "State", "RunEvent", "Scoreboard", "Cosmetic", "HatchPet", "HatchResult", "EquipPet", "TrainSpeed", "StartIncubation", "CollectHatchery", "ExpeditionEvent" }
+local NAMES = { "SetAim", "Launch", "Reset", "Buy", "ClientReady", "State", "RunEvent", "Cosmetic", "HatchPet", "HatchResult", "EquipPet", "TrainSpeed", "StartIncubation", "CollectHatchery", "ExpeditionEvent" }
 local cache = nil
 
 function Remotes.server()
@@ -695,303 +569,7 @@ function Remotes.client()
 end
 
 return Remotes
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX3"><Properties><string name="Name">Scoring</string><ProtectedString name="Source"><![CDATA[--!nocheck
--- Scoring.lua  (ModuleScript, ReplicatedStorage/CrashLab/Scoring)
--- The single source of truth for score and coins.
---
---   Score = floor(distance * 2) + cratePoints + pins*100 + landingBonus + signBonus
---   Coins = ceil(score / 10)
---
--- cratePoints is a SUM OF PER-CRATE VALUES, never crates*constant. Since Stage 3 a crate's value
--- depends on which stack it belongs to (near 50 / mid 75 / far 100), so three near crates and
--- three far crates are worth very different amounts. The server stamps each crate's value onto its
--- model as an attribute and reads it back on impact, so the value is never supplied by a client.
---
--- Server uses it to pay out; client uses it for live score, results and examples.
-
-local Config = require(script.Parent.Config)
-
-local Scoring = {}
-
-local function count(n, max)
-	n = tonumber(n) or 0
-	if n ~= n then
-		n = 0
-	end
-	return math.clamp(math.floor(n), 0, max)
-end
-
---- The value of one crate of a given tier id. Falls back to `Config.Scoring.crate` for a crate with
---- no tier (an older saved replay, or a prop that was never stamped), so nothing can score nothing.
-function Scoring.crateValue(tierId)
-	local tiers = Config.Scoring.crateTiers
-	if tierId and tiers then
-		for _, t in ipairs(tiers) do
-			if t.id == tierId then
-				return t.points
-			end
-		end
-	end
-	return Config.Scoring.crate
-end
-
---- Total points for a set of crates.
----
---- `crates` accepted forms, in order of preference:
----   * a LIST of { tier } entries (or of tier id strings) — summed per crate, exact
----   * a plain count (number) — NOT multiplied by one universal value; each slot is assumed to be
----     the lowest tier, which is the conservative reading and can never overpay
----
---- The list form is what the server uses. The number form exists so an older client that only sends
---- a count still produces a sane, non-inflated breakdown.
-function Scoring.cratePoints(crates)
-	local S = Config.Scoring
-	if type(crates) == "table" then
-		local total, n = 0, 0
-		for _, c in ipairs(crates) do
-			if n >= 15 then
-				break
-			end
-			local tierId = type(c) == "table" and c.tier or c
-			total = total + Scoring.crateValue(tierId)
-			n = n + 1
-		end
-		return total, n
-	end
-	-- Conservative count-only path: charge the LOWEST tier for every crate.
-	local n = count(crates, 15)
-	local lowest = math.huge
-	for _, t in ipairs(S.crateTiers or {}) do
-		if t.points < lowest then
-			lowest = t.points
-		end
-	end
-	if lowest == math.huge then
-		lowest = S.crate
-	end
-	return n * lowest, n
-end
-
--- distance: max forward horizontal studs from the launch origin
--- crates:   a list of { tier = "Near"|"Mid"|"Far" } (preferred) or a plain count
--- pins:     count
--- landing:  nil | "Bronze" | "Silver" | "Gold"
-function Scoring.compute(distance, crates, pins, landing, signBroken)
-	local S = Config.Scoring
-	distance = tonumber(distance) or 0
-	if distance ~= distance or distance < 0 then
-		distance = 0
-	end
-	-- distance is floored to 0.1 stud once, so what the UI shows is what is scored.
-	distance = math.floor(distance * 10 + 1e-6) / 10
-
-	local r = {}
-	r.distance = distance
-	r.distancePoints = math.floor(distance * S.distanceMultiplier + 1e-6)
-	r.cratePoints, r.crates = Scoring.cratePoints(crates)
-	r.pins = count(pins, 10)
-	r.pinPoints = r.pins * S.pin
-	r.landing = S.landing[landing] and landing or nil
-	r.landingBonus = r.landing and S.landing[r.landing] or 0
-	r.signBroken = signBroken == true
-	r.signBonus = r.signBroken and S.sign or 0
-	r.props = r.crates + r.pins + (r.signBroken and 1 or 0)
-	r.total = r.distancePoints + r.cratePoints + r.pinPoints + r.landingBonus + r.signBonus
-	r.coins = math.ceil(r.total / S.coinDivisor)
-	return r
-end
-
--- The two worked examples from the design brief (used by the in-game help panel).
--- Each stays a single-tier case so the arithmetic is checkable by hand:
---   100 studs + 3 NEAR crates  = 200 + 150 = 350
---   180 studs + 8 pins         = 360 + 800 = 1160
-function Scoring.examples()
-	return {
-		{ text = "100 studs + 3 near crates", result = Scoring.compute(100, { { tier = "Near" }, { tier = "Near" }, { tier = "Near" } }, 0, nil, false) },
-		{ text = "180 studs + 8 pins", result = Scoring.compute(180, 0, 8, nil, false) },
-	}
-end
-
--- A mixed-tier worked example for the help panel, showing that the sum is per-crate.
---   150 studs + 3 near + 3 mid + 3 far = 300 + (150 + 225 + 300) = 975
-function Scoring.tierExample()
-	local crateList = {}
-	for _ = 1, 3 do
-		crateList[#crateList + 1] = { tier = "Near" }
-	end
-	for _ = 1, 3 do
-		crateList[#crateList + 1] = { tier = "Mid" }
-	end
-	for _ = 1, 3 do
-		crateList[#crateList + 1] = { tier = "Far" }
-	end
-	return { text = "150 studs + 3 near + 3 mid + 3 far", result = Scoring.compute(150, crateList, 0, nil, false) }
-end
-
-return Scoring
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX4"><Properties><string name="Name">SessionBoard</string><ProtectedString name="Source"><![CDATA[--!nocheck
--- SessionBoard.lua (ModuleScript, ReplicatedStorage/CrashLab/SessionBoard)
---
--- A deliberately SMALL scoreboard: the name and best score of everyone in THIS SERVER, for this
--- session only. It is not a leaderboard system and it persists nothing.
---
---   * no DataStore, no ordering tables, no global rankings (out of scope by design)
---   * one row per player, keyed by UserId so a name change cannot create a duplicate row
---   * a player's row always shows their BEST score this session, never their latest
---   * rows are dropped when the player leaves, so the board never shows a ghost
---
--- TEXT SAFETY: the only text on a row is a Roblox username, which the platform already moderates
--- and the player cannot set to arbitrary strings inside our experience. The name is still passed
--- through `sanitizeName`, which strips anything outside a conservative charset and truncates, so
--- even a pathological username cannot break the layout or inject markup-looking text.
---
--- Pure Lua: it takes no Roblox services, so the whole thing is unit-testable off-platform.
-
-local SessionBoard = {}
-
-local DEFAULT_MAX = 8
-local NAME_MAX = 20
-
---- Conservative name sanitiser. Roblox usernames are [A-Za-z0-9_], but display names may contain
---- spaces and some punctuation, so allow those and drop everything else.
-function SessionBoard.sanitizeName(name)
-	local s = tostring(name or "")
-	s = s:gsub("[^%w_ %-%.]", "") -- letters, digits, underscore, space, hyphen, dot
-	s = s:gsub("%s+", " ")
-	s = s:match("^%s*(.-)%s*$") or ""
-	if #s > NAME_MAX then
-		s = s:sub(1, NAME_MAX)
-	end
-	if s == "" then
-		s = "Player"
-	end
-	return s
-end
-
-local Board = {}
-Board.__index = Board
-
---- @param maxEntries number|nil how many rows the HUD shows (default 8)
-function SessionBoard.new(maxEntries)
-	local self = setmetatable({}, Board)
-	-- key (userId as string, or the fallback name) -> { key, name, score }
-	self.rows = {}
-	self.order = {} -- always sorted, rebuilt on change; small enough that a sort is free
-	self.max = math.max(1, math.floor(maxEntries or DEFAULT_MAX))
-	self.version = 0 -- bumped whenever the visible board changes, so pushes can be skipped
-	return self
-end
-
-local function keyOf(player)
-	if type(player) == "table" then
-		if player.UserId ~= nil then
-			return tostring(player.UserId)
-		end
-		if player.Name ~= nil then
-			return "n:" .. tostring(player.Name)
-		end
-	end
-	if player == nil then
-		return nil
-	end
-	return tostring(player)
-end
-
---- Recompute the sorted view. Cheap: at most a handful of rows.
-function Board:rebuild()
-	local list = {}
-	for _, row in pairs(self.rows) do
-		list[#list + 1] = row
-	end
-	table.sort(list, function(a, b)
-		if a.score ~= b.score then
-			return a.score > b.score
-		end
-		-- stable, deterministic tie-break so two clients render the same order
-		return a.name < b.name
-	end)
-	self.order = list
-end
-
---- Record a score. Returns true only when what the board SHOWS actually changed, so callers can
---- avoid spamming every client with identical payloads.
-function Board:record(player, score)
-	local key = keyOf(player)
-	if not key then
-		return false
-	end
-	if type(score) ~= "number" or score ~= score then -- NaN guard
-		return false
-	end
-	score = math.floor(score)
-	if score < 0 then
-		score = 0
-	end
-
-	local name = SessionBoard.sanitizeName(type(player) == "table" and (player.DisplayName or player.Name) or player)
-	local row = self.rows[key]
-	local before = row and row.score or nil
-	if not row then
-		row = { key = key, name = name, score = score }
-		self.rows[key] = row
-	else
-		row.name = name
-		if score > row.score then
-			row.score = score
-		end
-	end
-	self:rebuild()
-
-	local after = self.rows[key] and self.rows[key].score or nil
-	if before ~= after then
-		self.version = self.version + 1
-		return true
-	end
-	-- Even a same-score record can change a displayed name; that does not warrant a broadcast.
-	return false
-end
-
---- Drop a player's row (they left). Returns true if a row was removed.
-function Board:remove(player)
-	local key = keyOf(player)
-	if not key or not self.rows[key] then
-		return false
-	end
-	self.rows[key] = nil
-	self:rebuild()
-	self.version = self.version + 1
-	return true
-end
-
-function Board:best(player)
-	local key = keyOf(player)
-	local row = key and self.rows[key]
-	return row and row.score or nil
-end
-
---- The rows the HUD renders, trimmed to `max`. Each entry is {rank, name, score}. The list is
---- built fresh so a client can never hold a reference into our state.
-function Board:entries()
-	local out = {}
-	for i = 1, math.min(#self.order, self.max) do
-		local row = self.order[i]
-		out[i] = { rank = i, name = row.name, score = row.score }
-	end
-	return out
-end
-
-function Board:count()
-	return #self.order
-end
-
-function Board:clear()
-	self.rows = {}
-	self.order = {}
-	self.version = self.version + 1
-end
-
-return SessionBoard
-]]></ProtectedString></Properties></Item></Item></Item><Item class="ServerScriptService" referent="RBX22"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Folder" referent="RBX21"><Properties><string name="Name">CrashLabServer</string></Properties><Item class="ModuleScript" referent="RBX7"><Properties><string name="Name">Build</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item></Item></Item><Item class="ServerScriptService" referent="RBX19"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Folder" referent="RBX18"><Properties><string name="Name">CrashLabServer</string></Properties><Item class="ModuleScript" referent="RBX5"><Properties><string name="Name">Build</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Build.lua (ModuleScript) - small helpers for creating parts, labels, debris and collision groups.
 
 local PhysicsService = game:GetService("PhysicsService")
@@ -1201,7 +779,7 @@ function Build.puff(lane, position, color, startSize, endSize)
 end
 
 return Build
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX8"><Properties><string name="Name">Cosmetics</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX6"><Properties><string name="Name">Cosmetics</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Cosmetics.lua (ModuleScript)
 --
 -- The three ORIGINAL Stage 5 outfits, built procedurally on the existing six-part rig.
@@ -1438,12 +1016,12 @@ function Cosmetics.apply(model, parts, id)
 end
 
 return Cosmetics
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX9"><Properties><string name="Name">CourseBuilder</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX7"><Properties><string name="Name">CourseBuilder</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- CourseBuilder.lua (ModuleScript)
--- Programmatically builds one lane of CRASHYARD from primitives (no paid assets):
---   buildStatic(lane)  : floor, walls, launcher, spawn, boards, roadside zone boards, cones, pads (built once per lane)
---   buildProps(lane)   : the breakable stuff (15 crates, 10 pins, the sign) - rebuilt on every reset
--- All distances are "d" = studs forward of the launch origin; lane-local forward is -Z.
+-- Builds one private Egg Retrieval expedition lane from primitive parts (no paid assets):
+--   buildStatic(lane) : hub, cannon, dispenser, nests, guardians, safe gate, treadmill, hatchery
+--   buildProps(lane)  : intentionally empty; there are no breakable crash targets in this mode.
+-- Distances are studs forward of the cannon; lane-local forward is -Z.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -1455,92 +1033,12 @@ local Build = require(script.Parent.Build)
 local C = Build.Colors
 local CourseBuilder = {}
 
--- Forward declaration: buildStatic calls this, but it is DEFINED further down next to the other
--- decor helpers. A `local function` later in the file would not be visible at the call site, so the
--- call would silently hit a nil global.
-local buildAbsurdProps
-
 local function at(lane, x, y, d)
 	return lane.cf * CFrame.new(x, y, -d)
 end
 
--- Unit vector pointing down the course (direction of travel) for a lane.
--- The lane looks along -Z, so this is -LookVector. Used to face roadside signage.
-local function laneForward(lane)
-	local cf = lane.cf
-	return cf, -cf.LookVector
-end
-
-local function physProps(p)
-	return PhysicalProperties.new(p.density, p.friction, p.elasticity, 1, 1)
-end
-
 ---------------------------------------------------------------------
--- Cones, zone boards, info boards
----------------------------------------------------------------------
-local function buildCone(parent, lane, x, d)
-	local deco = Build.decor
-	Build.part(parent, "ConeBase", Vector3.new(2.6, 0.3, 2.6), at(lane, x, 0.15, d), C.Orange, Enum.Material.SmoothPlastic, deco())
-	Build.upright(parent, "ConeLow", 1.3, 2.0, at(lane, x, 0.95, d), C.Orange, Enum.Material.SmoothPlastic, deco())
-	Build.upright(parent, "ConeBand", 0.6, 1.6, at(lane, x, 1.9, d), C.White, Enum.Material.SmoothPlastic, deco())
-	Build.upright(parent, "ConeTop", 1.2, 1.1, at(lane, x, 2.8, d), C.Orange, Enum.Material.SmoothPlastic, deco())
-end
-
--- Zone name board, roadside only: OUTSIDE the side wall (setback >= 2 clears the 2-stud wall
--- footprint), tall enough to read over it, and turned to face the incoming player. Nothing
--- decorative may cross the chase camera's line of sight down the course (brief §6).
---
--- FACING (this was a live startup bug, so the type is stated explicitly):
---   * at(lane, x, y, d) returns a CFrame, not a Vector3. CFrame.lookAt requires POSITIONS.
---     Passing a CFrame raised "invalid argument #1 to 'lookAt' (Vector3 expected, got CFrame)"
---     and killed the whole lane build, so nothing spawned.
---   * Part.Front is the part's -Z. The board's -Z must point back up the course, i.e. against
---     the direction of travel, so that NormalId.Front (where the text is) faces the player who
---     is approaching from behind. So the lookAt target is boardPos PLUS the travel direction.
---   * A board left unrotated already satisfies this (lane.cf * CFrame.new(...) inherits the lane
---     orientation, whose -Z is down-course, so its +Z points back at the launcher). lookAt
---     states the same rotation explicitly; both produce the identical CFrame here, which
---     tests/coursebuilder_test_body.lua asserts.
-local function buildZoneBoard(parent, lane, d, text, color, side)
-	local ZB = Config.Course.zoneBoardSize
-	local hw = Config.Course.halfWidth
-	local sideSign = side or -1 -- -1 = left of the course, +1 = right
-	-- x is measured OUTWARD from the road edge: the board never overlaps the playable surface
-	local x = sideSign * (hw + ZB.setback + ZB.width / 2)
-	local y = ZB.height / 2 + 4
-	local laneCF, forward = laneForward(lane) -- forward = down-course unit vector (Vector3)
-	local boardPos = (laneCF * CFrame.new(x, y, -d)).Position -- world position, Vector3
-	-- lookAt makes the part's -Z point AT the target. Aiming at boardPos + forward turns -Z back
-	-- up the course, which puts the printed Front face towards the approaching player.
-	local faceCF = CFrame.lookAt(boardPos, boardPos + forward)
-	Build.part(parent, "ZonePostA", Vector3.new(1.2, ZB.postHeight, 1.2), at(lane, x - ZB.width / 2 + 2, ZB.postHeight / 2, d), C.DarkBlue, Enum.Material.Metal)
-	Build.part(parent, "ZonePostB", Vector3.new(1.2, ZB.postHeight, 1.2), at(lane, x + ZB.width / 2 - 2, ZB.postHeight / 2, d), C.DarkBlue, Enum.Material.Metal)
-	Build.part(parent, "ZoneBoardTrim", Vector3.new(ZB.width + 1.2, ZB.height + 1.2, 0.5), faceCF, color, Enum.Material.Metal)
-	local face = Build.part(parent, "ZoneBoard", Vector3.new(ZB.width, ZB.height, 0.8), faceCF, C.DarkBlue, Enum.Material.SmoothPlastic)
-	local label = Build.surfaceText(face, Enum.NormalId.Front, text, 40, color, Enum.Font.GothamBold)
-	label.TextWrapped = true
-	return label
-end
-
-local function buildBoard(parent, lane, name, x, d, title)
-	Build.part(parent, name .. "Post1", Vector3.new(1.2, 8, 1.2), at(lane, x - 6, 4, d + 1), C.DarkBlue, Enum.Material.Metal)
-	Build.part(parent, name .. "Post2", Vector3.new(1.2, 8, 1.2), at(lane, x + 6, 4, d + 1), C.DarkBlue, Enum.Material.Metal)
-	Build.part(parent, name .. "Frame", Vector3.new(17.4, 11.4, 0.6), at(lane, x, 11, d + 0.5), C.Yellow, Enum.Material.Metal)
-	local face = Build.part(parent, name, Vector3.new(16, 10, 0.8), at(lane, x, 11, d), C.DarkBlue, Enum.Material.SmoothPlastic)
-	local label = Build.surfaceText(face, Enum.NormalId.Back, title, 40, C.White, Enum.Font.GothamBold)
-	label.TextXAlignment = Enum.TextXAlignment.Left
-	label.TextYAlignment = Enum.TextYAlignment.Top
-	local pad = Instance.new("UIPadding")
-	pad.PaddingLeft = UDim.new(0, 24)
-	pad.PaddingTop = UDim.new(0, 18)
-	pad.PaddingRight = UDim.new(0, 18)
-	pad.PaddingBottom = UDim.new(0, 12)
-	pad.Parent = label
-	return label
-end
-
----------------------------------------------------------------------
--- Launcher
+-- Launcher and vending machine
 ---------------------------------------------------------------------
 local function buildLauncher(root, lane)
 	local L = Config.Launcher
@@ -1669,7 +1167,7 @@ function CourseBuilder.aimLauncher(lane, yaw, pitch)
 	end
 end
 
--- Upgrades visibly change the launcher: orange spring coils, red bumpers, yellow gears.
+-- Cannon Power visibly adds orange coil segments; Luck affects the preview band in the aim UI.
 function CourseBuilder.updateLauncherVisuals(lane, tiers)
 	if not lane.barrel or not lane.barrel.Parent then
 		return
@@ -1682,7 +1180,7 @@ function CourseBuilder.updateLauncherVisuals(lane, tiers)
 	lane.launcherUpgrades:ClearAllChildren()
 
 	local pivotCF = lane.barrel.PrimaryPart.CFrame
-	for i = 1, (tiers.spring or 0) * 3 do
+	for i = 1, (tiers.power or 0) * 3 do
 		Build.alongZ(
 			lane.barrel,
 			"Upg_Coil" .. i,
@@ -1694,413 +1192,161 @@ function CourseBuilder.updateLauncherVisuals(lane, tiers)
 			{ CollisionGroup = "Launcher" }
 		)
 	end
-	for i = 1, (tiers.rubber or 0) do
-		for _, side in ipairs({ -1, 1 }) do
-			Build.ball(
-				lane.launcherUpgrades,
-				"RubberBumper",
-				3,
-				at(lane, side * 9.8, 1.5, 2.5 + (i - 1) * 3.3),
-				C.Red,
-				Enum.Material.SmoothPlastic,
-				{ CollisionGroup = "Launcher" }
-			)
-		end
-	end
-	for i = 1, (tiers.bearings or 0) do
-		for _, side in ipairs({ -1, 1 }) do
-			Build.cylinder(
-				lane.launcherUpgrades,
-				"BearingGear",
-				1,
-				3.2,
-				at(lane, side * 8.5, 1.8, -6.5 + (i - 1) * 3.4),
-				C.Yellow,
-				Enum.Material.Metal,
-				{ CollisionGroup = "Launcher" }
-			)
-		end
-	end
+
 end
 
 ---------------------------------------------------------------------
 -- Boards (text updated from player state)
 ---------------------------------------------------------------------
-function CourseBuilder.updateBoards(lane, snap)
-	if not lane.boards or not snap then
-		return
-	end
-	local lines = { "COINS: " .. snap.coins }
-	for _, id in ipairs(Config.Upgrades.order) do
-		local item = Config.Upgrades.items[id]
-		local tier = snap.tiers[id] or 0
-		local nextCost = item.costs[tier + 1]
-		lines[#lines + 1] = string.format("%s  T%d/%d  %s", item.name, tier, Config.Upgrades.maxTier, nextCost and ("next: " .. nextCost) or "MAX")
-	end
-	lines[#lines + 1] = "Buy in the UPGRADES menu"
-	lane.boards.upgrade.Text = table.concat(lines, "\n")
-
-	local b = snap.best
-	lane.boards.best.Text = table.concat({
-		"PERSONAL BESTS",
-		string.format("Distance: %.1f studs", b.distance),
-		string.format("Props hit: %d", b.props),
-		string.format("Score: %d", b.score),
-		snap.hat and "Golden Hardhat: UNLOCKED" or "Break the sign for a Golden Hardhat",
-	}, "\n")
+function CourseBuilder.updateBoards(_lane, _snap)
+	-- No crash score boards exist in the redesigned hub.
 end
 
 ---------------------------------------------------------------------
 -- Static course
 ---------------------------------------------------------------------
 function CourseBuilder.buildStatic(lane)
-	local course = Config.Course
-	local hw = course.halfWidth
+	-- Egg retrieval world: a compact, private expedition lane with visible destinations.
 	local root = Instance.new("Folder")
 	root.Name = "Static"
 	root.Parent = lane.folder
 	lane.static = root
+	lane.nests = {}
+	lane.expedition = { carried = {}, state = "Hub" }
 
-	local g = Config.Physics.ground
-	local groundProps = PhysicalProperties.new(g.density, g.friction, g.elasticity, 1, 1)
-	local decor = Build.decor
-
-	-- floor segments (top surface at y = 0)
-	for i, seg in ipairs(course.floorSegments) do
-		Build.part(
-			root,
-			"Floor" .. i,
-			Vector3.new(hw * 2, 2, seg.to - seg.from),
-			at(lane, 0, -1, (seg.from + seg.to) / 2),
-			seg.color,
-			seg.material,
-			{ CustomPhysicalProperties = groundProps }
-		)
+	local function worldPart(parent, name, size, cf, color, material, collide)
+		return Build.part(parent, name, size, cf, color, material or Enum.Material.SmoothPlastic, {
+			CanCollide = collide ~= false,
+			Anchored = true,
+		})
 	end
-
-	-- side walls with yellow caps, back walls
-	local length = course.endD - course.startD
-	local midD = (course.startD + course.endD) / 2
-	for _, side in ipairs({ -1, 1 }) do
-		Build.part(root, "Wall", Vector3.new(2, course.wallHeight, length), at(lane, side * (hw + 1), course.wallHeight / 2, midD), C.Blue, Enum.Material.Metal)
-		Build.part(root, "WallCap", Vector3.new(2.4, 1, length), at(lane, side * (hw + 1), course.wallHeight + 0.5, midD), C.Yellow, Enum.Material.Metal)
-		-- painted yellow edge line + dashed centre line segments
-		Build.part(root, "EdgeLine", Vector3.new(1, 0.1, length - 2), at(lane, side * (hw - 3), 0.05, midD), C.Yellow, Enum.Material.SmoothPlastic, decor())
-	end
-	Build.part(root, "EndWall", Vector3.new(hw * 2 + 4, 16, 2), at(lane, 0, 8, course.endD + 2), C.Blue, Enum.Material.Metal)
-	Build.part(root, "EndWallCap", Vector3.new(hw * 2 + 4, 1, 2.4), at(lane, 0, 16.5, course.endD + 2), C.Yellow, Enum.Material.Metal)
-	Build.part(root, "DeckBackWall", Vector3.new(hw * 2 + 4, 10, 2), at(lane, 0, 5, course.startD - 1), C.Blue, Enum.Material.Metal)
-	for d = 48, 330, 14 do
-		Build.part(root, "CentreDash", Vector3.new(0.8, 0.1, 6), at(lane, 0, 0.06, d), C.Yellow, Enum.Material.SmoothPlastic, decor())
-	end
-
-	-- control deck: launcher, spawn, console, boards
-	buildLauncher(root, lane)
-
-	-- Stage 5 absurd decor. Built with the STATIC layer, not the props layer, because it must
-	-- survive a retry rather than be torn down and rebuilt with the breakables.
-	buildAbsurdProps(root, lane)
-
-	local L = Config.Launcher
-	local spawn = Instance.new("SpawnLocation")
-	spawn.Name = "ControlSpawn"
-	spawn.Size = Vector3.new(10, 1, 10)
-	spawn.CFrame = at(lane, L.spawnX, 0.5, L.spawnD)
-	spawn.Anchored = true
-	spawn.Neutral = true
-	spawn.Duration = 0
-	spawn.Color = C.Yellow
-	spawn.Material = Enum.Material.Metal
-	spawn.TopSurface = Enum.SurfaceType.Smooth
-	for _, child in ipairs(spawn:GetChildren()) do
-		if child:IsA("Decal") or child:IsA("Texture") then
-			child:Destroy()
+	local floorColor = Color3.fromRGB(90, 145, 112)
+	worldPart(root, "HubGround", Vector3.new(100, 2, 76), at(lane, 0, -1, 0), Color3.fromRGB(105, 155, 118), Enum.Material.Grass)
+	worldPart(root, "Trail", Vector3.new(26, 0.25, 245), at(lane, 0, 0.1, 126), Color3.fromRGB(190, 166, 115), Enum.Material.Ground)
+	worldPart(root, "StarterClearing", Vector3.new(84, 0.3, 60), at(lane, 0, 0.15, 96), Color3.fromRGB(115, 166, 126), Enum.Material.Grass)
+	worldPart(root, "FarClearing", Vector3.new(56, 0.3, 48), at(lane, 12, 0.15, 176), Color3.fromRGB(86, 137, 151), Enum.Material.Grass)
+	-- Low trail-edge stones keep the path readable without trapping a near miss.
+	for _, d in ipairs({ 40, 70, 110, 145, 190, 210 }) do
+		for _, x in ipairs({ -17, 17 }) do
+			worldPart(root, "TrailStone", Vector3.new(2, 1.2, 5), at(lane, x, 0.55, d), Color3.fromRGB(110, 112, 102), Enum.Material.Slate, false)
 		end
 	end
+
+	buildLauncher(root, lane)
+	local L = Config.Launcher
+	local spawn = Instance.new("SpawnLocation")
+	spawn.Name = "HubSpawn"
+	spawn.Size = Vector3.new(10, 1, 10)
+	spawn.CFrame = at(lane, L.spawnX, 0.5, L.spawnD)
+	spawn.Anchored, spawn.Neutral, spawn.Duration = true, true, 0
+	spawn.Color, spawn.Material = Color3.fromRGB(252, 210, 70), Enum.Material.Metal
 	spawn.Parent = root
 	lane.spawnPart = spawn
 	lane.spawnCF = spawn.CFrame * CFrame.new(0, 3.5, 0)
 
-	Build.part(root, "ConsoleBody", Vector3.new(8, 3, 3.5), at(lane, L.spawnX, 2.5, 1.5), C.Blue, Enum.Material.Metal)
-	local screen = Build.part(root, "ConsoleScreen", Vector3.new(7, 3.2, 0.4), at(lane, L.spawnX, 5, 1.2), C.Black, Enum.Material.SmoothPlastic, decor())
-	local hint = Build.surfaceText(screen, Enum.NormalId.Back, "BUSTER CONTROLS\nAim, then LAUNCH!", 40, C.Green, Enum.Font.GothamBold)
-	hint.TextWrapped = true
-
-	-- Information boards: at the spawn end, LEFT of the launcher, angled to face the player.
-	-- The Shop UI is the authoritative purchase interface, so these only summarise.
-	lane.boards = {
-		upgrade = buildBoard(root, lane, "UpgradeBoard", -(course.halfWidth - 12), -16, "UPGRADE BAY"),
-		best = buildBoard(root, lane, "BestBoard", -(course.halfWidth - 12), -6, "PERSONAL BESTS"),
-	}
-	local safety = Build.part(root, "SafetyThird", Vector3.new(24, 6, 0.6), at(lane, 0, 4, course.startD + 1), C.Yellow, Enum.Material.Metal, decor())
-	Build.surfaceText(safety, Enum.NormalId.Front, "SAFETY THIRD!", 30, C.Black)
-
-	-- zone name boards, roadside only (no decorative structure over the flight path)
-	for i, board in ipairs(course.zoneBoards) do
-		-- alternate sides: left, right, left. Keeps both walls legible and never crowds one edge.
-		local side = (i % 2 == 0) and 1 or -1
-		buildZoneBoard(root, lane, board.d, board.text, board.color, side)
+	local function addPrompt(part, action, object, hold)
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.ActionText = action
+		prompt.ObjectText = object
+		prompt.KeyboardKeyCode = Enum.KeyCode.E
+		prompt.HoldDuration = hold or 0
+		prompt.MaxActivationDistance = 11
+		prompt.RequiresLineOfSight = false
+		prompt.Parent = part
+		return prompt
 	end
-
-	-- cones along both sides
-	for _, side in ipairs({ -1, 1 }) do
-		for d = 10, 330, 30 do
-			buildCone(root, lane, side * (hw - 6), d)
+	-- Starter and distant nests, with large readable landmarks, visible eggs, and individual guardians.
+	for _, id in ipairs(Config.Nests.order) do
+		local spec = Config.Nests.items[id]
+		local nest = Instance.new("Model")
+		nest.Name = "Nest_" .. id
+		nest:SetAttribute("NestId", id)
+		nest.Parent = root
+		local center = at(lane, spec.x, 0, spec.d)
+		if id == "farther" then
+			-- Two readable exits: the direct narrow crossing is quickest and exposes the carrier to
+			-- the guardian; the outer loop takes longer but gives room to dodge and recover.
+			local risky = worldPart(root, "RiskyExitPath", Vector3.new(5, 0.35, 42), at(lane, 9, 0.35, 155) * CFrame.Angles(0, math.rad(31), 0), Color3.fromRGB(221, 111, 68), Enum.Material.WoodPlanks, false)
+			local safeA = worldPart(root, "SafeExitOuter", Vector3.new(8, 0.35, 24), at(lane, 25, 0.35, 165), Color3.fromRGB(94, 190, 146), Enum.Material.WoodPlanks, false)
+			local safeB = worldPart(root, "SafeExitReturn", Vector3.new(8, 0.35, 44), at(lane, 15, 0.35, 140) * CFrame.Angles(0, math.rad(-25), 0), Color3.fromRGB(94, 190, 146), Enum.Material.WoodPlanks, false)
+			for _, item in ipairs({ risky, safeA, safeB }) do item.CanCollide = true end
+			local riskySign = worldPart(root, "RiskyRouteSign", Vector3.new(8, 3, 0.4), at(lane, 3, 2, 134), Color3.fromRGB(117, 52, 35), Enum.Material.SmoothPlastic, false)
+			Build.surfaceText(riskySign, Enum.NormalId.Front, "SHORT / RISKY", 18, Color3.fromRGB(255, 224, 160), Enum.Font.GothamBold)
+			local safeSign = worldPart(root, "SafeRouteSign", Vector3.new(8, 3, 0.4), at(lane, 25, 2, 140), Color3.fromRGB(35, 110, 76), Enum.Material.SmoothPlastic, false)
+			Build.surfaceText(safeSign, Enum.NormalId.Front, "LONG / SAFER", 18, Color3.fromRGB(220, 255, 220), Enum.Font.GothamBold)
 		end
+		local platform = worldPart(nest, "NestRing", Vector3.new(spec.radius * 2, 0.5, spec.radius * 2), center * CFrame.new(0, 0.35, 0), id == "starter" and Color3.fromRGB(78, 174, 102) or Color3.fromRGB(76, 155, 200), Enum.Material.Slate)
+		platform.Shape = Enum.PartType.Cylinder
+		platform.CFrame = platform.CFrame * CFrame.Angles(0, 0, math.rad(90))
+		local egg = worldPart(nest, "Egg", Vector3.new(4, 5, 4), center * CFrame.new(0, 3, 0), id == "starter" and Color3.fromRGB(105, 222, 134) or Color3.fromRGB(116, 220, 245), Enum.Material.Neon, false)
+		egg.Shape = Enum.PartType.Ball
+		egg:SetAttribute("NestId", id)
+		local prompt = addPrompt(egg, "Take Egg", spec.eggName, 0.3)
+		local guardian = Instance.new("Model")
+		guardian.Name = "Guardian_" .. id
+		guardian:SetAttribute("NestId", id)
+		guardian.Parent = root
+		local body = worldPart(guardian, "Body", Vector3.new(5, 6, 4), center * CFrame.new(0, 3, -9), Color3.fromRGB(145, 92, 62), Enum.Material.Wood, false)
+		body.Shape = Enum.PartType.Ball
+		guardian.PrimaryPart = body
+		worldPart(guardian, "Eyes", Vector3.new(3, 0.7, 0.5), body.CFrame * CFrame.new(0, 0.7, -2.0), Color3.fromRGB(255, 218, 70), Enum.Material.Neon, false)
+		local sign = worldPart(nest, "NestSign", Vector3.new(12, 3, 0.5), center * CFrame.new(0, 5, spec.radius - 2), Color3.fromRGB(25, 46, 69), Enum.Material.SmoothPlastic, false)
+		Build.surfaceText(sign, Enum.NormalId.Front, string.format("%s\n%s  |  %d coins/min", spec.name, spec.eggName, spec.coinRate * 60), 22, Color3.new(1,1,1), Enum.Font.GothamBold)
+		lane.nests[id] = { model = nest, egg = egg, prompt = prompt, guardian = guardian, spec = spec, available = true }
 	end
 
+	-- Safe return gate, treadmill, and one personal incubator plot are part of this private lane.
+	local gate = worldPart(root, "SafeReturnGate", Vector3.new(14, 9, 2), at(lane, 0, 4.5, -30), Color3.fromRGB(66, 220, 155), Enum.Material.Neon, false)
+	gate:SetAttribute("ExpeditionAction", "return")
+	addPrompt(gate, "Bank Eggs", "SAFE RETURN GATE", 0)
+	local treadmill = worldPart(root, "Treadmill", Vector3.new(12, 1, 7), at(lane, 26, 0.5, -4), Color3.fromRGB(46, 62, 80), Enum.Material.Metal)
+	Build.surfaceText(treadmill, Enum.NormalId.Top, "TREADMILL | TRAIN RUN SPEED", 18, Color3.fromRGB(255, 255, 255), Enum.Font.GothamBold)
+	treadmill:SetAttribute("ExpeditionAction", "train")
+	addPrompt(treadmill, "Train", "TREADMILL (+0.5 SPEED)", 1)
+	local plot = worldPart(root, "HatcheryPlot", Vector3.new(22, 0.5, 16), at(lane, -30, 0.25, -4), Color3.fromRGB(142, 111, 76), Enum.Material.WoodPlanks)
+	Build.surfaceText(plot, Enum.NormalId.Top, "PERSONAL HATCHERY | BANK EGG -> INCUBATE -> COLLECT", 16, Color3.fromRGB(255, 245, 208), Enum.Font.GothamBold)
+	plot:SetAttribute("ExpeditionAction", "hatchery")
+	local incubator = worldPart(root, "Incubator", Vector3.new(6, 5, 6), at(lane, -30, 2.75, -4), Color3.fromRGB(90, 196, 218), Enum.Material.Glass, false)
+	incubator:SetAttribute("ExpeditionAction", "hatchery")
+	local hatchGui = Instance.new("BillboardGui")
+	hatchGui.Name = "HatcheryDisplay"
+	hatchGui.Size = UDim2.fromOffset(220, 54)
+	hatchGui.StudsOffset = Vector3.new(0, 4, 0)
+	hatchGui.AlwaysOnTop = false
+	hatchGui.Parent = incubator
+	local hatchText = Instance.new("TextLabel")
+	hatchText.Name = "Status"
+	hatchText.Size = UDim2.fromScale(1, 1)
+	hatchText.BackgroundColor3 = Color3.fromRGB(22, 38, 56)
+	hatchText.BackgroundTransparency = 0.15
+	hatchText.TextColor3 = Color3.fromRGB(230, 250, 255)
+	hatchText.TextScaled = true
+	hatchText.Font = Enum.Font.GothamBold
+	hatchText.Text = "INCUBATOR EMPTY"
+	hatchText.Parent = hatchGui
+	addPrompt(incubator, "Start / Collect", "PERSONAL INCUBATOR", 0.2)
+	local coinCollector = worldPart(root, "CoinCollector", Vector3.new(5, 3, 5), at(lane, -39, 1.5, -4), Color3.fromRGB(255, 205, 45), Enum.Material.Metal, false)
+	coinCollector:SetAttribute("ExpeditionAction", "collect")
+	addPrompt(coinCollector, "Collect Coins", "HATCHERY INCOME", 0)
 
-	-- Bowling Yard: painted lane
-	Build.part(root, "PinLane", Vector3.new(30, 0.1, 80), at(lane, 0, 0.06, 196), Color3.fromRGB(235, 195, 135), Enum.Material.SmoothPlastic, decor())
-	for i = 0, 3 do
-		Build.part(root, "PinLaneArrow", Vector3.new(1.2, 0.1, 8), at(lane, 0, 0.08, 158 + i * 5) , C.Red, Enum.Material.SmoothPlastic, decor())
-	end
-
-	-- Bullseye Basin: landing pads + beacons
-	for _, pad in ipairs(course.pads) do
-		local bonus = Config.Scoring.landing[pad.name]
-		Build.upright(root, pad.name .. "Pad", 0.5, pad.radius * 2, at(lane, 0, 0.25, pad.d), pad.color, Enum.Material.SmoothPlastic)
-		Build.upright(root, pad.name .. "PadRing", 0.6, pad.radius * 1.1, at(lane, 0, 0.3, pad.d), C.White, Enum.Material.SmoothPlastic, decor())
-		Build.upright(root, pad.name .. "PadCore", 0.7, pad.radius * 0.45, at(lane, 0, 0.35, pad.d), pad.color, Enum.Material.SmoothPlastic, decor())
-		local poleX = pad.radius + 3
-		Build.part(root, pad.name .. "Pole", Vector3.new(1, 30, 1), at(lane, poleX, 15, pad.d), C.Concrete, Enum.Material.Metal, decor())
-		Build.part(root, pad.name .. "Flag", Vector3.new(8, 4, 0.4), at(lane, poleX - 4.5, 28, pad.d), pad.color, Enum.Material.Fabric, decor())
-		-- compact pad name on the pad itself: readable, never in the camera's way
-		local padLabel = Build.surfaceText(
-			Build.part(root, pad.name .. "Sign", Vector3.new(10, 3, 0.4), at(lane, -(pad.radius + 7), 2.4, pad.d), C.DarkBlue, Enum.Material.SmoothPlastic),
-			Enum.NormalId.Right,
-			string.upper(pad.name),
-			30,
-			pad.color,
-			Enum.Font.GothamBold
-		)
-		padLabel.TextWrapped = true
-	end
-end
-
----------------------------------------------------------------------
--- Breakable props (rebuilt each reset). Everything starts anchored so the lane is perfectly still
--- until a launch; crates and pins are released at launch, the sign stays put until it is broken.
----------------------------------------------------------------------
-
----------------------------------------------------------------------
--- Absurd decor (Stage 5): roadside nonsense for the crash lab's identity.
---
--- EVERY part here is decorative: Massless, CanCollide false, outside the playable width, and
--- NOT added to lane.props. Nothing in this section can be hit, scored, or stepped on, so it
--- cannot interfere with a launch, a retry or the physics of a run.
----------------------------------------------------------------------
-local function box(parent, name, size, cf, color, material)
-	return Build.part(parent, name, size, cf, color, material or Enum.Material.SmoothPlastic,
-		{ Massless = true, CanCollide = false, CanQuery = false })
-end
-
-function buildAbsurdProps(root, lane)
-	-- the playable edge, so nothing here can ever be touched
-	local edge = Config.Course.halfWidth + 4
-
-	-- 1. a stack of "safety inspection" traffic cones that fell over, on the left
-	box(root, "ConePile_A", Vector3.new(2.6, 0.5, 2.6), at(lane, -edge, 0.25, 52), C.Orange)
-	box(root, "ConePile_B", Vector3.new(2.2, 0.5, 2.2), at(lane, -edge - 1.2, 0.25, 54), C.Orange)
-	box(root, "ConePile_C", Vector3.new(1.8, 0.5, 1.8), at(lane, -edge + 0.8, 0.7, 53), C.Yellow)
-
-	-- 2. a "PREMIUM TECHNOLOGY" crate that is obviously just a box with a sticker, on the right
-	box(root, "PremiumCrate", Vector3.new(3.0, 3.0, 3.0), at(lane, edge, 1.5, 88), Color3.fromRGB(184, 138, 84))
-	box(root, "PremiumSticker", Vector3.new(1.6, 0.5, 0.1), at(lane, edge, 2.4, 88 - 1.52), Color3.fromRGB(245, 76, 86))
-	box(root, "PremiumCrateLid", Vector3.new(3.2, 0.25, 3.2), at(lane, edge, 3.1, 88), Color3.fromRGB(200, 154, 96))
-
-	-- 3. a "do not touch" button on a plinth, with the button missing, on the left
-	box(root, "Plinth", Vector3.new(2.6, 3.2, 2.6), at(lane, -edge, 1.6, 112), C.Concrete)
-	box(root, "PlinthTop", Vector3.new(3.0, 0.25, 3.0), at(lane, -edge, 3.3, 112), C.Black)
-	box(root, "ButtonHole", Vector3.new(1.2, 0.3, 1.2), at(lane, -edge, 3.45, 112), Color3.fromRGB(60, 60, 66))
-
-	-- 4. a giant inflatable banana, slightly deflated, on the right
-	local banana = Instance.new("Model")
-	banana.Name = "InflatableBanana"
-	banana.Parent = root
-	local bx, bd = edge, 146
-	box(banana, "BananaBody", Vector3.new(1.8, 5.4, 1.8), at(lane, bx, 3.0, bd) * CFrame.Angles(0, 0, math.rad(-12)), C.Yellow)
-	box(banana, "BananaBend", Vector3.new(1.6, 2.2, 1.6), at(lane, bx - 0.8, 6.2, bd) * CFrame.Angles(0, 0, math.rad(-38)), C.Yellow)
-	box(banana, "BananaTip", Vector3.new(0.7, 0.9, 0.7), at(lane, bx - 1.9, 7.2, bd), Color3.fromRGB(107, 71, 26))
-	box(banana, "BananaMelt", Vector3.new(5.0, 0.35, 4.4), at(lane, bx - 0.7, 0.2, bd + 1.6), C.Yellow)
-
-	-- 5. a "CLIPBOARD" leaning on the wall at the end, someone's lost paperwork
-	box(root, "LostClipboard", Vector3.new(2.4, 3.2, 0.2), at(lane, -edge, 1.7, 200) * CFrame.Angles(0, 0, math.rad(8)), C.White)
-	box(root, "LostClipboardClip", Vector3.new(1.0, 0.4, 0.25), at(lane, -edge, 3.2, 200), C.Black)
-	box(root, "LostClipboardNote", Vector3.new(1.8, 2.0, 0.05), at(lane, -edge, 1.6, 200 + 0.12), Color3.fromRGB(230, 230, 224))
-
-	-- 6. a single traffic cone, upright, in the middle of nowhere, as a landmark
-	box(root, "LonelyCone", Vector3.new(2.4, 0.4, 2.4), at(lane, edge, 0.2, 232), C.Orange)
-	box(root, "LonelyConeBody", Vector3.new(1.4, 2.4, 1.4), at(lane, edge, 1.4, 232), C.Orange)
-	box(root, "LonelyConeBand", Vector3.new(1.5, 0.4, 1.5), at(lane, edge, 1.8, 232), C.White)
+	lane.boards = nil -- old score boards are not built in the redesign.
 end
 
 function CourseBuilder.buildProps(lane)
-	local P = Config.Props
-	local folder = lane.propsFolder
 	lane.props = {}
-
-	-- 15 crates in three pyramid stacks (3 + 2 each), one stack per REWARD TIER (Stage 3).
-	--
-	-- The tier is resolved here, server-side, from the stack's position on the course, and its
-	-- value is stamped onto the model as an attribute. RunController reads that attribute back on
-	-- impact, so the reward for a crate is decided by where the crate IS, not by anything a client
-	-- sends. A mistyped stack falls back to the nearest tier rather than to a free crate.
-	local size = P.crateSize
-	local layout = { { -1, 0 }, { 0, 0 }, { 1, 0 }, { -0.5, 1 }, { 0.5, 1 } }
-	local tiers = Config.Scoring.crateTiers
-	local n = 0
-	for si, stack in ipairs(Config.Course.crateStacks) do
-		local tierIndex = math.clamp(stack.tier or si, 1, #tiers)
-		local tier = tiers[tierIndex]
-		local tierColor = C[tier.color] or C.Red
-		for _, slot in ipairs(layout) do
-			n = n + 1
-			local id = string.format("Crate_%d_%d", si, n)
-			local x = stack.x + slot[1] * (size + 0.04)
-			local y = size / 2 + 0.02 + slot[2] * (size + 0.04)
-			local cf = at(lane, x, y, stack.d)
-			local model = Instance.new("Model")
-			model.Name = id
-			-- COLOUR IS THE TIER. A near crate is red, a mid crate orange, a far crate purple, so
-			-- the value is readable across the yard before impact, with the band count as a second
-			-- cue for anyone who cannot rely on colour alone.
-			local body = Build.part(
-				model,
-				"Body",
-				Vector3.new(size, size, size),
-				cf,
-				tierColor,
-				Enum.Material.SmoothPlastic,
-				{ CustomPhysicalProperties = physProps(P.crate) }
-			)
-			local band = Build.part(model, "Band", Vector3.new(size + 0.1, size * 0.22, size + 0.1), cf, C.Yellow, Enum.Material.SmoothPlastic, { CanCollide = false, Massless = true })
-			Build.weld(body, band)
-			-- one yellow stripe per tier: 1 = near, 2 = mid, 3 = far
-			for k = 2, tierIndex do
-				local stripe = Build.part(
-					model,
-					"Stripe" .. k,
-					Vector3.new(size + 0.12, size * 0.12, size + 0.12),
-					cf * CFrame.new(0, (k - 2) * size * 0.34 - size * 0.24, 0),
-					C.White,
-					Enum.Material.SmoothPlastic,
-					{ CanCollide = false, Massless = true }
-				)
-				Build.weld(body, stripe)
-			end
-			model.PrimaryPart = body
-			model:SetAttribute("PropId", id)
-			-- The authoritative reward, plus the readable tier for the client's impact feedback.
-			model:SetAttribute("Tier", tier.id)
-			model:SetAttribute("Points", tier.points)
-			model.Parent = folder
-			lane.props[#lane.props + 1] = {
-				id = id,
-				kind = "Crate",
-				model = model,
-				minSpeed = P.crateMinHitSpeed,
-				tier = tier.id,
-				points = tier.points,
-				scored = false,
-			}
-		end
-	end
-
-	-- One floating value label per stack, so the payout is visible BEFORE impact.
-	for si, stack in ipairs(Config.Course.crateStacks) do
-		local tierIndex = math.clamp(stack.tier or si, 1, #tiers)
-		local tier = tiers[tierIndex]
-		Build.floatingLabel(
-			folder,
-			"TierLabel" .. si,
-			at(lane, stack.x, size * 2.6 + 2, stack.d).Position,
-			Vector2.new(7, 2.2),
-			tier.label .. " PTS",
-			C[tier.color] or C.White
-		)
-	end
-
-	-- 10 oversized pins (4-3-2-1)
-	local pins = Config.Course.pins
-	local pn = 0
-	for row = 0, pins.rows - 1 do
-		local count = row + 1
-		for i = 0, count - 1 do
-			pn = pn + 1
-			local id = "Pin_" .. pn
-			local x = (i - (count - 1) / 2) * pins.lateralSpacing
-			local d = pins.frontD + row * pins.rowSpacing
-			local model = Instance.new("Model")
-			model.Name = id
-			local props = { CustomPhysicalProperties = physProps(P.pin) }
-			local base = Build.upright(model, "Base", 4, 4.4, at(lane, x, 2, d), C.White, Enum.Material.SmoothPlastic, props)
-			local neck = Build.upright(model, "Neck", 3, 2.4, at(lane, x, 5.5, d), C.White, Enum.Material.SmoothPlastic, props)
-			local head = Build.ball(model, "Head", 2.8, at(lane, x, 8, d), C.White, Enum.Material.SmoothPlastic, props)
-			local stripe = Build.upright(model, "Stripe", 0.7, 2.6, at(lane, x, 5.5, d), C.Red, Enum.Material.SmoothPlastic, { CanCollide = false, Massless = true })
-			local stripe2 = Build.upright(model, "Stripe2", 0.5, 4.5, at(lane, x, 3, d), C.Red, Enum.Material.SmoothPlastic, { CanCollide = false, Massless = true })
-			Build.weld(base, neck)
-			Build.weld(base, head)
-			Build.weld(base, stripe)
-			Build.weld(base, stripe2)
-			model.PrimaryPart = base
-			model:SetAttribute("PropId", id)
-			model.Parent = folder
-			lane.props[#lane.props + 1] = { id = id, kind = "Pin", model = model, minSpeed = P.pinMinHitSpeed, scored = false }
-		end
-	end
-
-	-- The giant sign: "CERTIFIED / UNBREAKABLE" (anchored until broken)
-	local S = Config.Course.sign
-	local sign = Instance.new("Model")
-	sign.Name = "Sign"
-	local panelProps = { CustomPhysicalProperties = PhysicalProperties.new(0.3, 0.5, 0.2, 1, 1) }
-	local lower = Build.part(sign, "PanelLower", Vector3.new(S.width, S.panelHeight, S.thickness), at(lane, 0, 6 + S.panelHeight / 2, S.d), C.Yellow, Enum.Material.SmoothPlastic, panelProps)
-	local upper = Build.part(sign, "PanelUpper", Vector3.new(S.width, S.panelHeight, S.thickness), at(lane, 0, 6 + S.panelHeight * 1.5, S.d), C.Yellow, Enum.Material.SmoothPlastic, panelProps)
-	Build.surfaceText(upper, Enum.NormalId.Back, "CERTIFIED", 28, C.Black)
-	Build.surfaceText(lower, Enum.NormalId.Back, "UNBREAKABLE", 28, C.Red)
-	local postH = 6 + S.panelHeight * 2
-	for _, side in ipairs({ -1, 1 }) do
-		local px = side * (S.width / 2 - 2)
-		local post = Build.part(sign, "Post", Vector3.new(2.4, postH, 2.4), at(lane, px, postH / 2, S.d + S.thickness / 2 + 1.3), C.Blue, Enum.Material.Metal, panelProps)
-		local foot = Build.part(sign, "Foot", Vector3.new(6, 1, 8), at(lane, px, 0.5, S.d + 2), C.Yellow, Enum.Material.Metal, panelProps)
-		Build.weld(lower, post)
-		Build.weld(lower, foot)
-	end
-	Build.weld(lower, upper)
-	sign.PrimaryPart = lower
-	sign:SetAttribute("PropId", "Sign")
-	sign.Parent = folder
-	lane.props[#lane.props + 1] = { id = "Sign", kind = "Sign", model = sign, minSpeed = P.signBreakSpeed, scored = false }
 end
 
 function CourseBuilder.clearProps(lane)
-	if lane.propsFolder then
-		for _, child in ipairs(lane.propsFolder:GetChildren()) do
-			child:Destroy()
-		end
-	end
+	if lane.propsFolder then lane.propsFolder:ClearAllChildren() end
 	lane.props = {}
 end
 
--- Called at launch: crates and pins become dynamic and are simulated by the server.
-function CourseBuilder.releaseProps(lane)
-	for _, entry in ipairs(lane.props) do
-		if entry.kind ~= "Sign" and entry.model.Parent then
-			for _, d in ipairs(entry.model:GetDescendants()) do
-				if d:IsA("BasePart") then
-					d.Anchored = false
-				end
-			end
-			pcall(function()
-				entry.model.PrimaryPart:SetNetworkOwner(nil)
-			end)
-		end
-	end
+function CourseBuilder.releaseProps(_lane)
+	-- The redesign has no breakable props; flights only land at egg nests.
 end
 
 return CourseBuilder
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX10"><Properties><string name="Name">DataService</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX8"><Properties><string name="Name">DataService</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- DataService.lua (ModuleScript)
 -- Saves coins, upgrades, personal bests and the Golden Hardhat in a DataStore.
 -- SAFETY RULES:
@@ -2142,7 +1388,8 @@ local function defaultData()
 		hatchedCreatures = {},
 		trainSpeed = 0,
 		discoveredNests = {},
-		tiers = { power = 0, speed = 0, luck = 0, carry = 0, hatch = 0 },
+		legacyTiers = { spring = 0, rubber = 0, bearings = 0 },
+		tiers = { power = 0, speed = 0, luck = 0, carry = 0, hatch = 0, spring = 0, rubber = 0, bearings = 0 },
 		best = { distance = 0, props = 0, score = 0 },
 		hat = false,
 		runs = 0,
@@ -2182,11 +1429,57 @@ local function sanitize(raw)
 		end
 	end
 	d.equippedPetUid = validEquipped and raw.equippedPetUid or nil
-	if type(raw.tiers) == "table" then
-		for _, id in ipairs(Config.Upgrades.order) do
-			d.tiers[id] = math.floor(num(raw.tiers[id], 0, Config.Upgrades.maxTier, 0))
+	local oldTiers = type(raw.tiers) == "table" and raw.tiers or {}
+	for _, id in ipairs({ "spring", "rubber", "bearings" }) do
+		d.legacyTiers[id] = math.floor(num(oldTiers[id], 0, 10, 0))
+	end
+	-- Deliberate v1 -> v2 migration. Spring investment becomes Cannon Power. Legacy bounce and
+	-- friction investments are retained in legacyTiers for record integrity and together grant a
+	-- conservative Luck level; no ownership or wallet balance is discarded.
+	local newTiers = { "power", "speed", "luck", "carry", "hatch" }
+	for _, id in ipairs(newTiers) do
+		d.tiers[id] = math.floor(num(oldTiers[id], 0, Config.Upgrades.maxTier, 0))
+	end
+	if oldTiers.power == nil then
+		d.tiers.power = math.clamp(d.legacyTiers.spring, 0, Config.Upgrades.maxTier)
+	end
+	if oldTiers.luck == nil then
+		d.tiers.luck = math.clamp(math.max(d.legacyTiers.rubber, d.legacyTiers.bearings), 0, Config.Upgrades.maxTier)
+	end
+	d.trainSpeed = math.floor(num(raw.trainSpeed, 0, 20, 0))
+	if type(raw.bankedEggs) == "table" then
+		for _, eggId in ipairs(raw.bankedEggs) do
+			if Config.Nests.items[eggId] and #d.bankedEggs < 24 then table.insert(d.bankedEggs, eggId) end
 		end
 	end
+	if type(raw.discoveredNests) == "table" then
+		for id, found in pairs(raw.discoveredNests) do
+			if Config.Nests.items[id] and found == true then d.discoveredNests[id] = true end
+		end
+	end
+	if type(raw.incubating) == "table" and Config.Nests.items[raw.incubating.eggId] then
+		d.incubating = {
+			eggId = raw.incubating.eggId,
+			startedAt = math.floor(num(raw.incubating.startedAt, 0, 4102444800, os.time())),
+			duration = math.floor(num(raw.incubating.duration, 3, 86400, 12)),
+		}
+	end
+	if type(raw.hatchedCreatures) == "table" then
+		for _, creature in ipairs(raw.hatchedCreatures) do
+			if type(creature) == "table" and Config.Nests.items[creature.eggId] then
+				table.insert(d.hatchedCreatures, {
+					eggId = creature.eggId,
+					hatchedAt = math.floor(num(creature.hatchedAt, 0, 4102444800, os.time())),
+					lastCollect = math.floor(num(creature.lastCollect, 0, 4102444800, os.time())),
+				})
+			end
+		end
+	end
+	-- Retain named v1 tier fields for systems still reading legacy launcher cosmetics while the
+	-- redesign transitions them out; these are not purchaseable v2 upgrades.
+	d.tiers.spring = d.legacyTiers.spring
+	d.tiers.rubber = d.legacyTiers.rubber
+	d.tiers.bearings = d.legacyTiers.bearings
 	if type(raw.best) == "table" then
 		d.best.distance = num(raw.best.distance, 0, 100000, 0)
 		d.best.props = math.floor(num(raw.best.props, 0, 1000, 0))
@@ -2348,8 +1641,10 @@ function DataService.saveAllBlocking()
 	end
 end
 
+DataService._sanitize = sanitize -- pure schema conversion seam used by headless regression checks.
+
 return DataService
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX11"><Properties><string name="Name">DummyBuilder</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX9"><Properties><string name="Name">DummyBuilder</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- DummyBuilder.lua (ModuleScript)
 -- Builds "Buster", the crash-test dummy: 6 blocky body parts joined by BallSocketConstraints.
 -- There is NO Humanoid: the ragdoll is the constraint rig itself (nothing fights the physics).
@@ -2603,9 +1898,11 @@ function DummyBuilder.setAnchored(model, anchored)
 end
 
 return DummyBuilder
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX12"><Properties><string name="Name">ExpeditionService</string><ProtectedString name="Source"><![CDATA[-- Server-authoritative Egg-Retrieval Expedition, Treadmill, and Hatchery service.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX10"><Properties><string name="Name">ExpeditionService</string><ProtectedString name="Source"><![CDATA[-- Server-authoritative Egg-Retrieval Expedition, Treadmill, and Hatchery service.
 
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CrashLab = ReplicatedStorage:WaitForChild("CrashLab")
@@ -2613,18 +1910,10 @@ local Config = require(CrashLab:WaitForChild("Config"))
 local Remotes = require(CrashLab:WaitForChild("Remotes")).server()
 
 local DataService = require(script.Parent.DataService)
+local LaneService = require(script.Parent.LaneService)
 local PlayerState = require(script.Parent.PlayerState)
 
 local ExpeditionService = {}
-local active = {} -- [player] = { state = "Hub", carried = {}, takenNests = {} }
-
-local function getExp(player)
-	if not active[player] then
-		active[player] = { state = "Hub", carried = {}, takenNests = {} }
-	end
-	return active[player]
-end
-
 local function effectiveHatchMult(data)
 	local mult = 1 + (data.tiers.hatch or 0) * 0.15
 	if data.equippedPetUid and Config.PetDispenser then
@@ -2641,7 +1930,46 @@ local function effectiveHatchMult(data)
 	return mult
 end
 
+local function updateIncubatorDisplay(lane, now)
+	if now - (lane.lastDisplayUpdate or 0) < 1 then return end
+	lane.lastDisplayUpdate = now
+	local part = lane.static and lane.static:FindFirstChild("Incubator", true)
+	local gui = part and part:FindFirstChild("HatcheryDisplay")
+	local label = gui and gui:FindFirstChild("Status")
+	local profile = DataService.get(lane.player)
+	if not label or not profile or not profile.ready then return end
+	local data = profile.data
+	if data.incubating then
+		local remaining = math.max(0, data.incubating.startedAt + data.incubating.duration - os.time())
+		label.Text = remaining > 0 and string.format("INCUBATING %s | %ds", data.incubating.eggId, remaining) or "READY TO HATCH | TAP INCUBATOR"
+	else
+		local perMinute = 0
+		for _, creature in ipairs(data.hatchedCreatures or {}) do
+			local nest = Config.Nests.items[creature.eggId]
+			perMinute += (nest and nest.coinRate or 0) * 60
+		end
+		if perMinute > 0 then
+			label.Text = string.format("INCOME %d COINS/MIN | COLLECT", perMinute)
+		elseif #(data.bankedEggs or {}) > 0 then
+			label.Text = string.format("%d BANKED EGG(S) | TAP TO INCUBATE", #data.bankedEggs)
+		else
+			label.Text = "INCUBATOR EMPTY"
+		end
+	end
+end
+
+local function nearPart(player, lane, partName, maxDistance)
+	local part = lane and lane.static and lane.static:FindFirstChild(partName, true)
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	return part and root and (root.Position - part.Position).Magnitude <= (maxDistance or 14)
+end
+
 function ExpeditionService.trainSpeed(player)
+	local lane = LaneService.get(player)
+	local now = os.clock()
+	if not lane or not nearPart(player, lane, "Treadmill", 14) or now - (lane.lastTrain or 0) < 0.5 then return false end
+	lane.lastTrain = now
 	local profile = DataService.get(player)
 	if not profile or not profile.ready then
 		return false
@@ -2650,8 +1978,9 @@ function ExpeditionService.trainSpeed(player)
 	if (data.trainSpeed or 0) >= 20 then
 		return false
 	end
-	data.trainSpeed = (data.trainSpeed or 0) + 0.5
+	data.trainSpeed = math.min(20, (data.trainSpeed or 0) + 0.5)
 	DataService.markDirty(profile)
+	if player.Character then PlayerState.applyCharacter(player, player.Character) end
 	PlayerState.push(player)
 	return true
 end
@@ -2692,6 +2021,7 @@ function ExpeditionService.collectHatchery(player)
 	end
 	local data = profile.data
 	local now = os.time()
+	local changed = false
 	if data.incubating and now >= (data.incubating.startedAt + data.incubating.duration) then
 		data.hatchedCreatures = data.hatchedCreatures or {}
 		table.insert(data.hatchedCreatures, {
@@ -2700,6 +2030,7 @@ function ExpeditionService.collectHatchery(player)
 			lastCollect = now,
 		})
 		data.incubating = nil
+		changed = true
 	end
 	local total = 0
 	for _, c in ipairs(data.hatchedCreatures or {}) do
@@ -2714,46 +2045,32 @@ function ExpeditionService.collectHatchery(player)
 	end
 	if total > 0 then
 		data.coins = math.min(data.coins + total, Config.Data.maxCoins)
+		changed = true
+	end
+	if changed then
 		DataService.markDirty(profile)
 		PlayerState.push(player)
 	end
 	return total
 end
 
-function ExpeditionService.pickupEgg(player, nestId)
-	local profile = DataService.get(player)
-	if not profile or not profile.ready then
-		return false
+local function resetNest(lane, nestId)
+	local nest = lane.nests and lane.nests[nestId]
+	if not nest then return end
+	nest.available = true
+	nest.egg.Transparency = 0
+	nest.prompt.Enabled = true
+	local body = nest.guardian:FindFirstChild("Body")
+	if body then
+		nest.guardian:PivotTo(lane.cf * CFrame.new(nest.spec.x, 3, -nest.spec.d - 16))
 	end
-	local exp = getExp(player)
-	if exp.takenNests[nestId] then
-		return false
-	end
-	local cap = 1 + (profile.data.tiers.carry or 0)
-	if #exp.carried >= cap then
-		return false
-	end
-	exp.takenNests[nestId] = true
-	table.insert(exp.carried, nestId)
-	exp.state = "Chased"
-	Remotes.ExpeditionEvent:FireClient(player, { t = "pickup", nestId = nestId, carried = exp.carried })
-	return true
 end
 
-function ExpeditionService.onCaptured(player)
-	local exp = getExp(player)
-	exp.carried = {}
-	exp.takenNests = {}
-	exp.state = "Hub"
-	Remotes.ExpeditionEvent:FireClient(player, { t = "captured" })
-end
-
-function ExpeditionService.onSafeReturn(player)
+local function bankCarried(player, lane)
+	local exp = lane.expedition
+	if not exp or #exp.carried == 0 then return 0 end
 	local profile = DataService.get(player)
-	local exp = getExp(player)
-	if not profile or not profile.ready or #exp.carried == 0 then
-		return 0
-	end
+	if not profile or not profile.ready then return 0 end
 	local data = profile.data
 	data.bankedEggs = data.bankedEggs or {}
 	data.discoveredNests = data.discoveredNests or {}
@@ -2761,33 +2078,154 @@ function ExpeditionService.onSafeReturn(player)
 	for _, nestId in ipairs(exp.carried) do
 		table.insert(data.bankedEggs, nestId)
 		data.discoveredNests[nestId] = true
+		resetNest(lane, nestId)
 	end
 	exp.carried = {}
-	exp.takenNests = {}
 	exp.state = "Hub"
+	if player.Character then PlayerState.applyCharacter(player, player.Character) end
 	DataService.markDirty(profile)
 	PlayerState.push(player)
 	Remotes.ExpeditionEvent:FireClient(player, { t = "returned", banked = count })
 	return count
 end
 
+local function clearChase(player, lane, reason)
+	local exp = lane.expedition
+	if not exp or exp.state ~= "Chased" then return end
+	local carried = table.clone(exp.carried)
+	exp.carried = {}
+	exp.state = "Hub"
+	exp.guardianNest = nil
+	if player.Character then PlayerState.applyCharacter(player, player.Character) end
+	for _, id in ipairs(carried) do resetNest(lane, id) end
+	local char = player.Character
+	if lane.spawnCF and char and char.Parent then char:PivotTo(lane.spawnCF) end
+	Remotes.ExpeditionEvent:FireClient(player, { t = reason or "captured" })
+	PlayerState.push(player)
+end
+
 function ExpeditionService.init()
 	Remotes.TrainSpeed.OnServerEvent:Connect(function(player)
 		ExpeditionService.trainSpeed(player)
 	end)
+	ProximityPromptService.PromptTriggered:Connect(function(prompt, player)
+		local lane = LaneService.get(player)
+		if not lane or not lane.static or not prompt:IsDescendantOf(lane.static) then return end
+		local host = prompt.Parent
+		local nestId = host and host:GetAttribute("NestId")
+		if nestId and lane.nests and lane.nests[nestId] and lane.nests[nestId].prompt == prompt then
+			local nest = lane.nests[nestId]
+			local exp = lane.expedition
+			local profile = DataService.get(player)
+			if profile and profile.ready and nest.available and exp and #exp.carried < 1 + (profile.data.tiers.carry or 0) then
+				nest.available = false
+				nest.prompt.Enabled = false
+				nest.egg.Transparency = 1
+				table.insert(exp.carried, nestId)
+				exp.state = "Chased"
+				exp.chaseAt = os.clock() + nest.spec.alertDelay
+				exp.guardianNest = nestId
+				profile.data.discoveredNests[nestId] = true
+				DataService.markDirty(profile)
+				PlayerState.applyCharacter(player, player.Character)
+				PlayerState.push(player)
+				Remotes.ExpeditionEvent:FireClient(player, { t = "pickup", nestId = nestId, eggName = nest.spec.eggName })
+			end
+			return
+		end
+		local action = host and host:GetAttribute("ExpeditionAction")
+		if action == "return" then
+			bankCarried(player, lane)
+		elseif action == "train" then
+			ExpeditionService.trainSpeed(player)
+		elseif action == "collect" then
+			local amount = ExpeditionService.collectHatchery(player)
+			Remotes.ExpeditionEvent:FireClient(player, { t = "collected", amount = amount })
+		elseif action == "hatchery" then
+			local profile = DataService.get(player)
+			if profile and profile.data.incubating then
+				local before = profile.data.incubating
+				local amount = ExpeditionService.collectHatchery(player)
+				local hatched = before ~= nil and profile.data.incubating == nil
+				local remaining = profile.data.incubating and math.max(0, profile.data.incubating.startedAt + profile.data.incubating.duration - os.time()) or 0
+				Remotes.ExpeditionEvent:FireClient(player, { t = "hatchery", amount = amount, hatched = hatched, remaining = remaining })
+			elseif profile and #profile.data.bankedEggs > 0 then
+				local started = ExpeditionService.startIncubation(player, 1)
+				Remotes.ExpeditionEvent:FireClient(player, { t = "hatchery", started = started })
+			end
+		end
+	end)
+	RunService.Heartbeat:Connect(function(dt)
+		for _, lane in pairs(LaneService.all()) do
+			updateIncubatorDisplay(lane, os.clock())
+			local exp = lane.expedition
+			if exp and exp.state == "Chased" and os.clock() >= (exp.chaseAt or 0) then
+				local player = lane.player
+				local char = player.Character
+				local root = char and char:FindFirstChild("HumanoidRootPart")
+				if root and root.Position.Y < -20 then
+					clearChase(player, lane, "fell")
+				elseif root then
+					local caught = false
+					for _, nestId in ipairs(table.clone(exp.carried)) do
+						local nest = lane.nests[nestId]
+						local body = nest and nest.guardian:FindFirstChild("Body")
+						if body then
+							local delta = root.Position - body.Position
+							local dist = delta.Magnitude
+							if dist <= nest.spec.guardianRange then
+								clearChase(player, lane, "captured")
+								caught = true
+								break
+							elseif dist > 0.5 then
+								local step = math.min(dist, nest.spec.guardianSpeed * dt)
+								local pos = body.Position + delta.Unit * step
+								nest.guardian:PivotTo(CFrame.lookAt(pos, root.Position))
+							end
+						end
+					end
+				end
+			end
+		end
+	end)
+
 	Remotes.StartIncubation.OnServerEvent:Connect(function(player, eggIndex)
-		ExpeditionService.startIncubation(player, eggIndex)
+		local lane = LaneService.get(player)
+		if lane and nearPart(player, lane, "Incubator", 14) then
+			ExpeditionService.startIncubation(player, eggIndex)
+		end
 	end)
 	Remotes.CollectHatchery.OnServerEvent:Connect(function(player)
-		ExpeditionService.collectHatchery(player)
+		local lane = LaneService.get(player)
+		if lane and (nearPart(player, lane, "CoinCollector", 14) or nearPart(player, lane, "Incubator", 14)) then
+			ExpeditionService.collectHatchery(player)
+		end
 	end)
+	local function bindDeathCleanup(player)
+		player.CharacterAdded:Connect(function(character)
+			local humanoid = character:WaitForChild("Humanoid", 10)
+			if humanoid then
+				humanoid.Died:Connect(function()
+					local lane = LaneService.get(player)
+					if lane then clearChase(player, lane, "captured") end
+				end)
+			end
+		end)
+	end
+	Players.PlayerAdded:Connect(bindDeathCleanup)
+	for _, player in ipairs(Players:GetPlayers()) do bindDeathCleanup(player) end
 	Players.PlayerRemoving:Connect(function(player)
-		active[player] = nil
+		local lane = LaneService.get(player)
+		if lane and lane.expedition and lane.expedition.state == "Chased" then
+			for _, id in ipairs(lane.expedition.carried) do resetNest(lane, id) end
+			lane.expedition.carried = {}
+			lane.expedition.state = "Hub"
+		end
 	end)
 end
 
 return ExpeditionService
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX13"><Properties><string name="Name">LaneService</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX11"><Properties><string name="Name">LaneService</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- LaneService.lua (ModuleScript)
 -- Gives every player a private copy of CRASHYARD (max 4 lanes) and releases it on leave.
 
@@ -2874,6 +2312,8 @@ function LaneService.assign(player)
 		propConns = {},
 		lastAim = 0,
 		lastLaunch = 0,
+		windX = math.random(Config.Wind.min, Config.Wind.max),
+		windLabel = nil,
 	}
 
 	local folder = Instance.new("Folder")
@@ -2946,7 +2386,7 @@ function LaneService.release(player)
 end
 
 return LaneService
-]]></ProtectedString></Properties></Item><Item class="Script" referent="RBX14"><Properties><string name="Name">Main</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="Script" referent="RBX12"><Properties><string name="Name">Main</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Main.server.lua (Script, ServerScriptService/CrashLabServer/Main)
 -- Entry point: wires players, lanes, remotes, the run monitor and saving together.
 
@@ -2970,7 +2410,6 @@ PetService.init()
 local ExpeditionService = require(script.Parent.ExpeditionService)
 ExpeditionService.init()
 local PlayerState = require(script.Parent.PlayerState)
-local ScoreboardService = require(script.Parent.ScoreboardService)
 
 Build.registerGroups()
 
@@ -3000,6 +2439,7 @@ local function placeCharacter(player, lane, character)
 	if root and lane.spawnCF and LaneService.get(player) == lane then
 		character:PivotTo(lane.spawnCF)
 	end
+	PlayerState.applyCharacter(player, character)
 	local profile = DataService.get(player)
 	if profile and profile.data.hat then
 		DummyBuilder.attachHatToCharacter(character)
@@ -3026,7 +2466,6 @@ local function onPlayerAdded(player)
 		player:Kick(string.format("CRASHYARD is full (%d lanes). Please join another server.", Config.Lanes.max))
 		return
 	end
-	ScoreboardService.send(player)
 	RunController.initLane(lane)
 
 	local conns = {}
@@ -3045,7 +2484,9 @@ local function onPlayerAdded(player)
 			return
 		end
 		RunController.refreshEquipment(lane)
+		PetService.syncAttribute(player)
 		if player.Character then
+			PlayerState.applyCharacter(player, player.Character)
 			local profile = DataService.get(player)
 			if profile and profile.data.hat then
 				DummyBuilder.attachHatToCharacter(player.Character)
@@ -3069,7 +2510,6 @@ local function onPlayerRemoving(player)
 		RunController.dispose(lane)
 		LaneService.release(player) -- destroys lane, dummy, props, debris and frees the lane index
 	end
-	ScoreboardService.remove(player) -- drop their row so nobody sees a ghost on the board
 	DataService.release(player) -- final save (skipped for temporary sessions)
 end
 
@@ -3080,8 +2520,8 @@ Remotes.SetAim.OnServerEvent:Connect(function(player, yaw, pitch, power)
 	RunController.setAim(player, yaw, pitch, power)
 end)
 
-Remotes.Launch.OnServerEvent:Connect(function(player, yaw, pitch, power, contractId)
-	RunController.launch(player, yaw, pitch, power, contractId)
+Remotes.Launch.OnServerEvent:Connect(function(player, yaw, pitch, power)
+	RunController.launch(player, yaw, pitch, power)
 end)
 
 Remotes.Reset.OnServerEvent:Connect(function(player)
@@ -3147,7 +2587,7 @@ end
 game:BindToClose(function()
 	DataService.saveAllBlocking()
 end)
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX15"><Properties><string name="Name">ModelImport</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX13"><Properties><string name="Name">ModelImport</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- ModelImport.lua (ModuleScript)
 --
 -- Turns the Sculta .glb models in art/sculta/out into a Roblox visual layer.
@@ -3257,7 +2697,7 @@ function ModelImport.attachRig(buster)
 end
 
 return ModelImport
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX16"><Properties><string name="Name">PetService</string><ProtectedString name="Source"><![CDATA[-- Server-owned Pet Dispenser hatching, inventory, and equip service.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX14"><Properties><string name="Name">PetService</string><ProtectedString name="Source"><![CDATA[-- Server-owned Pet Dispenser hatching, inventory, and equip service.
 -- All rolls, costs, inventory capacity, equip state, and rewards are server-validated.
 
 local HttpService = game:GetService("HttpService")
@@ -3398,6 +2838,7 @@ function PetService.equip(player, uid)
 	end
 	PetService.syncAttribute(player)
 	DataService.markDirty(profile)
+	if player.Character then PlayerState.applyCharacter(player, player.Character) end
 	PlayerState.push(player)
 	return true
 end
@@ -3413,12 +2854,13 @@ function PetService.init()
 end
 
 return PetService
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX17"><Properties><string name="Name">PlayerState</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX15"><Properties><string name="Name">PlayerState</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- PlayerState.lua (ModuleScript) - builds and pushes the per-player snapshot (coins, tiers, bests, save status).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CrashLab = ReplicatedStorage:WaitForChild("CrashLab")
+local Config = require(CrashLab:WaitForChild("Config"))
 local Remotes = require(CrashLab:WaitForChild("Remotes")).server()
 
 local DataService = require(script.Parent.DataService)
@@ -3426,6 +2868,33 @@ local LaneService = require(script.Parent.LaneService)
 local CourseBuilder = require(script.Parent.CourseBuilder)
 
 local PlayerState = {}
+
+local function effectivePet(data)
+	if not data or not data.equippedPetUid then return nil end
+	for _, entry in ipairs(data.petInventory or {}) do
+		if entry.uid == data.equippedPetUid then
+			local spec = Config.PetDispenser and Config.PetDispenser.pets[entry.id]
+			if spec then return { id = entry.id, uid = entry.uid, type = spec.perkType, value = spec.perkValue, label = spec.perkLabel } end
+		end
+	end
+	return nil
+end
+
+local function effectiveRunSpeed(player, data)
+	local speed = 16 + ((data and data.trainSpeed) or 0)
+	local perk = effectivePet(data)
+	if perk and perk.type == "speed" then speed *= (1 + perk.value) end
+	local lane = LaneService.get(player)
+	if lane and lane.expedition and #lane.expedition.carried > 1 then speed *= 0.82 end
+	return math.clamp(speed, 8, 40)
+end
+
+function PlayerState.applyCharacter(player, character)
+	local profile = DataService.get(player)
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not humanoid then return end
+	humanoid.WalkSpeed = effectiveRunSpeed(player, profile and profile.data)
+end
 
 function PlayerState.snapshot(player)
 	local lane = LaneService.get(player)
@@ -3442,7 +2911,23 @@ function PlayerState.snapshot(player)
 		powerLevel = data and data.powerLevel or 0,
 		rebirths = data and data.rebirths or 0,
 		petTier = data and data.petTier or 0,
-		tiers = data and { spring = data.tiers.spring, rubber = data.tiers.rubber, bearings = data.tiers.bearings } or { spring = 0, rubber = 0, bearings = 0 },
+		tiers = data and {
+			power = data.tiers.power or 0, speed = data.tiers.speed or 0, luck = data.tiers.luck or 0,
+			carry = data.tiers.carry or 0, hatch = data.tiers.hatch or 0,
+			spring = data.tiers.spring or 0, rubber = data.tiers.rubber or 0, bearings = data.tiers.bearings or 0,
+		} or { power = 0, speed = 0, luck = 0, carry = 0, hatch = 0, spring = 0, rubber = 0, bearings = 0 },
+		petInventory = data and data.petInventory or {},
+		equippedPetUid = data and data.equippedPetUid or nil,
+		bankedEggs = data and data.bankedEggs or {},
+		incubating = data and data.incubating or nil,
+		hatchedCreatures = data and data.hatchedCreatures or {},
+		trainSpeed = data and data.trainSpeed or 0,
+		discoveredNests = data and data.discoveredNests or {},
+		carriedEggs = lane.expedition and lane.expedition.carried or {},
+		windX = lane.windX or 0,
+		windLabel = math.abs(lane.windX or 0) < 1 and "Calm" or ((lane.windX or 0) > 0 and "Right" or "Left"),
+		effectivePetPerk = effectivePet(data),
+		effectiveRunSpeed = effectiveRunSpeed(player, data),
 		best = data and { distance = data.best.distance, props = data.best.props, score = data.best.score } or { distance = 0, props = 0, score = 0 },
 		hat = data and data.hat or false,
 		state = lane.state,
@@ -3474,24 +2959,16 @@ function PlayerState.event(player, payload)
 end
 
 return PlayerState
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX18"><Properties><string name="Name">RunController</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX16"><Properties><string name="Name">RunController</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- RunController.lua (ModuleScript)
--- Server-authoritative run state machine, per lane:
---   Ready (dummy loaded in launcher) -> Flying (launched, monitored) -> Resolved (rewards paid ONCE, result shown)
---   -> reset -> Ready.
---
--- Resolved is TERMINAL until the player acts: there is deliberately no auto-reset timer, so the
--- result stays on screen for as long as the player wants (brief §3). The only exits from Resolved
--- are RunController.reset (Try Again / Reset Run) and dispose (player left).
---
--- Manual reset during flight resolves the run early (no landing bonus) then resets, paying once.
--- Score is computed ONLY through Scoring.compute (single source of truth).
+-- Server-authoritative cannon flight. The launched dummy is a short-lived flight representation;
+-- on a valid landing the same player's avatar is handed control at the landing point. There are no
+-- crash targets, score rewards, or contract payouts in the egg-retrieval mode.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CrashLab = ReplicatedStorage:WaitForChild("CrashLab")
 local Config = require(CrashLab:WaitForChild("Config"))
-local Scoring = require(CrashLab:WaitForChild("Scoring"))
 local LaunchMath = require(CrashLab:WaitForChild("LaunchMath"))
 
 local Build = require(script.Parent.Build)
@@ -3500,16 +2977,8 @@ local LaneService = require(script.Parent.LaneService)
 local CourseBuilder = require(script.Parent.CourseBuilder)
 local DummyBuilder = require(script.Parent.DummyBuilder)
 local PlayerState = require(script.Parent.PlayerState)
--- Lazily acquired: ScoreboardService broadcasts to every client, and RunController is loaded by
--- suites that have no remotes at all. Resolving it on first payout keeps the dependency optional.
-local ScoreboardService = nil
-
 local C = Build.Colors
 local RunController = {}
-
-local function pick(list)
-	return list[math.random(#list)]
-end
 
 local function tiersOf(player)
 	local profile = DataService.get(player)
@@ -3542,7 +3011,7 @@ end
 function RunController.loadDummy(lane)
 	destroyDummy(lane)
 	local tiers, profile = tiersOf(lane.player)
-	local _, _, cf = LaunchMath.launchState(lane.cf, lane.yaw, lane.pitch, tiers.spring)
+	local _, _, cf = LaunchMath.launchState(lane.cf, lane.yaw, lane.pitch, tiers.power or 0)
 	lane.dummy = DummyBuilder.build(lane.dummyFolder, cf, tiers, profile and profile.data.hat, cosmeticOf(lane))
 end
 
@@ -3575,157 +3044,21 @@ function RunController.refreshEquipment(lane)
 end
 
 ---------------------------------------------------------------------
--- Prop hits
+-- Legacy prop connection cleanup (the redesigned world has no breakable props)
 ---------------------------------------------------------------------
-local function fireHit(lane, kind, pos, points, text, tier)
-	PlayerState.event(lane.player, { t = "hit", kind = kind, pos = pos, points = points, text = text, tier = tier })
-end
-
-local function breakCrate(lane, entry)
-	local body = entry.model.PrimaryPart
-	if not body or not entry.model.Parent then
-		return
-	end
-	local pos, color = body.Position, body.Color
-	local vel = body.AssemblyLinearVelocity
-	for _ = 1, Config.Limits.crateDebrisPieces do
-		Build.debrisPiece(
-			lane,
-			pos + Vector3.new(math.random() * 2 - 1, math.random() * 2, math.random() * 2 - 1),
-			color,
-			vel * 0.4 + Vector3.new(math.random() * 20 - 10, 15 + math.random() * 15, math.random() * 20 - 10)
-		)
-	end
-	Build.puff(lane, pos, C.White, 2, 9)
-	entry.model:Destroy()
-end
-
-local function breakSign(lane, entry, dummyVelocity)
-	local model = entry.model
-	if not model.Parent then
-		return
-	end
-	local parts = {}
-	for _, d in ipairs(model:GetDescendants()) do
-		if d:IsA("BasePart") then
-			parts[#parts + 1] = d
-		end
-	end
-	for _, d in ipairs(model:GetDescendants()) do
-		if d:IsA("WeldConstraint") then
-			d:Destroy()
-		end
-	end
-	for _, p in ipairs(parts) do
-		p.Anchored = false
-	end
-	for _, p in ipairs(parts) do
-		pcall(function()
-			p:SetNetworkOwner(nil)
-		end)
-		p.AssemblyLinearVelocity = dummyVelocity * 0.6 + Vector3.new(math.random() * 24 - 12, 25 + math.random() * 20, math.random() * 10 - 5)
-		p.AssemblyAngularVelocity = Vector3.new(math.random() * 6 - 3, math.random() * 6 - 3, math.random() * 6 - 3)
-	end
-	local pos = model.PrimaryPart and model.PrimaryPart.Position or lane.cf.Position
-	for _ = 1, 6 do
-		Build.debrisPiece(lane, pos + Vector3.new(math.random() * 16 - 8, 4 + math.random() * 8, 0), C.Yellow, Vector3.new(math.random() * 40 - 20, 20 + math.random() * 25, math.random() * 30 - 15))
-	end
-	Build.puff(lane, pos, C.Yellow, 4, 24)
-end
-
-local function onTouched(lane, entry, other)
-	local run = lane.run
-	if not run or run.resolved or lane.state ~= "Flying" or entry.scored then
-		return
-	end
-	if other.Parent ~= lane.dummy then
-		return -- only direct hits from Buster count
-	end
-	local speed = math.max(run.speedNow or 0, run.speedPrev or 0)
-	if speed < entry.minSpeed then
-		return
-	end
-	entry.scored = true -- each prop scores at most once per run
-
-	local S = Config.Scoring
-	local pos = other.Position
-	if entry.kind == "Crate" then
-		-- The value comes from the CRATE, never from a constant and never from the client. It was
-		-- stamped by CourseBuilder from the stack's tier, so a far crate is worth more than a near
-		-- one and three far crates are not three times the near value.
-		run.crates = run.crates + 1
-		local points = entry.points or Scoring.crateValue(entry.tier)
-		run.crateList[#run.crateList + 1] = { tier = entry.tier }
-		run.cratePoints = run.cratePoints + points
-		-- the line names the tier too, so the far end sounds bigger than the near end
-		local tierLines = (entry.tier == "Far" and Config.Text.crateFar)
-			or (entry.tier == "Mid" and Config.Text.crateMid)
-			or (entry.tier == "Near" and Config.Text.crateNear)
-			or Config.Text.crate
-		fireHit(lane, "Crate", pos, points, pick(tierLines), entry.tier)
-		Build.puff(lane, pos, C.White, 2, 10) -- immediate readable "pop" at the contact point
-		task.defer(breakCrate, lane, entry)
-	elseif entry.kind == "Pin" then
-		run.pins = run.pins + 1
-		fireHit(lane, "Pin", pos, S.pin, pick(Config.Text.pin))
-		-- Pins must REACT visibly (brief §7). They stay anchored in the lane, so the reaction is
-		-- an impulse applied to the whole pin assembly plus a bigger puff. Reuses existing helpers:
-		-- no new effect system, no audio assets.
-		local body = entry.model.PrimaryPart
-		if body and body:IsA("BasePart") then
-			local push = (other.AssemblyLinearVelocity.Magnitude > 0) and other.AssemblyLinearVelocity.Unit or lane.cf.LookVector
-			local strength = math.clamp(run.speedNow or 0, 10, 120)
-			for _, d in ipairs(entry.model:GetDescendants()) do
-				if d:IsA("BasePart") then
-					pcall(function()
-						d.AssemblyLinearVelocity = push * strength * 0.55
-							+ Vector3.new(math.random() * 10 - 5, 8 + math.random() * 10, math.random() * 10 - 5)
-						d.AssemblyAngularVelocity = Vector3.new(math.random() * 8 - 4, math.random() * 8 - 4, math.random() * 8 - 4)
-					end)
-				end
-			end
-		end
-		Build.puff(lane, pos, C.Yellow, 3, 12)
-	elseif entry.kind == "Sign" then
-		run.signBroken = true
-		fireHit(lane, "Sign", pos, S.sign, pick(Config.Text.sign))
-		local vel = other.AssemblyLinearVelocity
-		task.defer(breakSign, lane, entry, vel)
-	end
-end
-
 local function disconnectProps(lane)
-	for _, c in ipairs(lane.propConns or {}) do
-		pcall(function()
-			c:Disconnect()
-		end)
-	end
+	for _, c in ipairs(lane.propConns or {}) do pcall(function() c:Disconnect() end) end
 	lane.propConns = {}
-end
-
-local function bindProps(lane)
-	disconnectProps(lane) -- always drop the previous connections: repeated resets must not stack
-	lane.propConns = {}
-	for _, entry in ipairs(lane.props) do
-		for _, d in ipairs(entry.model:GetDescendants()) do
-			if d:IsA("BasePart") then
-				lane.propConns[#lane.propConns + 1] = d.Touched:Connect(function(other)
-					onTouched(lane, entry, other)
-				end)
-			end
-		end
-	end
 end
 
 local function rebuildProps(lane)
 	disconnectProps(lane)
 	CourseBuilder.clearProps(lane)
 	CourseBuilder.buildProps(lane)
-	bindProps(lane)
 end
 
 ---------------------------------------------------------------------
--- Resolving a run (pays out exactly once)
+-- Landing handoff (exactly once per flight)
 ---------------------------------------------------------------------
 local function isGrounded(lane, run)
 	if not run.torso or not run.torso.Parent then
@@ -3735,136 +3068,49 @@ local function isGrounded(lane, run)
 	return hit ~= nil
 end
 
-local function landingPad(lane, run)
-	local d, x = LaunchMath.toLane(lane.cf, run.torso.Position)
-	for _, pad in ipairs(Config.Course.pads) do
-		local dd = d - pad.d
-		if dd * dd + x * x <= pad.radius * pad.radius then
-			return pad.name
-		end
-	end
-	return nil
-end
-
 local function resolve(lane, reason)
 	local run = lane.run
-	if not run or run.resolved then
-		return
-	end
-	run.resolved = true -- guard: rewards below can only ever run once for this run table
-
-	local landing = nil
+	if not run or run.resolved then return end
+	run.resolved = true -- each flight hands off exactly once; no collision or score payout remains.
+	local char = lane.player.Character
+	local landingPos = nil
 	if (reason == "settled" or reason == "timeout") and run.torso and run.torso.Parent and isGrounded(lane, run) then
-		landing = landingPad(lane, run)
+		landingPos = run.torso.Position
 	end
-	local result = Scoring.compute(run.maxDist, run.crateList, run.pins, landing, run.signBroken)
-
-	local profile = DataService.get(lane.player)
-	local newBest = { distance = false, props = false, score = false }
-	local hatUnlocked = false
-	local coinsTotal = 0
-	if profile and profile.ready then
-		local data = profile.data
-		local baseCoins = result.coins
-		local rebirths = data.rebirths or 0
-		local petTier = data.petTier or 0
-		local rebirthMult = 1 + rebirths * 0.5
-		local petMult = run.petMultiplier or (1 + petTier * 0.25)
-		local multiplier = rebirthMult * petMult
-		result.baseCoins = baseCoins
-		result.rebirths = rebirths
-		result.petTier = petTier
-		result.rebirthMultiplier = rebirthMult
-		result.petMultiplier = petMult
-		result.multiplier = multiplier
-		local runCoins = math.floor(baseCoins * multiplier)
-		local contractBonus = 0
-		if run.contractId and Config.Contracts and Config.Contracts.items[run.contractId] then
-			local c = Config.Contracts.items[run.contractId]
-			local hitCount = c.targetType == "pins" and result.pins or result.crates
-			local completed = hitCount >= c.targetCount
-			if completed then
-				contractBonus = c.bonusCoins or 0
+	local discovered = nil
+	if landingPos then
+		local d, x = LaunchMath.toLane(lane.cf, landingPos)
+		local profile = DataService.get(lane.player)
+		for _, nestId in ipairs(Config.Nests.order) do
+			local nest = Config.Nests.items[nestId]
+			local dx, dd = x - nest.x, d - nest.d
+			if dx * dx + dd * dd <= nest.radius * nest.radius then
+				discovered = nestId
+				if profile and profile.ready then
+					profile.data.discoveredNests[nestId] = true
+					DataService.markDirty(profile)
+				end
+				break
 			end
-			result.contract = {
-				id = c.id,
-				name = c.name,
-				goalText = c.goalText,
-				completed = completed,
-				bonusCoins = contractBonus,
-			}
-		end
-		result.runCoins = runCoins
-		result.contractBonus = contractBonus
-		result.coins = runCoins + contractBonus
-		data.coins = math.min(data.coins + result.coins, Config.Data.maxCoins)
-		data.runs = data.runs + 1
-		if result.distance > data.best.distance then
-			data.best.distance = result.distance
-			newBest.distance = true
-		end
-		if result.props > data.best.props then
-			data.best.props = result.props
-			newBest.props = true
-		end
-		if result.total > data.best.score then
-			data.best.score = result.total
-			newBest.score = true
-		end
-		if result.signBroken and not data.hat then
-			data.hat = true
-			hatUnlocked = true
-			DummyBuilder.attachHatToCharacter(lane.player.Character)
-		end
-		coinsTotal = data.coins
-		DataService.markDirty(profile)
-	end
-
-	local phrase
-	if hatUnlocked then
-		phrase = Config.Text.hat
-		if Config.Text.reaction and Config.Text.reaction.hat then
-			phrase = phrase .. "  " .. pick(Config.Text.reaction.hat)
-		end
-	elseif landing then
-		phrase = Config.Text.landing[landing]
-	elseif newBest.score and Config.Text.reaction and Config.Text.reaction.newBest then
-		phrase = pick(Config.Text.reaction.newBest)
-	elseif result.total <= 0 and Config.Text.reaction and Config.Text.reaction.zero then
-		phrase = pick(Config.Text.reaction.zero)
-	else
-		phrase = pick(Config.Text.reset)
-	end
-
-	-- Session scoreboard: record this player's best score so far. Only a RESOLVED run counts, so an
-	-- abandoned or failed run never appears on the board. Best-per-player is enforced in SessionBoard.
-	if not ScoreboardService then
-		local okMod, mod = pcall(require, script.Parent.ScoreboardService)
-		if okMod and mod then
-			ScoreboardService = mod
-		else
-			ScoreboardService = false -- don't retry on every run
 		end
 	end
-	if ScoreboardService then
-		pcall(ScoreboardService.record, lane.player, result.total)
+	if char and char.Parent then
+		local destination = landingPos and CFrame.new(landingPos + Vector3.new(0, 4, 0)) or lane.spawnCF
+		if destination then char:PivotTo(destination) end
 	end
-
-	lane.state = "Resolved"
-	-- No auto-reset: the result waits for Try Again / Reset Run (brief §3). resetIn stays in the
-	-- payload as nil so an older client cannot render a countdown that will never happen.
-	lane.autoResetAt = nil
+	destroyDummy(lane)
+	lane.run = nil
+	lane.state = "Ready"
+	RunController.loadDummy(lane)
 	PlayerState.event(lane.player, {
-		t = "result",
+		t = "expeditionLanding",
 		reason = reason,
-		result = result,
-		coinsTotal = coinsTotal,
-		newBest = newBest,
-		hatUnlocked = hatUnlocked,
-		phrase = phrase,
-		resetIn = nil,
-		manualResult = true,
+		distance = run.maxDist,
+		nestId = discovered,
+		windX = run.windX,
+		spread = run.spreadRadius,
 	})
+	PlayerState.event(lane.player, { t = "state", state = "Ready", yaw = lane.yaw, pitch = lane.pitch, power = lane.power })
 	PlayerState.push(lane.player)
 end
 
@@ -3903,21 +3149,6 @@ local function updateRun(lane, dt)
 		return
 	end
 
-	-- live progress for the HUD
-	run.progressTimer = run.progressTimer + step
-	if run.progressTimer >= R.progressInterval then
-		run.progressTimer = 0
-		local live = Scoring.compute(run.maxDist, run.crateList, run.pins, nil, run.signBroken)
-		PlayerState.event(lane.player, {
-			t = "progress",
-			distance = live.distance,
-			score = live.total,
-			crates = live.crates,
-			cratePoints = live.cratePoints,
-			pins = live.pins,
-			sign = live.signBroken,
-		})
-	end
 
 	-- grounded AND slow for a continuous interval => settled. Slow moments in the air never count.
 	local grounded = isGrounded(lane, run)
@@ -3998,12 +3229,12 @@ function RunController.setAim(player, yaw, pitch, power)
 	CourseBuilder.aimLauncher(lane, lane.yaw, lane.pitch)
 	if lane.dummy then
 		local tiers = tiersOf(player)
-		local _, _, cf = LaunchMath.launchState(lane.cf, lane.yaw, lane.pitch, tiers.spring, lane.power)
+		local _, _, cf = LaunchMath.launchState(lane.cf, lane.yaw, lane.pitch, tiers.power or 0, lane.power)
 		lane.dummy:PivotTo(cf)
 	end
 end
 
-function RunController.launch(player, yaw, pitch, power, contractId)
+function RunController.launch(player, yaw, pitch, power)
 	local lane = LaneService.get(player)
 	local profile = DataService.get(player)
 	if not lane or not profile or not profile.ready then
@@ -4021,9 +3252,25 @@ function RunController.launch(player, yaw, pitch, power, contractId)
 	lane.yaw, lane.pitch = LaunchMath.sanitizeAim(yaw, pitch, lane.yaw, lane.pitch)
 	lane.power = LaunchMath.sanitizePower(power, lane.power)
 	local tiers = profile.data.tiers
-	local profile = DataService.get(player)
-	local powerLevel = profile and profile.data.powerLevel or 0
-	local _, velocity, poseCF = LaunchMath.launchState(lane.cf, lane.yaw, lane.pitch, tiers.spring, lane.power, powerLevel)
+	local powerLevel = 0 -- legacy powerLevel is preserved in the save but not double-counted with Cannon Power.
+	local _, baseVelocity, poseCF = LaunchMath.launchState(lane.cf, lane.yaw, lane.pitch, tiers.power or 0, lane.power, powerLevel)
+	local shotWind = lane.windX or 0
+	local velocity = LaunchMath.windAdjustedVelocity(baseVelocity, shotWind, lane.cf)
+	local startPos = select(1, LaunchMath.launchState(lane.cf, lane.yaw, lane.pitch, tiers.power or 0, lane.power, powerLevel))
+	local _, predictedDistance = LaunchMath.predictedLanding(lane.cf, startPos, baseVelocity, lane.cf.Position.Y + Config.Launch.hoverHeight, shotWind)
+	local luckBonus = 0
+	if profile.data.equippedPetUid and Config.PetDispenser then
+		for _, entry in ipairs(profile.data.petInventory or {}) do
+			if entry.uid == profile.data.equippedPetUid then
+				local pet = Config.PetDispenser.pets[entry.id]
+				if pet and pet.perkType == "luck" then luckBonus = pet.perkValue or 0 end
+			end
+		end
+	end
+	local spreadRadius = LaunchMath.spreadRadius(predictedDistance, tiers.luck or 0, luckBonus)
+	local sample = (math.random() * 2 - 1) * spreadRadius
+	local flightSeconds = LaunchMath.flightTimeToGround(startPos, velocity, lane.cf.Position.Y + Config.Launch.hoverHeight)
+	velocity = LaunchMath.withSpread(velocity, sample, flightSeconds, lane.cf)
 
 	CourseBuilder.aimLauncher(lane, lane.yaw, lane.pitch)
 	lane.dummy:PivotTo(poseCF)
@@ -4045,35 +3292,17 @@ function RunController.launch(player, yaw, pitch, power, contractId)
 		torso.AssemblyAngularVelocity = lane.cf:VectorToWorldSpace(Vector3.new(Config.Launch.spin, 0, 0))
 	end
 
-	local equippedPetMult = 1
-	if profile.data.equippedPetUid and Config.PetDispenser then
-		for _, entry in ipairs(profile.data.petInventory or {}) do
-			if entry.uid == profile.data.equippedPetUid and Config.PetDispenser.pets[entry.id] then
-				equippedPetMult = Config.PetDispenser.pets[entry.id].multiplier or 1
-				break
-			end
-		end
-	elseif (profile.data.petTier or 0) > 0 then
-		equippedPetMult = 1 + profile.data.petTier * 0.25
-	end
-	local validContractId = (type(contractId) == "string" and Config.Contracts and Config.Contracts.items[contractId]) and contractId or nil
 	lane.run = {
 		t0 = os.clock(),
 		torso = torso,
 		mainParts = mainParts,
 		maxDist = 0,
-		crates = 0,
-		cratePoints = 0,
-		crateList = {}, -- one entry per crate actually hit, so Scoring sums real values
-		pins = 0,
-		contractId = validContractId,
-		petMultiplier = equippedPetMult,
-		signBroken = false,
+		windX = shotWind,
+		spreadRadius = spreadRadius,
 		resolved = false,
 		speedNow = velocity.Magnitude,
 		speedPrev = velocity.Magnitude,
 		acc = 0,
-		progressTimer = 0,
 		groundTime = 0,
 		settleTimer = 0,
 	}
@@ -4124,7 +3353,7 @@ function RunController.reset(player)
 		RunController.loadDummy(lane)
 		CourseBuilder.aimLauncher(lane, lane.yaw, lane.pitch)
 		-- aim is deliberately preserved across retry (brief §3)
-		PlayerState.event(player, { t = "state", state = "Ready", yaw = lane.yaw, pitch = lane.pitch, power = lane.power, phrase = pick(Config.Text.reset) })
+		PlayerState.event(player, { t = "state", state = "Ready", yaw = lane.yaw, pitch = lane.pitch, power = lane.power, phrase = "Aim for a nest when you are ready." })
 		PlayerState.push(player)
 	end)
 	lane.resetting = false
@@ -4144,72 +3373,7 @@ function RunController.dispose(lane)
 end
 
 return RunController
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX19"><Properties><string name="Name">ScoreboardService</string><ProtectedString name="Source"><![CDATA[--!nocheck
--- ScoreboardService.lua (ModuleScript)
---
--- Glue between the session scoreboard (pure maths, ReplicatedStorage/CrashLab/SessionBoard.lua) and
--- the running server: it feeds in resolved runs, drops rows when players leave, and broadcasts the
--- visible board to everyone.
---
--- Scope, deliberately: name + best score this session. No global rankings, no persistence, no
--- trading, no rounds. Nothing here touches the DataStore.
-
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-
-local CrashLab = ReplicatedStorage:WaitForChild("CrashLab")
-local Config = require(CrashLab:WaitForChild("Config"))
-local SessionBoard = require(CrashLab:WaitForChild("SessionBoard"))
-local Remotes = require(CrashLab:WaitForChild("Remotes")).server()
-
-local ScoreboardService = {}
-
-local board = SessionBoard.new(Config.Scoreboard and Config.Scoreboard.maxRows or 8)
-
---- Broadcast the current board. Cheap: at most a few rows of two fields.
-function ScoreboardService.broadcast()
-	Remotes.Scoreboard:FireAllClients({ entries = board:entries() })
-end
-
---- Feed in a resolved run. Only a player's BEST session score is kept, so a bad run never pushes a
---- good one off the board.
-function ScoreboardService.record(player, score)
-	if not player or not player.Parent then
-		return false
-	end
-	if board:record(player, score) then
-		ScoreboardService.broadcast()
-		return true
-	end
-	return false
-end
-
---- A player left: drop their row so nobody sees a ghost entry, and tell everyone.
-function ScoreboardService.remove(player)
-	if board:remove(player) then
-		ScoreboardService.broadcast()
-		return true
-	end
-	return false
-end
-
---- Send the current board to one client (on join / on request).
-function ScoreboardService.send(player)
-	if player and player.Parent then
-		Remotes.Scoreboard:FireClient(player, { entries = board:entries() })
-	end
-end
-
---- Test/ops helper. Not used by gameplay.
-function ScoreboardService.entries()
-	return board:entries()
-end
-
-function ScoreboardService.count()
-	return board:count()
-end
-
-return ScoreboardService
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX20"><Properties><string name="Name">UpgradeService</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX17"><Properties><string name="Name">UpgradeService</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- UpgradeService.lua (ModuleScript) - server-validated coin purchases.
 -- The whole purchase runs without yielding, so two quick clicks cannot both succeed.
 
@@ -4241,29 +3405,7 @@ function UpgradeService.buy(player, id)
 	end
 	local data = profile.data
 	if not item then
-		if lane.state ~= "Ready" then return false end
-		local config = Config.Progression
-		local field, cost
-		if id == "powerLevel" and data.powerLevel < config.maxPower then
-			field, cost = "powerLevel", config.powerBaseCost * 2 ^ data.powerLevel
-		elseif id == "petTier" then
-			field, cost = "petTier", config.petCosts[data.petTier + 1]
-		elseif id == "rebirths" and data.rebirths < config.maxRebirths and data.powerLevel >= 3 then
-			field, cost = "rebirths", config.rebirthBaseCost * 2 ^ data.rebirths
-		end
-		if not cost or data.coins < cost then
-			toast(player, "Check the coin and level requirements in Progression.")
-			return false
-		end
-		data[field] += 1
-		if field == "rebirths" then
-			data.coins, data.powerLevel = 0, 0
-		else
-			data.coins -= cost
-		end
-		DataService.markDirty(profile)
-		PlayerState.push(player)
-		return true
+		return false -- legacy crash-mode progression IDs are preserved in profiles, not purchaseable.
 	end
 	local tier = data.tiers[id]
 	if type(tier) ~= "number" or tier >= Config.Upgrades.maxTier then
@@ -4280,7 +3422,8 @@ function UpgradeService.buy(player, id)
 	data.tiers[id] = tier + 1
 	DataService.markDirty(profile)
 
-	RunController.refreshEquipment(lane) -- visuals + (if loaded) a new Buster with the new gear
+	RunController.refreshEquipment(lane)
+	if player.Character then PlayerState.applyCharacter(player, player.Character) end
 	-- the client plays the "(installed)" beat only when the server confirms a real purchase
 	PlayerState.event(player, { t = "upgraded", id = id, tier = tier + 1 })
 	PlayerState.push(player)
@@ -4289,7 +3432,7 @@ function UpgradeService.buy(player, id)
 end
 
 return UpgradeService
-]]></ProtectedString></Properties></Item></Item></Item><Item class="StarterPlayer" referent="RBX34"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX33"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX32"><Properties><string name="Name">CrashLabClient</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item></Item></Item><Item class="StarterPlayer" referent="RBX31"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX30"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX29"><Properties><string name="Name">CrashLabClient</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- CrashLabClient (LocalScript, StarterPlayerScripts/CrashLabClient)
 -- Input (touch + keyboard), trajectory preview, camera mode switching, hit feedback.
 -- The server stays authoritative: the client only requests SetAim / Launch / Reset / Buy.
@@ -4431,10 +3574,20 @@ local function refreshPreview()
 	if not origin then
 		return
 	end
-	local startPos, velocity = LaunchMath.launchState(origin, S.yaw, S.pitch, S.snap.tiers.spring, S.power, S.snap.powerLevel)
+	local startPos, baseVelocity = LaunchMath.launchState(origin, S.yaw, S.pitch, S.snap.tiers.power or 0, S.power, 0)
+	local windX = S.snap.windX or 0
+	local velocity = LaunchMath.windAdjustedVelocity(baseVelocity, windX, origin)
 	local groundY = origin.Position.Y + Config.Launch.hoverHeight
-	local points, landed = LaunchMath.trajectory(startPos, velocity, groundY, 69, 0.06)
-	Effects.showPreview(points, landed)
+	local points, landed = LaunchMath.trajectory(startPos, velocity, groundY, 160, 0.05)
+	local _, predictedD = LaunchMath.predictedLanding(origin, startPos, baseVelocity, groundY, windX)
+	local petLuck = S.snap.effectivePetPerk and S.snap.effectivePetPerk.type == "luck" and S.snap.effectivePetPerk.value or 0
+	local radius = LaunchMath.spreadRadius(predictedD, (S.snap.tiers and S.snap.tiers.luck) or 0, petLuck)
+	local _, maxVelocity = LaunchMath.launchState(origin, S.yaw, S.pitch, S.snap.tiers.power or 0, Config.Power.max, 0)
+	local _, maxReach = LaunchMath.predictedLanding(origin, startPos, maxVelocity, groundY, windX)
+	local starterReachable = maxReach + Config.Nests.items.starter.radius >= Config.Nests.items.starter.d
+	local fartherReachable = maxReach + Config.Nests.items.farther.radius >= Config.Nests.items.farther.d
+	if ui and ui.setWindStatus then ui.setWindStatus(windX, radius, predictedD, starterReachable, fartherReachable) end
+	Effects.showPreview(points, landed, radius)
 end
 
 local function setAim(yaw, pitch, power)
@@ -4471,31 +3624,12 @@ local function onSnapshot(snap)
 	-- Cinematic A: first time we are Ready this session
 	if snap.ready and snap.state == "Ready" and not S.welcomed then
 		S.welcomed = true
-		if snap.best and snap.best.score and snap.best.score > 0 then
+		if snap.discoveredNests and next(snap.discoveredNests) then
 			Announcer.say("WEL-02")
 		else
 			Cinematics.welcome(Announcer, ui)
 		end
 		Announcer.resetQueue()
-	end
-	-- Cinematic B: first time the spring tier actually goes up
-	local springTier = snap.tiers and snap.tiers.spring or 0
-	if springTier > (S.springSeen or 0) then
-		local first = (S.springSeen or 0) == 0
-		S.springSeen = springTier
-		Cinematics.springFitted(Announcer, ui)
-		if not first then
-			Announcer.say("UPG-02")
-		end
-		if not S.guideLaunched then
-			S.guideLaunched = true
-			ui.guideAdvance(2)
-		end
-		ui.guideAdvance(3)
-	end
-	-- Guide step 3 only unlocks once the wallet can afford tier 1
-	if springTier < 1 and snap.coins and snap.coins >= Config.Upgrades.items.spring.costs[1] then
-		ui.guideOfferUpgrade(true)
 	end
 end
 
@@ -4645,7 +3779,7 @@ local function launch()
 		-- The blast originates at the launcher, not at the camera: it should feel like it is
 		-- happening in the world ahead of you.
 		Sfx.launch(muzzlePosition())
-		remotes.Launch:FireServer(S.yaw, S.pitch, S.power, S.contractId)
+		remotes.Launch:FireServer(S.yaw, S.pitch, S.power)
 		-- Whistle while he flies. Attached to the torso so it travels with him; Sfx.loop pitches
 		-- it from his speed and silences it once he is slow.
 		local laneNow = findLaneFolder()
@@ -4674,13 +3808,6 @@ local function reset()
 	end)
 end
 
-local function selectContract(cid)
-	S.contractId = cid
-	if ui and ui.setContract then
-		ui.setContract(cid)
-	end
-	pcall(Effects.highlightContract, findLaneFolder(), cid)
-end
 
 ui = UI.create({
 	onClick = function()
@@ -4689,11 +3816,6 @@ ui = UI.create({
 	onLaunch = launch,
 	onReset = reset,
 	onRetry = reset,
-	onSelectContract = selectContract,
-	onTryPins = function()
-		selectContract("pinShot")
-		reset()
-	end,
 	onEnterLauncher = enterLauncher,
 	onExitLauncher = leaveLauncher,
 	onBuy = function(id)
@@ -4804,14 +3926,35 @@ remotes.State.OnClientEvent:Connect(function(snap)
 		ui.setState(S.state, snap.ready)
 		refreshPreview()
 	end
-	if snap.state == "Ready" and S.contractId then
-		pcall(Effects.highlightContract, findLaneFolder(), S.contractId)
-	end
 end)
 
 remotes.HatchResult.OnClientEvent:Connect(function(res)
 	if ui.onHatchResult then
 		ui.onHatchResult(res)
+	end
+end)
+
+remotes.ExpeditionEvent.OnClientEvent:Connect(function(event)
+	if type(event) ~= "table" then return end
+	local messages = {
+		pickup = "Egg secured! Run to the green Safe Return Gate!",
+		captured = "Guardian caught you. Your egg returned to the nest.",
+		fell = "You fell! Your egg returned to its nest.",
+		returned = string.format("Safe! Banked %d egg(s) at your hatchery.", event.banked or 0),
+		collected = string.format("Collected %d hatchery coins.", event.amount or 0),
+		hatchery = "Incubator updated.",
+	}
+	if event.t == "hatchery" then
+		messages.hatchery = event.started and "Incubation started! Check the live timer above the incubator." or (event.hatched and "Egg hatched! Your creature is earning coins now." or string.format("Incubator ready in %d seconds.", event.remaining or 0))
+	end
+	if event.t == "pickup" then
+		Sfx.ui("uiClick")
+	elseif event.t == "captured" or event.t == "fell" then
+		Sfx.ui("uiClick")
+	end
+	if messages[event.t] then ui.toast(messages[event.t]) end
+	if event.t == "expeditionLanding" then
+		ui.toast(event.nestId and ("Landed at " .. tostring(event.nestId) .. " Nest. Grab the egg!") or "Landed! Find the nearest egg nest.")
 	end
 end)
 
@@ -4822,16 +3965,6 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt, triggerPlayer)
 			ui.openDispenser()
 		end
 	end
-end)
-
--- Session scoreboard: name + best score for everyone in this server. The payload is a plain list of
--- {rank, name, score}; the UI owns all presentation and refuses to show a one-row board.
-remotes.Scoreboard.OnClientEvent:Connect(function(payload)
-	if type(payload) ~= "table" or type(payload.entries) ~= "table" then
-		return
-	end
-	local localName = Players.LocalPlayer and (Players.LocalPlayer.DisplayName or Players.LocalPlayer.Name)
-	ui.setScoreboard(payload.entries, localName)
 end)
 
 remotes.RunEvent.OnClientEvent:Connect(function(ev)
@@ -4851,93 +3984,9 @@ remotes.RunEvent.OnClientEvent:Connect(function(ev)
 		if ev.phrase and ev.state == "Ready" and not ev.respawn then
 			ui.toast(ev.phrase, Color3.fromRGB(255, 255, 255))
 		end
-	elseif ev.t == "progress" then
-		ui.setLiveRun(ev.distance, ev.score)
-	elseif ev.t == "hit" then
-		local color = (ev.kind == "Sign") and Color3.fromRGB(255, 90, 60) or Color3.fromRGB(255, 220, 40)
-		if ev.tier == "Far" then
-			color = Color3.fromRGB(215, 150, 255)
-		elseif ev.tier == "Mid" then
-			color = Color3.fromRGB(255, 165, 60)
-		elseif ev.tier == "Near" then
-			color = Color3.fromRGB(255, 120, 110)
-		end
-		local tag = (ev.kind == "Sign") and "SIGN" or string.upper(ev.kind or "")
-		-- Name the tier alongside the value, so a 100-point far crate is visibly different from a
-		-- 50-point near one at the moment of impact and not only in the results total.
-		if ev.kind == "Crate" and ev.tier then
-			tag = string.upper(ev.tier) .. " " .. tag
-		end
-		Effects.popup(ev.pos, "+" .. ev.points .. " " .. tag, color)
-		-- Every confirmed impact gets its own material sound at the contact point. Sfx bounds the
-		-- rate itself (12 live sounds, 45 ms per-cue gap), so a frame with several hits cannot
-		-- turn into a pile-up.
-		Sfx.hit(ev.kind, ev.pos)
-		if not S.hitSinceLaunch then
-			S.hitSinceLaunch = true
-			Effects.dust(ev.pos)
-			CameraRig.impulse(0.1)
-			-- The "that connected" confirmation: once per run, on the first scoring impact. The
-			-- per-prop material sound already fired above, so this is a reaction, not a repeat.
-			if (ev.points or 0) > 0 then
-				Sfx.play("goodShot")
-			end
-		end
-		if ev.kind == "Crate" then
-			S.crashCounted = (S.crashCounted or 0) + 1
-			Announcer.say(S.crashCounted >= 3 and "CRT-02" or "CRT-01")
-		elseif ev.kind == "Pin" then
-			Announcer.say("PIN-01")
-		elseif ev.kind == "Sign" then
-			Cinematics.signShattered(Announcer, ui)
-		else
-			Announcer.say("MIS-02")
-		end
-	elseif ev.t == "result" then
-		if ev.reason == "abort" and ev.manualResult ~= true then
-			ui.toast(string.format("Run ended: %d pts, +%d coins", ev.result.total, ev.result.coins), Color3.fromRGB(255, 255, 255))
-		else
-			ui.showResult(ev)
-			local r = ev.result
-			if r and (r.total >= 300 or (r.crates or 0) >= 3 or (r.pins or 0) >= 3 or r.signBroken) then
-				pcall(PetFollower.celebrate, 1.6)
-			end
-			-- The "good" confirmation. newBest is the loud one; a run that scored anything gets the
-			-- coin tally; a wiped-out run gets nothing triumphant at all.
-			local scored = (ev.result.total or 0) > 0
-			local landed = ev.result.landing ~= nil
-			local resultPos = bodyPosition()
-			-- The dummy meeting the ground is its own event, separate from the score, and it plays
-			-- FIRST so the landing reads before any reward. Exactly one ground cue fires: a clean
-			-- landing on a pad is the same recording at a different mix, not a second thud, and a
-			-- run that scored nothing gets the deliberately softer miss cue instead.
-			if landed then
-				Sfx.play("landing", resultPos)
-			elseif scored then
-				Sfx.play("bodyFall", resultPos)
-			else
-				Sfx.play("missThud", resultPos)
-			end
-			-- The music dips briefly under the important reward cue and comes back. Sfx.duck only
-			-- reacts to the cues named in Config.Audio.music.duckCues, so nothing else pumps it.
-			Sfx.duck(landed and "landing" or "")
-			if ev.newBest and (ev.newBest.distance or ev.newBest.score) then
-				Sfx.duck("newBest")
-				Announcer.say("BST-01")
-				Sfx.play("newBest")
-				Sfx.play("coinTally")
-			elseif ev.hatUnlocked then
-				Announcer.say("SGN-02")
-				Sfx.play("newBest")
-				Sfx.play("coinTally")
-			elseif scored then
-				Announcer.say(ev.result.distance < 60 and "MIS-03" or "MIS-01")
-				Sfx.play("goodShot")
-				Sfx.play("coinTally")
-			else
-				Announcer.say("MIS-01")
-			end
-		end
+	elseif ev.t == "expeditionLanding" then
+		leaveLauncher(true)
+		ui.toast(ev.nestId and ("Landed at " .. tostring(ev.nestId) .. " Nest. Grab the egg!") or "Landed! Find the nearest egg nest.")
 	elseif ev.t == "upgraded" then
 		-- server-confirmed purchase: play the "(installed)" presentation beat
 		Sfx.duck("upgrade")
@@ -4969,6 +4018,16 @@ end)
 -- Held buttons + keyboard
 ---------------------------------------------------------------------
 RunService.Heartbeat:Connect(function(dt)
+	if ui.dispenserIsOpen and ui.dispenserIsOpen() then
+		local laneFolder = findLaneFolder()
+		local dispenser = laneFolder and laneFolder:FindFirstChild("PetDispenser", true)
+		local body = dispenser and dispenser:FindFirstChild("Body")
+		local char = player.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		if not body or not root or (root.Position - body.Position).Magnitude > (Config.PetDispenser.rangeStuds or 22) then
+			if ui.closeDispenser then ui.closeDispenser() end
+		end
+	end
 	-- Aim input only exists while aiming. While exploring, Q/E/Z/X are free for normal walking, and a
 	-- held aim button cannot leak an aim change after the panel has been closed.
 	if S.state == "Ready" and S.launcherMode then
@@ -5475,7 +4534,7 @@ task.spawn(function()
 end)
 
 remotes.ClientReady:FireServer()
-]]></ProtectedString></Properties><Item class="ModuleScript" referent="RBX23"><Properties><string name="Name">Announcer</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties><Item class="ModuleScript" referent="RBX20"><Properties><string name="Name">Announcer</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Announcer.lua (ModuleScript, client) - the PA intercom voice queue.
 --
 -- Rules implemented from the production brief:
@@ -5510,10 +4569,10 @@ local history = {}      -- last MAX_HISTORY ids
 -- Lines: id -> { text = ..., priority = n, once = true? }
 local LINES = {
 	-- welcome
-	["WEL-01"] = { text = "Test subject prepped. Point him at something breakable.", priority = 2, once = true },
-	["WEL-02"] = { text = "Safety gear remains entirely optional. Proceed.", priority = 3, once = true },
+	["WEL-01"] = { text = "Welcome! Aim for a nest, collect its egg, and bring it home safely.", priority = 2, once = true },
+	["WEL-02"] = { text = "Your expedition is ready. A safe return banks the eggs you carry.", priority = 3, once = true },
 	-- launch
-	["LCH-01"] = { text = "There he goes.", priority = 3 },
+	["LCH-01"] = { text = "Off to the nest! Watch the wind and mind the guardians.", priority = 3 },
 	["LCH-02"] = { text = "Pneumatics clear. Off he goes.", priority = 3 },
 	["LCH-03"] = { text = "Hold your ears.", priority = 3 },
 	["LCH-04"] = { text = "High-pressure release confirmed.", priority = 3 },
@@ -5534,7 +4593,7 @@ local LINES = {
 	["BST-02"] = { text = "Unprecedented yardage. Good data.", priority = 1 },
 	["BST-03"] = { text = "New personal best. Buster is thrilled.", priority = 1 },
 	-- upgrades
-	["UPG-01"] = { text = "Spring installed. Stand clear.", priority = 2, once = true },
+	["UPG-01"] = { text = "Upgrade installed. Your next expedition is ready.", priority = 2, once = true },
 	["UPG-02"] = { text = "Hardware mounted. Let us see what breaks first.", priority = 2 },
 	-- sign
 	["SGN-01"] = { text = "Sign destroyed. Laboratory management denies it existed.", priority = 1 },
@@ -5546,13 +4605,14 @@ local LINES = {
 
 -- Hinglish cues: authored, identical wiring, same asset situation (silent until real audio).
 local HINGLISH = {
-	["WEL-01"] = "Test subject ready hai. Kisi kamzor cheez pe aim karo.",
-	["LCH-01"] = "Yeh gaya!",
+	["WEL-01"] = "Welcome! Nest par aim karo, egg uthao, aur safely ghar lao.",
+	["WEL-02"] = "Expedition ready hai. Safe return par eggs bank honge.",
+	["LCH-01"] = "Nest ki taraf! Wind aur guardians ka dhyan rakho.",
 	["CRT-01"] = "Solid takkar. Boxes ka kaam khatam.",
 	["PIN-01"] = "Kya strike hai! Pins poore yard mein phail gaye.",
 	["MIS-01"] = "Shot thoda pehle hi ruk gaya. Road ko kuch nahi hua.",
 	["BST-01"] = "Naya record ban gaya! Shandar shot.",
-	["UPG-01"] = "Spring fit ho gaya. Thoda peeche hato.",
+	["UPG-01"] = "Upgrade install ho gaya. Agli expedition ke liye ready!",
 	["SGN-01"] = "Sign board toot gaya! Unbreakable toh bilkul nahi tha.",
 	["RST-01"] = "Cannon ready hai. Agla dummy load ho chuka hai.",
 }
@@ -5661,7 +4721,7 @@ function Announcer.resetQueue()
 end
 
 return Announcer
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX24"><Properties><string name="Name">CameraRig</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX21"><Properties><string name="Name">CameraRig</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- CameraRig.lua (ModuleScript, client)
 --
 -- TWO modes, one render-step binding each. They never run at the same time and every state change
@@ -6242,7 +5302,7 @@ function CameraRig.frameReady(folder)
 end
 
 return CameraRig
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX25"><Properties><string name="Name">Cinematics</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX22"><Properties><string name="Name">Cinematics</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Cinematics.lua (ModuleScript, client) - the three "cutscenes" from the production brief.
 --
 -- These are deliberately NOT camera cuts. The brief is explicit: the player keeps full
@@ -6308,7 +5368,7 @@ local function alive(name, token)
 end
 
 -------------------------------------------------------------------------------
--- A: Welcome to the Lab (first session only, fully interruptible)
+-- A: Welcome to the egg-retrieval hub (first session only, fully interruptible)
 -------------------------------------------------------------------------------
 function Cinematics.welcome(announcer, ui)
 	local token = cancel("welcome")
@@ -6328,7 +5388,7 @@ function Cinematics.welcome(announcer, ui)
 	-- 1.2 s: aim UI indicator flashes softly
 	task.delay(1.2, function()
 		if alive("welcome", token) and ui then
-			ui.toast("READY TO LAUNCH", Color3.fromRGB(255, 226, 150))
+			ui.toast("Aim for a nest, collect an egg, then return safely.", Color3.fromRGB(255, 226, 150))
 		end
 	end)
 	-- announcer line is queued through the real priority system
@@ -6442,7 +5502,7 @@ function Cinematics.cancelAll()
 end
 
 return Cinematics
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX26"><Properties><string name="Name">Effects</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX23"><Properties><string name="Name">Effects</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Effects.lua (ModuleScript, client) - trajectory preview beads + comic popups / stars (all local, bounded).
 
 local TweenService = game:GetService("TweenService")
@@ -6584,7 +5644,7 @@ function Effects.hidePreview()
 end
 
 -- points: world positions of the ballistic arc (from LaunchMath.trajectory), landed: did it reach the ground
-function Effects.showPreview(points, landed)
+function Effects.showPreview(points, landed, spreadRadius)
 	local n = #points
 	local shown = math.min(n, BEAD_COUNT)
 	for i = 1, BEAD_COUNT do
@@ -6608,6 +5668,8 @@ function Effects.showPreview(points, landed)
 		marker.CFrame = CFrame.new(last.X, last.Y + 4.5, last.Z) * CFrame.Angles(0, 0, math.pi / 2)
 		marker.Transparency = 0.55
 		if markerRing then
+			local diameter = math.max(2, (spreadRadius or 5) * 2)
+			markerRing.Size = Vector3.new(0.35, diameter, diameter)
 			markerRing.CFrame = CFrame.new(last.X, last.Y + 0.2, last.Z) * CFrame.Angles(0, 0, math.pi / 2)
 			markerRing.Transparency = 0.35
 		end
@@ -6750,43 +5812,9 @@ function Effects.stars(position)
 	end)
 end
 
-local contractRing = nil
-
-function Effects.highlightContract(lane, contractId)
-	if contractRing then
-		contractRing:Destroy()
-		contractRing = nil
-	end
-	if not lane or not contractId then
-		return
-	end
-	local origin = lane:FindFirstChild("Static")
-	local deck = origin and origin:FindFirstChild("ControlDeck")
-	local zone = deck and deck:FindFirstChild("LauncherZone")
-	local baseCF = (zone and zone.CFrame) or (lane:GetPivot())
-	if not baseCF then
-		return
-	end
-	local dist = contractId == "pinShot" and Config.Course.pins.frontD or 72
-	local pos = baseCF:PointToWorldSpace(Vector3.new(0, 0.4, -dist))
-	local ring = Instance.new("Part")
-	ring.Name = "ContractTargetHighlight"
-	ring.Anchored = true
-	ring.CanCollide = false
-	ring.CanTouch = false
-	ring.CanQuery = false
-	ring.Material = Enum.Material.Neon
-	ring.Shape = Enum.PartType.Cylinder
-	ring.Size = Vector3.new(0.5, 22, 22)
-	ring.Color = contractId == "pinShot" and Color3.fromRGB(110, 220, 255) or Color3.fromRGB(255, 195, 55)
-	ring.Transparency = 0.45
-	ring.CFrame = CFrame.new(pos) * CFrame.Angles(0, 0, math.pi / 2)
-	ring.Parent = Workspace
-	contractRing = ring
-end
 
 return Effects
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX27"><Properties><string name="Name">PetFollower</string><ProtectedString name="Source"><![CDATA[-- Client-side Safety Duck follower (Stage 6: first visible pet).
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX24"><Properties><string name="Name">PetFollower</string><ProtectedString name="Source"><![CDATA[-- Client-side Safety Duck follower (Stage 6: first visible pet).
 --
 -- Lightweight, zero-physics-cost follower:
 --   * Anchored, CanCollide = false, CanTouch = false, CanQuery = false, Massless = true
@@ -7024,7 +6052,7 @@ function PetFollower.destroy()
 end
 
 return PetFollower
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX28"><Properties><string name="Name">PowerSlider</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX25"><Properties><string name="Name">PowerSlider</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- PowerSlider.lua (ModuleScript, client)
 --
 -- Pure maths for the labelled Power slider. No Roblox types, so it is unit-testable.
@@ -7132,7 +6160,7 @@ function PowerSlider:label(value)
 end
 
 return PowerSlider
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX29"><Properties><string name="Name">Sfx</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX26"><Properties><string name="Name">Sfx</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Sfx.lua (ModuleScript, client) - the sound engine for RAGDOLL CRASH LAB.
 --
 -- WHAT EXISTS HERE
@@ -7770,7 +6798,7 @@ function Sfx.reset()
 end
 
 return Sfx
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX30"><Properties><string name="Name">TouchInput</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX27"><Properties><string name="Name">TouchInput</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- TouchInput.lua (ModuleScript, client)
 --
 -- The gesture arbiter for touch aiming. Deliberately contains NO Roblox types: it is a pure state
@@ -7932,7 +6960,7 @@ function TouchInput:isAimOwner(id)
 end
 
 return TouchInput
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX31"><Properties><string name="Name">UI</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX28"><Properties><string name="Name">UI</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- UI.lua (ModuleScript, client) - the whole HUD, built from code (no image assets).
 --
 -- WHY THIS FILE WAS REWRITTEN
@@ -7964,7 +6992,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CrashLab = ReplicatedStorage:WaitForChild("CrashLab")
 local Config = require(CrashLab:WaitForChild("Config"))
-local Scoring = require(CrashLab:WaitForChild("Scoring"))
 local LaunchMath = require(CrashLab:WaitForChild("LaunchMath"))
 -- Pure slider maths, shared with the input layer so the knob the player sees and the value the
 -- game sends can never disagree.
@@ -8049,7 +7076,6 @@ UI.shortNum = shortNum
 -- The reserve is PROPORTIONAL with an absolute cap, not a fixed 210 px: Roblox scales its controls
 -- with the viewport, and a fixed reserve is larger than a whole landscape phone (390 px tall), which
 -- would push every game control into the top half of the screen.
-local BOARD_MAX_ROWS = 8 -- mirrors Config.Scoreboard.maxRows; the server never sends more
 
 local TOUCH_CORNER_RESERVE_MAX = 210
 local TOUCH_CORNER_RESERVE_FRAC = 0.30
@@ -8322,30 +7348,6 @@ function UI.computeLayout(W, H, insetL, insetT)
 	rect.aimBottom = aimBottom
 	rect.aim = { x = rect.usableX0, y = aimBottom - aimH, w = aimW, h = aimH }
 
-	-- ---- session scoreboard: top-right, under the menu row ----
-	-- Placed after rect.actions because its height is capped by the free space above the cluster.
-	-- It is only shown once a server has more than one score on it (see ui.setScoreboard), so a
-	-- single-player session does not carry a "1. you" panel around for no reason.
-	local boardW = math.min(pxOf(240), rect.usableW)
-	local boardX = rect.usableX1 - boardW
-	local boardY = rect.menu.y + menuH + 8
-	-- Rows are 20 px (13 px text + leading) and the title takes 22; cap the panel at 8 rows.
-	local boardRowH = 20
-	local boardMaxH = 22 + boardRowH * BOARD_MAX_ROWS
-	-- Capped by the free space above BOTH the action cluster and the aim panel: on a short landscape
-	-- window the aim panel is tall and the board would otherwise overlap it.
-	local boardLimit = math.min(rect.actions.y, rect.aim.y) - 8
-	local boardRoom = math.max(0, boardLimit - boardY)
-	local boardH = math.max(0, math.min(boardMaxH, boardRoom))
-	rect.board = {
-		x = boardX,
-		y = boardY,
-		w = boardW,
-		h = boardH,
-		rowH = boardRowH,
-		titleH = 22,
-		maxRows = math.max(0, math.min(BOARD_MAX_ROWS, math.floor((boardH - 22) / boardRowH))),
-	}
 
 
 	-- On a wider screen the aim panel and action cluster can still meet in the middle. If they
@@ -8771,8 +7773,8 @@ function UI.create(cb)
 		return value, t
 	end
 	local coinsLabel, coinsTitle = cell(1, "COINS")
-	local scoreLabel, scoreTitle = cell(2, "RUN SCORE")
-	local distLabel, distTitle = cell(3, "DISTANCE")
+	local scoreLabel, scoreTitle = cell(2, "BANKED EGGS")
+	local distLabel, distTitle = cell(3, "FLIGHT")
 	ui.statsHidden = false
 
 	-------------------------------------------------------------------------------------------------
@@ -8781,7 +7783,8 @@ function UI.create(cb)
 	local menu = frame("Menu", false)
 	local shopBtn = button(menu, "  UPGRADES", BLUE, 16)
 	local progressionBtn = button(menu, "  PROGRESSION", BLUE, 16)
-	local petsBtn = button(menu, "PETS", YELLOW, 15)
+	progressionBtn.Visible = false -- legacy rebirth/payout cards are not part of egg retrieval.
+	local petsBtn = button(menu, "[P] PETS", YELLOW, 15)
 	petsBtn.TextColor3 = Color3.fromRGB(24, 28, 36)
 	local infoBtn = button(menu, "RECORDS & HELP", GREY, 15)
 
@@ -8873,20 +7876,6 @@ function UI.create(cb)
 	goalLabel.TextWrapped = true
 	goalLabel.TextTruncate = Enum.TextTruncate.None
 
-	-------------------------------------------------------------------------------------------------
-	-- session scoreboard (name + best score this session; nothing persists)
-	-------------------------------------------------------------------------------------------------
-	local board = frame("Scoreboard", true)
-	board.Visible = false
-	local boardTitle = label(board, "THIS SERVER", 13, YELLOW, TEXT_FONT, Enum.TextXAlignment.Left)
-	local boardRows = {}
-	for i = 1, BOARD_MAX_ROWS do
-		-- Created once and reused: rebuilding labels on every score change would leak instances and
-		-- make the panel flicker.
-		local row = label(board, "", 13, WHITE, TEXT_FONT, Enum.TextXAlignment.Left)
-		row.TextTruncate = Enum.TextTruncate.AtEnd
-		boardRows[i] = { label = row, name = "", score = "", mine = false, used = false }
-	end
 
 	local guide = frame("Guide", true)
 	guide.Visible = false
@@ -8901,45 +7890,6 @@ function UI.create(cb)
 	-- aim panel (bottom left)
 	-------------------------------------------------------------------------------------------------
 	local aim = frame("AimPanel", true)
-	local contractBtns = {}
-	local selectedContractId = nil
-	local function renderContractBtns()
-		if not (Config.Contracts and Config.Contracts.order) then
-			return
-		end
-		for _, cid in ipairs(Config.Contracts.order) do
-			local btn = contractBtns[cid]
-			local item = Config.Contracts.items[cid]
-			if btn and item then
-				local active = (selectedContractId == cid)
-				local badge = active and "[ON]" or (cid == "pinShot" and "[P]" or "[C]")
-				btn.Text = string.format("%s %s", badge, item.shortLabel or item.name)
-				btn.BackgroundColor3 = active and GREEN or Color3.fromRGB(48, 56, 74)
-				btn.TextColor3 = active and Color3.fromRGB(20, 24, 32) or WHITE
-			end
-		end
-	end
-	if Config.Contracts and Config.Contracts.order then
-		for _, cid in ipairs(Config.Contracts.order) do
-			local item = Config.Contracts.items[cid]
-			local cbtn = button(aim, item.shortLabel or item.name, Color3.fromRGB(48, 56, 74), 12)
-			cbtn.Name = "Contract_" .. cid
-			cbtn.TextWrapped = false
-			cbtn.Activated:Connect(function()
-				selectedContractId = (selectedContractId == cid) and nil or cid
-				renderContractBtns()
-				if cb.onSelectContract then
-					cb.onSelectContract(selectedContractId)
-				end
-			end)
-			contractBtns[cid] = cbtn
-		end
-		renderContractBtns()
-	end
-	function ui.setContract(cid)
-		selectedContractId = cid
-		renderContractBtns()
-	end
 	local aimTitle = label(aim, "AIM", 13, YELLOW, TEXT_FONT, Enum.TextXAlignment.Left)
 	local yawLabel, pitchLabel, powerLabel
 	local aimRows = {}
@@ -9017,7 +7967,7 @@ function UI.create(cb)
 	-- its visibility is driven by that one rule, and it is the SAME single instance -- there is still
 	-- exactly one onLaunch connection per button, so no launch can ever be fired twice.
 	local aimActions = new("Frame", { Name = "AimActions", BackgroundTransparency = 1, Parent = aim })
-	local aimLaunch = button(aimActions, "Launch Buster", GREEN, 17)
+	local aimLaunch = button(aimActions, "Launch to Nest", GREEN, 17)
 	local aimExit = button(aimActions, "Exit Launcher", GREY, 13)
 	aimLaunch.Activated:Connect(function()
 		cb.onLaunch()
@@ -9038,7 +7988,7 @@ function UI.create(cb)
 	-- action cluster (bottom right)
 	-------------------------------------------------------------------------------------------------
 	local actions = frame("Actions", false)
-	local launchBtn = button(actions, "Launch Buster", GREEN, 24)
+	local launchBtn = button(actions, "Launch to Nest", GREEN, 24)
 	local resetBtn = button(actions, "Reset Run", ORANGE, 17)
 	launchBtn.Activated:Connect(function()
 		cb.onLaunch()
@@ -9128,6 +8078,7 @@ function UI.create(cb)
 
 	local progressionToggle = button(shop, "Progression", BLUE, 14)
 	progressionToggle.Name = "ProgressionToggle"
+	progressionToggle.Visible = false -- legacy payout progression is retired; upgrades are in this shop.
 	progressionToggle.Position = UDim2.new(0, 10, 1, -38)
 	progressionToggle.Size = UDim2.fromOffset(120, 34)
 	local progressionRows = {}
@@ -9225,7 +8176,7 @@ function UI.create(cb)
 		local lines = {}
 		for _, pid in ipairs(Config.PetDispenser.order) do
 			local p = Config.PetDispenser.pets[pid]
-			table.insert(lines, string.format("%s (%s): %d%% | x%.2f coins", p.name, p.rarity, p.weight, p.multiplier))
+			table.insert(lines, string.format("%s (%s): %d%% | %s", p.name, p.rarity, p.weight, p.perkLabel or "No expedition perk"))
 		end
 		dispOdds.Text = table.concat(lines, "\n")
 	end
@@ -9284,42 +8235,20 @@ function UI.create(cb)
 	})
 	local infoTitle = label(info, "RECORDS & HELP", 24, YELLOW, TITLE_FONT, Enum.TextXAlignment.Left)
 	local infoClose = button(info, CLOSE_GLYPH, RED, 20)
-	local bestsTitle = label(info, "BEST RUNS", 14, MUTED, TEXT_FONT, Enum.TextXAlignment.Left)
+	local bestsTitle = label(info, "YOUR EXPEDITION", 14, MUTED, TEXT_FONT, Enum.TextXAlignment.Left)
 	local bestsText = label(info, "", 16, WHITE, TEXT_FONT, Enum.TextXAlignment.Left)
-	local helpTitle = label(info, "HOW SCORING WORKS", 14, MUTED, TEXT_FONT, Enum.TextXAlignment.Left)
+	local helpTitle = label(info, "EXPEDITION GUIDE", 14, MUTED, TEXT_FONT, Enum.TextXAlignment.Left)
 	local helpLabel = label(info, "", 14, Color3.fromRGB(220, 230, 255), TEXT_FONT, Enum.TextXAlignment.Left)
-	local ex = Scoring.examples()
-	local tierEx = Scoring.tierExample and Scoring.tierExample() or nil
-	local tierLine = "Crates pay by distance:"
-	for _, t in ipairs(Config.Scoring.crateTiers or {}) do
-		tierLine = tierLine .. string.format("  %s %d", t.id, t.points)
-	end
 	local helpLines = {
-		"Score = floor(distance x 2) + props + landing + sign",
-		-- A flat "Crate 50" line would now be WRONG: the value depends on the stack. State the
-		-- per-tier rates and show a mixed example so the sum-of-values rule is visible in-game.
-		tierLine,
-		string.format("Pin %d  |  Sign %s", Config.Scoring.pin, commas(Config.Scoring.sign)),
-		string.format("Landing: Bronze %d, Silver %d, Gold %d (one only)", Config.Scoring.landing.Bronze, Config.Scoring.landing.Silver, Config.Scoring.landing.Gold),
-		"Each prop scores once per run. Coins = ceil(score / 10)",
-		string.format("Example: %s = %s pts = %d coins", ex[1].text, commas(ex[1].result.total), ex[1].result.coins),
-		string.format("Example: %s = %s pts = %d coins", ex[2].text, commas(ex[2].result.total), ex[2].result.coins),
+		"Aim the cannon at a nest and launch. Wind shifts the center; Luck narrows the landing band.",
+		"POWER extends reach. The preview warns when the nest is out of range.",
+		"Take one visible egg, then escape the guardian and reach the green Safe Return Gate.",
+		"A caught or fallen carrier loses the expedition egg; a safe return banks it at your base.",
+		"Use the Treadmill to train. Put a banked egg in your Incubator; collect creature income.",
+		"Use UPGRADES to improve Cannon Power, Luck, Carry Capacity, or Hatch Speed.",
+		"Pets from the vending machine have expedition perks. Check PETS to equip one.",
+		"CONTROLS: walk to the cannon and press E (or tap the prompt), aim, then Launch.",
 	}
-	if tierEx then
-		helpLines[#helpLines + 1] = string.format("Mixed: %s = %s pts", tierEx.text, commas(tierEx.result.total))
-	end
-	local tail = {
-		"Break the final sign to unlock the Golden Hardhat.",
-		"",
-		"CONTROLS",
-		"Walk up to the launcher and press E (or tap Use Launcher).",
-		"While aiming: drag to aim, or use the - / + buttons.",
-		"Q/E = direction, Z/X = angle, [ and ] = power.",
-		"F or Enter = launch. Esc = leave the launcher.",
-	}
-	for _, line in ipairs(tail) do
-		helpLines[#helpLines + 1] = line
-	end
 	helpLabel.Text = table.concat(helpLines, "\n")
 	-- OUTFIT: cycles the three original cosmetics. Session-only by design, so the button is the
 	-- whole UI - there is no shop entry, no purchase and no save.
@@ -9395,21 +8324,6 @@ function UI.create(cb)
 	resultHint.TextWrapped = true
 	resultHint.TextTruncate = Enum.TextTruncate.None
 	local tryAgain = button(result, "Try Again", GREEN, 20)
-	local tryPins = button(result, "Try the Pins", BLUE, 18)
-	tryPins.Name = "TryThePins"
-	tryPins.Visible = false
-	tryPins.Activated:Connect(function()
-		if ui.resetting then
-			return
-		end
-		ui.resetting = true
-		tryPins.Text = "LOADING PINS..."
-		if cb.onTryPins then
-			cb.onTryPins()
-		else
-			cb.onRetry()
-		end
-	end)
 	tryAgain.Activated:Connect(function()
 		if ui.resetting then
 			return
@@ -9666,41 +8580,17 @@ function UI.create(cb)
 		resultHint.TextSize = hintFont
 
 		tryAgain.AnchorPoint = Vector2.new(0, 0)
-		tryPins.AnchorPoint = Vector2.new(0, 0)
-		if tryPins.Visible then
-			local halfW = math.floor((innerW - px(8)) / 2)
-			tryAgain.Position = UDim2.fromOffset(pad, tryY)
-			tryAgain.Size = UDim2.fromOffset(halfW, tryH)
-			tryPins.Position = UDim2.fromOffset(pad + halfW + px(8), tryY)
-			tryPins.Size = UDim2.fromOffset(innerW - halfW - px(8), tryH)
-		else
-			tryAgain.Position = UDim2.fromOffset(pad, tryY)
-			tryAgain.Size = UDim2.fromOffset(innerW, tryH)
-		end
+		tryAgain.Position = UDim2.fromOffset(pad, tryY)
+		tryAgain.Size = UDim2.fromOffset(innerW, tryH)
 		tryAgain.TextSize = math.max(16, rect.font(19))
-		tryPins.TextSize = math.max(15, rect.font(17))
 	end
 
 	local function layoutAim(rect)
 		local r = rect.aim
 		place(aim, r)
 		aimTitle.Position = UDim2.fromOffset(10, 4)
-		aimTitle.Size = UDim2.fromOffset(px(34), px(14))
-		aimTitle.TextSize = rect.font(12)
-		if Config.Contracts and Config.Contracts.order then
-			local cx0 = px(46)
-			local cGap = px(4)
-			local cw = math.max(px(60), math.floor((r.w - cx0 - 8 - cGap) / 2))
-			local ch = px(20)
-			for idx, cid in ipairs(Config.Contracts.order) do
-				local cbtn = contractBtns[cid]
-				if cbtn then
-					cbtn.Position = UDim2.fromOffset(cx0 + (idx - 1) * (cw + cGap), 2)
-					cbtn.Size = UDim2.fromOffset(cw, ch)
-					cbtn.TextSize = math.max(10, rect.font(11))
-				end
-			end
-		end
+		aimTitle.Size = UDim2.fromOffset(math.max(px(120), r.w - px(20)), px(14))
+		aimTitle.TextSize = math.max(9, rect.font(10))
 		local inner = r.w - 16 -- 8 px padding each side
 		-- third row: the Launch / Exit pair, pinned to the bottom of the panel.
 		-- actH comes from computeLayout, which floors it at a tappable size on touch devices.
@@ -9954,23 +8844,6 @@ function UI.create(cb)
 		place(saveBadge, rect.saveBadge)
 		saveBadge.TextSize = rect.font(13)
 
-		-- session scoreboard: rows are laid out here, contents are set by ui.setScoreboard
-		place(board, rect.board)
-		boardTitle.Position = UDim2.fromOffset(10, 4)
-		boardTitle.Size = UDim2.new(1, -20, 0, rect.board.titleH - 4)
-		boardTitle.TextSize = rect.font(13)
-		boardTitle.Visible = rect.board.maxRows > 0
-		for i, row in ipairs(boardRows) do
-			local r = row.label
-			if i <= rect.board.maxRows then
-				r.Position = UDim2.fromOffset(10, rect.board.titleH + (i - 1) * rect.board.rowH)
-				r.Size = UDim2.new(1, -20, 0, rect.board.rowH)
-				r.TextSize = rect.font(13)
-				r.Visible = row.used
-			else
-				r.Visible = false
-			end
-		end
 
 		-- goal + guide
 		place(goal, rect.goal)
@@ -10131,6 +9004,14 @@ function UI.create(cb)
 		return string.format("%.1f deg", v)
 	end
 
+	function ui.setWindStatus(windX, spreadRadius, predictedDistance, starterReachable, fartherReachable)
+		local arrow = (windX or 0) > 0.5 and "WIND RIGHT" or ((windX or 0) < -0.5 and "WIND LEFT" or "CALM WIND")
+		local spread = LaunchMath.spreadLabel(spreadRadius or 0)
+		local state = fartherReachable and "FAR NEST REACHABLE" or (starterReachable and "STARTER REACHABLE" or "OUT OF RANGE")
+		aimTitle.Text = string.format("AIM | %s %d | %s | %s", arrow, math.floor(math.abs(windX or 0) + 0.5), spread, state)
+		aimTitle.TextColor3 = spread == "Risky" and ORANGE or YELLOW
+	end
+
 	function ui.setAim(yaw, pitch, power)
 		yawLabel.Text = fmtAngle(yaw)
 		pitchLabel.Text = fmtAngle(pitch)
@@ -10149,10 +9030,6 @@ function UI.create(cb)
 	--- The touch surfaces' absolute rects, topmost last (the slider overlaps nothing, but the
 	--- ordering contract is what TouchInput.regionAt relies on). Empty when they are not shown, so
 	--- a desktop client simply has no touch regions to arbitrate.
-	--- Replace the visible board. `entries` is the server's list of {rank, name, score}.
-	--- The panel shows itself only when there is more than one player on the board: in a solo
-	--- session a one-row leaderboard is noise, and it would occupy space the aim panel needs.
-	--- `selfName` marks the local player's own row so they can find themselves at a glance.
 	--- Show which outfit the local player has on, and what the next press will switch to.
 	function ui.setCosmetic(name, blurb, nextName)
 		if not (outfitBtn and outfitLabel) then
@@ -10167,32 +9044,6 @@ function UI.create(cb)
 		end
 	end
 
-	function ui.setScoreboard(entries, selfName)
-		local n = (type(entries) == "table") and #entries or 0
-		local shown = 0
-		for i, row in ipairs(boardRows) do
-			local e = entries and entries[i]
-			if e and i <= BOARD_MAX_ROWS then
-				local mine = (selfName ~= nil and e.name == selfName)
-				row.label.Text = string.format("%d. %s  %s", e.rank or i, tostring(e.name or "?"), commas(e.score or 0))
-				row.label.TextColor3 = mine and YELLOW or WHITE
-				row.used = true
-				shown = shown + 1
-			else
-				row.label.Text = ""
-				row.used = false
-			end
-		end
-		boardRows.shown = shown
-		local laid = ui.layout
-		local room = laid and laid.board and laid.board.maxRows or 0
-		board.Visible = n > 1 and shown > 0 and room > 0
-		-- Rows are positioned by applyLayout, which also owns board.Visible=false while the panel
-		-- has nothing to show, so placement must be refreshed after the contents change.
-		if board.Visible then
-			applyLayoutNow()
-		end
-	end
 
 	function ui.touchRegions()
 		if not (touchPad.Visible or powerTrack.Visible) then
@@ -10230,15 +9081,14 @@ function UI.create(cb)
 		powerFill.Size = UDim2.fromOffset(math.max(0, math.floor(m.trackW * f)), powerFill.Size.Y.Offset)
 	end
 
-	function ui.setRun(distance, score)
+	function ui.setRun(distance)
 		distLabel.Text = string.format("%.1f", distance)
-		scoreLabel.Text = commas(score)
+		scoreLabel.Text = tostring(ui.bankedEggCount or 0)
 	end
 
-	function ui.setLiveRun(distance, score)
-		-- keeps coins / live score / distance on screen during flight (brief §4)
+	function ui.setLiveRun(distance)
+		-- Flight distance is informative; scoring and impact-chasing are retired.
 		distLabel.Text = string.format("%.1f", distance)
-		scoreLabel.Text = commas(score)
 	end
 
 	-- state: "Loading" | "Ready" | "Flying" | "Resolved"
@@ -10310,13 +9160,13 @@ function UI.create(cb)
 		if not ready or state == "Loading" then
 			launchBtn.Text = "LOADING..."
 		elseif state == "Flying" then
-			launchBtn.Text = "BUSTER IN FLIGHT"
+			launchBtn.Text = "AVATAR IN FLIGHT"
 		elseif not ui.launcherMode then
 			-- Exploring: the way to fire is to walk over and use the launcher, so the button says so
 			-- instead of pretending to launch from across the deck.
 			launchBtn.Text = "Use Launcher"
 		else
-			launchBtn.Text = "Launch Buster"
+			launchBtn.Text = "Launch to Nest"
 		end
 		ui.canLaunch = canLaunch
 
@@ -10339,7 +9189,7 @@ function UI.create(cb)
 		aimExit.Visible = showAim
 		resetBtn.Visible = (state ~= "Loading") and (state ~= "Resolved") and ui.launcherMode
 		shopBtn.Visible = not flying
-		progressionBtn.Visible = not flying
+		progressionBtn.Visible = false
 		petsBtn.Visible = not flying
 		infoBtn.Visible = not flying
 		prompt.Visible = (state == "Ready") and (not ui.launcherMode) and ui.nearLauncher == true
@@ -10363,6 +9213,8 @@ function UI.create(cb)
 		local p = Config.Progression
 		local level, pet, rebirths = snap.powerLevel or 0, snap.petTier or 0, snap.rebirths or 0
 		local coins = snap.coins or 0
+		ui.bankedEggCount = #(snap.bankedEggs or {})
+		scoreLabel.Text = tostring(ui.bankedEggCount)
 		confirmRebirth = false
 
 		-- Cannon Power card: separate current state from next purchase
@@ -10432,11 +9284,8 @@ function UI.create(cb)
 		local inv = snap.petInventory or {}
 		local maxInv = Config.PetDispenser and Config.PetDispenser.maxInventory or 24
 		dispBalance.Text = string.format("Coins: %s | Bag: %d/%d", commas(coins), #inv, maxInv)
-		local eqMult = snap.equippedPetMultiplier or 1
-		if eqMult <= 1 and (snap.petTier or 0) > 0 then
-			eqMult = 1 + snap.petTier * 0.25
-		end
-		petsSummary.Text = string.format("Active multiplier: x%.2f | Bag: %d/%d", eqMult, #inv, maxInv)
+		local perkText = snap.effectivePetPerk and snap.effectivePetPerk.label or "No pet equipped"
+		petsSummary.Text = string.format("Active perk: %s | Bag: %d/%d", perkText, #inv, maxInv)
 		for _, child in ipairs(petsListFrame:GetChildren()) do
 			child:Destroy()
 		end
@@ -10446,7 +9295,7 @@ function UI.create(cb)
 				local isEq = (snap.equippedPetUid == entry.uid)
 				local rowBtn = button(
 					petsListFrame,
-					string.format("%s (%s) | x%.2f coins | %s", pInfo.name, pInfo.rarity, pInfo.multiplier, isEq and "EQUIPPED (Tap to Unequip)" or "Tap to Equip"),
+					string.format("%s (%s) | %s | %s", pInfo.name, pInfo.rarity, pInfo.perkLabel or "No expedition perk", isEq and "EQUIPPED (Tap to Unequip)" or "Tap to Equip"),
 					isEq and GREEN or Color3.fromRGB(48, 56, 74),
 					14
 				)
@@ -10460,12 +9309,12 @@ function UI.create(cb)
 			end
 		end
 		petsListFrame.CanvasSize = UDim2.fromOffset(0, #inv * 44)
+		local activePerk = snap.effectivePetPerk and snap.effectivePetPerk.label or "No expedition pet equipped"
+		local incubating = snap.incubating and string.format("Incubating: %s (%ds)", snap.incubating.eggId, math.max(0, snap.incubating.startedAt + snap.incubating.duration - os.time())) or "Incubator: empty"
 		bestsText.Text = string.format(
-			"Best distance:  %.1f studs\nBest props hit:  %d\nBest score:  %s\nGolden Hardhat:  %s",
-			snap.best.distance,
-			snap.best.props,
-			commas(snap.best.score),
-			snap.hat and "UNLOCKED" or "locked (break the sign)"
+			"Banked eggs: %d\nIncubator: %s\nHatched creatures: %d\nActive pet perk: %s\nRun speed: %.1f",
+			#(snap.bankedEggs or {}), incubating, #(snap.hatchedCreatures or {}), activePerk,
+			snap.effectiveRunSpeed or 16
 		)
 		for _, id in ipairs(Config.Upgrades.order) do
 			local item = Config.Upgrades.items[id]
@@ -10475,20 +9324,8 @@ function UI.create(cb)
 			for p, pip in ipairs(row.pips) do
 				pip.BackgroundColor3 = (p <= tier) and YELLOW or GREY
 			end
-			local effectText
-			if id == "spring" then
-				effectText = string.format("Launch speed: %d studs/s", math.floor(LaunchMath.speed(tier) + 0.5))
-				if nextCost then
-					effectText = effectText .. string.format("  ->  %d", math.floor(LaunchMath.speed(tier + 1) + 0.5))
-				end
-			else
-				local list = (id == "rubber") and Config.Physics.dummy.elasticityByTier or Config.Physics.dummy.frictionByTier
-				local name = (id == "rubber") and "Bounciness" or "Sliding friction"
-				effectText = string.format("%s: %.2f", name, list[tier + 1])
-				if nextCost then
-					effectText = effectText .. string.format("  ->  %.2f", list[tier + 2])
-				end
-			end
+			local effectText = item.blurb or "Improves your expedition"
+			effectText = string.format("%s | Level %d/%d", effectText, tier, Config.Upgrades.maxTier)
 			row.effect.Text = effectText
 			if nextCost then
 				row.buy.Text = "BUY  " .. nextCost
@@ -10499,47 +9336,8 @@ function UI.create(cb)
 			end
 		end
 
-		-- Next objective. "Beat your best" on its own says nothing about HOW, so once the cheap
-		-- upgrades are gone the goal names the one concrete thing that would raise the score:
-		-- the next unbroken item on the board. Falls back to the next upgrade the wallet cannot
-		-- yet afford, then to a first score.
-		local springTier = snap.tiers.spring or 0
-		local nextUpgrade, nextCost = nil, nil
-		for _, id in ipairs(Config.Upgrades.order) do
-			local item = Config.Upgrades.items[id]
-			local tier = (snap.tiers and snap.tiers[id]) or 0
-			if tier < Config.Upgrades.maxTier then
-				nextUpgrade = item.name
-				nextCost = item.costs[tier + 1]
-				break
-			end
-		end
-		local best = snap.best or {}
-		local bestScore = best.score or 0
-		if springTier < 1 then
-			goalLabel.Text = string.format("Next: %s - %d coins (you have %d)", Config.Upgrades.items.spring.name, Config.Upgrades.items.spring.costs[1], snap.coins)
-		elseif not best.props or (best.props or 0) < 10 then
-			-- the reachable, specific goal: more props before you run out of speed
-			goalLabel.Text = string.format("Next: hit %d props in one run (best %d)", math.max((best.props or 0) + 1, 3), best.props or 0)
-		elseif bestScore > 0 and not (snap.hat or best.hat) then
-			goalLabel.Text = "Next: break the final sign for the Golden Hardhat"
-		elseif nextUpgrade and nextCost and snap.coins and snap.coins >= nextCost then
-			goalLabel.Text = string.format("Next: buy %s - affordable now", nextUpgrade)
-		elseif nextUpgrade and nextCost then
-			goalLabel.Text = string.format("Next: %s - %d coins (you have %d)", nextUpgrade, nextCost, snap.coins or 0)
-		elseif bestScore > 0 then
-			goalLabel.Text = string.format("Next: beat your best score of %s", commas(bestScore))
-		else
-			goalLabel.Text = "Next: set your first best score"
-		end
-
-		local springCost = Config.Upgrades.items.spring.costs[springTier + 1]
-		if springCost and snap.coins >= springCost then
-			ui.setShopHint(string.format("SHOP: %s available - %d coins", Config.Upgrades.items.spring.name, springCost))
-		else
-			ui.setShopHint(nil)
-		end
-
+		goalLabel.Text = string.format("Next trip: aim for a nest, recover an egg, and return safely. Wallet: %s coins.", commas(coins))
+		ui.setShopHint(nil)
 		ui.updateSaveStatus(snap.status)
 	end
 
@@ -10628,7 +9426,11 @@ function UI.create(cb)
 	end)
 
 	petsBtn.Activated:Connect(function()
-		setModal(petsModal.Visible and nil or "pets")
+		if petsModal.Visible then
+			setModal(nil)
+		else
+			setModal("pets")
+		end
 	end)
 	petsClose.Activated:Connect(function()
 		setModal(nil)
@@ -10644,12 +9446,17 @@ function UI.create(cb)
 		dispSkipBtn.Visible = false
 		setModal("dispenser")
 	end
-	function ui.closeDispenser()
+	function ui.stopAutoHatch(message)
 		autoActive = false
 		autoStartBtn.Text = "Start Auto"
-		if dispenserModal.Visible then
-			setModal(nil)
-		end
+		if message then dispStatus.Text = message end
+	end
+	function ui.dispenserIsOpen()
+		return dispenserModal.Visible == true
+	end
+	function ui.closeDispenser()
+		ui.stopAutoHatch()
+		if dispenserModal.Visible then setModal(nil) end
 	end
 	local function updateAutoLabel()
 		local costPer = (autoBatch == 3) and Config.PetDispenser.tripleCost or Config.PetDispenser.hatchCost
@@ -10716,7 +9523,7 @@ function UI.create(cb)
 		local names = {}
 		for _, entry in ipairs(res.hatched or {}) do
 			local p = Config.PetDispenser.pets[entry.id]
-			table.insert(names, p and string.format("%s (x%.2f)", p.name, p.multiplier) or entry.id)
+			table.insert(names, p and string.format("%s (%s)", p.name, p.perkLabel or "") or entry.id)
 			lastHatchedUid = entry.uid
 		end
 		dispStatus.Text = "Hatched: " .. table.concat(names, ", ")
@@ -10781,11 +9588,11 @@ function UI.create(cb)
 		end
 		guide.Visible = true
 		if guideStep == 0 then
-			guideLabel.Text = "1/3  Aim at the crates."
+			guideLabel.Text = "1/3  Aim for the starter nest."
 		elseif guideStep == 1 then
-			guideLabel.Text = "2/3  Launch Buster!"
+			guideLabel.Text = "2/3  Launch, grab an egg, then escape."
 		else
-			guideLabel.Text = "3/3  Buy a Heavy Spring upgrade."
+			guideLabel.Text = "3/3  Bank your egg and start its incubation."
 		end
 	end
 	guideClose.Activated:Connect(function()
@@ -10908,9 +9715,6 @@ function UI.create(cb)
 		end
 		resultExtra.Text = table.concat(extras, "  ")
 		resultExtra.Visible = resultExtra.Text ~= ""
-		-- Show "Try the Pins" after a crate-heavy run with zero pins
-		tryPins.Visible = (r.crates or 0) >= 4 and (r.pins or 0) == 0
-		tryPins.Text = "Try the Pins"
 		if ui.layout and ui.layout.result then
 			layoutResult(ui.layout, ui.layout.result)
 		end

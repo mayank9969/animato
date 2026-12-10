@@ -64,7 +64,7 @@ local function alive(name, token)
 end
 
 -------------------------------------------------------------------------------
--- A: Welcome to the Lab (first session only, fully interruptible)
+-- A: Welcome to the egg-retrieval hub (first session only, fully interruptible)
 -------------------------------------------------------------------------------
 function Cinematics.welcome(announcer, ui)
 	local token = cancel("welcome")
@@ -84,7 +84,7 @@ function Cinematics.welcome(announcer, ui)
 	-- 1.2 s: aim UI indicator flashes softly
 	task.delay(1.2, function()
 		if alive("welcome", token) and ui then
-			ui.toast("READY TO LAUNCH", Color3.fromRGB(255, 226, 150))
+			ui.toast("Aim for a nest, collect an egg, then return safely.", Color3.fromRGB(255, 226, 150))
 		end
 	end)
 	-- announcer line is queued through the real priority system

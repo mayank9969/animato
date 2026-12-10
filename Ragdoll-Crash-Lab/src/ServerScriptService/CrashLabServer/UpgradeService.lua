@@ -30,29 +30,7 @@ function UpgradeService.buy(player, id)
 	end
 	local data = profile.data
 	if not item then
-		if lane.state ~= "Ready" then return false end
-		local config = Config.Progression
-		local field, cost
-		if id == "powerLevel" and data.powerLevel < config.maxPower then
-			field, cost = "powerLevel", config.powerBaseCost * 2 ^ data.powerLevel
-		elseif id == "petTier" then
-			field, cost = "petTier", config.petCosts[data.petTier + 1]
-		elseif id == "rebirths" and data.rebirths < config.maxRebirths and data.powerLevel >= 3 then
-			field, cost = "rebirths", config.rebirthBaseCost * 2 ^ data.rebirths
-		end
-		if not cost or data.coins < cost then
-			toast(player, "Check the coin and level requirements in Progression.")
-			return false
-		end
-		data[field] += 1
-		if field == "rebirths" then
-			data.coins, data.powerLevel = 0, 0
-		else
-			data.coins -= cost
-		end
-		DataService.markDirty(profile)
-		PlayerState.push(player)
-		return true
+		return false -- legacy crash-mode progression IDs are preserved in profiles, not purchaseable.
 	end
 	local tier = data.tiers[id]
 	if type(tier) ~= "number" or tier >= Config.Upgrades.maxTier then
@@ -69,7 +47,8 @@ function UpgradeService.buy(player, id)
 	data.tiers[id] = tier + 1
 	DataService.markDirty(profile)
 
-	RunController.refreshEquipment(lane) -- visuals + (if loaded) a new Buster with the new gear
+	RunController.refreshEquipment(lane)
+	if player.Character then PlayerState.applyCharacter(player, player.Character) end
 	-- the client plays the "(installed)" beat only when the server confirms a real purchase
 	PlayerState.event(player, { t = "upgraded", id = id, tier = tier + 1 })
 	PlayerState.push(player)

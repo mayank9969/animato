@@ -139,6 +139,7 @@ function PetService.equip(player, uid)
 	end
 	PetService.syncAttribute(player)
 	DataService.markDirty(profile)
+	if player.Character then PlayerState.applyCharacter(player, player.Character) end
 	PlayerState.push(player)
 	return true
 end

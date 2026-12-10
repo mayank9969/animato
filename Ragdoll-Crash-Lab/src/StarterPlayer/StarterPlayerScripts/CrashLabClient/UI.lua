@@ -30,7 +30,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CrashLab = ReplicatedStorage:WaitForChild("CrashLab")
 local Config = require(CrashLab:WaitForChild("Config"))
-local Scoring = require(CrashLab:WaitForChild("Scoring"))
 local LaunchMath = require(CrashLab:WaitForChild("LaunchMath"))
 -- Pure slider maths, shared with the input layer so the knob the player sees and the value the
 -- game sends can never disagree.
@@ -115,7 +114,6 @@ UI.shortNum = shortNum
 -- The reserve is PROPORTIONAL with an absolute cap, not a fixed 210 px: Roblox scales its controls
 -- with the viewport, and a fixed reserve is larger than a whole landscape phone (390 px tall), which
 -- would push every game control into the top half of the screen.
-local BOARD_MAX_ROWS = 8 -- mirrors Config.Scoreboard.maxRows; the server never sends more
 
 local TOUCH_CORNER_RESERVE_MAX = 210
 local TOUCH_CORNER_RESERVE_FRAC = 0.30
@@ -388,30 +386,6 @@ function UI.computeLayout(W, H, insetL, insetT)
 	rect.aimBottom = aimBottom
 	rect.aim = { x = rect.usableX0, y = aimBottom - aimH, w = aimW, h = aimH }
 
-	-- ---- session scoreboard: top-right, under the menu row ----
-	-- Placed after rect.actions because its height is capped by the free space above the cluster.
-	-- It is only shown once a server has more than one score on it (see ui.setScoreboard), so a
-	-- single-player session does not carry a "1. you" panel around for no reason.
-	local boardW = math.min(pxOf(240), rect.usableW)
-	local boardX = rect.usableX1 - boardW
-	local boardY = rect.menu.y + menuH + 8
-	-- Rows are 20 px (13 px text + leading) and the title takes 22; cap the panel at 8 rows.
-	local boardRowH = 20
-	local boardMaxH = 22 + boardRowH * BOARD_MAX_ROWS
-	-- Capped by the free space above BOTH the action cluster and the aim panel: on a short landscape
-	-- window the aim panel is tall and the board would otherwise overlap it.
-	local boardLimit = math.min(rect.actions.y, rect.aim.y) - 8
-	local boardRoom = math.max(0, boardLimit - boardY)
-	local boardH = math.max(0, math.min(boardMaxH, boardRoom))
-	rect.board = {
-		x = boardX,
-		y = boardY,
-		w = boardW,
-		h = boardH,
-		rowH = boardRowH,
-		titleH = 22,
-		maxRows = math.max(0, math.min(BOARD_MAX_ROWS, math.floor((boardH - 22) / boardRowH))),
-	}
 
 
 	-- On a wider screen the aim panel and action cluster can still meet in the middle. If they
@@ -837,8 +811,8 @@ function UI.create(cb)
 		return value, t
 	end
 	local coinsLabel, coinsTitle = cell(1, "COINS")
-	local scoreLabel, scoreTitle = cell(2, "RUN SCORE")
-	local distLabel, distTitle = cell(3, "DISTANCE")
+	local scoreLabel, scoreTitle = cell(2, "BANKED EGGS")
+	local distLabel, distTitle = cell(3, "FLIGHT")
 	ui.statsHidden = false
 
 	-------------------------------------------------------------------------------------------------
@@ -847,7 +821,8 @@ function UI.create(cb)
 	local menu = frame("Menu", false)
 	local shopBtn = button(menu, "  UPGRADES", BLUE, 16)
 	local progressionBtn = button(menu, "  PROGRESSION", BLUE, 16)
-	local petsBtn = button(menu, "PETS", YELLOW, 15)
+	progressionBtn.Visible = false -- legacy rebirth/payout cards are not part of egg retrieval.
+	local petsBtn = button(menu, "[P] PETS", YELLOW, 15)
 	petsBtn.TextColor3 = Color3.fromRGB(24, 28, 36)
 	local infoBtn = button(menu, "RECORDS & HELP", GREY, 15)
 
@@ -939,20 +914,6 @@ function UI.create(cb)
 	goalLabel.TextWrapped = true
 	goalLabel.TextTruncate = Enum.TextTruncate.None
 
-	-------------------------------------------------------------------------------------------------
-	-- session scoreboard (name + best score this session; nothing persists)
-	-------------------------------------------------------------------------------------------------
-	local board = frame("Scoreboard", true)
-	board.Visible = false
-	local boardTitle = label(board, "THIS SERVER", 13, YELLOW, TEXT_FONT, Enum.TextXAlignment.Left)
-	local boardRows = {}
-	for i = 1, BOARD_MAX_ROWS do
-		-- Created once and reused: rebuilding labels on every score change would leak instances and
-		-- make the panel flicker.
-		local row = label(board, "", 13, WHITE, TEXT_FONT, Enum.TextXAlignment.Left)
-		row.TextTruncate = Enum.TextTruncate.AtEnd
-		boardRows[i] = { label = row, name = "", score = "", mine = false, used = false }
-	end
 
 	local guide = frame("Guide", true)
 	guide.Visible = false
@@ -967,45 +928,6 @@ function UI.create(cb)
 	-- aim panel (bottom left)
 	-------------------------------------------------------------------------------------------------
 	local aim = frame("AimPanel", true)
-	local contractBtns = {}
-	local selectedContractId = nil
-	local function renderContractBtns()
-		if not (Config.Contracts and Config.Contracts.order) then
-			return
-		end
-		for _, cid in ipairs(Config.Contracts.order) do
-			local btn = contractBtns[cid]
-			local item = Config.Contracts.items[cid]
-			if btn and item then
-				local active = (selectedContractId == cid)
-				local badge = active and "[ON]" or (cid == "pinShot" and "[P]" or "[C]")
-				btn.Text = string.format("%s %s", badge, item.shortLabel or item.name)
-				btn.BackgroundColor3 = active and GREEN or Color3.fromRGB(48, 56, 74)
-				btn.TextColor3 = active and Color3.fromRGB(20, 24, 32) or WHITE
-			end
-		end
-	end
-	if Config.Contracts and Config.Contracts.order then
-		for _, cid in ipairs(Config.Contracts.order) do
-			local item = Config.Contracts.items[cid]
-			local cbtn = button(aim, item.shortLabel or item.name, Color3.fromRGB(48, 56, 74), 12)
-			cbtn.Name = "Contract_" .. cid
-			cbtn.TextWrapped = false
-			cbtn.Activated:Connect(function()
-				selectedContractId = (selectedContractId == cid) and nil or cid
-				renderContractBtns()
-				if cb.onSelectContract then
-					cb.onSelectContract(selectedContractId)
-				end
-			end)
-			contractBtns[cid] = cbtn
-		end
-		renderContractBtns()
-	end
-	function ui.setContract(cid)
-		selectedContractId = cid
-		renderContractBtns()
-	end
 	local aimTitle = label(aim, "AIM", 13, YELLOW, TEXT_FONT, Enum.TextXAlignment.Left)
 	local yawLabel, pitchLabel, powerLabel
 	local aimRows = {}
@@ -1083,7 +1005,7 @@ function UI.create(cb)
 	-- its visibility is driven by that one rule, and it is the SAME single instance -- there is still
 	-- exactly one onLaunch connection per button, so no launch can ever be fired twice.
 	local aimActions = new("Frame", { Name = "AimActions", BackgroundTransparency = 1, Parent = aim })
-	local aimLaunch = button(aimActions, "Launch Buster", GREEN, 17)
+	local aimLaunch = button(aimActions, "Launch to Nest", GREEN, 17)
 	local aimExit = button(aimActions, "Exit Launcher", GREY, 13)
 	aimLaunch.Activated:Connect(function()
 		cb.onLaunch()
@@ -1104,7 +1026,7 @@ function UI.create(cb)
 	-- action cluster (bottom right)
 	-------------------------------------------------------------------------------------------------
 	local actions = frame("Actions", false)
-	local launchBtn = button(actions, "Launch Buster", GREEN, 24)
+	local launchBtn = button(actions, "Launch to Nest", GREEN, 24)
 	local resetBtn = button(actions, "Reset Run", ORANGE, 17)
 	launchBtn.Activated:Connect(function()
 		cb.onLaunch()
@@ -1194,6 +1116,7 @@ function UI.create(cb)
 
 	local progressionToggle = button(shop, "Progression", BLUE, 14)
 	progressionToggle.Name = "ProgressionToggle"
+	progressionToggle.Visible = false -- legacy payout progression is retired; upgrades are in this shop.
 	progressionToggle.Position = UDim2.new(0, 10, 1, -38)
 	progressionToggle.Size = UDim2.fromOffset(120, 34)
 	local progressionRows = {}
@@ -1291,7 +1214,7 @@ function UI.create(cb)
 		local lines = {}
 		for _, pid in ipairs(Config.PetDispenser.order) do
 			local p = Config.PetDispenser.pets[pid]
-			table.insert(lines, string.format("%s (%s): %d%% | x%.2f coins", p.name, p.rarity, p.weight, p.multiplier))
+			table.insert(lines, string.format("%s (%s): %d%% | %s", p.name, p.rarity, p.weight, p.perkLabel or "No expedition perk"))
 		end
 		dispOdds.Text = table.concat(lines, "\n")
 	end
@@ -1350,42 +1273,20 @@ function UI.create(cb)
 	})
 	local infoTitle = label(info, "RECORDS & HELP", 24, YELLOW, TITLE_FONT, Enum.TextXAlignment.Left)
 	local infoClose = button(info, CLOSE_GLYPH, RED, 20)
-	local bestsTitle = label(info, "BEST RUNS", 14, MUTED, TEXT_FONT, Enum.TextXAlignment.Left)
+	local bestsTitle = label(info, "YOUR EXPEDITION", 14, MUTED, TEXT_FONT, Enum.TextXAlignment.Left)
 	local bestsText = label(info, "", 16, WHITE, TEXT_FONT, Enum.TextXAlignment.Left)
-	local helpTitle = label(info, "HOW SCORING WORKS", 14, MUTED, TEXT_FONT, Enum.TextXAlignment.Left)
+	local helpTitle = label(info, "EXPEDITION GUIDE", 14, MUTED, TEXT_FONT, Enum.TextXAlignment.Left)
 	local helpLabel = label(info, "", 14, Color3.fromRGB(220, 230, 255), TEXT_FONT, Enum.TextXAlignment.Left)
-	local ex = Scoring.examples()
-	local tierEx = Scoring.tierExample and Scoring.tierExample() or nil
-	local tierLine = "Crates pay by distance:"
-	for _, t in ipairs(Config.Scoring.crateTiers or {}) do
-		tierLine = tierLine .. string.format("  %s %d", t.id, t.points)
-	end
 	local helpLines = {
-		"Score = floor(distance x 2) + props + landing + sign",
-		-- A flat "Crate 50" line would now be WRONG: the value depends on the stack. State the
-		-- per-tier rates and show a mixed example so the sum-of-values rule is visible in-game.
-		tierLine,
-		string.format("Pin %d  |  Sign %s", Config.Scoring.pin, commas(Config.Scoring.sign)),
-		string.format("Landing: Bronze %d, Silver %d, Gold %d (one only)", Config.Scoring.landing.Bronze, Config.Scoring.landing.Silver, Config.Scoring.landing.Gold),
-		"Each prop scores once per run. Coins = ceil(score / 10)",
-		string.format("Example: %s = %s pts = %d coins", ex[1].text, commas(ex[1].result.total), ex[1].result.coins),
-		string.format("Example: %s = %s pts = %d coins", ex[2].text, commas(ex[2].result.total), ex[2].result.coins),
+		"Aim the cannon at a nest and launch. Wind shifts the center; Luck narrows the landing band.",
+		"POWER extends reach. The preview warns when the nest is out of range.",
+		"Take one visible egg, then escape the guardian and reach the green Safe Return Gate.",
+		"A caught or fallen carrier loses the expedition egg; a safe return banks it at your base.",
+		"Use the Treadmill to train. Put a banked egg in your Incubator; collect creature income.",
+		"Use UPGRADES to improve Cannon Power, Luck, Carry Capacity, or Hatch Speed.",
+		"Pets from the vending machine have expedition perks. Check PETS to equip one.",
+		"CONTROLS: walk to the cannon and press E (or tap the prompt), aim, then Launch.",
 	}
-	if tierEx then
-		helpLines[#helpLines + 1] = string.format("Mixed: %s = %s pts", tierEx.text, commas(tierEx.result.total))
-	end
-	local tail = {
-		"Break the final sign to unlock the Golden Hardhat.",
-		"",
-		"CONTROLS",
-		"Walk up to the launcher and press E (or tap Use Launcher).",
-		"While aiming: drag to aim, or use the - / + buttons.",
-		"Q/E = direction, Z/X = angle, [ and ] = power.",
-		"F or Enter = launch. Esc = leave the launcher.",
-	}
-	for _, line in ipairs(tail) do
-		helpLines[#helpLines + 1] = line
-	end
 	helpLabel.Text = table.concat(helpLines, "\n")
 	-- OUTFIT: cycles the three original cosmetics. Session-only by design, so the button is the
 	-- whole UI - there is no shop entry, no purchase and no save.
@@ -1461,21 +1362,6 @@ function UI.create(cb)
 	resultHint.TextWrapped = true
 	resultHint.TextTruncate = Enum.TextTruncate.None
 	local tryAgain = button(result, "Try Again", GREEN, 20)
-	local tryPins = button(result, "Try the Pins", BLUE, 18)
-	tryPins.Name = "TryThePins"
-	tryPins.Visible = false
-	tryPins.Activated:Connect(function()
-		if ui.resetting then
-			return
-		end
-		ui.resetting = true
-		tryPins.Text = "LOADING PINS..."
-		if cb.onTryPins then
-			cb.onTryPins()
-		else
-			cb.onRetry()
-		end
-	end)
 	tryAgain.Activated:Connect(function()
 		if ui.resetting then
 			return
@@ -1732,41 +1618,17 @@ function UI.create(cb)
 		resultHint.TextSize = hintFont
 
 		tryAgain.AnchorPoint = Vector2.new(0, 0)
-		tryPins.AnchorPoint = Vector2.new(0, 0)
-		if tryPins.Visible then
-			local halfW = math.floor((innerW - px(8)) / 2)
-			tryAgain.Position = UDim2.fromOffset(pad, tryY)
-			tryAgain.Size = UDim2.fromOffset(halfW, tryH)
-			tryPins.Position = UDim2.fromOffset(pad + halfW + px(8), tryY)
-			tryPins.Size = UDim2.fromOffset(innerW - halfW - px(8), tryH)
-		else
-			tryAgain.Position = UDim2.fromOffset(pad, tryY)
-			tryAgain.Size = UDim2.fromOffset(innerW, tryH)
-		end
+		tryAgain.Position = UDim2.fromOffset(pad, tryY)
+		tryAgain.Size = UDim2.fromOffset(innerW, tryH)
 		tryAgain.TextSize = math.max(16, rect.font(19))
-		tryPins.TextSize = math.max(15, rect.font(17))
 	end
 
 	local function layoutAim(rect)
 		local r = rect.aim
 		place(aim, r)
 		aimTitle.Position = UDim2.fromOffset(10, 4)
-		aimTitle.Size = UDim2.fromOffset(px(34), px(14))
-		aimTitle.TextSize = rect.font(12)
-		if Config.Contracts and Config.Contracts.order then
-			local cx0 = px(46)
-			local cGap = px(4)
-			local cw = math.max(px(60), math.floor((r.w - cx0 - 8 - cGap) / 2))
-			local ch = px(20)
-			for idx, cid in ipairs(Config.Contracts.order) do
-				local cbtn = contractBtns[cid]
-				if cbtn then
-					cbtn.Position = UDim2.fromOffset(cx0 + (idx - 1) * (cw + cGap), 2)
-					cbtn.Size = UDim2.fromOffset(cw, ch)
-					cbtn.TextSize = math.max(10, rect.font(11))
-				end
-			end
-		end
+		aimTitle.Size = UDim2.fromOffset(math.max(px(120), r.w - px(20)), px(14))
+		aimTitle.TextSize = math.max(9, rect.font(10))
 		local inner = r.w - 16 -- 8 px padding each side
 		-- third row: the Launch / Exit pair, pinned to the bottom of the panel.
 		-- actH comes from computeLayout, which floors it at a tappable size on touch devices.
@@ -2020,23 +1882,6 @@ function UI.create(cb)
 		place(saveBadge, rect.saveBadge)
 		saveBadge.TextSize = rect.font(13)
 
-		-- session scoreboard: rows are laid out here, contents are set by ui.setScoreboard
-		place(board, rect.board)
-		boardTitle.Position = UDim2.fromOffset(10, 4)
-		boardTitle.Size = UDim2.new(1, -20, 0, rect.board.titleH - 4)
-		boardTitle.TextSize = rect.font(13)
-		boardTitle.Visible = rect.board.maxRows > 0
-		for i, row in ipairs(boardRows) do
-			local r = row.label
-			if i <= rect.board.maxRows then
-				r.Position = UDim2.fromOffset(10, rect.board.titleH + (i - 1) * rect.board.rowH)
-				r.Size = UDim2.new(1, -20, 0, rect.board.rowH)
-				r.TextSize = rect.font(13)
-				r.Visible = row.used
-			else
-				r.Visible = false
-			end
-		end
 
 		-- goal + guide
 		place(goal, rect.goal)
@@ -2197,6 +2042,14 @@ function UI.create(cb)
 		return string.format("%.1f deg", v)
 	end
 
+	function ui.setWindStatus(windX, spreadRadius, predictedDistance, starterReachable, fartherReachable)
+		local arrow = (windX or 0) > 0.5 and "WIND RIGHT" or ((windX or 0) < -0.5 and "WIND LEFT" or "CALM WIND")
+		local spread = LaunchMath.spreadLabel(spreadRadius or 0)
+		local state = fartherReachable and "FAR NEST REACHABLE" or (starterReachable and "STARTER REACHABLE" or "OUT OF RANGE")
+		aimTitle.Text = string.format("AIM | %s %d | %s | %s", arrow, math.floor(math.abs(windX or 0) + 0.5), spread, state)
+		aimTitle.TextColor3 = spread == "Risky" and ORANGE or YELLOW
+	end
+
 	function ui.setAim(yaw, pitch, power)
 		yawLabel.Text = fmtAngle(yaw)
 		pitchLabel.Text = fmtAngle(pitch)
@@ -2215,10 +2068,6 @@ function UI.create(cb)
 	--- The touch surfaces' absolute rects, topmost last (the slider overlaps nothing, but the
 	--- ordering contract is what TouchInput.regionAt relies on). Empty when they are not shown, so
 	--- a desktop client simply has no touch regions to arbitrate.
-	--- Replace the visible board. `entries` is the server's list of {rank, name, score}.
-	--- The panel shows itself only when there is more than one player on the board: in a solo
-	--- session a one-row leaderboard is noise, and it would occupy space the aim panel needs.
-	--- `selfName` marks the local player's own row so they can find themselves at a glance.
 	--- Show which outfit the local player has on, and what the next press will switch to.
 	function ui.setCosmetic(name, blurb, nextName)
 		if not (outfitBtn and outfitLabel) then
@@ -2233,32 +2082,6 @@ function UI.create(cb)
 		end
 	end
 
-	function ui.setScoreboard(entries, selfName)
-		local n = (type(entries) == "table") and #entries or 0
-		local shown = 0
-		for i, row in ipairs(boardRows) do
-			local e = entries and entries[i]
-			if e and i <= BOARD_MAX_ROWS then
-				local mine = (selfName ~= nil and e.name == selfName)
-				row.label.Text = string.format("%d. %s  %s", e.rank or i, tostring(e.name or "?"), commas(e.score or 0))
-				row.label.TextColor3 = mine and YELLOW or WHITE
-				row.used = true
-				shown = shown + 1
-			else
-				row.label.Text = ""
-				row.used = false
-			end
-		end
-		boardRows.shown = shown
-		local laid = ui.layout
-		local room = laid and laid.board and laid.board.maxRows or 0
-		board.Visible = n > 1 and shown > 0 and room > 0
-		-- Rows are positioned by applyLayout, which also owns board.Visible=false while the panel
-		-- has nothing to show, so placement must be refreshed after the contents change.
-		if board.Visible then
-			applyLayoutNow()
-		end
-	end
 
 	function ui.touchRegions()
 		if not (touchPad.Visible or powerTrack.Visible) then
@@ -2296,15 +2119,14 @@ function UI.create(cb)
 		powerFill.Size = UDim2.fromOffset(math.max(0, math.floor(m.trackW * f)), powerFill.Size.Y.Offset)
 	end
 
-	function ui.setRun(distance, score)
+	function ui.setRun(distance)
 		distLabel.Text = string.format("%.1f", distance)
-		scoreLabel.Text = commas(score)
+		scoreLabel.Text = tostring(ui.bankedEggCount or 0)
 	end
 
-	function ui.setLiveRun(distance, score)
-		-- keeps coins / live score / distance on screen during flight (brief §4)
+	function ui.setLiveRun(distance)
+		-- Flight distance is informative; scoring and impact-chasing are retired.
 		distLabel.Text = string.format("%.1f", distance)
-		scoreLabel.Text = commas(score)
 	end
 
 	-- state: "Loading" | "Ready" | "Flying" | "Resolved"
@@ -2376,13 +2198,13 @@ function UI.create(cb)
 		if not ready or state == "Loading" then
 			launchBtn.Text = "LOADING..."
 		elseif state == "Flying" then
-			launchBtn.Text = "BUSTER IN FLIGHT"
+			launchBtn.Text = "AVATAR IN FLIGHT"
 		elseif not ui.launcherMode then
 			-- Exploring: the way to fire is to walk over and use the launcher, so the button says so
 			-- instead of pretending to launch from across the deck.
 			launchBtn.Text = "Use Launcher"
 		else
-			launchBtn.Text = "Launch Buster"
+			launchBtn.Text = "Launch to Nest"
 		end
 		ui.canLaunch = canLaunch
 
@@ -2405,7 +2227,7 @@ function UI.create(cb)
 		aimExit.Visible = showAim
 		resetBtn.Visible = (state ~= "Loading") and (state ~= "Resolved") and ui.launcherMode
 		shopBtn.Visible = not flying
-		progressionBtn.Visible = not flying
+		progressionBtn.Visible = false
 		petsBtn.Visible = not flying
 		infoBtn.Visible = not flying
 		prompt.Visible = (state == "Ready") and (not ui.launcherMode) and ui.nearLauncher == true
@@ -2429,6 +2251,8 @@ function UI.create(cb)
 		local p = Config.Progression
 		local level, pet, rebirths = snap.powerLevel or 0, snap.petTier or 0, snap.rebirths or 0
 		local coins = snap.coins or 0
+		ui.bankedEggCount = #(snap.bankedEggs or {})
+		scoreLabel.Text = tostring(ui.bankedEggCount)
 		confirmRebirth = false
 
 		-- Cannon Power card: separate current state from next purchase
@@ -2498,11 +2322,8 @@ function UI.create(cb)
 		local inv = snap.petInventory or {}
 		local maxInv = Config.PetDispenser and Config.PetDispenser.maxInventory or 24
 		dispBalance.Text = string.format("Coins: %s | Bag: %d/%d", commas(coins), #inv, maxInv)
-		local eqMult = snap.equippedPetMultiplier or 1
-		if eqMult <= 1 and (snap.petTier or 0) > 0 then
-			eqMult = 1 + snap.petTier * 0.25
-		end
-		petsSummary.Text = string.format("Active multiplier: x%.2f | Bag: %d/%d", eqMult, #inv, maxInv)
+		local perkText = snap.effectivePetPerk and snap.effectivePetPerk.label or "No pet equipped"
+		petsSummary.Text = string.format("Active perk: %s | Bag: %d/%d", perkText, #inv, maxInv)
 		for _, child in ipairs(petsListFrame:GetChildren()) do
 			child:Destroy()
 		end
@@ -2512,7 +2333,7 @@ function UI.create(cb)
 				local isEq = (snap.equippedPetUid == entry.uid)
 				local rowBtn = button(
 					petsListFrame,
-					string.format("%s (%s) | x%.2f coins | %s", pInfo.name, pInfo.rarity, pInfo.multiplier, isEq and "EQUIPPED (Tap to Unequip)" or "Tap to Equip"),
+					string.format("%s (%s) | %s | %s", pInfo.name, pInfo.rarity, pInfo.perkLabel or "No expedition perk", isEq and "EQUIPPED (Tap to Unequip)" or "Tap to Equip"),
 					isEq and GREEN or Color3.fromRGB(48, 56, 74),
 					14
 				)
@@ -2526,12 +2347,12 @@ function UI.create(cb)
 			end
 		end
 		petsListFrame.CanvasSize = UDim2.fromOffset(0, #inv * 44)
+		local activePerk = snap.effectivePetPerk and snap.effectivePetPerk.label or "No expedition pet equipped"
+		local incubating = snap.incubating and string.format("Incubating: %s (%ds)", snap.incubating.eggId, math.max(0, snap.incubating.startedAt + snap.incubating.duration - os.time())) or "Incubator: empty"
 		bestsText.Text = string.format(
-			"Best distance:  %.1f studs\nBest props hit:  %d\nBest score:  %s\nGolden Hardhat:  %s",
-			snap.best.distance,
-			snap.best.props,
-			commas(snap.best.score),
-			snap.hat and "UNLOCKED" or "locked (break the sign)"
+			"Banked eggs: %d\nIncubator: %s\nHatched creatures: %d\nActive pet perk: %s\nRun speed: %.1f",
+			#(snap.bankedEggs or {}), incubating, #(snap.hatchedCreatures or {}), activePerk,
+			snap.effectiveRunSpeed or 16
 		)
 		for _, id in ipairs(Config.Upgrades.order) do
 			local item = Config.Upgrades.items[id]
@@ -2541,20 +2362,8 @@ function UI.create(cb)
 			for p, pip in ipairs(row.pips) do
 				pip.BackgroundColor3 = (p <= tier) and YELLOW or GREY
 			end
-			local effectText
-			if id == "spring" then
-				effectText = string.format("Launch speed: %d studs/s", math.floor(LaunchMath.speed(tier) + 0.5))
-				if nextCost then
-					effectText = effectText .. string.format("  ->  %d", math.floor(LaunchMath.speed(tier + 1) + 0.5))
-				end
-			else
-				local list = (id == "rubber") and Config.Physics.dummy.elasticityByTier or Config.Physics.dummy.frictionByTier
-				local name = (id == "rubber") and "Bounciness" or "Sliding friction"
-				effectText = string.format("%s: %.2f", name, list[tier + 1])
-				if nextCost then
-					effectText = effectText .. string.format("  ->  %.2f", list[tier + 2])
-				end
-			end
+			local effectText = item.blurb or "Improves your expedition"
+			effectText = string.format("%s | Level %d/%d", effectText, tier, Config.Upgrades.maxTier)
 			row.effect.Text = effectText
 			if nextCost then
 				row.buy.Text = "BUY  " .. nextCost
@@ -2565,47 +2374,8 @@ function UI.create(cb)
 			end
 		end
 
-		-- Next objective. "Beat your best" on its own says nothing about HOW, so once the cheap
-		-- upgrades are gone the goal names the one concrete thing that would raise the score:
-		-- the next unbroken item on the board. Falls back to the next upgrade the wallet cannot
-		-- yet afford, then to a first score.
-		local springTier = snap.tiers.spring or 0
-		local nextUpgrade, nextCost = nil, nil
-		for _, id in ipairs(Config.Upgrades.order) do
-			local item = Config.Upgrades.items[id]
-			local tier = (snap.tiers and snap.tiers[id]) or 0
-			if tier < Config.Upgrades.maxTier then
-				nextUpgrade = item.name
-				nextCost = item.costs[tier + 1]
-				break
-			end
-		end
-		local best = snap.best or {}
-		local bestScore = best.score or 0
-		if springTier < 1 then
-			goalLabel.Text = string.format("Next: %s - %d coins (you have %d)", Config.Upgrades.items.spring.name, Config.Upgrades.items.spring.costs[1], snap.coins)
-		elseif not best.props or (best.props or 0) < 10 then
-			-- the reachable, specific goal: more props before you run out of speed
-			goalLabel.Text = string.format("Next: hit %d props in one run (best %d)", math.max((best.props or 0) + 1, 3), best.props or 0)
-		elseif bestScore > 0 and not (snap.hat or best.hat) then
-			goalLabel.Text = "Next: break the final sign for the Golden Hardhat"
-		elseif nextUpgrade and nextCost and snap.coins and snap.coins >= nextCost then
-			goalLabel.Text = string.format("Next: buy %s - affordable now", nextUpgrade)
-		elseif nextUpgrade and nextCost then
-			goalLabel.Text = string.format("Next: %s - %d coins (you have %d)", nextUpgrade, nextCost, snap.coins or 0)
-		elseif bestScore > 0 then
-			goalLabel.Text = string.format("Next: beat your best score of %s", commas(bestScore))
-		else
-			goalLabel.Text = "Next: set your first best score"
-		end
-
-		local springCost = Config.Upgrades.items.spring.costs[springTier + 1]
-		if springCost and snap.coins >= springCost then
-			ui.setShopHint(string.format("SHOP: %s available - %d coins", Config.Upgrades.items.spring.name, springCost))
-		else
-			ui.setShopHint(nil)
-		end
-
+		goalLabel.Text = string.format("Next trip: aim for a nest, recover an egg, and return safely. Wallet: %s coins.", commas(coins))
+		ui.setShopHint(nil)
 		ui.updateSaveStatus(snap.status)
 	end
 
@@ -2694,7 +2464,11 @@ function UI.create(cb)
 	end)
 
 	petsBtn.Activated:Connect(function()
-		setModal(petsModal.Visible and nil or "pets")
+		if petsModal.Visible then
+			setModal(nil)
+		else
+			setModal("pets")
+		end
 	end)
 	petsClose.Activated:Connect(function()
 		setModal(nil)
@@ -2710,12 +2484,17 @@ function UI.create(cb)
 		dispSkipBtn.Visible = false
 		setModal("dispenser")
 	end
-	function ui.closeDispenser()
+	function ui.stopAutoHatch(message)
 		autoActive = false
 		autoStartBtn.Text = "Start Auto"
-		if dispenserModal.Visible then
-			setModal(nil)
-		end
+		if message then dispStatus.Text = message end
+	end
+	function ui.dispenserIsOpen()
+		return dispenserModal.Visible == true
+	end
+	function ui.closeDispenser()
+		ui.stopAutoHatch()
+		if dispenserModal.Visible then setModal(nil) end
 	end
 	local function updateAutoLabel()
 		local costPer = (autoBatch == 3) and Config.PetDispenser.tripleCost or Config.PetDispenser.hatchCost
@@ -2782,7 +2561,7 @@ function UI.create(cb)
 		local names = {}
 		for _, entry in ipairs(res.hatched or {}) do
 			local p = Config.PetDispenser.pets[entry.id]
-			table.insert(names, p and string.format("%s (x%.2f)", p.name, p.multiplier) or entry.id)
+			table.insert(names, p and string.format("%s (%s)", p.name, p.perkLabel or "") or entry.id)
 			lastHatchedUid = entry.uid
 		end
 		dispStatus.Text = "Hatched: " .. table.concat(names, ", ")
@@ -2847,11 +2626,11 @@ function UI.create(cb)
 		end
 		guide.Visible = true
 		if guideStep == 0 then
-			guideLabel.Text = "1/3  Aim at the crates."
+			guideLabel.Text = "1/3  Aim for the starter nest."
 		elseif guideStep == 1 then
-			guideLabel.Text = "2/3  Launch Buster!"
+			guideLabel.Text = "2/3  Launch, grab an egg, then escape."
 		else
-			guideLabel.Text = "3/3  Buy a Heavy Spring upgrade."
+			guideLabel.Text = "3/3  Bank your egg and start its incubation."
 		end
 	end
 	guideClose.Activated:Connect(function()
@@ -2974,9 +2753,6 @@ function UI.create(cb)
 		end
 		resultExtra.Text = table.concat(extras, "  ")
 		resultExtra.Visible = resultExtra.Text ~= ""
-		-- Show "Try the Pins" after a crate-heavy run with zero pins
-		tryPins.Visible = (r.crates or 0) >= 4 and (r.pins or 0) == 0
-		tryPins.Text = "Try the Pins"
 		if ui.layout and ui.layout.result then
 			layoutResult(ui.layout, ui.layout.result)
 		end

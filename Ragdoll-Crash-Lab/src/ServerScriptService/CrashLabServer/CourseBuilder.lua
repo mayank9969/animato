@@ -1,9 +1,9 @@
 --!nocheck
 -- CourseBuilder.lua (ModuleScript)
--- Programmatically builds one lane of CRASHYARD from primitives (no paid assets):
---   buildStatic(lane)  : floor, walls, launcher, spawn, boards, roadside zone boards, cones, pads (built once per lane)
---   buildProps(lane)   : the breakable stuff (15 crates, 10 pins, the sign) - rebuilt on every reset
--- All distances are "d" = studs forward of the launch origin; lane-local forward is -Z.
+-- Builds one private Egg Retrieval expedition lane from primitive parts (no paid assets):
+--   buildStatic(lane) : hub, cannon, dispenser, nests, guardians, safe gate, treadmill, hatchery
+--   buildProps(lane)  : intentionally empty; there are no breakable crash targets in this mode.
+-- Distances are studs forward of the cannon; lane-local forward is -Z.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -15,92 +15,12 @@ local Build = require(script.Parent.Build)
 local C = Build.Colors
 local CourseBuilder = {}
 
--- Forward declaration: buildStatic calls this, but it is DEFINED further down next to the other
--- decor helpers. A `local function` later in the file would not be visible at the call site, so the
--- call would silently hit a nil global.
-local buildAbsurdProps
-
 local function at(lane, x, y, d)
 	return lane.cf * CFrame.new(x, y, -d)
 end
 
--- Unit vector pointing down the course (direction of travel) for a lane.
--- The lane looks along -Z, so this is -LookVector. Used to face roadside signage.
-local function laneForward(lane)
-	local cf = lane.cf
-	return cf, -cf.LookVector
-end
-
-local function physProps(p)
-	return PhysicalProperties.new(p.density, p.friction, p.elasticity, 1, 1)
-end
-
 ---------------------------------------------------------------------
--- Cones, zone boards, info boards
----------------------------------------------------------------------
-local function buildCone(parent, lane, x, d)
-	local deco = Build.decor
-	Build.part(parent, "ConeBase", Vector3.new(2.6, 0.3, 2.6), at(lane, x, 0.15, d), C.Orange, Enum.Material.SmoothPlastic, deco())
-	Build.upright(parent, "ConeLow", 1.3, 2.0, at(lane, x, 0.95, d), C.Orange, Enum.Material.SmoothPlastic, deco())
-	Build.upright(parent, "ConeBand", 0.6, 1.6, at(lane, x, 1.9, d), C.White, Enum.Material.SmoothPlastic, deco())
-	Build.upright(parent, "ConeTop", 1.2, 1.1, at(lane, x, 2.8, d), C.Orange, Enum.Material.SmoothPlastic, deco())
-end
-
--- Zone name board, roadside only: OUTSIDE the side wall (setback >= 2 clears the 2-stud wall
--- footprint), tall enough to read over it, and turned to face the incoming player. Nothing
--- decorative may cross the chase camera's line of sight down the course (brief §6).
---
--- FACING (this was a live startup bug, so the type is stated explicitly):
---   * at(lane, x, y, d) returns a CFrame, not a Vector3. CFrame.lookAt requires POSITIONS.
---     Passing a CFrame raised "invalid argument #1 to 'lookAt' (Vector3 expected, got CFrame)"
---     and killed the whole lane build, so nothing spawned.
---   * Part.Front is the part's -Z. The board's -Z must point back up the course, i.e. against
---     the direction of travel, so that NormalId.Front (where the text is) faces the player who
---     is approaching from behind. So the lookAt target is boardPos PLUS the travel direction.
---   * A board left unrotated already satisfies this (lane.cf * CFrame.new(...) inherits the lane
---     orientation, whose -Z is down-course, so its +Z points back at the launcher). lookAt
---     states the same rotation explicitly; both produce the identical CFrame here, which
---     tests/coursebuilder_test_body.lua asserts.
-local function buildZoneBoard(parent, lane, d, text, color, side)
-	local ZB = Config.Course.zoneBoardSize
-	local hw = Config.Course.halfWidth
-	local sideSign = side or -1 -- -1 = left of the course, +1 = right
-	-- x is measured OUTWARD from the road edge: the board never overlaps the playable surface
-	local x = sideSign * (hw + ZB.setback + ZB.width / 2)
-	local y = ZB.height / 2 + 4
-	local laneCF, forward = laneForward(lane) -- forward = down-course unit vector (Vector3)
-	local boardPos = (laneCF * CFrame.new(x, y, -d)).Position -- world position, Vector3
-	-- lookAt makes the part's -Z point AT the target. Aiming at boardPos + forward turns -Z back
-	-- up the course, which puts the printed Front face towards the approaching player.
-	local faceCF = CFrame.lookAt(boardPos, boardPos + forward)
-	Build.part(parent, "ZonePostA", Vector3.new(1.2, ZB.postHeight, 1.2), at(lane, x - ZB.width / 2 + 2, ZB.postHeight / 2, d), C.DarkBlue, Enum.Material.Metal)
-	Build.part(parent, "ZonePostB", Vector3.new(1.2, ZB.postHeight, 1.2), at(lane, x + ZB.width / 2 - 2, ZB.postHeight / 2, d), C.DarkBlue, Enum.Material.Metal)
-	Build.part(parent, "ZoneBoardTrim", Vector3.new(ZB.width + 1.2, ZB.height + 1.2, 0.5), faceCF, color, Enum.Material.Metal)
-	local face = Build.part(parent, "ZoneBoard", Vector3.new(ZB.width, ZB.height, 0.8), faceCF, C.DarkBlue, Enum.Material.SmoothPlastic)
-	local label = Build.surfaceText(face, Enum.NormalId.Front, text, 40, color, Enum.Font.GothamBold)
-	label.TextWrapped = true
-	return label
-end
-
-local function buildBoard(parent, lane, name, x, d, title)
-	Build.part(parent, name .. "Post1", Vector3.new(1.2, 8, 1.2), at(lane, x - 6, 4, d + 1), C.DarkBlue, Enum.Material.Metal)
-	Build.part(parent, name .. "Post2", Vector3.new(1.2, 8, 1.2), at(lane, x + 6, 4, d + 1), C.DarkBlue, Enum.Material.Metal)
-	Build.part(parent, name .. "Frame", Vector3.new(17.4, 11.4, 0.6), at(lane, x, 11, d + 0.5), C.Yellow, Enum.Material.Metal)
-	local face = Build.part(parent, name, Vector3.new(16, 10, 0.8), at(lane, x, 11, d), C.DarkBlue, Enum.Material.SmoothPlastic)
-	local label = Build.surfaceText(face, Enum.NormalId.Back, title, 40, C.White, Enum.Font.GothamBold)
-	label.TextXAlignment = Enum.TextXAlignment.Left
-	label.TextYAlignment = Enum.TextYAlignment.Top
-	local pad = Instance.new("UIPadding")
-	pad.PaddingLeft = UDim.new(0, 24)
-	pad.PaddingTop = UDim.new(0, 18)
-	pad.PaddingRight = UDim.new(0, 18)
-	pad.PaddingBottom = UDim.new(0, 12)
-	pad.Parent = label
-	return label
-end
-
----------------------------------------------------------------------
--- Launcher
+-- Launcher and vending machine
 ---------------------------------------------------------------------
 local function buildLauncher(root, lane)
 	local L = Config.Launcher
@@ -229,7 +149,7 @@ function CourseBuilder.aimLauncher(lane, yaw, pitch)
 	end
 end
 
--- Upgrades visibly change the launcher: orange spring coils, red bumpers, yellow gears.
+-- Cannon Power visibly adds orange coil segments; Luck affects the preview band in the aim UI.
 function CourseBuilder.updateLauncherVisuals(lane, tiers)
 	if not lane.barrel or not lane.barrel.Parent then
 		return
@@ -242,7 +162,7 @@ function CourseBuilder.updateLauncherVisuals(lane, tiers)
 	lane.launcherUpgrades:ClearAllChildren()
 
 	local pivotCF = lane.barrel.PrimaryPart.CFrame
-	for i = 1, (tiers.spring or 0) * 3 do
+	for i = 1, (tiers.power or 0) * 3 do
 		Build.alongZ(
 			lane.barrel,
 			"Upg_Coil" .. i,
@@ -254,409 +174,157 @@ function CourseBuilder.updateLauncherVisuals(lane, tiers)
 			{ CollisionGroup = "Launcher" }
 		)
 	end
-	for i = 1, (tiers.rubber or 0) do
-		for _, side in ipairs({ -1, 1 }) do
-			Build.ball(
-				lane.launcherUpgrades,
-				"RubberBumper",
-				3,
-				at(lane, side * 9.8, 1.5, 2.5 + (i - 1) * 3.3),
-				C.Red,
-				Enum.Material.SmoothPlastic,
-				{ CollisionGroup = "Launcher" }
-			)
-		end
-	end
-	for i = 1, (tiers.bearings or 0) do
-		for _, side in ipairs({ -1, 1 }) do
-			Build.cylinder(
-				lane.launcherUpgrades,
-				"BearingGear",
-				1,
-				3.2,
-				at(lane, side * 8.5, 1.8, -6.5 + (i - 1) * 3.4),
-				C.Yellow,
-				Enum.Material.Metal,
-				{ CollisionGroup = "Launcher" }
-			)
-		end
-	end
+
 end
 
 ---------------------------------------------------------------------
 -- Boards (text updated from player state)
 ---------------------------------------------------------------------
-function CourseBuilder.updateBoards(lane, snap)
-	if not lane.boards or not snap then
-		return
-	end
-	local lines = { "COINS: " .. snap.coins }
-	for _, id in ipairs(Config.Upgrades.order) do
-		local item = Config.Upgrades.items[id]
-		local tier = snap.tiers[id] or 0
-		local nextCost = item.costs[tier + 1]
-		lines[#lines + 1] = string.format("%s  T%d/%d  %s", item.name, tier, Config.Upgrades.maxTier, nextCost and ("next: " .. nextCost) or "MAX")
-	end
-	lines[#lines + 1] = "Buy in the UPGRADES menu"
-	lane.boards.upgrade.Text = table.concat(lines, "\n")
-
-	local b = snap.best
-	lane.boards.best.Text = table.concat({
-		"PERSONAL BESTS",
-		string.format("Distance: %.1f studs", b.distance),
-		string.format("Props hit: %d", b.props),
-		string.format("Score: %d", b.score),
-		snap.hat and "Golden Hardhat: UNLOCKED" or "Break the sign for a Golden Hardhat",
-	}, "\n")
+function CourseBuilder.updateBoards(_lane, _snap)
+	-- No crash score boards exist in the redesigned hub.
 end
 
 ---------------------------------------------------------------------
 -- Static course
 ---------------------------------------------------------------------
 function CourseBuilder.buildStatic(lane)
-	local course = Config.Course
-	local hw = course.halfWidth
+	-- Egg retrieval world: a compact, private expedition lane with visible destinations.
 	local root = Instance.new("Folder")
 	root.Name = "Static"
 	root.Parent = lane.folder
 	lane.static = root
+	lane.nests = {}
+	lane.expedition = { carried = {}, state = "Hub" }
 
-	local g = Config.Physics.ground
-	local groundProps = PhysicalProperties.new(g.density, g.friction, g.elasticity, 1, 1)
-	local decor = Build.decor
-
-	-- floor segments (top surface at y = 0)
-	for i, seg in ipairs(course.floorSegments) do
-		Build.part(
-			root,
-			"Floor" .. i,
-			Vector3.new(hw * 2, 2, seg.to - seg.from),
-			at(lane, 0, -1, (seg.from + seg.to) / 2),
-			seg.color,
-			seg.material,
-			{ CustomPhysicalProperties = groundProps }
-		)
+	local function worldPart(parent, name, size, cf, color, material, collide)
+		return Build.part(parent, name, size, cf, color, material or Enum.Material.SmoothPlastic, {
+			CanCollide = collide ~= false,
+			Anchored = true,
+		})
 	end
-
-	-- side walls with yellow caps, back walls
-	local length = course.endD - course.startD
-	local midD = (course.startD + course.endD) / 2
-	for _, side in ipairs({ -1, 1 }) do
-		Build.part(root, "Wall", Vector3.new(2, course.wallHeight, length), at(lane, side * (hw + 1), course.wallHeight / 2, midD), C.Blue, Enum.Material.Metal)
-		Build.part(root, "WallCap", Vector3.new(2.4, 1, length), at(lane, side * (hw + 1), course.wallHeight + 0.5, midD), C.Yellow, Enum.Material.Metal)
-		-- painted yellow edge line + dashed centre line segments
-		Build.part(root, "EdgeLine", Vector3.new(1, 0.1, length - 2), at(lane, side * (hw - 3), 0.05, midD), C.Yellow, Enum.Material.SmoothPlastic, decor())
-	end
-	Build.part(root, "EndWall", Vector3.new(hw * 2 + 4, 16, 2), at(lane, 0, 8, course.endD + 2), C.Blue, Enum.Material.Metal)
-	Build.part(root, "EndWallCap", Vector3.new(hw * 2 + 4, 1, 2.4), at(lane, 0, 16.5, course.endD + 2), C.Yellow, Enum.Material.Metal)
-	Build.part(root, "DeckBackWall", Vector3.new(hw * 2 + 4, 10, 2), at(lane, 0, 5, course.startD - 1), C.Blue, Enum.Material.Metal)
-	for d = 48, 330, 14 do
-		Build.part(root, "CentreDash", Vector3.new(0.8, 0.1, 6), at(lane, 0, 0.06, d), C.Yellow, Enum.Material.SmoothPlastic, decor())
-	end
-
-	-- control deck: launcher, spawn, console, boards
-	buildLauncher(root, lane)
-
-	-- Stage 5 absurd decor. Built with the STATIC layer, not the props layer, because it must
-	-- survive a retry rather than be torn down and rebuilt with the breakables.
-	buildAbsurdProps(root, lane)
-
-	local L = Config.Launcher
-	local spawn = Instance.new("SpawnLocation")
-	spawn.Name = "ControlSpawn"
-	spawn.Size = Vector3.new(10, 1, 10)
-	spawn.CFrame = at(lane, L.spawnX, 0.5, L.spawnD)
-	spawn.Anchored = true
-	spawn.Neutral = true
-	spawn.Duration = 0
-	spawn.Color = C.Yellow
-	spawn.Material = Enum.Material.Metal
-	spawn.TopSurface = Enum.SurfaceType.Smooth
-	for _, child in ipairs(spawn:GetChildren()) do
-		if child:IsA("Decal") or child:IsA("Texture") then
-			child:Destroy()
+	local floorColor = Color3.fromRGB(90, 145, 112)
+	worldPart(root, "HubGround", Vector3.new(100, 2, 76), at(lane, 0, -1, 0), Color3.fromRGB(105, 155, 118), Enum.Material.Grass)
+	worldPart(root, "Trail", Vector3.new(26, 0.25, 245), at(lane, 0, 0.1, 126), Color3.fromRGB(190, 166, 115), Enum.Material.Ground)
+	worldPart(root, "StarterClearing", Vector3.new(84, 0.3, 60), at(lane, 0, 0.15, 96), Color3.fromRGB(115, 166, 126), Enum.Material.Grass)
+	worldPart(root, "FarClearing", Vector3.new(56, 0.3, 48), at(lane, 12, 0.15, 176), Color3.fromRGB(86, 137, 151), Enum.Material.Grass)
+	-- Low trail-edge stones keep the path readable without trapping a near miss.
+	for _, d in ipairs({ 40, 70, 110, 145, 190, 210 }) do
+		for _, x in ipairs({ -17, 17 }) do
+			worldPart(root, "TrailStone", Vector3.new(2, 1.2, 5), at(lane, x, 0.55, d), Color3.fromRGB(110, 112, 102), Enum.Material.Slate, false)
 		end
 	end
+
+	buildLauncher(root, lane)
+	local L = Config.Launcher
+	local spawn = Instance.new("SpawnLocation")
+	spawn.Name = "HubSpawn"
+	spawn.Size = Vector3.new(10, 1, 10)
+	spawn.CFrame = at(lane, L.spawnX, 0.5, L.spawnD)
+	spawn.Anchored, spawn.Neutral, spawn.Duration = true, true, 0
+	spawn.Color, spawn.Material = Color3.fromRGB(252, 210, 70), Enum.Material.Metal
 	spawn.Parent = root
 	lane.spawnPart = spawn
 	lane.spawnCF = spawn.CFrame * CFrame.new(0, 3.5, 0)
 
-	Build.part(root, "ConsoleBody", Vector3.new(8, 3, 3.5), at(lane, L.spawnX, 2.5, 1.5), C.Blue, Enum.Material.Metal)
-	local screen = Build.part(root, "ConsoleScreen", Vector3.new(7, 3.2, 0.4), at(lane, L.spawnX, 5, 1.2), C.Black, Enum.Material.SmoothPlastic, decor())
-	local hint = Build.surfaceText(screen, Enum.NormalId.Back, "BUSTER CONTROLS\nAim, then LAUNCH!", 40, C.Green, Enum.Font.GothamBold)
-	hint.TextWrapped = true
-
-	-- Information boards: at the spawn end, LEFT of the launcher, angled to face the player.
-	-- The Shop UI is the authoritative purchase interface, so these only summarise.
-	lane.boards = {
-		upgrade = buildBoard(root, lane, "UpgradeBoard", -(course.halfWidth - 12), -16, "UPGRADE BAY"),
-		best = buildBoard(root, lane, "BestBoard", -(course.halfWidth - 12), -6, "PERSONAL BESTS"),
-	}
-	local safety = Build.part(root, "SafetyThird", Vector3.new(24, 6, 0.6), at(lane, 0, 4, course.startD + 1), C.Yellow, Enum.Material.Metal, decor())
-	Build.surfaceText(safety, Enum.NormalId.Front, "SAFETY THIRD!", 30, C.Black)
-
-	-- zone name boards, roadside only (no decorative structure over the flight path)
-	for i, board in ipairs(course.zoneBoards) do
-		-- alternate sides: left, right, left. Keeps both walls legible and never crowds one edge.
-		local side = (i % 2 == 0) and 1 or -1
-		buildZoneBoard(root, lane, board.d, board.text, board.color, side)
+	local function addPrompt(part, action, object, hold)
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.ActionText = action
+		prompt.ObjectText = object
+		prompt.KeyboardKeyCode = Enum.KeyCode.E
+		prompt.HoldDuration = hold or 0
+		prompt.MaxActivationDistance = 11
+		prompt.RequiresLineOfSight = false
+		prompt.Parent = part
+		return prompt
 	end
-
-	-- cones along both sides
-	for _, side in ipairs({ -1, 1 }) do
-		for d = 10, 330, 30 do
-			buildCone(root, lane, side * (hw - 6), d)
+	-- Starter and distant nests, with large readable landmarks, visible eggs, and individual guardians.
+	for _, id in ipairs(Config.Nests.order) do
+		local spec = Config.Nests.items[id]
+		local nest = Instance.new("Model")
+		nest.Name = "Nest_" .. id
+		nest:SetAttribute("NestId", id)
+		nest.Parent = root
+		local center = at(lane, spec.x, 0, spec.d)
+		if id == "farther" then
+			-- Two readable exits: the direct narrow crossing is quickest and exposes the carrier to
+			-- the guardian; the outer loop takes longer but gives room to dodge and recover.
+			local risky = worldPart(root, "RiskyExitPath", Vector3.new(5, 0.35, 42), at(lane, 9, 0.35, 155) * CFrame.Angles(0, math.rad(31), 0), Color3.fromRGB(221, 111, 68), Enum.Material.WoodPlanks, false)
+			local safeA = worldPart(root, "SafeExitOuter", Vector3.new(8, 0.35, 24), at(lane, 25, 0.35, 165), Color3.fromRGB(94, 190, 146), Enum.Material.WoodPlanks, false)
+			local safeB = worldPart(root, "SafeExitReturn", Vector3.new(8, 0.35, 44), at(lane, 15, 0.35, 140) * CFrame.Angles(0, math.rad(-25), 0), Color3.fromRGB(94, 190, 146), Enum.Material.WoodPlanks, false)
+			for _, item in ipairs({ risky, safeA, safeB }) do item.CanCollide = true end
+			local riskySign = worldPart(root, "RiskyRouteSign", Vector3.new(8, 3, 0.4), at(lane, 3, 2, 134), Color3.fromRGB(117, 52, 35), Enum.Material.SmoothPlastic, false)
+			Build.surfaceText(riskySign, Enum.NormalId.Front, "SHORT / RISKY", 18, Color3.fromRGB(255, 224, 160), Enum.Font.GothamBold)
+			local safeSign = worldPart(root, "SafeRouteSign", Vector3.new(8, 3, 0.4), at(lane, 25, 2, 140), Color3.fromRGB(35, 110, 76), Enum.Material.SmoothPlastic, false)
+			Build.surfaceText(safeSign, Enum.NormalId.Front, "LONG / SAFER", 18, Color3.fromRGB(220, 255, 220), Enum.Font.GothamBold)
 		end
+		local platform = worldPart(nest, "NestRing", Vector3.new(spec.radius * 2, 0.5, spec.radius * 2), center * CFrame.new(0, 0.35, 0), id == "starter" and Color3.fromRGB(78, 174, 102) or Color3.fromRGB(76, 155, 200), Enum.Material.Slate)
+		platform.Shape = Enum.PartType.Cylinder
+		platform.CFrame = platform.CFrame * CFrame.Angles(0, 0, math.rad(90))
+		local egg = worldPart(nest, "Egg", Vector3.new(4, 5, 4), center * CFrame.new(0, 3, 0), id == "starter" and Color3.fromRGB(105, 222, 134) or Color3.fromRGB(116, 220, 245), Enum.Material.Neon, false)
+		egg.Shape = Enum.PartType.Ball
+		egg:SetAttribute("NestId", id)
+		local prompt = addPrompt(egg, "Take Egg", spec.eggName, 0.3)
+		local guardian = Instance.new("Model")
+		guardian.Name = "Guardian_" .. id
+		guardian:SetAttribute("NestId", id)
+		guardian.Parent = root
+		local body = worldPart(guardian, "Body", Vector3.new(5, 6, 4), center * CFrame.new(0, 3, -9), Color3.fromRGB(145, 92, 62), Enum.Material.Wood, false)
+		body.Shape = Enum.PartType.Ball
+		guardian.PrimaryPart = body
+		worldPart(guardian, "Eyes", Vector3.new(3, 0.7, 0.5), body.CFrame * CFrame.new(0, 0.7, -2.0), Color3.fromRGB(255, 218, 70), Enum.Material.Neon, false)
+		local sign = worldPart(nest, "NestSign", Vector3.new(12, 3, 0.5), center * CFrame.new(0, 5, spec.radius - 2), Color3.fromRGB(25, 46, 69), Enum.Material.SmoothPlastic, false)
+		Build.surfaceText(sign, Enum.NormalId.Front, string.format("%s\n%s  |  %d coins/min", spec.name, spec.eggName, spec.coinRate * 60), 22, Color3.new(1,1,1), Enum.Font.GothamBold)
+		lane.nests[id] = { model = nest, egg = egg, prompt = prompt, guardian = guardian, spec = spec, available = true }
 	end
 
+	-- Safe return gate, treadmill, and one personal incubator plot are part of this private lane.
+	local gate = worldPart(root, "SafeReturnGate", Vector3.new(14, 9, 2), at(lane, 0, 4.5, -30), Color3.fromRGB(66, 220, 155), Enum.Material.Neon, false)
+	gate:SetAttribute("ExpeditionAction", "return")
+	addPrompt(gate, "Bank Eggs", "SAFE RETURN GATE", 0)
+	local treadmill = worldPart(root, "Treadmill", Vector3.new(12, 1, 7), at(lane, 26, 0.5, -4), Color3.fromRGB(46, 62, 80), Enum.Material.Metal)
+	Build.surfaceText(treadmill, Enum.NormalId.Top, "TREADMILL | TRAIN RUN SPEED", 18, Color3.fromRGB(255, 255, 255), Enum.Font.GothamBold)
+	treadmill:SetAttribute("ExpeditionAction", "train")
+	addPrompt(treadmill, "Train", "TREADMILL (+0.5 SPEED)", 1)
+	local plot = worldPart(root, "HatcheryPlot", Vector3.new(22, 0.5, 16), at(lane, -30, 0.25, -4), Color3.fromRGB(142, 111, 76), Enum.Material.WoodPlanks)
+	Build.surfaceText(plot, Enum.NormalId.Top, "PERSONAL HATCHERY | BANK EGG -> INCUBATE -> COLLECT", 16, Color3.fromRGB(255, 245, 208), Enum.Font.GothamBold)
+	plot:SetAttribute("ExpeditionAction", "hatchery")
+	local incubator = worldPart(root, "Incubator", Vector3.new(6, 5, 6), at(lane, -30, 2.75, -4), Color3.fromRGB(90, 196, 218), Enum.Material.Glass, false)
+	incubator:SetAttribute("ExpeditionAction", "hatchery")
+	local hatchGui = Instance.new("BillboardGui")
+	hatchGui.Name = "HatcheryDisplay"
+	hatchGui.Size = UDim2.fromOffset(220, 54)
+	hatchGui.StudsOffset = Vector3.new(0, 4, 0)
+	hatchGui.AlwaysOnTop = false
+	hatchGui.Parent = incubator
+	local hatchText = Instance.new("TextLabel")
+	hatchText.Name = "Status"
+	hatchText.Size = UDim2.fromScale(1, 1)
+	hatchText.BackgroundColor3 = Color3.fromRGB(22, 38, 56)
+	hatchText.BackgroundTransparency = 0.15
+	hatchText.TextColor3 = Color3.fromRGB(230, 250, 255)
+	hatchText.TextScaled = true
+	hatchText.Font = Enum.Font.GothamBold
+	hatchText.Text = "INCUBATOR EMPTY"
+	hatchText.Parent = hatchGui
+	addPrompt(incubator, "Start / Collect", "PERSONAL INCUBATOR", 0.2)
+	local coinCollector = worldPart(root, "CoinCollector", Vector3.new(5, 3, 5), at(lane, -39, 1.5, -4), Color3.fromRGB(255, 205, 45), Enum.Material.Metal, false)
+	coinCollector:SetAttribute("ExpeditionAction", "collect")
+	addPrompt(coinCollector, "Collect Coins", "HATCHERY INCOME", 0)
 
-	-- Bowling Yard: painted lane
-	Build.part(root, "PinLane", Vector3.new(30, 0.1, 80), at(lane, 0, 0.06, 196), Color3.fromRGB(235, 195, 135), Enum.Material.SmoothPlastic, decor())
-	for i = 0, 3 do
-		Build.part(root, "PinLaneArrow", Vector3.new(1.2, 0.1, 8), at(lane, 0, 0.08, 158 + i * 5) , C.Red, Enum.Material.SmoothPlastic, decor())
-	end
-
-	-- Bullseye Basin: landing pads + beacons
-	for _, pad in ipairs(course.pads) do
-		local bonus = Config.Scoring.landing[pad.name]
-		Build.upright(root, pad.name .. "Pad", 0.5, pad.radius * 2, at(lane, 0, 0.25, pad.d), pad.color, Enum.Material.SmoothPlastic)
-		Build.upright(root, pad.name .. "PadRing", 0.6, pad.radius * 1.1, at(lane, 0, 0.3, pad.d), C.White, Enum.Material.SmoothPlastic, decor())
-		Build.upright(root, pad.name .. "PadCore", 0.7, pad.radius * 0.45, at(lane, 0, 0.35, pad.d), pad.color, Enum.Material.SmoothPlastic, decor())
-		local poleX = pad.radius + 3
-		Build.part(root, pad.name .. "Pole", Vector3.new(1, 30, 1), at(lane, poleX, 15, pad.d), C.Concrete, Enum.Material.Metal, decor())
-		Build.part(root, pad.name .. "Flag", Vector3.new(8, 4, 0.4), at(lane, poleX - 4.5, 28, pad.d), pad.color, Enum.Material.Fabric, decor())
-		-- compact pad name on the pad itself: readable, never in the camera's way
-		local padLabel = Build.surfaceText(
-			Build.part(root, pad.name .. "Sign", Vector3.new(10, 3, 0.4), at(lane, -(pad.radius + 7), 2.4, pad.d), C.DarkBlue, Enum.Material.SmoothPlastic),
-			Enum.NormalId.Right,
-			string.upper(pad.name),
-			30,
-			pad.color,
-			Enum.Font.GothamBold
-		)
-		padLabel.TextWrapped = true
-	end
-end
-
----------------------------------------------------------------------
--- Breakable props (rebuilt each reset). Everything starts anchored so the lane is perfectly still
--- until a launch; crates and pins are released at launch, the sign stays put until it is broken.
----------------------------------------------------------------------
-
----------------------------------------------------------------------
--- Absurd decor (Stage 5): roadside nonsense for the crash lab's identity.
---
--- EVERY part here is decorative: Massless, CanCollide false, outside the playable width, and
--- NOT added to lane.props. Nothing in this section can be hit, scored, or stepped on, so it
--- cannot interfere with a launch, a retry or the physics of a run.
----------------------------------------------------------------------
-local function box(parent, name, size, cf, color, material)
-	return Build.part(parent, name, size, cf, color, material or Enum.Material.SmoothPlastic,
-		{ Massless = true, CanCollide = false, CanQuery = false })
-end
-
-function buildAbsurdProps(root, lane)
-	-- the playable edge, so nothing here can ever be touched
-	local edge = Config.Course.halfWidth + 4
-
-	-- 1. a stack of "safety inspection" traffic cones that fell over, on the left
-	box(root, "ConePile_A", Vector3.new(2.6, 0.5, 2.6), at(lane, -edge, 0.25, 52), C.Orange)
-	box(root, "ConePile_B", Vector3.new(2.2, 0.5, 2.2), at(lane, -edge - 1.2, 0.25, 54), C.Orange)
-	box(root, "ConePile_C", Vector3.new(1.8, 0.5, 1.8), at(lane, -edge + 0.8, 0.7, 53), C.Yellow)
-
-	-- 2. a "PREMIUM TECHNOLOGY" crate that is obviously just a box with a sticker, on the right
-	box(root, "PremiumCrate", Vector3.new(3.0, 3.0, 3.0), at(lane, edge, 1.5, 88), Color3.fromRGB(184, 138, 84))
-	box(root, "PremiumSticker", Vector3.new(1.6, 0.5, 0.1), at(lane, edge, 2.4, 88 - 1.52), Color3.fromRGB(245, 76, 86))
-	box(root, "PremiumCrateLid", Vector3.new(3.2, 0.25, 3.2), at(lane, edge, 3.1, 88), Color3.fromRGB(200, 154, 96))
-
-	-- 3. a "do not touch" button on a plinth, with the button missing, on the left
-	box(root, "Plinth", Vector3.new(2.6, 3.2, 2.6), at(lane, -edge, 1.6, 112), C.Concrete)
-	box(root, "PlinthTop", Vector3.new(3.0, 0.25, 3.0), at(lane, -edge, 3.3, 112), C.Black)
-	box(root, "ButtonHole", Vector3.new(1.2, 0.3, 1.2), at(lane, -edge, 3.45, 112), Color3.fromRGB(60, 60, 66))
-
-	-- 4. a giant inflatable banana, slightly deflated, on the right
-	local banana = Instance.new("Model")
-	banana.Name = "InflatableBanana"
-	banana.Parent = root
-	local bx, bd = edge, 146
-	box(banana, "BananaBody", Vector3.new(1.8, 5.4, 1.8), at(lane, bx, 3.0, bd) * CFrame.Angles(0, 0, math.rad(-12)), C.Yellow)
-	box(banana, "BananaBend", Vector3.new(1.6, 2.2, 1.6), at(lane, bx - 0.8, 6.2, bd) * CFrame.Angles(0, 0, math.rad(-38)), C.Yellow)
-	box(banana, "BananaTip", Vector3.new(0.7, 0.9, 0.7), at(lane, bx - 1.9, 7.2, bd), Color3.fromRGB(107, 71, 26))
-	box(banana, "BananaMelt", Vector3.new(5.0, 0.35, 4.4), at(lane, bx - 0.7, 0.2, bd + 1.6), C.Yellow)
-
-	-- 5. a "CLIPBOARD" leaning on the wall at the end, someone's lost paperwork
-	box(root, "LostClipboard", Vector3.new(2.4, 3.2, 0.2), at(lane, -edge, 1.7, 200) * CFrame.Angles(0, 0, math.rad(8)), C.White)
-	box(root, "LostClipboardClip", Vector3.new(1.0, 0.4, 0.25), at(lane, -edge, 3.2, 200), C.Black)
-	box(root, "LostClipboardNote", Vector3.new(1.8, 2.0, 0.05), at(lane, -edge, 1.6, 200 + 0.12), Color3.fromRGB(230, 230, 224))
-
-	-- 6. a single traffic cone, upright, in the middle of nowhere, as a landmark
-	box(root, "LonelyCone", Vector3.new(2.4, 0.4, 2.4), at(lane, edge, 0.2, 232), C.Orange)
-	box(root, "LonelyConeBody", Vector3.new(1.4, 2.4, 1.4), at(lane, edge, 1.4, 232), C.Orange)
-	box(root, "LonelyConeBand", Vector3.new(1.5, 0.4, 1.5), at(lane, edge, 1.8, 232), C.White)
+	lane.boards = nil -- old score boards are not built in the redesign.
 end
 
 function CourseBuilder.buildProps(lane)
-	local P = Config.Props
-	local folder = lane.propsFolder
 	lane.props = {}
-
-	-- 15 crates in three pyramid stacks (3 + 2 each), one stack per REWARD TIER (Stage 3).
-	--
-	-- The tier is resolved here, server-side, from the stack's position on the course, and its
-	-- value is stamped onto the model as an attribute. RunController reads that attribute back on
-	-- impact, so the reward for a crate is decided by where the crate IS, not by anything a client
-	-- sends. A mistyped stack falls back to the nearest tier rather than to a free crate.
-	local size = P.crateSize
-	local layout = { { -1, 0 }, { 0, 0 }, { 1, 0 }, { -0.5, 1 }, { 0.5, 1 } }
-	local tiers = Config.Scoring.crateTiers
-	local n = 0
-	for si, stack in ipairs(Config.Course.crateStacks) do
-		local tierIndex = math.clamp(stack.tier or si, 1, #tiers)
-		local tier = tiers[tierIndex]
-		local tierColor = C[tier.color] or C.Red
-		for _, slot in ipairs(layout) do
-			n = n + 1
-			local id = string.format("Crate_%d_%d", si, n)
-			local x = stack.x + slot[1] * (size + 0.04)
-			local y = size / 2 + 0.02 + slot[2] * (size + 0.04)
-			local cf = at(lane, x, y, stack.d)
-			local model = Instance.new("Model")
-			model.Name = id
-			-- COLOUR IS THE TIER. A near crate is red, a mid crate orange, a far crate purple, so
-			-- the value is readable across the yard before impact, with the band count as a second
-			-- cue for anyone who cannot rely on colour alone.
-			local body = Build.part(
-				model,
-				"Body",
-				Vector3.new(size, size, size),
-				cf,
-				tierColor,
-				Enum.Material.SmoothPlastic,
-				{ CustomPhysicalProperties = physProps(P.crate) }
-			)
-			local band = Build.part(model, "Band", Vector3.new(size + 0.1, size * 0.22, size + 0.1), cf, C.Yellow, Enum.Material.SmoothPlastic, { CanCollide = false, Massless = true })
-			Build.weld(body, band)
-			-- one yellow stripe per tier: 1 = near, 2 = mid, 3 = far
-			for k = 2, tierIndex do
-				local stripe = Build.part(
-					model,
-					"Stripe" .. k,
-					Vector3.new(size + 0.12, size * 0.12, size + 0.12),
-					cf * CFrame.new(0, (k - 2) * size * 0.34 - size * 0.24, 0),
-					C.White,
-					Enum.Material.SmoothPlastic,
-					{ CanCollide = false, Massless = true }
-				)
-				Build.weld(body, stripe)
-			end
-			model.PrimaryPart = body
-			model:SetAttribute("PropId", id)
-			-- The authoritative reward, plus the readable tier for the client's impact feedback.
-			model:SetAttribute("Tier", tier.id)
-			model:SetAttribute("Points", tier.points)
-			model.Parent = folder
-			lane.props[#lane.props + 1] = {
-				id = id,
-				kind = "Crate",
-				model = model,
-				minSpeed = P.crateMinHitSpeed,
-				tier = tier.id,
-				points = tier.points,
-				scored = false,
-			}
-		end
-	end
-
-	-- One floating value label per stack, so the payout is visible BEFORE impact.
-	for si, stack in ipairs(Config.Course.crateStacks) do
-		local tierIndex = math.clamp(stack.tier or si, 1, #tiers)
-		local tier = tiers[tierIndex]
-		Build.floatingLabel(
-			folder,
-			"TierLabel" .. si,
-			at(lane, stack.x, size * 2.6 + 2, stack.d).Position,
-			Vector2.new(7, 2.2),
-			tier.label .. " PTS",
-			C[tier.color] or C.White
-		)
-	end
-
-	-- 10 oversized pins (4-3-2-1)
-	local pins = Config.Course.pins
-	local pn = 0
-	for row = 0, pins.rows - 1 do
-		local count = row + 1
-		for i = 0, count - 1 do
-			pn = pn + 1
-			local id = "Pin_" .. pn
-			local x = (i - (count - 1) / 2) * pins.lateralSpacing
-			local d = pins.frontD + row * pins.rowSpacing
-			local model = Instance.new("Model")
-			model.Name = id
-			local props = { CustomPhysicalProperties = physProps(P.pin) }
-			local base = Build.upright(model, "Base", 4, 4.4, at(lane, x, 2, d), C.White, Enum.Material.SmoothPlastic, props)
-			local neck = Build.upright(model, "Neck", 3, 2.4, at(lane, x, 5.5, d), C.White, Enum.Material.SmoothPlastic, props)
-			local head = Build.ball(model, "Head", 2.8, at(lane, x, 8, d), C.White, Enum.Material.SmoothPlastic, props)
-			local stripe = Build.upright(model, "Stripe", 0.7, 2.6, at(lane, x, 5.5, d), C.Red, Enum.Material.SmoothPlastic, { CanCollide = false, Massless = true })
-			local stripe2 = Build.upright(model, "Stripe2", 0.5, 4.5, at(lane, x, 3, d), C.Red, Enum.Material.SmoothPlastic, { CanCollide = false, Massless = true })
-			Build.weld(base, neck)
-			Build.weld(base, head)
-			Build.weld(base, stripe)
-			Build.weld(base, stripe2)
-			model.PrimaryPart = base
-			model:SetAttribute("PropId", id)
-			model.Parent = folder
-			lane.props[#lane.props + 1] = { id = id, kind = "Pin", model = model, minSpeed = P.pinMinHitSpeed, scored = false }
-		end
-	end
-
-	-- The giant sign: "CERTIFIED / UNBREAKABLE" (anchored until broken)
-	local S = Config.Course.sign
-	local sign = Instance.new("Model")
-	sign.Name = "Sign"
-	local panelProps = { CustomPhysicalProperties = PhysicalProperties.new(0.3, 0.5, 0.2, 1, 1) }
-	local lower = Build.part(sign, "PanelLower", Vector3.new(S.width, S.panelHeight, S.thickness), at(lane, 0, 6 + S.panelHeight / 2, S.d), C.Yellow, Enum.Material.SmoothPlastic, panelProps)
-	local upper = Build.part(sign, "PanelUpper", Vector3.new(S.width, S.panelHeight, S.thickness), at(lane, 0, 6 + S.panelHeight * 1.5, S.d), C.Yellow, Enum.Material.SmoothPlastic, panelProps)
-	Build.surfaceText(upper, Enum.NormalId.Back, "CERTIFIED", 28, C.Black)
-	Build.surfaceText(lower, Enum.NormalId.Back, "UNBREAKABLE", 28, C.Red)
-	local postH = 6 + S.panelHeight * 2
-	for _, side in ipairs({ -1, 1 }) do
-		local px = side * (S.width / 2 - 2)
-		local post = Build.part(sign, "Post", Vector3.new(2.4, postH, 2.4), at(lane, px, postH / 2, S.d + S.thickness / 2 + 1.3), C.Blue, Enum.Material.Metal, panelProps)
-		local foot = Build.part(sign, "Foot", Vector3.new(6, 1, 8), at(lane, px, 0.5, S.d + 2), C.Yellow, Enum.Material.Metal, panelProps)
-		Build.weld(lower, post)
-		Build.weld(lower, foot)
-	end
-	Build.weld(lower, upper)
-	sign.PrimaryPart = lower
-	sign:SetAttribute("PropId", "Sign")
-	sign.Parent = folder
-	lane.props[#lane.props + 1] = { id = "Sign", kind = "Sign", model = sign, minSpeed = P.signBreakSpeed, scored = false }
 end
 
 function CourseBuilder.clearProps(lane)
-	if lane.propsFolder then
-		for _, child in ipairs(lane.propsFolder:GetChildren()) do
-			child:Destroy()
-		end
-	end
+	if lane.propsFolder then lane.propsFolder:ClearAllChildren() end
 	lane.props = {}
 end
 
--- Called at launch: crates and pins become dynamic and are simulated by the server.
-function CourseBuilder.releaseProps(lane)
-	for _, entry in ipairs(lane.props) do
-		if entry.kind ~= "Sign" and entry.model.Parent then
-			for _, d in ipairs(entry.model:GetDescendants()) do
-				if d:IsA("BasePart") then
-					d.Anchored = false
-				end
-			end
-			pcall(function()
-				entry.model.PrimaryPart:SetNetworkOwner(nil)
-			end)
-		end
-	end
+function CourseBuilder.releaseProps(_lane)
+	-- The redesign has no breakable props; flights only land at egg nests.
 end
 
 return CourseBuilder

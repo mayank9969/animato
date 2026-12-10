@@ -1,21 +1,13 @@
 --!nocheck
 -- RunController.lua (ModuleScript)
--- Server-authoritative run state machine, per lane:
---   Ready (dummy loaded in launcher) -> Flying (launched, monitored) -> Resolved (rewards paid ONCE, result shown)
---   -> reset -> Ready.
---
--- Resolved is TERMINAL until the player acts: there is deliberately no auto-reset timer, so the
--- result stays on screen for as long as the player wants (brief §3). The only exits from Resolved
--- are RunController.reset (Try Again / Reset Run) and dispose (player left).
---
--- Manual reset during flight resolves the run early (no landing bonus) then resets, paying once.
--- Score is computed ONLY through Scoring.compute (single source of truth).
+-- Server-authoritative cannon flight. The launched dummy is a short-lived flight representation;
+-- on a valid landing the same player's avatar is handed control at the landing point. There are no
+-- crash targets, score rewards, or contract payouts in the egg-retrieval mode.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CrashLab = ReplicatedStorage:WaitForChild("CrashLab")
 local Config = require(CrashLab:WaitForChild("Config"))
-local Scoring = require(CrashLab:WaitForChild("Scoring"))
 local LaunchMath = require(CrashLab:WaitForChild("LaunchMath"))
 
 local Build = require(script.Parent.Build)
@@ -24,16 +16,8 @@ local LaneService = require(script.Parent.LaneService)
 local CourseBuilder = require(script.Parent.CourseBuilder)
 local DummyBuilder = require(script.Parent.DummyBuilder)
 local PlayerState = require(script.Parent.PlayerState)
--- Lazily acquired: ScoreboardService broadcasts to every client, and RunController is loaded by
--- suites that have no remotes at all. Resolving it on first payout keeps the dependency optional.
-local ScoreboardService = nil
-
 local C = Build.Colors
 local RunController = {}
-
-local function pick(list)
-	return list[math.random(#list)]
-end
 
 local function tiersOf(player)
 	local profile = DataService.get(player)
@@ -66,7 +50,7 @@ end
 function RunController.loadDummy(lane)
 	destroyDummy(lane)
 	local tiers, profile = tiersOf(lane.player)
-	local _, _, cf = LaunchMath.launchState(lane.cf, lane.yaw, lane.pitch, tiers.spring)
+	local _, _, cf = LaunchMath.launchState(lane.cf, lane.yaw, lane.pitch, tiers.power or 0)
 	lane.dummy = DummyBuilder.build(lane.dummyFolder, cf, tiers, profile and profile.data.hat, cosmeticOf(lane))
 end
 
@@ -99,157 +83,21 @@ function RunController.refreshEquipment(lane)
 end
 
 ---------------------------------------------------------------------
--- Prop hits
+-- Legacy prop connection cleanup (the redesigned world has no breakable props)
 ---------------------------------------------------------------------
-local function fireHit(lane, kind, pos, points, text, tier)
-	PlayerState.event(lane.player, { t = "hit", kind = kind, pos = pos, points = points, text = text, tier = tier })
-end
-
-local function breakCrate(lane, entry)
-	local body = entry.model.PrimaryPart
-	if not body or not entry.model.Parent then
-		return
-	end
-	local pos, color = body.Position, body.Color
-	local vel = body.AssemblyLinearVelocity
-	for _ = 1, Config.Limits.crateDebrisPieces do
-		Build.debrisPiece(
-			lane,
-			pos + Vector3.new(math.random() * 2 - 1, math.random() * 2, math.random() * 2 - 1),
-			color,
-			vel * 0.4 + Vector3.new(math.random() * 20 - 10, 15 + math.random() * 15, math.random() * 20 - 10)
-		)
-	end
-	Build.puff(lane, pos, C.White, 2, 9)
-	entry.model:Destroy()
-end
-
-local function breakSign(lane, entry, dummyVelocity)
-	local model = entry.model
-	if not model.Parent then
-		return
-	end
-	local parts = {}
-	for _, d in ipairs(model:GetDescendants()) do
-		if d:IsA("BasePart") then
-			parts[#parts + 1] = d
-		end
-	end
-	for _, d in ipairs(model:GetDescendants()) do
-		if d:IsA("WeldConstraint") then
-			d:Destroy()
-		end
-	end
-	for _, p in ipairs(parts) do
-		p.Anchored = false
-	end
-	for _, p in ipairs(parts) do
-		pcall(function()
-			p:SetNetworkOwner(nil)
-		end)
-		p.AssemblyLinearVelocity = dummyVelocity * 0.6 + Vector3.new(math.random() * 24 - 12, 25 + math.random() * 20, math.random() * 10 - 5)
-		p.AssemblyAngularVelocity = Vector3.new(math.random() * 6 - 3, math.random() * 6 - 3, math.random() * 6 - 3)
-	end
-	local pos = model.PrimaryPart and model.PrimaryPart.Position or lane.cf.Position
-	for _ = 1, 6 do
-		Build.debrisPiece(lane, pos + Vector3.new(math.random() * 16 - 8, 4 + math.random() * 8, 0), C.Yellow, Vector3.new(math.random() * 40 - 20, 20 + math.random() * 25, math.random() * 30 - 15))
-	end
-	Build.puff(lane, pos, C.Yellow, 4, 24)
-end
-
-local function onTouched(lane, entry, other)
-	local run = lane.run
-	if not run or run.resolved or lane.state ~= "Flying" or entry.scored then
-		return
-	end
-	if other.Parent ~= lane.dummy then
-		return -- only direct hits from Buster count
-	end
-	local speed = math.max(run.speedNow or 0, run.speedPrev or 0)
-	if speed < entry.minSpeed then
-		return
-	end
-	entry.scored = true -- each prop scores at most once per run
-
-	local S = Config.Scoring
-	local pos = other.Position
-	if entry.kind == "Crate" then
-		-- The value comes from the CRATE, never from a constant and never from the client. It was
-		-- stamped by CourseBuilder from the stack's tier, so a far crate is worth more than a near
-		-- one and three far crates are not three times the near value.
-		run.crates = run.crates + 1
-		local points = entry.points or Scoring.crateValue(entry.tier)
-		run.crateList[#run.crateList + 1] = { tier = entry.tier }
-		run.cratePoints = run.cratePoints + points
-		-- the line names the tier too, so the far end sounds bigger than the near end
-		local tierLines = (entry.tier == "Far" and Config.Text.crateFar)
-			or (entry.tier == "Mid" and Config.Text.crateMid)
-			or (entry.tier == "Near" and Config.Text.crateNear)
-			or Config.Text.crate
-		fireHit(lane, "Crate", pos, points, pick(tierLines), entry.tier)
-		Build.puff(lane, pos, C.White, 2, 10) -- immediate readable "pop" at the contact point
-		task.defer(breakCrate, lane, entry)
-	elseif entry.kind == "Pin" then
-		run.pins = run.pins + 1
-		fireHit(lane, "Pin", pos, S.pin, pick(Config.Text.pin))
-		-- Pins must REACT visibly (brief §7). They stay anchored in the lane, so the reaction is
-		-- an impulse applied to the whole pin assembly plus a bigger puff. Reuses existing helpers:
-		-- no new effect system, no audio assets.
-		local body = entry.model.PrimaryPart
-		if body and body:IsA("BasePart") then
-			local push = (other.AssemblyLinearVelocity.Magnitude > 0) and other.AssemblyLinearVelocity.Unit or lane.cf.LookVector
-			local strength = math.clamp(run.speedNow or 0, 10, 120)
-			for _, d in ipairs(entry.model:GetDescendants()) do
-				if d:IsA("BasePart") then
-					pcall(function()
-						d.AssemblyLinearVelocity = push * strength * 0.55
-							+ Vector3.new(math.random() * 10 - 5, 8 + math.random() * 10, math.random() * 10 - 5)
-						d.AssemblyAngularVelocity = Vector3.new(math.random() * 8 - 4, math.random() * 8 - 4, math.random() * 8 - 4)
-					end)
-				end
-			end
-		end
-		Build.puff(lane, pos, C.Yellow, 3, 12)
-	elseif entry.kind == "Sign" then
-		run.signBroken = true
-		fireHit(lane, "Sign", pos, S.sign, pick(Config.Text.sign))
-		local vel = other.AssemblyLinearVelocity
-		task.defer(breakSign, lane, entry, vel)
-	end
-end
-
 local function disconnectProps(lane)
-	for _, c in ipairs(lane.propConns or {}) do
-		pcall(function()
-			c:Disconnect()
-		end)
-	end
+	for _, c in ipairs(lane.propConns or {}) do pcall(function() c:Disconnect() end) end
 	lane.propConns = {}
-end
-
-local function bindProps(lane)
-	disconnectProps(lane) -- always drop the previous connections: repeated resets must not stack
-	lane.propConns = {}
-	for _, entry in ipairs(lane.props) do
-		for _, d in ipairs(entry.model:GetDescendants()) do
-			if d:IsA("BasePart") then
-				lane.propConns[#lane.propConns + 1] = d.Touched:Connect(function(other)
-					onTouched(lane, entry, other)
-				end)
-			end
-		end
-	end
 end
 
 local function rebuildProps(lane)
 	disconnectProps(lane)
 	CourseBuilder.clearProps(lane)
 	CourseBuilder.buildProps(lane)
-	bindProps(lane)
 end
 
 ---------------------------------------------------------------------
--- Resolving a run (pays out exactly once)
+-- Landing handoff (exactly once per flight)
 ---------------------------------------------------------------------
 local function isGrounded(lane, run)
 	if not run.torso or not run.torso.Parent then
@@ -259,136 +107,49 @@ local function isGrounded(lane, run)
 	return hit ~= nil
 end
 
-local function landingPad(lane, run)
-	local d, x = LaunchMath.toLane(lane.cf, run.torso.Position)
-	for _, pad in ipairs(Config.Course.pads) do
-		local dd = d - pad.d
-		if dd * dd + x * x <= pad.radius * pad.radius then
-			return pad.name
-		end
-	end
-	return nil
-end
-
 local function resolve(lane, reason)
 	local run = lane.run
-	if not run or run.resolved then
-		return
-	end
-	run.resolved = true -- guard: rewards below can only ever run once for this run table
-
-	local landing = nil
+	if not run or run.resolved then return end
+	run.resolved = true -- each flight hands off exactly once; no collision or score payout remains.
+	local char = lane.player.Character
+	local landingPos = nil
 	if (reason == "settled" or reason == "timeout") and run.torso and run.torso.Parent and isGrounded(lane, run) then
-		landing = landingPad(lane, run)
+		landingPos = run.torso.Position
 	end
-	local result = Scoring.compute(run.maxDist, run.crateList, run.pins, landing, run.signBroken)
-
-	local profile = DataService.get(lane.player)
-	local newBest = { distance = false, props = false, score = false }
-	local hatUnlocked = false
-	local coinsTotal = 0
-	if profile and profile.ready then
-		local data = profile.data
-		local baseCoins = result.coins
-		local rebirths = data.rebirths or 0
-		local petTier = data.petTier or 0
-		local rebirthMult = 1 + rebirths * 0.5
-		local petMult = run.petMultiplier or (1 + petTier * 0.25)
-		local multiplier = rebirthMult * petMult
-		result.baseCoins = baseCoins
-		result.rebirths = rebirths
-		result.petTier = petTier
-		result.rebirthMultiplier = rebirthMult
-		result.petMultiplier = petMult
-		result.multiplier = multiplier
-		local runCoins = math.floor(baseCoins * multiplier)
-		local contractBonus = 0
-		if run.contractId and Config.Contracts and Config.Contracts.items[run.contractId] then
-			local c = Config.Contracts.items[run.contractId]
-			local hitCount = c.targetType == "pins" and result.pins or result.crates
-			local completed = hitCount >= c.targetCount
-			if completed then
-				contractBonus = c.bonusCoins or 0
+	local discovered = nil
+	if landingPos then
+		local d, x = LaunchMath.toLane(lane.cf, landingPos)
+		local profile = DataService.get(lane.player)
+		for _, nestId in ipairs(Config.Nests.order) do
+			local nest = Config.Nests.items[nestId]
+			local dx, dd = x - nest.x, d - nest.d
+			if dx * dx + dd * dd <= nest.radius * nest.radius then
+				discovered = nestId
+				if profile and profile.ready then
+					profile.data.discoveredNests[nestId] = true
+					DataService.markDirty(profile)
+				end
+				break
 			end
-			result.contract = {
-				id = c.id,
-				name = c.name,
-				goalText = c.goalText,
-				completed = completed,
-				bonusCoins = contractBonus,
-			}
-		end
-		result.runCoins = runCoins
-		result.contractBonus = contractBonus
-		result.coins = runCoins + contractBonus
-		data.coins = math.min(data.coins + result.coins, Config.Data.maxCoins)
-		data.runs = data.runs + 1
-		if result.distance > data.best.distance then
-			data.best.distance = result.distance
-			newBest.distance = true
-		end
-		if result.props > data.best.props then
-			data.best.props = result.props
-			newBest.props = true
-		end
-		if result.total > data.best.score then
-			data.best.score = result.total
-			newBest.score = true
-		end
-		if result.signBroken and not data.hat then
-			data.hat = true
-			hatUnlocked = true
-			DummyBuilder.attachHatToCharacter(lane.player.Character)
-		end
-		coinsTotal = data.coins
-		DataService.markDirty(profile)
-	end
-
-	local phrase
-	if hatUnlocked then
-		phrase = Config.Text.hat
-		if Config.Text.reaction and Config.Text.reaction.hat then
-			phrase = phrase .. "  " .. pick(Config.Text.reaction.hat)
-		end
-	elseif landing then
-		phrase = Config.Text.landing[landing]
-	elseif newBest.score and Config.Text.reaction and Config.Text.reaction.newBest then
-		phrase = pick(Config.Text.reaction.newBest)
-	elseif result.total <= 0 and Config.Text.reaction and Config.Text.reaction.zero then
-		phrase = pick(Config.Text.reaction.zero)
-	else
-		phrase = pick(Config.Text.reset)
-	end
-
-	-- Session scoreboard: record this player's best score so far. Only a RESOLVED run counts, so an
-	-- abandoned or failed run never appears on the board. Best-per-player is enforced in SessionBoard.
-	if not ScoreboardService then
-		local okMod, mod = pcall(require, script.Parent.ScoreboardService)
-		if okMod and mod then
-			ScoreboardService = mod
-		else
-			ScoreboardService = false -- don't retry on every run
 		end
 	end
-	if ScoreboardService then
-		pcall(ScoreboardService.record, lane.player, result.total)
+	if char and char.Parent then
+		local destination = landingPos and CFrame.new(landingPos + Vector3.new(0, 4, 0)) or lane.spawnCF
+		if destination then char:PivotTo(destination) end
 	end
-
-	lane.state = "Resolved"
-	-- No auto-reset: the result waits for Try Again / Reset Run (brief §3). resetIn stays in the
-	-- payload as nil so an older client cannot render a countdown that will never happen.
-	lane.autoResetAt = nil
+	destroyDummy(lane)
+	lane.run = nil
+	lane.state = "Ready"
+	RunController.loadDummy(lane)
 	PlayerState.event(lane.player, {
-		t = "result",
+		t = "expeditionLanding",
 		reason = reason,
-		result = result,
-		coinsTotal = coinsTotal,
-		newBest = newBest,
-		hatUnlocked = hatUnlocked,
-		phrase = phrase,
-		resetIn = nil,
-		manualResult = true,
+		distance = run.maxDist,
+		nestId = discovered,
+		windX = run.windX,
+		spread = run.spreadRadius,
 	})
+	PlayerState.event(lane.player, { t = "state", state = "Ready", yaw = lane.yaw, pitch = lane.pitch, power = lane.power })
 	PlayerState.push(lane.player)
 end
 
@@ -427,21 +188,6 @@ local function updateRun(lane, dt)
 		return
 	end
 
-	-- live progress for the HUD
-	run.progressTimer = run.progressTimer + step
-	if run.progressTimer >= R.progressInterval then
-		run.progressTimer = 0
-		local live = Scoring.compute(run.maxDist, run.crateList, run.pins, nil, run.signBroken)
-		PlayerState.event(lane.player, {
-			t = "progress",
-			distance = live.distance,
-			score = live.total,
-			crates = live.crates,
-			cratePoints = live.cratePoints,
-			pins = live.pins,
-			sign = live.signBroken,
-		})
-	end
 
 	-- grounded AND slow for a continuous interval => settled. Slow moments in the air never count.
 	local grounded = isGrounded(lane, run)
@@ -522,12 +268,12 @@ function RunController.setAim(player, yaw, pitch, power)
 	CourseBuilder.aimLauncher(lane, lane.yaw, lane.pitch)
 	if lane.dummy then
 		local tiers = tiersOf(player)
-		local _, _, cf = LaunchMath.launchState(lane.cf, lane.yaw, lane.pitch, tiers.spring, lane.power)
+		local _, _, cf = LaunchMath.launchState(lane.cf, lane.yaw, lane.pitch, tiers.power or 0, lane.power)
 		lane.dummy:PivotTo(cf)
 	end
 end
 
-function RunController.launch(player, yaw, pitch, power, contractId)
+function RunController.launch(player, yaw, pitch, power)
 	local lane = LaneService.get(player)
 	local profile = DataService.get(player)
 	if not lane or not profile or not profile.ready then
@@ -545,9 +291,25 @@ function RunController.launch(player, yaw, pitch, power, contractId)
 	lane.yaw, lane.pitch = LaunchMath.sanitizeAim(yaw, pitch, lane.yaw, lane.pitch)
 	lane.power = LaunchMath.sanitizePower(power, lane.power)
 	local tiers = profile.data.tiers
-	local profile = DataService.get(player)
-	local powerLevel = profile and profile.data.powerLevel or 0
-	local _, velocity, poseCF = LaunchMath.launchState(lane.cf, lane.yaw, lane.pitch, tiers.spring, lane.power, powerLevel)
+	local powerLevel = 0 -- legacy powerLevel is preserved in the save but not double-counted with Cannon Power.
+	local _, baseVelocity, poseCF = LaunchMath.launchState(lane.cf, lane.yaw, lane.pitch, tiers.power or 0, lane.power, powerLevel)
+	local shotWind = lane.windX or 0
+	local velocity = LaunchMath.windAdjustedVelocity(baseVelocity, shotWind, lane.cf)
+	local startPos = select(1, LaunchMath.launchState(lane.cf, lane.yaw, lane.pitch, tiers.power or 0, lane.power, powerLevel))
+	local _, predictedDistance = LaunchMath.predictedLanding(lane.cf, startPos, baseVelocity, lane.cf.Position.Y + Config.Launch.hoverHeight, shotWind)
+	local luckBonus = 0
+	if profile.data.equippedPetUid and Config.PetDispenser then
+		for _, entry in ipairs(profile.data.petInventory or {}) do
+			if entry.uid == profile.data.equippedPetUid then
+				local pet = Config.PetDispenser.pets[entry.id]
+				if pet and pet.perkType == "luck" then luckBonus = pet.perkValue or 0 end
+			end
+		end
+	end
+	local spreadRadius = LaunchMath.spreadRadius(predictedDistance, tiers.luck or 0, luckBonus)
+	local sample = (math.random() * 2 - 1) * spreadRadius
+	local flightSeconds = LaunchMath.flightTimeToGround(startPos, velocity, lane.cf.Position.Y + Config.Launch.hoverHeight)
+	velocity = LaunchMath.withSpread(velocity, sample, flightSeconds, lane.cf)
 
 	CourseBuilder.aimLauncher(lane, lane.yaw, lane.pitch)
 	lane.dummy:PivotTo(poseCF)
@@ -569,35 +331,17 @@ function RunController.launch(player, yaw, pitch, power, contractId)
 		torso.AssemblyAngularVelocity = lane.cf:VectorToWorldSpace(Vector3.new(Config.Launch.spin, 0, 0))
 	end
 
-	local equippedPetMult = 1
-	if profile.data.equippedPetUid and Config.PetDispenser then
-		for _, entry in ipairs(profile.data.petInventory or {}) do
-			if entry.uid == profile.data.equippedPetUid and Config.PetDispenser.pets[entry.id] then
-				equippedPetMult = Config.PetDispenser.pets[entry.id].multiplier or 1
-				break
-			end
-		end
-	elseif (profile.data.petTier or 0) > 0 then
-		equippedPetMult = 1 + profile.data.petTier * 0.25
-	end
-	local validContractId = (type(contractId) == "string" and Config.Contracts and Config.Contracts.items[contractId]) and contractId or nil
 	lane.run = {
 		t0 = os.clock(),
 		torso = torso,
 		mainParts = mainParts,
 		maxDist = 0,
-		crates = 0,
-		cratePoints = 0,
-		crateList = {}, -- one entry per crate actually hit, so Scoring sums real values
-		pins = 0,
-		contractId = validContractId,
-		petMultiplier = equippedPetMult,
-		signBroken = false,
+		windX = shotWind,
+		spreadRadius = spreadRadius,
 		resolved = false,
 		speedNow = velocity.Magnitude,
 		speedPrev = velocity.Magnitude,
 		acc = 0,
-		progressTimer = 0,
 		groundTime = 0,
 		settleTimer = 0,
 	}
@@ -648,7 +392,7 @@ function RunController.reset(player)
 		RunController.loadDummy(lane)
 		CourseBuilder.aimLauncher(lane, lane.yaw, lane.pitch)
 		-- aim is deliberately preserved across retry (brief §3)
-		PlayerState.event(player, { t = "state", state = "Ready", yaw = lane.yaw, pitch = lane.pitch, power = lane.power, phrase = pick(Config.Text.reset) })
+		PlayerState.event(player, { t = "state", state = "Ready", yaw = lane.yaw, pitch = lane.pitch, power = lane.power, phrase = "Aim for a nest when you are ready." })
 		PlayerState.push(player)
 	end)
 	lane.resetting = false

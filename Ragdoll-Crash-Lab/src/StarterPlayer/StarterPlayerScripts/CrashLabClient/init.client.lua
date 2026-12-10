@@ -140,10 +140,20 @@ local function refreshPreview()
 	if not origin then
 		return
 	end
-	local startPos, velocity = LaunchMath.launchState(origin, S.yaw, S.pitch, S.snap.tiers.spring, S.power, S.snap.powerLevel)
+	local startPos, baseVelocity = LaunchMath.launchState(origin, S.yaw, S.pitch, S.snap.tiers.power or 0, S.power, 0)
+	local windX = S.snap.windX or 0
+	local velocity = LaunchMath.windAdjustedVelocity(baseVelocity, windX, origin)
 	local groundY = origin.Position.Y + Config.Launch.hoverHeight
-	local points, landed = LaunchMath.trajectory(startPos, velocity, groundY, 69, 0.06)
-	Effects.showPreview(points, landed)
+	local points, landed = LaunchMath.trajectory(startPos, velocity, groundY, 160, 0.05)
+	local _, predictedD = LaunchMath.predictedLanding(origin, startPos, baseVelocity, groundY, windX)
+	local petLuck = S.snap.effectivePetPerk and S.snap.effectivePetPerk.type == "luck" and S.snap.effectivePetPerk.value or 0
+	local radius = LaunchMath.spreadRadius(predictedD, (S.snap.tiers and S.snap.tiers.luck) or 0, petLuck)
+	local _, maxVelocity = LaunchMath.launchState(origin, S.yaw, S.pitch, S.snap.tiers.power or 0, Config.Power.max, 0)
+	local _, maxReach = LaunchMath.predictedLanding(origin, startPos, maxVelocity, groundY, windX)
+	local starterReachable = maxReach + Config.Nests.items.starter.radius >= Config.Nests.items.starter.d
+	local fartherReachable = maxReach + Config.Nests.items.farther.radius >= Config.Nests.items.farther.d
+	if ui and ui.setWindStatus then ui.setWindStatus(windX, radius, predictedD, starterReachable, fartherReachable) end
+	Effects.showPreview(points, landed, radius)
 end
 
 local function setAim(yaw, pitch, power)
@@ -180,31 +190,12 @@ local function onSnapshot(snap)
 	-- Cinematic A: first time we are Ready this session
 	if snap.ready and snap.state == "Ready" and not S.welcomed then
 		S.welcomed = true
-		if snap.best and snap.best.score and snap.best.score > 0 then
+		if snap.discoveredNests and next(snap.discoveredNests) then
 			Announcer.say("WEL-02")
 		else
 			Cinematics.welcome(Announcer, ui)
 		end
 		Announcer.resetQueue()
-	end
-	-- Cinematic B: first time the spring tier actually goes up
-	local springTier = snap.tiers and snap.tiers.spring or 0
-	if springTier > (S.springSeen or 0) then
-		local first = (S.springSeen or 0) == 0
-		S.springSeen = springTier
-		Cinematics.springFitted(Announcer, ui)
-		if not first then
-			Announcer.say("UPG-02")
-		end
-		if not S.guideLaunched then
-			S.guideLaunched = true
-			ui.guideAdvance(2)
-		end
-		ui.guideAdvance(3)
-	end
-	-- Guide step 3 only unlocks once the wallet can afford tier 1
-	if springTier < 1 and snap.coins and snap.coins >= Config.Upgrades.items.spring.costs[1] then
-		ui.guideOfferUpgrade(true)
 	end
 end
 
@@ -354,7 +345,7 @@ local function launch()
 		-- The blast originates at the launcher, not at the camera: it should feel like it is
 		-- happening in the world ahead of you.
 		Sfx.launch(muzzlePosition())
-		remotes.Launch:FireServer(S.yaw, S.pitch, S.power, S.contractId)
+		remotes.Launch:FireServer(S.yaw, S.pitch, S.power)
 		-- Whistle while he flies. Attached to the torso so it travels with him; Sfx.loop pitches
 		-- it from his speed and silences it once he is slow.
 		local laneNow = findLaneFolder()
@@ -383,13 +374,6 @@ local function reset()
 	end)
 end
 
-local function selectContract(cid)
-	S.contractId = cid
-	if ui and ui.setContract then
-		ui.setContract(cid)
-	end
-	pcall(Effects.highlightContract, findLaneFolder(), cid)
-end
 
 ui = UI.create({
 	onClick = function()
@@ -398,11 +382,6 @@ ui = UI.create({
 	onLaunch = launch,
 	onReset = reset,
 	onRetry = reset,
-	onSelectContract = selectContract,
-	onTryPins = function()
-		selectContract("pinShot")
-		reset()
-	end,
 	onEnterLauncher = enterLauncher,
 	onExitLauncher = leaveLauncher,
 	onBuy = function(id)
@@ -513,14 +492,35 @@ remotes.State.OnClientEvent:Connect(function(snap)
 		ui.setState(S.state, snap.ready)
 		refreshPreview()
 	end
-	if snap.state == "Ready" and S.contractId then
-		pcall(Effects.highlightContract, findLaneFolder(), S.contractId)
-	end
 end)
 
 remotes.HatchResult.OnClientEvent:Connect(function(res)
 	if ui.onHatchResult then
 		ui.onHatchResult(res)
+	end
+end)
+
+remotes.ExpeditionEvent.OnClientEvent:Connect(function(event)
+	if type(event) ~= "table" then return end
+	local messages = {
+		pickup = "Egg secured! Run to the green Safe Return Gate!",
+		captured = "Guardian caught you. Your egg returned to the nest.",
+		fell = "You fell! Your egg returned to its nest.",
+		returned = string.format("Safe! Banked %d egg(s) at your hatchery.", event.banked or 0),
+		collected = string.format("Collected %d hatchery coins.", event.amount or 0),
+		hatchery = "Incubator updated.",
+	}
+	if event.t == "hatchery" then
+		messages.hatchery = event.started and "Incubation started! Check the live timer above the incubator." or (event.hatched and "Egg hatched! Your creature is earning coins now." or string.format("Incubator ready in %d seconds.", event.remaining or 0))
+	end
+	if event.t == "pickup" then
+		Sfx.ui("uiClick")
+	elseif event.t == "captured" or event.t == "fell" then
+		Sfx.ui("uiClick")
+	end
+	if messages[event.t] then ui.toast(messages[event.t]) end
+	if event.t == "expeditionLanding" then
+		ui.toast(event.nestId and ("Landed at " .. tostring(event.nestId) .. " Nest. Grab the egg!") or "Landed! Find the nearest egg nest.")
 	end
 end)
 
@@ -531,16 +531,6 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt, triggerPlayer)
 			ui.openDispenser()
 		end
 	end
-end)
-
--- Session scoreboard: name + best score for everyone in this server. The payload is a plain list of
--- {rank, name, score}; the UI owns all presentation and refuses to show a one-row board.
-remotes.Scoreboard.OnClientEvent:Connect(function(payload)
-	if type(payload) ~= "table" or type(payload.entries) ~= "table" then
-		return
-	end
-	local localName = Players.LocalPlayer and (Players.LocalPlayer.DisplayName or Players.LocalPlayer.Name)
-	ui.setScoreboard(payload.entries, localName)
 end)
 
 remotes.RunEvent.OnClientEvent:Connect(function(ev)
@@ -560,93 +550,9 @@ remotes.RunEvent.OnClientEvent:Connect(function(ev)
 		if ev.phrase and ev.state == "Ready" and not ev.respawn then
 			ui.toast(ev.phrase, Color3.fromRGB(255, 255, 255))
 		end
-	elseif ev.t == "progress" then
-		ui.setLiveRun(ev.distance, ev.score)
-	elseif ev.t == "hit" then
-		local color = (ev.kind == "Sign") and Color3.fromRGB(255, 90, 60) or Color3.fromRGB(255, 220, 40)
-		if ev.tier == "Far" then
-			color = Color3.fromRGB(215, 150, 255)
-		elseif ev.tier == "Mid" then
-			color = Color3.fromRGB(255, 165, 60)
-		elseif ev.tier == "Near" then
-			color = Color3.fromRGB(255, 120, 110)
-		end
-		local tag = (ev.kind == "Sign") and "SIGN" or string.upper(ev.kind or "")
-		-- Name the tier alongside the value, so a 100-point far crate is visibly different from a
-		-- 50-point near one at the moment of impact and not only in the results total.
-		if ev.kind == "Crate" and ev.tier then
-			tag = string.upper(ev.tier) .. " " .. tag
-		end
-		Effects.popup(ev.pos, "+" .. ev.points .. " " .. tag, color)
-		-- Every confirmed impact gets its own material sound at the contact point. Sfx bounds the
-		-- rate itself (12 live sounds, 45 ms per-cue gap), so a frame with several hits cannot
-		-- turn into a pile-up.
-		Sfx.hit(ev.kind, ev.pos)
-		if not S.hitSinceLaunch then
-			S.hitSinceLaunch = true
-			Effects.dust(ev.pos)
-			CameraRig.impulse(0.1)
-			-- The "that connected" confirmation: once per run, on the first scoring impact. The
-			-- per-prop material sound already fired above, so this is a reaction, not a repeat.
-			if (ev.points or 0) > 0 then
-				Sfx.play("goodShot")
-			end
-		end
-		if ev.kind == "Crate" then
-			S.crashCounted = (S.crashCounted or 0) + 1
-			Announcer.say(S.crashCounted >= 3 and "CRT-02" or "CRT-01")
-		elseif ev.kind == "Pin" then
-			Announcer.say("PIN-01")
-		elseif ev.kind == "Sign" then
-			Cinematics.signShattered(Announcer, ui)
-		else
-			Announcer.say("MIS-02")
-		end
-	elseif ev.t == "result" then
-		if ev.reason == "abort" and ev.manualResult ~= true then
-			ui.toast(string.format("Run ended: %d pts, +%d coins", ev.result.total, ev.result.coins), Color3.fromRGB(255, 255, 255))
-		else
-			ui.showResult(ev)
-			local r = ev.result
-			if r and (r.total >= 300 or (r.crates or 0) >= 3 or (r.pins or 0) >= 3 or r.signBroken) then
-				pcall(PetFollower.celebrate, 1.6)
-			end
-			-- The "good" confirmation. newBest is the loud one; a run that scored anything gets the
-			-- coin tally; a wiped-out run gets nothing triumphant at all.
-			local scored = (ev.result.total or 0) > 0
-			local landed = ev.result.landing ~= nil
-			local resultPos = bodyPosition()
-			-- The dummy meeting the ground is its own event, separate from the score, and it plays
-			-- FIRST so the landing reads before any reward. Exactly one ground cue fires: a clean
-			-- landing on a pad is the same recording at a different mix, not a second thud, and a
-			-- run that scored nothing gets the deliberately softer miss cue instead.
-			if landed then
-				Sfx.play("landing", resultPos)
-			elseif scored then
-				Sfx.play("bodyFall", resultPos)
-			else
-				Sfx.play("missThud", resultPos)
-			end
-			-- The music dips briefly under the important reward cue and comes back. Sfx.duck only
-			-- reacts to the cues named in Config.Audio.music.duckCues, so nothing else pumps it.
-			Sfx.duck(landed and "landing" or "")
-			if ev.newBest and (ev.newBest.distance or ev.newBest.score) then
-				Sfx.duck("newBest")
-				Announcer.say("BST-01")
-				Sfx.play("newBest")
-				Sfx.play("coinTally")
-			elseif ev.hatUnlocked then
-				Announcer.say("SGN-02")
-				Sfx.play("newBest")
-				Sfx.play("coinTally")
-			elseif scored then
-				Announcer.say(ev.result.distance < 60 and "MIS-03" or "MIS-01")
-				Sfx.play("goodShot")
-				Sfx.play("coinTally")
-			else
-				Announcer.say("MIS-01")
-			end
-		end
+	elseif ev.t == "expeditionLanding" then
+		leaveLauncher(true)
+		ui.toast(ev.nestId and ("Landed at " .. tostring(ev.nestId) .. " Nest. Grab the egg!") or "Landed! Find the nearest egg nest.")
 	elseif ev.t == "upgraded" then
 		-- server-confirmed purchase: play the "(installed)" presentation beat
 		Sfx.duck("upgrade")
@@ -678,6 +584,16 @@ end)
 -- Held buttons + keyboard
 ---------------------------------------------------------------------
 RunService.Heartbeat:Connect(function(dt)
+	if ui.dispenserIsOpen and ui.dispenserIsOpen() then
+		local laneFolder = findLaneFolder()
+		local dispenser = laneFolder and laneFolder:FindFirstChild("PetDispenser", true)
+		local body = dispenser and dispenser:FindFirstChild("Body")
+		local char = player.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		if not body or not root or (root.Position - body.Position).Magnitude > (Config.PetDispenser.rangeStuds or 22) then
+			if ui.closeDispenser then ui.closeDispenser() end
+		end
+	end
 	-- Aim input only exists while aiming. While exploring, Q/E/Z/X are free for normal walking, and a
 	-- held aim button cannot leak an aim change after the panel has been closed.
 	if S.state == "Ready" and S.launcherMode then

@@ -1,0 +1,80 @@
+// Focused headless checks for the Egg Retrieval redesign. This validates pure config/math/schema
+// behavior and compiles all Luau sources; live physics and prompt interaction still require Studio.
+import fs from "node:fs";
+import path from "node:path";
+import os from "node:os";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const read = (p) => fs.readFileSync(path.join(root, p), "utf8");
+const srcRoot = path.join(root, "src");
+const luaFiles = [];
+function walk(dir) {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) walk(p);
+    else if (e.isFile() && e.name.endsWith(".lua")) luaFiles.push(p);
+  }
+}
+walk(srcRoot);
+
+const enumStub = `local enumRoot = {}; setmetatable(enumRoot, {__index=function(t,k) local child={}; setmetatable(child,{__index=function(_,k2) return k.."."..k2 end}); rawset(t,k,child); return child end}); Enum=enumRoot`;
+const colorStub = `Color3={fromRGB=function(r,g,b) return {r=r,g=g,b=b} end,new=function(r,g,b) return {r=r,g=g,b=b} end}`;
+const embed = (s) => `[====[${s}]====]`;
+const compileChecks = luaFiles.map((p) => {
+  const rel = path.relative(root, p).replaceAll("\\", "/");
+  return `local fn_${luaFiles.indexOf(p)}, err_${luaFiles.indexOf(p)} = loadstring(${embed(read(rel))}, ${JSON.stringify(rel)}); assert(fn_${luaFiles.indexOf(p)}, err_${luaFiles.indexOf(p)})`;
+}).join("\n");
+
+const program = `
+${colorStub}
+${enumStub}
+${compileChecks}
+print("PASS syntax compile: " .. ${luaFiles.length} .. " Luau source files")
+local function loadConfig()
+${read("src/ReplicatedStorage/CrashLab/Config.lua")}
+end
+local Config = loadConfig()
+script = { Parent = { Config = Config } }
+function require(target) return target end
+workspace = { Gravity = 196.2 }
+local function loadLaunchMath()
+${read("src/ReplicatedStorage/CrashLab/LaunchMath.lua")}
+end
+local LaunchMath = loadLaunchMath()
+local DataStoreService = { GetDataStore = function() return {} end }
+local CrashLabStub = { WaitForChild = function(_, name) if name == "Config" then return Config end return CrashLabStub end }
+local ReplicatedStorage = { WaitForChild = function(_, name) if name == "CrashLab" then return CrashLabStub end return nil end }
+game = { GetService = function(_, name) if name == "DataStoreService" then return DataStoreService elseif name == "ReplicatedStorage" then return ReplicatedStorage end return {} end }
+local function loadDataService()
+${read("src/ServerScriptService/CrashLabServer/DataService.lua")}
+end
+local DataService = loadDataService()
+${read("tests/egg_retrieval_test_body.lua")}
+`;
+const tmp = path.join(os.tmpdir(), `egg_retrieval_${process.pid}.luau`);
+fs.writeFileSync(tmp, program);
+const luau = process.env.LUAU || "/tmp/luausrc/luau";
+const result = spawnSync(luau, [tmp], { encoding: "utf8" });
+if (result.stdout) process.stdout.write(result.stdout);
+if (result.stderr) process.stderr.write(result.stderr);
+if (result.status !== 0) process.exit(result.status ?? 1);
+
+const checks = [
+  ["new private world has both nest configurations", read("src/ReplicatedStorage/CrashLab/Config.lua").includes('order = { "starter", "farther" }')],
+  ["world builder includes both nest models and guardian prompts", read("src/ServerScriptService/CrashLabServer/CourseBuilder.lua").includes('"Nest_" .. id') && read("src/ServerScriptService/CrashLabServer/CourseBuilder.lua").includes('"Guardian_" .. id')],
+  ["safe return, treadmill, incubator and income collector are built", ["SafeReturnGate", "Treadmill", "Incubator", "CoinCollector"].every((n) => read("src/ServerScriptService/CrashLabServer/CourseBuilder.lua").includes(n))],
+  ["server launches use the same wind and bounded spread helpers", read("src/ServerScriptService/CrashLabServer/RunController.lua").includes("windAdjustedVelocity") && read("src/ServerScriptService/CrashLabServer/RunController.lua").includes("spreadRadius") && read("src/ReplicatedStorage/CrashLab/LaunchMath.lua").includes("predictedLanding")],
+  ["player snapshot carries eggs and approved pet state", ["petInventory", "equippedPetUid", "effectivePetPerk", "bankedEggs", "incubating", "hatchedCreatures"].every((n) => read("src/ServerScriptService/CrashLabServer/PlayerState.lua").includes(n))],
+  ["RunController no longer scores crash targets or pays run coins", !read("src/ServerScriptService/CrashLabServer/RunController.lua").includes("Scoring.compute") && !read("src/ServerScriptService/CrashLabServer/RunController.lua").includes("data.coins =")],
+  ["client guide uses egg expedition flow and no Try the Pins control", read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/UI.lua").includes("Aim for the starter nest") && !read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/UI.lua").includes('button(result, "Try the Pins"')],
+  ["legacy session scoreboard and scoring HUD are removed", !read("src/ReplicatedStorage/CrashLab/Remotes.lua").includes('"Scoreboard"') && !read("src/ServerScriptService/CrashLabServer/Main.server.lua").includes("ScoreboardService") && !read("src/StarterPlayer/StarterPlayerScripts/CrashLabClient/UI.lua").includes("THIS SERVER")],
+];
+let failed = 0;
+for (const [name, ok] of checks) {
+  console.log(`${ok ? "PASS" : "FAIL"} ${name}`);
+  if (!ok) failed++;
+}
+if (failed) process.exit(1);
+console.log(`EGG RETRIEVAL HEADLESS CHECKS PASSED (${checks.length} integration assertions)`);
