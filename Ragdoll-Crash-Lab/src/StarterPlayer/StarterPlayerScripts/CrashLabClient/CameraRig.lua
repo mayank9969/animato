@@ -87,12 +87,15 @@ local originCF = nil
 local camPos, focus = nil, nil
 local readyEye, readyTarget, readyFov = nil, nil, READY_FOV
 local shakeAmp, shakeTime = 0, 0
+local exploreShakeConnection = nil
+local exploreBaseOffset = nil
 local missingTime, followStart = 0, 0
 local boundReady, boundFollow = false, false
 
 CameraRig.shakeMax = 0.15
 CameraRig.shakeDecay = 0.12
 CameraRig.reducedMotion = false
+CameraRig.shakeEnabled = true
 
 -- forward declared so stepReady can refresh the lane lazily
 local refreshLane
@@ -323,7 +326,15 @@ local function stepReady(dt)
 		readyTarget = readyTarget:Lerp(target, a)
 		readyFov = readyFov + (READY_FOV - readyFov) * a
 	end
-	cam.CFrame = CFrame.lookAt(readyEye, readyTarget)
+	local shakeOffset = Vector3.zero
+	if shakeTime > 0 and CameraRig.shakeEnabled and not CameraRig.reducedMotion then
+		shakeTime = math.max(0, shakeTime - dt)
+		local amp = shakeAmp * (shakeTime / math.max(CameraRig.shakeDecay, 1e-3)) ^ 2
+		shakeOffset = Vector3.new((math.random() * 2 - 1) * amp, (math.random() * 2 - 1) * amp, 0)
+	else
+		shakeAmp, shakeTime = 0, 0
+	end
+	cam.CFrame = CFrame.lookAt(readyEye, readyTarget) * CFrame.new(shakeOffset)
 	cam.FieldOfView = readyFov
 end
 
@@ -404,7 +415,7 @@ local function stepFollow(dt)
 	end
 
 	local shakeOffset = Vector3.zero
-	if shakeTime > 0 and not CameraRig.reducedMotion then
+	if shakeTime > 0 and CameraRig.shakeEnabled and not CameraRig.reducedMotion then
 		shakeTime = math.max(0, shakeTime - dt)
 		local k = shakeTime / math.max(CameraRig.shakeDecay, 1e-3)
 		local amp = shakeAmp * k * k
@@ -564,13 +575,39 @@ function CameraRig.restore()
 	end
 end
 
---- Impact impulse: brief, capped, and completely suppressed by reduced motion.
-function CameraRig.impulse(strength)
-	if mode ~= "follow" or CameraRig.reducedMotion then
-		return
+local function stopExploreShake()
+	if exploreShakeConnection then
+		exploreShakeConnection:Disconnect()
+		exploreShakeConnection = nil
 	end
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if humanoid and exploreBaseOffset then humanoid.CameraOffset = exploreBaseOffset end
+	exploreBaseOffset = nil
+end
+
+local function startExploreShake()
+	if exploreShakeConnection then return end
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if not humanoid then return end
+	exploreBaseOffset = humanoid.CameraOffset
+	exploreShakeConnection = RunService.Heartbeat:Connect(function(dt)
+		if mode ~= "explore" or not CameraRig.shakeEnabled or CameraRig.reducedMotion or shakeTime <= 0 then
+			shakeTime, shakeAmp = 0, 0
+			stopExploreShake()
+			return
+		end
+		shakeTime = math.max(0, shakeTime - dt)
+		local amp = shakeAmp * (shakeTime / math.max(CameraRig.shakeDecay, 1e-3)) ^ 2
+		humanoid.CameraOffset = exploreBaseOffset + Vector3.new((math.random() * 2 - 1) * amp, (math.random() * 2 - 1) * amp, 0)
+	end)
+end
+
+--- Impact impulse: brief, capped, and completely suppressed by Settings / reduced motion.
+function CameraRig.impulse(strength)
+	if CameraRig.reducedMotion or not CameraRig.shakeEnabled then return end
 	shakeAmp = math.min(CameraRig.shakeMax, math.max(shakeAmp * 0.5, strength or 0.1))
 	shakeTime = CameraRig.shakeDecay
+	if mode == "explore" then startExploreShake() end
 end
 
 -- Kept for compatibility with the previous client call site.

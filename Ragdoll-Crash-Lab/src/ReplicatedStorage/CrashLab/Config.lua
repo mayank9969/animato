@@ -24,7 +24,7 @@ Config.Data = {
 ---------------------------------------------------------------------
 Config.Lanes = {
 	max = 4,
-	spacing = 150, -- studs between lane origins along +X (course is 90 wide)
+	spacing = 220, -- gives private forest lanes a 72-stud visual/physics buffer along +X
 	originX = 1000, -- keeps lanes away from a default Baseplate at the world origin
 	originY = 0,
 	originZ = 0,
@@ -67,8 +67,8 @@ Config.Launcher = {
 	barrelLength = 10,
 	barrelDiameter = 6,
 	muzzleClearance = 5.6, -- torso centre is this far ahead of the muzzle; feet end ~1.4 studs clear
-	spawnX = -13,
-	spawnD = -6.5,
+	spawnX = 0,
+	spawnD = -25,
 }
 
 ---------------------------------------------------------------------

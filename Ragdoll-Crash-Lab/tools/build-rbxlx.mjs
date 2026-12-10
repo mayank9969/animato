@@ -78,7 +78,9 @@ const sps = folderItem(
   walkContents(path.join(srcRoot, "StarterPlayer", "StarterPlayerScripts"))
 );
 const sp = folderItem("StarterPlayer", "StarterPlayer", sps);
-const workspaceItem = folderItem("Workspace", "Workspace", "", '<float name="Gravity">196.2</float>');
+// Keep instance streaming explicitly disabled until the private expedition route has been verified
+// in Studio: each lane owns its egg/guardian state and the current builder has no atomic section models.
+const workspaceItem = folderItem("Workspace", "Workspace", "", '<float name="Gravity">196.2</float><bool name="StreamingEnabled">false</bool>');
 const players = folderItem("Players", "Players", "", '<int name="MaxPlayersInternal">4</int>');
 
 const xml =

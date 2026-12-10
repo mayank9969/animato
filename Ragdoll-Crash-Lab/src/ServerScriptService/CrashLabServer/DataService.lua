@@ -37,12 +37,21 @@ local function defaultData()
 	return {
 		version = 2,
 		coins = 0,
+		settings = {
+			music = true,
+			soundEffects = true,
+			cameraShake = true,
+			reducedMotion = false,
+			showPets = true,
+			showGuidance = true,
+		},
 		powerLevel = 0,
 		rebirths = 0,
 		petTier = 0,
 		petInventory = {},
 		equippedPetUid = nil,
 		bankedEggs = {},
+		lastTrip = nil,
 		incubating = nil,
 		hatchedCreatures = {},
 		trainSpeed = 0,
@@ -69,6 +78,11 @@ local function sanitize(raw)
 		return d
 	end
 	d.coins = math.floor(num(raw.coins, 0, Config.Data.maxCoins, 0))
+	if type(raw.settings) == "table" then
+		for key, default in pairs(d.settings) do
+			if type(raw.settings[key]) == "boolean" then d.settings[key] = raw.settings[key] else d.settings[key] = default end
+		end
+	end
 	d.powerLevel = math.floor(num(raw.powerLevel, 0, Config.Progression.maxPower, 0))
 	d.rebirths = math.floor(num(raw.rebirths, 0, Config.Progression.maxRebirths, 0))
 	d.petTier = math.floor(num(raw.petTier, 0, #Config.Progression.petCosts, 0))
@@ -110,6 +124,20 @@ local function sanitize(raw)
 		for _, eggId in ipairs(raw.bankedEggs) do
 			if Config.Nests.items[eggId] and #d.bankedEggs < 24 then table.insert(d.bankedEggs, eggId) end
 		end
+	end
+	local tripOutcomes = { Banked = true, Captured = true, Fell = true }
+	if type(raw.lastTrip) == "table" and type(raw.lastTrip.outcome) == "string" and tripOutcomes[raw.lastTrip.outcome] then
+		local eggs = {}
+		if type(raw.lastTrip.eggs) == "table" then
+			for _, eggId in ipairs(raw.lastTrip.eggs) do
+				if type(eggId) == "string" and Config.Nests.items[eggId] and #eggs < 4 then table.insert(eggs, eggId) end
+			end
+		end
+		d.lastTrip = {
+			outcome = raw.lastTrip.outcome,
+			eggs = eggs,
+			at = math.floor(num(raw.lastTrip.at, 0, 4102444800, 0)),
+		}
 	end
 	if type(raw.discoveredNests) == "table" then
 		for id, found in pairs(raw.discoveredNests) do

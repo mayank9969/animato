@@ -58,6 +58,25 @@ local function updateIncubatorDisplay(lane, now)
 	end
 end
 
+local function updateTreadmillDisplay(lane, now)
+	if now - (lane.lastTreadmillDisplay or 0) < 1 then return end
+	lane.lastTreadmillDisplay = now
+	local part = lane.static and lane.static:FindFirstChild("Treadmill", true)
+	local char = lane.player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	local gui = lane.treadmillGui
+	if not part or not gui or not root then
+		if gui then gui.Enabled = false end
+		return
+	end
+	local close = (root.Position - part.Position).Magnitude <= 24
+	gui.Enabled = close
+	if close and lane.treadmillLabel then
+		local snapshot = PlayerState.snapshot(lane.player)
+		lane.treadmillLabel.Text = string.format("RUN SPEED %.1f | TRAIN +0.5", snapshot and snapshot.effectiveRunSpeed or 16)
+	end
+end
+
 local function nearPart(player, lane, partName, maxDistance)
 	local part = lane and lane.static and lane.static:FindFirstChild(partName, true)
 	local char = player.Character
@@ -121,6 +140,23 @@ function ExpeditionService.startIncubation(player, eggIndex)
 	return true
 end
 
+local function finalizeIncubation(profile, now)
+	local data = profile and profile.data
+	local incubation = data and data.incubating
+	if not incubation then return false end
+	local completedAt = incubation.startedAt + incubation.duration
+	if now < completedAt then return false end
+	data.hatchedCreatures = data.hatchedCreatures or {}
+	table.insert(data.hatchedCreatures, {
+		eggId = incubation.eggId,
+		hatchedAt = completedAt,
+		lastCollect = completedAt,
+	})
+	data.incubating = nil
+	DataService.markDirty(profile)
+	return true, incubation.eggId
+end
+
 function ExpeditionService.collectHatchery(player)
 	local profile = DataService.get(player)
 	if not profile or not profile.ready then
@@ -128,25 +164,17 @@ function ExpeditionService.collectHatchery(player)
 	end
 	local data = profile.data
 	local now = os.time()
-	local changed = false
-	if data.incubating and now >= (data.incubating.startedAt + data.incubating.duration) then
-		data.hatchedCreatures = data.hatchedCreatures or {}
-		table.insert(data.hatchedCreatures, {
-			eggId = data.incubating.eggId,
-			hatchedAt = now,
-			lastCollect = now,
-		})
-		data.incubating = nil
-		changed = true
-	end
+	local changed, hatchedEggId = finalizeIncubation(profile, now)
 	local total = 0
 	for _, c in ipairs(data.hatchedCreatures or {}) do
+		if total >= 1000 then break end
 		local nest = Config.Nests.items[c.eggId]
 		local rate = nest and nest.coinRate or 3
 		local elapsed = math.max(0, now - (c.lastCollect or now))
 		local earned = math.min(500, elapsed * rate)
-		if earned > 0 then
-			total = total + earned
+		local credited = math.min(earned, 1000 - total)
+		if credited > 0 then
+			total = total + credited
 			c.lastCollect = now
 		end
 	end
@@ -173,6 +201,7 @@ local function resetNest(lane, nestId)
 	if body then
 		nest.guardian:PivotTo(lane.cf * CFrame.new(nest.spec.x, 3, -nest.spec.d - 16))
 	end
+	nest.alertBase = nil
 end
 
 local function bankCarried(player, lane)
@@ -184,6 +213,8 @@ local function bankCarried(player, lane)
 	data.bankedEggs = data.bankedEggs or {}
 	data.discoveredNests = data.discoveredNests or {}
 	local count = #exp.carried
+	local bankedThisTrip = table.clone(exp.carried)
+	data.lastTrip = { outcome = "Banked", eggs = bankedThisTrip, at = os.time() }
 	for _, nestId in ipairs(exp.carried) do
 		table.insert(data.bankedEggs, nestId)
 		data.discoveredNests[nestId] = true
@@ -194,7 +225,7 @@ local function bankCarried(player, lane)
 	if player.Character then PlayerState.applyCharacter(player, player.Character) end
 	DataService.markDirty(profile)
 	PlayerState.push(player)
-	Remotes.ExpeditionEvent:FireClient(player, { t = "returned", banked = count })
+	Remotes.ExpeditionEvent:FireClient(player, { t = "returned", banked = count, eggs = bankedThisTrip })
 	return count
 end
 
@@ -202,6 +233,11 @@ local function clearChase(player, lane, reason)
 	local exp = lane.expedition
 	if not exp or exp.state ~= "Chased" then return end
 	local carried = table.clone(exp.carried)
+	local profile = DataService.get(player)
+	if profile and profile.data then
+		profile.data.lastTrip = { outcome = reason == "fell" and "Fell" or "Captured", eggs = carried, at = os.time() }
+		DataService.markDirty(profile)
+	end
 	exp.carried = {}
 	exp.state = "Hub"
 	exp.guardianNest = nil
@@ -264,6 +300,7 @@ function ExpeditionService.init()
 					end
 					nest.alert.Enabled = true
 				end
+				nest.alertBase = nest.guardian:GetPivot()
 				table.insert(exp.carried, nestId)
 				exp.state = "Chased"
 				exp.chaseAt = os.clock() + nest.spec.alertDelay
@@ -300,11 +337,25 @@ function ExpeditionService.init()
 	end)
 	RunService.Heartbeat:Connect(function(dt)
 		for _, lane in pairs(LaneService.all()) do
-			updateIncubatorDisplay(lane, os.clock())
+			local profile = DataService.get(lane.player)
+			local hatched, eggId = finalizeIncubation(profile, os.time())
+			if hatched then
+				PlayerState.push(lane.player)
+				Remotes.ExpeditionEvent:FireClient(lane.player, { t = "hatched", eggId = eggId })
+			end
+			local displayNow = os.clock()
+			updateIncubatorDisplay(lane, displayNow)
+			updateTreadmillDisplay(lane, displayNow)
 			local exp = lane.expedition
 			if exp and exp.state == "Chased" then
 				local alertNest = lane.nests and lane.nests[exp.guardianNest]
-				if alertNest and alertNest.alert and os.clock() >= (exp.chaseAt or 0) then
+				local now = os.clock()
+				if alertNest and alertNest.alert and now < (exp.chaseAt or 0) then
+					if alertNest.alertBase then
+						local pulse = math.sin(now * 12) * 0.16
+						alertNest.guardian:PivotTo(alertNest.alertBase * CFrame.new(0, pulse, 0) * CFrame.Angles(0, math.sin(now * 8) * 0.04, 0))
+					end
+				elseif alertNest and alertNest.alert then
 					alertNest.alert.Enabled = false
 				end
 			end

@@ -115,6 +115,68 @@ local function updatePosition(dt)
 end
 
 local remoteFollowers = {}
+local observedConnections = {}
+local observerStarted = false
+local showPets = true
+local ownEquippedPetId = nil
+
+local function setModelShown(model, shown)
+	if not model then return end
+	for _, descendant in ipairs(model:GetDescendants()) do
+		if descendant:IsA("BasePart") then descendant.LocalTransparencyModifier = shown and 0 or 1 end
+	end
+end
+
+local function updateRemotePositions()
+	for player, record in pairs(remoteFollowers) do
+		if not player.Parent or not record.model.Parent then
+			if record.model then record.model:Destroy() end
+			remoteFollowers[player] = nil
+		else
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			if root then
+				local base = root.CFrame * CFrame.new(2.6, 1.15, 2.2)
+				for _, entry in ipairs(record.parts) do
+					entry.part.CFrame = base * entry.offset
+				end
+				if record.shown ~= showPets then setModelShown(record.model, showPets); record.shown = showPets end
+			else
+				if record.shown ~= false then setModelShown(record.model, false); record.shown = false end
+			end
+		end
+	end
+end
+
+local function observePlayer(player)
+	if observedConnections[player] then return end
+	local function syncAttribute()
+		PetFollower.syncForPlayer(player, player:GetAttribute("EquippedPetId"))
+	end
+	local attrConnection = player:GetAttributeChangedSignal("EquippedPetId"):Connect(syncAttribute)
+	local characterConnection = player.CharacterAdded:Connect(function() task.defer(syncAttribute) end)
+	observedConnections[player] = { attrConnection, characterConnection }
+	syncAttribute()
+end
+
+function PetFollower.init()
+	if observerStarted then return end
+	observerStarted = true
+	for _, player in ipairs(Players:GetPlayers()) do observePlayer(player) end
+	Players.PlayerAdded:Connect(observePlayer)
+	Players.PlayerRemoving:Connect(function(player)
+		PetFollower.clearPlayer(player)
+		for _, connection in ipairs(observedConnections[player] or {}) do connection:Disconnect() end
+		observedConnections[player] = nil
+	end)
+	RunService.Heartbeat:Connect(updateRemotePositions)
+end
+
+function PetFollower.setShowPets(on)
+	showPets = on ~= false
+	setModelShown(state.model, showPets)
+	for _, record in pairs(remoteFollowers) do setModelShown(record.model, showPets) end
+end
 
 local function buildVariantModel(name, petId)
 	local model = Instance.new("Model")
@@ -167,20 +229,29 @@ function PetFollower.syncForPlayer(player, petId)
 	if not player then
 		return
 	end
+	if player == Players.LocalPlayer then
+		ownEquippedPetId = petId and petId ~= "" and petId or nil
+		if ownEquippedPetId and state.conn then
+			state.conn:Disconnect()
+			state.conn = nil
+			destroyModel()
+		end
+	end
 	local existing = remoteFollowers[player]
+	if existing and existing.petId == petId and existing.model.Parent then return end
 	if existing then
 		existing.model:Destroy()
 		remoteFollowers[player] = nil
 	end
-	if not petId or petId == "" then
-		return
-	end
+	if not petId or petId == "" then return end
 	local model, parts = buildVariantModel("Pet_" .. player.Name, petId)
 	model.Parent = Workspace
-	remoteFollowers[player] = { model = model, parts = parts }
+	remoteFollowers[player] = { model = model, parts = parts, petId = petId, shown = nil }
+	setModelShown(model, showPets)
 end
 
 function PetFollower.clearPlayer(player)
+	if player == Players.LocalPlayer then ownEquippedPetId = nil end
 	local existing = remoteFollowers[player]
 	if existing then
 		existing.model:Destroy()
@@ -199,7 +270,7 @@ end
 function PetFollower.sync(petTier)
 	local tier = tonumber(petTier) or 0
 	state.tier = tier
-	if tier < 1 then
+	if tier < 1 or ownEquippedPetId then
 		if state.conn then
 			state.conn:Disconnect()
 			state.conn = nil
@@ -209,6 +280,7 @@ function PetFollower.sync(petTier)
 	end
 	if not state.model then
 		buildDuck()
+		setModelShown(state.model, showPets)
 	end
 	if not state.conn then
 		state.conn = RunService.Heartbeat:Connect(updatePosition)

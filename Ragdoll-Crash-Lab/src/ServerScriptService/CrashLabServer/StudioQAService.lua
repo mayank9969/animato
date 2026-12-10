@@ -126,10 +126,10 @@ local function teleportPlayer(player, lane, destination)
 		launcher = function() return lane.spawnCF and lane.spawnCF.Position end,
 		starter = function() return lane.cf:PointToWorldSpace(Vector3.new(Config.Nests.items.starter.x, 3, -(Config.Nests.items.starter.d - 10))) end,
 		farther = function() return lane.cf:PointToWorldSpace(Vector3.new(Config.Nests.items.farther.x, 3, -(Config.Nests.items.farther.d - 10))) end,
-		gate = function() return lane.cf:PointToWorldSpace(Vector3.new(0, 3, 23)) end,
-		treadmill = function() return lane.cf:PointToWorldSpace(Vector3.new(26, 3, 4)) end,
-		hatchery = function() return lane.cf:PointToWorldSpace(Vector3.new(-22, 3, 4)) end,
-		dispenser = function() return lane.cf:PointToWorldSpace(Vector3.new(-6, 3, 34)) end,
+		gate = function() return lane.cf:PointToWorldSpace(Vector3.new(17, 3, 42)) end,
+		treadmill = function() return lane.cf:PointToWorldSpace(Vector3.new(-34, 3, 5)) end,
+		hatchery = function() return lane.cf:PointToWorldSpace(Vector3.new(12, 3, 61)) end,
+		dispenser = function() return lane.cf:PointToWorldSpace(Vector3.new(34, 3, 6)) end,
 	}
 	local getPosition = spots[destination]
 	local position = getPosition and getPosition()

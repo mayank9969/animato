@@ -150,6 +150,11 @@ local function newInstance(class, name)
 	function inst:GetAttribute(k)
 		return self.attributes[k]
 	end
+	function inst:GetAttributeChangedSignal(k)
+		self._attributeSignals = self._attributeSignals or {}
+		self._attributeSignals[k] = self._attributeSignals[k] or newSignal(self.Name .. ".Attribute." .. k)
+		return self._attributeSignals[k]
+	end
 	function inst:GetFullName()
 		return self.Name
 	end
@@ -405,7 +410,10 @@ local function buildEnvironment(opts)
 		end,
 		UnbindAction = function() end,
 	})
-	local players = guardedService("Players", {})
+	local players
+	players = guardedService("Players", {
+		GetPlayers = function() return players.LocalPlayer and { players.LocalPlayer } or {} end,
+	})
 	local replicated = guardedService("ReplicatedStorage", {
 		WaitForChild = function(_, n)
 			if n == "CrashLab" then
@@ -787,7 +795,7 @@ function env.run(opts)
 	-- RemoteEvents to already exist. Provide them, with FireServer recorded so the suite can prove
 	-- the ClientReady handshake actually happened.
 	local remotesFolder = newInstance("Folder", "CrashLabRemotes")
-	local REMOTE_NAMES = { "SetAim", "Launch", "Reset", "Buy", "ClientReady", "State", "RunEvent", "Scoreboard", "Cosmetic", "HatchPet", "HatchResult", "EquipPet", "TrainSpeed", "StartIncubation", "CollectHatchery", "ExpeditionEvent" }
+	local REMOTE_NAMES = { "SetAim", "Launch", "Reset", "Buy", "ClientReady", "State", "RunEvent", "Scoreboard", "Cosmetic", "HatchPet", "HatchResult", "EquipPet", "TrainSpeed", "StartIncubation", "CollectHatchery", "ExpeditionEvent", "UpdateSettings" }
 	for _, n in ipairs(REMOTE_NAMES) do
 		local r = newInstance("RemoteEvent", n)
 		local sig = newSignal(n)

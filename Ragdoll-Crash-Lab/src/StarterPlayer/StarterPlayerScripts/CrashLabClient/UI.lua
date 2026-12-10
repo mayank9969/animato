@@ -675,7 +675,7 @@ function UI.create(cb)
 	cb = cb or {}
 	for _, name in ipairs({
 		"onLaunch", "onReset", "onExitLauncher", "onEnterLauncher", "onNudge", "onBuy",
-		"onClick", "onReducedMotion", "onMuteAudio", "onMuteMusic", "onCycleCosmetic",
+		"onClick", "onReducedMotion", "onMuteAudio", "onMuteMusic", "onCycleCosmetic", "onSettingsChanged", "onSettingsApplied",
 	}) do
 		if cb[name] == nil then
 			cb[name] = function() end
@@ -811,8 +811,8 @@ function UI.create(cb)
 		return value, t
 	end
 	local coinsLabel, coinsTitle = cell(1, "COINS")
-	local scoreLabel, scoreTitle = cell(2, "BANKED EGGS")
-	local distLabel, distTitle = cell(3, "FLIGHT")
+	local scoreLabel, scoreTitle = cell(2, "LAST TRIP")
+	local distLabel, distTitle = cell(3, "NEXT TARGET")
 	ui.statsHidden = false
 
 	-------------------------------------------------------------------------------------------------
@@ -824,7 +824,7 @@ function UI.create(cb)
 	progressionBtn.Visible = false -- legacy rebirth/payout cards are not part of egg retrieval.
 	local petsBtn = button(menu, "[P] PETS", YELLOW, 15)
 	petsBtn.TextColor3 = Color3.fromRGB(24, 28, 36)
-	local infoBtn = button(menu, "RECORDS & HELP", GREY, 15)
+	local infoBtn = button(menu, "SETTINGS", GREY, 15)
 
 	-- Original UI icon for Upgrades: orange spring coils + chunky wrench badge
 	local upgIcon = new("Frame", {
@@ -916,6 +916,7 @@ function UI.create(cb)
 
 
 	local guide = frame("Guide", true)
+	local guidanceEnabled = true
 	guide.Visible = false
 	local guideLabel = label(guide, "", 15, WHITE, TEXT_FONT, Enum.TextXAlignment.Left)
 	guideLabel.Position = UDim2.fromOffset(10, 0)
@@ -1277,73 +1278,101 @@ function UI.create(cb)
 		ScrollBarThickness = 6,
 		Parent = petsModal,
 	})
-	local infoTitle = label(info, "RECORDS & HELP", 24, YELLOW, TITLE_FONT, Enum.TextXAlignment.Left)
+	local infoTitle = label(info, "SETTINGS", 24, YELLOW, TITLE_FONT, Enum.TextXAlignment.Left)
 	local infoClose = button(info, CLOSE_GLYPH, RED, 20)
 	local bestsTitle = label(info, "YOUR EXPEDITION", 14, MUTED, TEXT_FONT, Enum.TextXAlignment.Left)
 	local bestsText = label(info, "", 16, WHITE, TEXT_FONT, Enum.TextXAlignment.Left)
 	local helpTitle = label(info, "EXPEDITION GUIDE", 14, MUTED, TEXT_FONT, Enum.TextXAlignment.Left)
 	local helpLabel = label(info, "", 14, Color3.fromRGB(220, 230, 255), TEXT_FONT, Enum.TextXAlignment.Left)
 	local helpLines = {
-		"Aim the cannon at a nest and launch. Wind shifts the center; Luck narrows the landing band.",
-		"POWER extends reach. The preview warns when the nest is out of range.",
-		"Take one visible egg, then escape the guardian and reach the green Safe Return Gate.",
-		"A caught or fallen carrier loses the expedition egg; a safe return banks it at your base.",
-		"Use the Treadmill to train. Put a banked egg in your Incubator; collect creature income.",
-		"Use UPGRADES to improve Cannon Power, Luck, Carry Capacity, or Hatch Speed.",
-		"Pets from the vending machine have expedition perks. Check PETS to equip one.",
-		"CONTROLS: walk to the cannon and press E (or tap the prompt), aim, then Launch.",
+		"Walk: WASD or the thumbstick. Use a station: E or tap its prompt.",
+		"Aim: drag the aim pad or tap Direction / Angle controls. Keyboard: Q/E, Z/X. Power: [ and ].",
+		"Launch: F/Return or the Launch button. Exit aim: Escape/Backspace or Exit Launcher.",
+		"Expedition: grab the egg with E/tap, follow the green lantern trail, and pass through the gate.",
+		"Menus: Upgrades, Pets, and this Settings panel. Hiding pet visuals never removes pet perks.",
 	}
 	helpLabel.Text = table.concat(helpLines, "\n")
 	-- OUTFIT: cycles the three original cosmetics. Session-only by design, so the button is the
 	-- whole UI - there is no shop entry, no purchase and no save.
-	local outfitBtn = button(info, "OUTFIT: ...", GREY, 15)
-	local outfitLabel = label(info, "", 12, MUTED, TEXT_FONT, Enum.TextXAlignment.Left)
-	local reducedBtn = button(info, "MOTION: ON", GREY, 15)
-	local reduced = false
-	reducedBtn.Activated:Connect(function()
-		reduced = not reduced
-		reducedBtn.Text = reduced and "MOTION: OFF" or "MOTION: ON"
-		reducedBtn.BackgroundColor3 = reduced and GREEN or GREY
-		cb.onReducedMotion(reduced)
-	end)
+	local outfitBtn = button(info, "OUTFIT: STANDARD", GREY, 13)
+	local outfitLabel = label(info, "Session-only look", 12, MUTED, TEXT_FONT, Enum.TextXAlignment.Left)
+	outfitLabel.Visible = false
+	local reducedBtn = button(info, "MOTION: ON", GREY, 13)
+	local audioBtn = button(info, "SFX: ON", GREY, 13)
+	local musicBtn = button(info, "MUSIC: ON", GREY, 13)
+	local shakeBtn = button(info, "SHAKE: ON", GREY, 13)
+	local petsVisualBtn = button(info, "PETS: ON", GREY, 13)
+	local guidanceBtn = button(info, "TIPS: ON", GREY, 13)
+	local resetSettingsBtn = button(info, "RESET PREFERENCES", ORANGE, 13)
+	local settingsStatus = label(info, "", 11, MUTED, TEXT_FONT, Enum.TextXAlignment.Left)
+	local settingsValues = { music = true, soundEffects = true, cameraShake = true, reducedMotion = false, showPets = true, showGuidance = true }
 
-	-- Sound: one honest status line plus TWO INDEPENDENT mutes - effects and music. The status
-	-- line is filled from Sfx.summary(), so this panel can never claim the game has audio it does
-	-- not have, and the music button reports the music layer's own state.
-	local audioLabel = label(info, "", 12, MUTED, TEXT_FONT, Enum.TextXAlignment.Left)
+	-- Sound has independent effects/music controls. The honest summary comes from the actual Sfx path.
+	local audioLabel = label(info, "", 11, MUTED, TEXT_FONT, Enum.TextXAlignment.Left)
 	audioLabel.TextWrapped = false
-	local audioBtn = button(info, "SOUND: ON", GREY, 15)
-	local musicBtn = button(info, "MUSIC: ON", GREY, 15)
-	local muted = false
-	local musicMuted = false
-	audioBtn.Activated:Connect(function()
-		muted = not muted
-		audioBtn.Text = muted and "SOUND: OFF" or "SOUND: ON"
-		audioBtn.BackgroundColor3 = muted and GREY or GREEN
-		if cb.onMuteAudio then
-			cb.onMuteAudio(muted)
-		end
-	end)
-	musicBtn.Activated:Connect(function()
-		musicMuted = not musicMuted
-		musicBtn.Text = musicMuted and "MUSIC: OFF" or "MUSIC: ON"
-		musicBtn.BackgroundColor3 = musicMuted and GREY or GREEN
-		if cb.onMuteMusic then
-			cb.onMuteMusic(musicMuted)
-		end
-	end)
-	outfitBtn.Activated:Connect(function()
-		if cb.onCycleCosmetic then
-			cb.onCycleCosmetic()
-		end
-	end)
 
-	-- Both buttons live in the info panel; layoutInfoModal positions them.
+	local function refreshSettingLabels()
+		reducedBtn.Text = settingsValues.reducedMotion and "MOTION: REDUCED" or "MOTION: FULL"
+		reducedBtn.BackgroundColor3 = settingsValues.reducedMotion and GREEN or GREY
+		audioBtn.Text = settingsValues.soundEffects and "SFX: ON" or "SFX: OFF"
+		audioBtn.BackgroundColor3 = settingsValues.soundEffects and GREEN or GREY
+		musicBtn.Text = settingsValues.music and "MUSIC: ON" or "MUSIC: OFF"
+		musicBtn.BackgroundColor3 = settingsValues.music and GREEN or GREY
+		shakeBtn.Text = settingsValues.cameraShake and "SHAKE: ON" or "SHAKE: OFF"
+		shakeBtn.BackgroundColor3 = settingsValues.cameraShake and GREEN or GREY
+		petsVisualBtn.Text = settingsValues.showPets and "PETS: ON" or "PETS: HIDDEN"
+		petsVisualBtn.BackgroundColor3 = settingsValues.showPets and GREEN or GREY
+		guidanceBtn.Text = settingsValues.showGuidance and "TIPS: ON" or "TIPS: OFF"
+		guidanceBtn.BackgroundColor3 = settingsValues.showGuidance and GREEN or GREY
+	end
+	local function changeSetting(key, value)
+		settingsValues[key] = value == true
+		if key == "showGuidance" then
+			guidanceEnabled = settingsValues.showGuidance
+			if ui.refreshGuide then ui.refreshGuide() end
+		end
+		refreshSettingLabels()
+		if cb.onSettingsApplied then cb.onSettingsApplied(table.clone(settingsValues)) end
+		if cb.onSettingsChanged then cb.onSettingsChanged(table.clone(settingsValues)) end
+	end
+	reducedBtn.Activated:Connect(function() changeSetting("reducedMotion", not settingsValues.reducedMotion) end)
+	audioBtn.Activated:Connect(function() changeSetting("soundEffects", not settingsValues.soundEffects) end)
+	musicBtn.Activated:Connect(function() changeSetting("music", not settingsValues.music) end)
+	shakeBtn.Activated:Connect(function() changeSetting("cameraShake", not settingsValues.cameraShake) end)
+	petsVisualBtn.Activated:Connect(function() changeSetting("showPets", not settingsValues.showPets) end)
+	guidanceBtn.Activated:Connect(function() changeSetting("showGuidance", not settingsValues.showGuidance) end)
+	resetSettingsBtn.Activated:Connect(function()
+		settingsValues = { music = true, soundEffects = true, cameraShake = true, reducedMotion = false, showPets = true, showGuidance = true }
+		guidanceEnabled = true
+		if ui.refreshGuide then ui.refreshGuide() end
+		refreshSettingLabels()
+		if cb.onSettingsApplied then cb.onSettingsApplied(table.clone(settingsValues)) end
+		if cb.onSettingsChanged then cb.onSettingsChanged(table.clone(settingsValues)) end
+		settingsStatus.Text = "Preferences restored. Your progress was not changed."
+	end)
+	outfitBtn.Activated:Connect(function() if cb.onCycleCosmetic then cb.onCycleCosmetic() end end)
+	refreshSettingLabels()
+
 	ui.outfitButton = outfitBtn
 	ui.outfitLabel = outfitLabel
 	ui.musicButton = musicBtn
 	ui.audioButton = audioBtn
 	ui.audioLabel = audioLabel
+	ui.settingsStatus = settingsStatus
+	ui.applySettings = function(settings)
+		if type(settings) ~= "table" then return end
+		local changed = false
+		for key, default in pairs({ music = true, soundEffects = true, cameraShake = true, reducedMotion = false, showPets = true, showGuidance = true }) do
+			local nextValue = default
+			if type(settings[key]) == "boolean" then nextValue = settings[key] end
+			if settingsValues[key] ~= nextValue then changed = true end
+			settingsValues[key] = nextValue
+		end
+		guidanceEnabled = settingsValues.showGuidance
+		refreshSettingLabels()
+		if changed and cb.onSettingsApplied then cb.onSettingsApplied(table.clone(settingsValues)) end
+		if ui.refreshGuide then ui.refreshGuide() end
+	end
 
 	-------------------------------------------------------------------------------------------------
 	-- result card
@@ -1482,61 +1511,63 @@ function UI.create(cb)
 		infoClose.TextSize = rect.font(20)
 
 		local y = px(48)
-		bestsTitle.Position = UDim2.fromOffset(16, y)
-		bestsTitle.Size = UDim2.fromOffset(m.w - 32, px(16))
-		bestsTitle.TextSize = rect.font(13)
-		y = y + px(20)
-		bestsText.Position = UDim2.fromOffset(16, y)
-		bestsText.Size = UDim2.fromOffset(m.w - 32, px(78))
-		bestsText.TextSize = rect.font(15)
-		y = y + px(84)
+		local showTripSnapshot = m.h >= px(390)
+		bestsTitle.Visible = showTripSnapshot
+		bestsText.Visible = showTripSnapshot
+		if showTripSnapshot then
+			bestsTitle.Text = "TRIP SNAPSHOT"
+			bestsTitle.Position = UDim2.fromOffset(16, y)
+			bestsTitle.Size = UDim2.fromOffset(m.w - 32, px(16))
+			bestsTitle.TextSize = rect.font(12)
+			y = y + px(18)
+			bestsText.Position = UDim2.fromOffset(16, y)
+			bestsText.Size = UDim2.fromOffset(m.w - 32, px(40))
+			bestsText.TextSize = rect.font(13)
+			y = y + px(44)
+		end
+		helpTitle.Text = "CONTROLS"
 		helpTitle.Position = UDim2.fromOffset(16, y)
 		helpTitle.Size = UDim2.fromOffset(m.w - 32, px(16))
-		helpTitle.TextSize = rect.font(13)
-		y = y + px(20)
-		local reducedH = px(42)
-		local audioLineH = px(20)
-		local helpH = math.max(px(80), m.h - y - reducedH - audioLineH - px(22))
+		helpTitle.TextSize = rect.font(12)
+		y = y + px(19)
+		local rowH = math.max(px(34), math.min(px(42), math.floor((m.h - px(120)) / 5)))
+		local thirdW = math.floor((m.w - 32 - px(8) * 2) / 3)
+		local row1Y = m.h - rowH - px(8)
+		local row2Y = row1Y - rowH - px(5)
+		local row3Y = row2Y - rowH - px(5)
+		local statusY = row3Y - px(18) - px(3)
+		local helpH = math.max(px(26), statusY - y - px(26))
 		helpLabel.Position = UDim2.fromOffset(16, y)
 		helpLabel.Size = UDim2.fromOffset(m.w - 32, helpH)
-		helpLabel.TextSize = rect.font(13)
-		-- settings stack: status line, then the two toggles side by side
-		local audioY = m.h - reducedH - audioLineH - px(12)
-		audioLabel.Position = UDim2.fromOffset(16, audioY)
-		audioLabel.Size = UDim2.fromOffset(m.w - 32, audioLineH)
-		audioLabel.TextSize = rect.font(12)
-		-- Outfit row, ABOVE the settings row: a full-width button plus its one-line blurb.
-		local outfitH = math.max(px(30), reducedH)
-		local outfitY = m.h - reducedH - outfitH - audioLineH - px(20)
-		outfitBtn.AnchorPoint = Vector2.new(0, 0)
-		outfitBtn.Position = UDim2.fromOffset(16, outfitY)
-		outfitBtn.Size = UDim2.fromOffset(m.w - 32, outfitH)
-		outfitBtn.TextSize = rect.font(13)
-		outfitLabel.Position = UDim2.fromOffset(16, outfitY + outfitH + px(2))
-		outfitLabel.Size = UDim2.fromOffset(m.w - 32, audioLineH)
-		outfitLabel.TextSize = rect.font(12)
+		helpLabel.TextSize = rect.font(12)
+		settingsStatus.Position = UDim2.fromOffset(16, statusY - px(18))
+		settingsStatus.Size = UDim2.fromOffset(m.w - 32, px(16))
+		settingsStatus.TextSize = rect.font(10)
+		audioLabel.Position = UDim2.fromOffset(16, statusY)
+		audioLabel.Size = UDim2.fromOffset(m.w - 32, px(17))
+		audioLabel.TextSize = rect.font(10)
 
-		-- THREE controls on one row: reduced motion, sound, music. Each needs a real tap target,
-		-- so the row is split in thirds rather than halves - and on a narrow modal the text is
-		-- shortened rather than the buttons being shrunk below usability.
-		local thirdW = math.floor((m.w - 32 - px(8) * 2) / 3)
-		local rowY = m.h - reducedH - px(10)
-		reducedBtn.AnchorPoint = Vector2.new(0, 0)
-		reducedBtn.Position = UDim2.fromOffset(16, rowY)
-		reducedBtn.Size = UDim2.fromOffset(thirdW, reducedH)
-		reducedBtn.TextSize = rect.font(13)
-		audioBtn.AnchorPoint = Vector2.new(0, 0)
-		audioBtn.Position = UDim2.fromOffset(16 + thirdW + px(8), rowY)
-		audioBtn.Size = UDim2.fromOffset(thirdW, reducedH)
-		audioBtn.TextSize = rect.font(13)
-		musicBtn.AnchorPoint = Vector2.new(0, 0)
-		musicBtn.Position = UDim2.fromOffset(16 + (thirdW + px(8)) * 2, rowY)
-		musicBtn.Size = UDim2.fromOffset(thirdW, reducedH)
-		musicBtn.TextSize = rect.font(13)
-		-- the labels have to fit a third of the width, so shorten them in place
-		reducedBtn.Text = reduced and "MOTION: OFF" or "MOTION: ON"
-		audioBtn.Text = muted and "SOUND: OFF" or "SOUND: ON"
-		musicBtn.Text = musicMuted and "MUSIC: OFF" or "MUSIC: ON"
+		local buttonX = { 16, 16 + thirdW + px(8), 16 + (thirdW + px(8)) * 2 }
+		local rowOne = { reducedBtn, audioBtn, musicBtn }
+		local rowTwo = { shakeBtn, petsVisualBtn, guidanceBtn }
+		for index, control in ipairs(rowOne) do
+			control.Position = UDim2.fromOffset(buttonX[index], row1Y)
+			control.Size = UDim2.fromOffset(thirdW, rowH)
+			control.TextSize = rect.font(11)
+		end
+		for index, control in ipairs(rowTwo) do
+			control.Position = UDim2.fromOffset(buttonX[index], row2Y)
+			control.Size = UDim2.fromOffset(thirdW, rowH)
+			control.TextSize = rect.font(11)
+		end
+		local halfW = math.floor((m.w - 40) / 2)
+		resetSettingsBtn.Position = UDim2.fromOffset(16, row3Y)
+		resetSettingsBtn.Size = UDim2.fromOffset(halfW, rowH)
+		resetSettingsBtn.TextSize = rect.font(11)
+		outfitBtn.Position = UDim2.fromOffset(24 + halfW, row3Y)
+		outfitBtn.Size = UDim2.fromOffset(halfW, rowH)
+		outfitBtn.TextSize = rect.font(11)
+		outfitLabel.Visible = false
 	end
 
 	local function layoutResult(rect, r)
@@ -1658,7 +1689,7 @@ function UI.create(cb)
 		local valueW = math.min(math.floor(inner - btn * 2 - rowGap * 2 - px(2)), math.max(px(46), math.floor(inner * 0.3)))
 		valueW = math.max(px(38), valueW)
 		local labelH = rect.labelH
-		local twoUp = rect.aimTwoUp == true
+		local twoUp = rect.aimTwoUp == true or rect.aimTouchHidesPower == true
 		-- In the two-up layout each half-row is a self-contained control strip, so the button and
 		-- value widths are derived from the half width rather than the full panel width.
 		local halfW = math.floor((inner - px(6)) / 2)
@@ -1678,6 +1709,10 @@ function UI.create(cb)
 		local ORDER = { "yaw", "pitch", "power" }
 		for i, axis in ipairs(ORDER) do
 			local row = aimRows[axis]
+			if rect.aimTouchHidesPower and axis == "power" then
+				row.row.Visible = false -- a dedicated, larger slider remains visible in the touch surface
+			else
+			row.row.Visible = true
 			-- slot: two-up puts yaw+pitch on slot 1 (left/right halves) and power on slot 2
 			local slot = (twoUp and i < 3) and 1 or (twoUp and 2 or i)
 			local slotY = px(18) + (slot - 1) * rowH
@@ -1722,6 +1757,7 @@ function UI.create(cb)
 			row.plus.Position = UDim2.fromOffset(btnW + rowGap + valW + rowGap, midY)
 			row.plus.Size = UDim2.fromOffset(btnW, btnW)
 			row.plus.TextSize = rect.font(20)
+			end
 		end
 	end
 
@@ -2128,12 +2164,13 @@ function UI.create(cb)
 	end
 
 	function ui.setRun(distance)
+		distTitle.Text = "FLIGHT"
 		distLabel.Text = string.format("%.1f", distance)
-		scoreLabel.Text = tostring(ui.bankedEggCount or 0)
 	end
 
 	function ui.setLiveRun(distance)
 		-- Flight distance is informative; scoring and impact-chasing are retired.
+		distTitle.Text = "FLIGHT"
 		distLabel.Text = string.format("%.1f", distance)
 	end
 
@@ -2217,6 +2254,12 @@ function UI.create(cb)
 		ui.canLaunch = canLaunch
 
 		local flying = (state == "Flying" or state == "Resolved")
+		if flying then
+			distTitle.Text = "FLIGHT"
+		else
+			distTitle.Text = "NEXT STEP"
+			if ui.lastNextStep then distLabel.Text = ui.lastNextStep end
+		end
 		local showAim = ui.aimVisible(state)
 		if compact then
 			aim.Visible = showAim and aimOpen
@@ -2256,11 +2299,11 @@ function UI.create(cb)
 	end
 
 	function ui.setSnapshot(snap)
+		if ui.applySettings then ui.applySettings(snap.settings) end
 		local p = Config.Progression
 		local level, pet, rebirths = snap.powerLevel or 0, snap.petTier or 0, snap.rebirths or 0
 		local coins = snap.coins or 0
 		ui.bankedEggCount = #(snap.bankedEggs or {})
-		scoreLabel.Text = tostring(ui.bankedEggCount)
 		confirmRebirth = false
 
 		-- Cannon Power card: separate current state from next purchase
@@ -2356,12 +2399,7 @@ function UI.create(cb)
 		end
 		petsListFrame.CanvasSize = UDim2.fromOffset(0, #inv * 44)
 		local activePerk = snap.effectivePetPerk and snap.effectivePetPerk.label or "No expedition pet equipped"
-		local incubating = snap.incubating and string.format("Incubating: %s (%ds)", snap.incubating.eggId, math.max(0, snap.incubating.startedAt + snap.incubating.duration - os.time())) or "Incubator: empty"
-		bestsText.Text = string.format(
-			"Banked eggs: %d\nIncubator: %s\nHatched creatures: %d\nActive pet perk: %s\nRun speed: %.1f",
-			#(snap.bankedEggs or {}), incubating, #(snap.hatchedCreatures or {}), activePerk,
-			snap.effectiveRunSpeed or 16
-		)
+		local incubating = snap.incubating and string.format("Incubating %s (%ds)", snap.incubating.eggId, math.max(0, snap.incubating.startedAt + snap.incubating.duration - os.time())) or "Incubator empty"
 		for _, id in ipairs(Config.Upgrades.order) do
 			local item = Config.Upgrades.items[id]
 			local row = rows[id]
@@ -2383,13 +2421,42 @@ function UI.create(cb)
 		end
 
 		local carried = snap.carriedEggs or {}
+		local lastTrip = snap.lastTrip
+		local lastTripLabel = "No trip yet"
+		if lastTrip then
+			local names = {}
+			for _, eggId in ipairs(lastTrip.eggs or {}) do
+				local egg = Config.Nests.items[eggId]
+				table.insert(names, egg and egg.eggName or eggId)
+			end
+			lastTripLabel = lastTrip.outcome == "Banked" and ("Banked " .. (#names > 0 and table.concat(names, ", ") or "egg")) or lastTrip.outcome
+		end
+		scoreLabel.Text = lastTrip and (lastTrip.outcome == "Banked" and "BANKED" or lastTrip.outcome == "Captured" and "CAUGHT" or "FELL") or "NONE"
+		ui.lastNextStep = #carried > 0 and "GATE" or ((#(snap.bankedEggs or {}) > 0 or snap.incubating) and "HATCH" or (#(snap.hatchedCreatures or {}) > 0 and "COINS" or "MOSSY"))
+		if ui.state == "Flying" or ui.state == "Resolved" then
+			distTitle.Text = "FLIGHT"
+		else
+			distTitle.Text = "NEXT STEP"
+			distLabel.Text = ui.lastNextStep
+		end
+		bestsText.Text = string.format("Banked %d | %s\nHatched %d | Last trip: %s", #(snap.bankedEggs or {}), incubating, #(snap.hatchedCreatures or {}), lastTripLabel)
 		if #carried > 0 then
 			local nest = Config.Nests.items[carried[1]]
 			local eggName = nest and nest.eggName or "EGG"
 			goalLabel.Text = string.format("CARRYING %s\nRETURN TO THE GREEN GATE", string.upper(eggName))
+		elseif snap.incubating then
+			local remaining = math.max(0, snap.incubating.startedAt + snap.incubating.duration - os.time())
+			goalLabel.Text = remaining > 0 and string.format("Incubating %s | %ds remaining", snap.incubating.eggId, remaining) or "Egg ready! Visit your incubator to see it hatched."
+		elseif #(snap.bankedEggs or {}) > 0 then
+			goalLabel.Text = string.format("Next: Hatch %s at your base.", Config.Nests.items[snap.bankedEggs[1]].eggName)
+		elseif #(snap.hatchedCreatures or {}) > 0 then
+			goalLabel.Text = "Your hatchery is earning coins. Visit the collector."
+		elseif lastTrip and lastTrip.outcome then
+			goalLabel.Text = string.format("Last trip: %s. Wallet: %s coins. Next: launch for Mossy Nest.", lastTripLabel, commas(coins))
 		else
-			goalLabel.Text = string.format("Next trip: aim for a nest, recover an egg, and return safely. Wallet: %s coins.", commas(coins))
+			goalLabel.Text = "Walk to the cannon. Your first target is Mossy Nest."
 		end
+		bestsText.Text = string.format("Banked %d eggs | %s\nHatched %d | Last trip: %s", #(snap.bankedEggs or {}), incubating, #(snap.hatchedCreatures or {}), lastTripLabel)
 		ui.setShopHint(nil)
 		ui.updateSaveStatus(snap.status)
 	end
@@ -2639,7 +2706,7 @@ function UI.create(cb)
 	-------------------------------------------------------------------------------------------------
 	local guideStep = 0
 	local function renderGuide()
-		if guideStep >= 3 or ui.guideDismissed then
+		if not guidanceEnabled or guideStep >= 3 or ui.guideDismissed then
 			guide.Visible = false
 			return
 		end
@@ -2652,6 +2719,7 @@ function UI.create(cb)
 			guideLabel.Text = "3/3  Bank your egg and start its incubation."
 		end
 	end
+	ui.refreshGuide = renderGuide
 	guideClose.Activated:Connect(function()
 		ui.guideDismissed = true
 		guide.Visible = false
@@ -2798,7 +2866,7 @@ function UI.create(cb)
 		-- (brief §4). Only the optional strips are hidden.
 		stats.Visible = true
 		goal.Visible = (not on) and ui.state == "Ready"
-		guide.Visible = (not on) and (guideStep < 3) and (not ui.guideDismissed)
+		guide.Visible = (not on) and guidanceEnabled and (guideStep < 3) and (not ui.guideDismissed)
 	end
 
 	applyLayoutNow()

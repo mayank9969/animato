@@ -52,6 +52,7 @@ function PlayerState.snapshot(player)
 		ready = profile ~= nil and profile.ready,
 		status = profile and profile.status or "loading", -- loading | saved | session
 		coins = data and data.coins or 0,
+		settings = data and data.settings or { music = true, soundEffects = true, cameraShake = true, reducedMotion = false, showPets = true, showGuidance = true },
 		powerLevel = data and data.powerLevel or 0,
 		rebirths = data and data.rebirths or 0,
 		petTier = data and data.petTier or 0,
@@ -63,6 +64,7 @@ function PlayerState.snapshot(player)
 		petInventory = data and data.petInventory or {},
 		equippedPetUid = data and data.equippedPetUid or nil,
 		bankedEggs = data and data.bankedEggs or {},
+		lastTrip = data and data.lastTrip or nil,
 		incubating = data and data.incubating or nil,
 		hatchedCreatures = data and data.hatchedCreatures or {},
 		trainSpeed = data and data.trainSpeed or 0,

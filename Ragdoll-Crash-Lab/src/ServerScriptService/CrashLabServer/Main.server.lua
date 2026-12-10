@@ -47,6 +47,7 @@ Lighting.Ambient = Color3.fromRGB(110, 120, 140)
 Lighting.OutdoorAmbient = Color3.fromRGB(130, 140, 160)
 
 local connections = {} -- per-player connections, cleaned on leave
+local settingsRequestAt = {}
 
 local function placeCharacter(player, lane, character)
 	local root = character:WaitForChild("HumanoidRootPart", 10)
@@ -112,6 +113,7 @@ local function onPlayerAdded(player)
 end
 
 local function onPlayerRemoving(player)
+	settingsRequestAt[player] = nil
 	local conns = connections[player]
 	if conns then
 		for _, c in ipairs(conns) do
@@ -130,6 +132,28 @@ end
 ---------------------------------------------------------------------
 -- Remotes (every handler validates the sender and the arguments)
 ---------------------------------------------------------------------
+local allowedSettings = { music = true, soundEffects = true, cameraShake = true, reducedMotion = true, showPets = true, showGuidance = true }
+Remotes.UpdateSettings.OnServerEvent:Connect(function(player, changes)
+	local profile = DataService.get(player)
+	if not profile or not profile.ready or type(changes) ~= "table" then return end
+	local now = os.clock()
+	if now - (settingsRequestAt[player] or 0) < 0.08 then return end
+	settingsRequestAt[player] = now
+	profile.data.settings = profile.data.settings or {}
+	local changed = false
+	for key in pairs(allowedSettings) do
+		local value = changes[key]
+		if type(value) == "boolean" then
+			profile.data.settings[key] = value
+			changed = true
+		end
+	end
+	if changed then
+		DataService.markDirty(profile)
+		PlayerState.push(player)
+	end
+end)
+
 Remotes.SetAim.OnServerEvent:Connect(function(player, yaw, pitch, power)
 	RunController.setAim(player, yaw, pitch, power)
 end)

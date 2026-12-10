@@ -30,6 +30,7 @@ local PetFollower = require(script:WaitForChild("PetFollower"))
 local StudioQA = RunService:IsStudio() and require(script:WaitForChild("StudioQA")) or nil
 
 Effects.init()
+PetFollower.init()
 Announcer.init(Config.Audio and Config.Audio.sounds or {})
 Sfx.init()
 
@@ -62,6 +63,7 @@ local function startMusic()
 end
 
 local S = {
+	settings = { music = true, soundEffects = true, cameraShake = true, reducedMotion = false, showPets = true, showGuidance = true },
 	cosmetic = nil, -- session-only outfit id; never saved, never a reward
 	yaw = Config.Aim.defaultYaw,
 	pitch = Config.Aim.defaultPitch,
@@ -346,6 +348,7 @@ local function launch()
 		Cinematics.cancelAll()
 		Announcer.cancel()
 		Announcer.say("LCH-01")
+		CameraRig.impulse(0.09) -- short barrel recoil; independently disabled in Settings
 		-- The blast originates at the launcher, not at the camera: it should feel like it is
 		-- happening in the world ahead of you.
 		Sfx.launch(muzzlePosition())
@@ -423,6 +426,22 @@ ui = UI.create({
 	onMuteMusic = function(muted)
 		Sfx.setMusicMuted(muted)
 		return Sfx.isMusicMuted()
+	end,
+	onSettingsApplied = function(settings)
+		S.settings = table.clone(settings)
+		CameraRig.reducedMotion = settings.reducedMotion == true
+		CameraRig.shakeEnabled = settings.cameraShake ~= false
+		Effects.reducedMotion = settings.reducedMotion == true
+		Cinematics.setReducedMotion(settings.reducedMotion == true)
+		Sfx.reducedMotion = settings.reducedMotion == true
+		Sfx.masterVolume = settings.soundEffects == false and 0 or 1
+		Sfx.setEffectsMuted(settings.soundEffects == false)
+		Sfx.setMusicMuted(settings.music == false)
+		PetFollower.setReducedMotion(settings.reducedMotion == true)
+		PetFollower.setShowPets(settings.showPets ~= false)
+	end,
+	onSettingsChanged = function(settings)
+		remotes.UpdateSettings:FireServer(settings)
 	end,
 	onCycleCosmetic = function()
 		-- Session-only cycling. The order comes from the server's Config so the client cannot
@@ -510,25 +529,33 @@ end)
 
 remotes.ExpeditionEvent.OnClientEvent:Connect(function(event)
 	if type(event) ~= "table" then return end
+	local eggLabel = "egg"
+	if event.eggs and event.eggs[1] and Config.Nests.items[event.eggs[1]] then
+		eggLabel = Config.Nests.items[event.eggs[1]].eggName
+	elseif event.eggId and Config.Nests.items[event.eggId] then
+		eggLabel = Config.Nests.items[event.eggId].eggName
+	end
 	local messages = {
-		captured = "Guardian caught you. Your egg returned to the nest.",
-		fell = "You fell! Your egg returned to its nest.",
-		returned = string.format("Safe! Banked %d egg(s) at your hatchery.", event.banked or 0),
+		captured = "Caught! Your egg returned to its nest. Try another launch.",
+		fell = "You fell! Your egg returned to its nest. Try another launch.",
 		collected = string.format("Collected %d hatchery coins.", event.amount or 0),
 		hatchery = "Incubator updated.",
+		returned = string.format("Safe return! Banked %s. Hatch it just beyond the gate.", eggLabel),
+		hatched = string.format("%s hatched! It is earning coins at your collector.", eggLabel),
 	}
 	if event.t == "hatchery" then
-		messages.hatchery = event.started and "Incubation started! Check the live timer above the incubator." or (event.hatched and "Egg hatched! Your creature is earning coins now." or string.format("Incubator ready in %d seconds.", event.remaining or 0))
+		messages.hatchery = event.started and "Incubation started! It will hatch automatically when the timer ends." or (event.hatched and "Egg hatched! Your creature is earning coins now." or string.format("Incubator ready in %d seconds.", event.remaining or 0))
 	end
-	if event.t == "pickup" then
-		Sfx.ui("uiClick")
-	elseif event.t == "captured" or event.t == "fell" then
+	if event.t == "pickup" or event.t == "captured" or event.t == "fell" or event.t == "returned" or event.t == "hatched" then
 		Sfx.ui("uiClick")
 	end
+	if event.t == "captured" or event.t == "fell" then CameraRig.impulse(0.12) end
 	if event.t == "pickup" then
+		CameraRig.impulse(0.07)
 		local routeCue = event.nestId == "starter" and "FOLLOW GREEN LIGHTS" or "RUN TO THE GATE"
 		ui.toast(string.format("ALERT! %.1fs HEAD START - %s", event.alertDelay or 0, routeCue))
 	elseif messages[event.t] then
+		if event.t == "returned" then Sfx.play("goodShot") elseif event.t == "hatched" then Sfx.play("goodShot") end
 		ui.toast(messages[event.t])
 	end
 	if event.t == "expeditionLanding" then
@@ -563,6 +590,7 @@ remotes.RunEvent.OnClientEvent:Connect(function(ev)
 			ui.toast(ev.phrase, Color3.fromRGB(255, 255, 255))
 		end
 	elseif ev.t == "expeditionLanding" then
+		CameraRig.impulse(0.12)
 		leaveLauncher(true)
 		ui.toast(ev.nestId and ("Landed at " .. tostring(ev.nestId) .. " Nest. Grab the egg!") or "Landed! Find the nearest egg nest.")
 	elseif ev.t == "upgraded" then
@@ -834,7 +862,10 @@ end
 
 -- Opening the shop or info panel drops any gesture in flight, so a finger that was steering the
 -- aim cannot keep owning it underneath the panel and yank the barrel when the panel closes.
-ui.onModalOpened = clearTouchGestures
+ui.onModalOpened = function()
+	clearTouchGestures()
+	if S.launcherMode then leaveLauncher(true) end
+end
 
 UserInputService.InputChanged:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.MouseMovement then

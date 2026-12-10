@@ -527,6 +527,14 @@ end
 --- The music mute. Independent of the effects mute, as the brief requires.
 function Sfx.setMusicMuted(muted)
 	musicMuted = muted == true
+	if music and music.sound then
+		if musicMuted then
+			music.sound.Volume = 0
+			musicTween = nil
+		else
+			musicTween = { from = 0, to = musicTarget or (M.volume or 0.22), t0 = now(), dur = M.fadeIn or 0.5 }
+		end
+	end
 	return musicMuted
 end
 

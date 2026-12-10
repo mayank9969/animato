@@ -1,4 +1,4 @@
-<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4"><Meta name="ExplicitAutoJoints">true</Meta><Item class="Workspace" referent="RBX34"><Properties><string name="Name">Workspace</string><float name="Gravity">196.2</float></Properties></Item><Item class="Players" referent="RBX35"><Properties><string name="Name">Players</string><int name="MaxPlayersInternal">4</int></Properties></Item><Item class="ReplicatedStorage" referent="RBX4"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX3"><Properties><string name="Name">CrashLab</string></Properties><Item class="ModuleScript" referent="RBX0"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[--!nocheck
+<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4"><Meta name="ExplicitAutoJoints">true</Meta><Item class="Workspace" referent="RBX34"><Properties><string name="Name">Workspace</string><float name="Gravity">196.2</float><bool name="StreamingEnabled">false</bool></Properties></Item><Item class="Players" referent="RBX35"><Properties><string name="Name">Players</string><int name="MaxPlayersInternal">4</int></Properties></Item><Item class="ReplicatedStorage" referent="RBX4"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="Folder" referent="RBX3"><Properties><string name="Name">CrashLab</string></Properties><Item class="ModuleScript" referent="RBX0"><Properties><string name="Name">Config</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Config.lua  (ModuleScript, ReplicatedStorage/CrashLab/Config)
 -- ONE place for every tunable value in RAGDOLL CRASH LAB.
 -- Server and client both require this module.
@@ -24,7 +24,7 @@ Config.Data = {
 ---------------------------------------------------------------------
 Config.Lanes = {
 	max = 4,
-	spacing = 150, -- studs between lane origins along +X (course is 90 wide)
+	spacing = 220, -- gives private forest lanes a 72-stud visual/physics buffer along +X
 	originX = 1000, -- keeps lanes away from a default Baseplate at the world origin
 	originY = 0,
 	originZ = 0,
@@ -67,8 +67,8 @@ Config.Launcher = {
 	barrelLength = 10,
 	barrelDiameter = 6,
 	muzzleClearance = 5.6, -- torso centre is this far ahead of the muzzle; feet end ~1.4 studs clear
-	spawnX = -13,
-	spawnD = -6.5,
+	spawnX = 0,
+	spawnD = -25,
 }
 
 ---------------------------------------------------------------------
@@ -532,7 +532,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Remotes = {}
 
-local NAMES = { "SetAim", "Launch", "Reset", "Buy", "ClientReady", "State", "RunEvent", "Cosmetic", "HatchPet", "HatchResult", "EquipPet", "TrainSpeed", "StartIncubation", "CollectHatchery", "ExpeditionEvent" }
+local NAMES = { "SetAim", "Launch", "Reset", "Buy", "ClientReady", "State", "RunEvent", "Cosmetic", "HatchPet", "HatchResult", "EquipPet", "TrainSpeed", "StartIncubation", "CollectHatchery", "ExpeditionEvent", "UpdateSettings" }
 local cache = nil
 
 function Remotes.server()
@@ -1094,10 +1094,15 @@ local function buildLauncher(root, lane)
 	-- Pet Dispenser vending machine beside the starter launch area, outside the crash lane
 	local dispenser = Instance.new("Model")
 	dispenser.Name = "PetDispenser"
-	local dispCF = at(lane, -18, 4.5, course.startD + 4)
+	local dispCF = at(lane, 34, 4.5, -6)
 	local body = Build.part(dispenser, "Body", Vector3.new(5, 9, 4), dispCF, Color3.fromRGB(42, 118, 224), Enum.Material.SmoothPlastic, { CanCollide = true })
 	Build.part(dispenser, "Trim", Vector3.new(5.3, 1.0, 4.3), dispCF * CFrame.new(0, 4.6, 0), Color3.fromRGB(250, 200, 40), Enum.Material.SmoothPlastic, { CanCollide = false })
 	Build.part(dispenser, "Window", Vector3.new(3.8, 3.6, 0.3), dispCF * CFrame.new(0, 1.2, -2.0), Color3.fromRGB(190, 235, 255), Enum.Material.Glass, { CanCollide = false, Transparency = 0.25 })
+	for index, tint in ipairs({ Color3.fromRGB(110, 243, 161), Color3.fromRGB(255, 209, 91), Color3.fromRGB(145, 197, 255) }) do
+		local capsule = Build.ball(dispenser, "Capsule", 1, dispCF * CFrame.new(-1.1 + (index - 1) * 1.1, 1.2, -2.3), tint, Enum.Material.Neon, Build.decor())
+		capsule.Size = Vector3.new(0.72, 1.15, 0.65)
+	end
+	Build.part(dispenser, "CanvasAwning", Vector3.new(8.5, 0.45, 6.8), dispCF * CFrame.new(0, 6.5, 0.8) * CFrame.Angles(math.rad(-8), 0, 0), Color3.fromRGB(194, 156, 105), Enum.Material.Fabric, Build.decor())
 	local signPart = Build.part(dispenser, "Sign", Vector3.new(5.2, 1.4, 0.4), dispCF * CFrame.new(0, 5.8, 0), Color3.fromRGB(28, 34, 48), Enum.Material.SmoothPlastic, { CanCollide = false })
 	local sg = Instance.new("SurfaceGui")
 	sg.Face = Enum.NormalId.Front
@@ -1220,26 +1225,89 @@ function CourseBuilder.buildStatic(lane)
 			Anchored = true,
 		})
 	end
-	local floorColor = Color3.fromRGB(90, 145, 112)
-	worldPart(root, "HubGround", Vector3.new(100, 2, 76), at(lane, 0, -1, 0), Color3.fromRGB(105, 155, 118), Enum.Material.Grass)
-	worldPart(root, "Trail", Vector3.new(26, 0.25, 245), at(lane, 0, 0.1, 126), Color3.fromRGB(190, 166, 115), Enum.Material.Ground)
-	worldPart(root, "StarterClearing", Vector3.new(84, 0.3, 60), at(lane, 0, 0.15, 96), Color3.fromRGB(115, 166, 126), Enum.Material.Grass)
-	worldPart(root, "FarClearing", Vector3.new(56, 0.3, 48), at(lane, 12, 0.15, 176), Color3.fromRGB(86, 137, 151), Enum.Material.Grass)
-	-- Low trail-edge stones keep the path readable without trapping a near miss.
-	for _, d in ipairs({ 40, 70, 110, 145, 190, 210 }) do
-		for _, x in ipairs({ -17, 17 }) do
-			worldPart(root, "TrailStone", Vector3.new(2, 1.2, 5), at(lane, x, 0.55, d), Color3.fromRGB(110, 112, 102), Enum.Material.Slate, false)
-		end
+	-- A compact forest camp with a direct spawn-to-cannon sightline. The route remains private
+	-- per lane because eggs/guardians are lane-owned; streaming stays disabled until the route has
+	-- been validated under real Studio streaming and physics.
+	local hub = worldPart(root, "HubGround", Vector3.new(132, 2, 142), at(lane, 0, -1, -2), Color3.fromRGB(82, 125, 84), Enum.Material.Grass)
+	hub:SetAttribute("Region", "Hub")
+	hub:SetAttribute("WorldBounds", "x=-66..66,d=-73..69")
+	local starterGround = worldPart(root, "StarterClearing", Vector3.new(100, 1, 76), at(lane, 0, -0.5, 98), Color3.fromRGB(103, 148, 91), Enum.Material.Grass)
+	starterGround:SetAttribute("Region", "Mossy Nest")
+	starterGround:SetAttribute("PlayableLandingBounds", "x=-50..50,d=60..136")
+	local ridge = worldPart(root, "OuterRidgeGround", Vector3.new(132, 1.5, 116), at(lane, 10, -0.75, 145), Color3.fromRGB(124, 111, 89), Enum.Material.Ground)
+	ridge:SetAttribute("Region", "Outer Ridge")
+	ridge:SetAttribute("PlayableLandingBounds", "x=-56..76,d=88..202")
+	local farGround = worldPart(root, "FarClearing", Vector3.new(74, 1, 62), at(lane, 18, -0.5, 176), Color3.fromRGB(82, 126, 119), Enum.Material.Grass)
+	farGround:SetAttribute("Region", "Skyline Nest")
+	farGround:SetAttribute("PlayableLandingBounds", "x=-19..55,d=145..207")
+
+	-- Plank approach ends at the cannon deck; the green route is offset to the right and returns
+	-- from Mossy Nest to the distinct gate, never cutting across the launcher sightline.
+	worldPart(root, "SpawnApproach", Vector3.new(12, 0.35, 32), at(lane, 0, 0.15, -11), Color3.fromRGB(119, 83, 54), Enum.Material.WoodPlanks, false)
+	worldPart(root, "TimberLaunchDeck", Vector3.new(34, 0.7, 32), at(lane, 0, 0.25, 0), Color3.fromRGB(105, 72, 49), Enum.Material.WoodPlanks)
+	local routePoints = { { 8, 87 }, { 14, 70 }, { 17, 48 }, { 17, 24 }, { 17, 0 }, { 17, -22 }, { 17, -39 } }
+	for i = 1, #routePoints - 1 do
+		local a, b = routePoints[i], routePoints[i + 1]
+		local dx, dd = b[1] - a[1], b[2] - a[2]
+		local length = math.sqrt(dx * dx + dd * dd)
+		local midX, midD = (a[1] + b[1]) / 2, (a[2] + b[2]) / 2
+		local yaw = math.atan2(dx, -dd)
+		worldPart(root, "ReturnTrailPlanks", Vector3.new(9, 0.4, length + 1), at(lane, midX, 0.2, midD) * CFrame.Angles(0, yaw, 0), Color3.fromRGB(135, 94, 59), Enum.Material.WoodPlanks, false)
 	end
-	-- Continuous green, non-colliding beacons make the starter escape route obvious from Mossy
-	-- Nest to the return gate. The trail and hub floor meet beneath them, so there are no jumps.
-	for d = 80, -25, -15 do
-		for _, x in ipairs({ -6, 6 }) do
-			local beacon = worldPart(root, "ReturnPathBeacon", Vector3.new(0.8, 2.4, 0.8), at(lane, x, 1.2, d), Color3.fromRGB(72, 255, 156), Enum.Material.Neon, false)
-			beacon.CastShadow = false
+	-- A short timber spur joins the landing clearing to the marked route.
+	worldPart(root, "NestTrailJoin", Vector3.new(9, 0.4, 18), at(lane, 8, 0.2, 96), Color3.fromRGB(135, 94, 59), Enum.Material.WoodPlanks, false)
+
+	-- Directional green lanterns repeat the safe gate's arch silhouette. Simple emissive parts keep
+	-- decorative light count low while remaining readable from the nest during a chase.
+	for index, point in ipairs({ { 14, 72 }, { 17, 46 }, { 17, 18 }, { 17, -12 }, { 17, -32 } }) do
+		for _, side in ipairs({ -1, 1 }) do
+			local x, d = point[1] + side * 6, point[2]
+			worldPart(root, "ReturnMarkerPost", Vector3.new(0.8, 4.4, 0.8), at(lane, x, 2.2, d), Color3.fromRGB(69, 91, 66), Enum.Material.Wood, false)
+			local marker = worldPart(root, "ReturnMarkerLantern", Vector3.new(1.4, 1.4, 1.4), at(lane, x, 4.6, d), Color3.fromRGB(85, 255, 153), Enum.Material.Neon, false)
+			marker.Shape = Enum.PartType.Ball
+			marker.CastShadow = false
 		end
 	end
 
+	-- Restrained forest dressing frames the playable line rather than covering it: low rocks near
+	-- the path, tall trunks and layered crowns well outside each landing/escape corridor.
+	for _, tree in ipairs({
+		{ -58, 38, 18 }, { 58, 34, 20 }, { -62, 76, 24 }, { 62, 78, 20 },
+		{ -58, 112, 22 }, { 59, 119, 25 }, { -61, 152, 26 }, { 70, 160, 24 },
+		{ -45, 198, 21 }, { 60, 203, 26 }, { -70, 55, 17 }, { 74, 95, 18 },
+	}) do
+		local x, d, h = tree[1], tree[2], tree[3]
+		Build.upright(root, "PineTrunk", h, 2.4, at(lane, x, h / 2, d), Color3.fromRGB(92, 64, 43), Enum.Material.Wood, Build.decor())
+		for tier = 1, 3 do
+			local crown = Build.ball(root, "PineCrown", 1, at(lane, x, h * (0.52 + tier * 0.19), d), tier == 2 and Color3.fromRGB(50, 107, 68) or Color3.fromRGB(63, 129, 76), Enum.Material.Grass, Build.decor())
+			crown.Size = Vector3.new(7.5 - tier * 0.8, 7.5 - tier * 0.8, 7.5 - tier * 0.8)
+		end
+	end
+	for _, rock in ipairs({ { -36, 62 }, { 38, 64 }, { -42, 137 }, { 52, 132 }, { -43, 177 }, { 56, 184 } }) do
+		local boulder = Build.ball(root, "RidgeBoulder", 1, at(lane, rock[1], 2.2, rock[2]), Color3.fromRGB(103, 97, 83), Enum.Material.Slate, Build.decor())
+		boulder.Size = Vector3.new(8, 4.5, 6)
+	end
+	-- Skyline's stone arch is off the playable landing oval and is visible from the cannon.
+	for _, side in ipairs({ -1, 1 }) do
+		Build.upright(root, "SkylineLandmarkPillar", 18, 4.5, at(lane, 51 + side * 4, 9, 176), Color3.fromRGB(103, 101, 87), Enum.Material.Slate, Build.decor())
+	end
+	worldPart(root, "SkylineLandmarkBridge", Vector3.new(12, 3, 4), at(lane, 51, 19, 176), Color3.fromRGB(103, 101, 87), Enum.Material.Slate, false)
+	for d = 118, 184, 22 do
+		for _, side in ipairs({ -1, 1 }) do
+			local cliff = Build.ball(root, "OuterRidgeCliff", 1, at(lane, side * 64, 8, d), Color3.fromRGB(111, 102, 84), Enum.Material.Slate, Build.decor())
+			cliff.Size = Vector3.new(30, 18, 38)
+		end
+	end
+
+	-- Raised station plinths and a few warm, low-power lantern shapes make the hub read as a camp.
+	worldPart(root, "TreadmillStoneFoundation", Vector3.new(20, 0.8, 15), at(lane, -34, 0.15, -5), Color3.fromRGB(94, 91, 80), Enum.Material.Slate)
+	worldPart(root, "DispenserStoneFoundation", Vector3.new(18, 0.8, 16), at(lane, 34, 0.15, -6), Color3.fromRGB(94, 91, 80), Enum.Material.Slate)
+	worldPart(root, "HatcheryStoneFoundation", Vector3.new(34, 0.8, 22), at(lane, 17, 0.15, -61), Color3.fromRGB(94, 91, 80), Enum.Material.Slate)
+	for _, point in ipairs({ { -48, -28 }, { 48, -28 }, { -48, 18 }, { 48, 18 } }) do
+		Build.upright(root, "CampLanternPost", 5.5, 0.7, at(lane, point[1], 2.75, point[2]), Color3.fromRGB(91, 70, 50), Enum.Material.Wood, Build.decor())
+		local lamp = Build.ball(root, "WarmCampLantern", 1.2, at(lane, point[1], 5.8, point[2]), Color3.fromRGB(255, 202, 115), Enum.Material.Neon, Build.decor())
+		lamp.Size = Vector3.new(1.2, 1.5, 1.2)
+	end
 	buildLauncher(root, lane)
 	local L = Config.Launcher
 	local spawn = Instance.new("SpawnLocation")
@@ -1283,10 +1351,22 @@ function CourseBuilder.buildStatic(lane)
 			local safeSign = worldPart(root, "SafeRouteSign", Vector3.new(8, 3, 0.4), at(lane, 25, 2, 140), Color3.fromRGB(35, 110, 76), Enum.Material.SmoothPlastic, false)
 			Build.surfaceText(safeSign, Enum.NormalId.Front, "LONG / SAFER", 18, Color3.fromRGB(220, 255, 220), Enum.Font.GothamBold)
 		end
-		local platform = worldPart(nest, "NestRing", Vector3.new(spec.radius * 2, 0.5, spec.radius * 2), center * CFrame.new(0, 0.35, 0), id == "starter" and Color3.fromRGB(78, 174, 102) or Color3.fromRGB(76, 155, 200), Enum.Material.Slate)
+		local platform = worldPart(nest, "NestRing", Vector3.new(spec.radius * 2, 0.5, spec.radius * 2), center * CFrame.new(0, 0.35, 0), id == "starter" and Color3.fromRGB(78, 118, 78) or Color3.fromRGB(76, 155, 160), Enum.Material.Slate)
 		platform.Shape = Enum.PartType.Cylinder
 		platform.CFrame = platform.CFrame * CFrame.Angles(0, 0, math.rad(90))
-		local egg = worldPart(nest, "Egg", Vector3.new(4, 5, 4), center * CFrame.new(0, 3, 0), id == "starter" and Color3.fromRGB(105, 222, 134) or Color3.fromRGB(116, 220, 245), Enum.Material.Neon, false)
+		if id == "starter" then
+			local rim = worldPart(nest, "MossyEggRimGlow", Vector3.new(spec.radius * 2 + 2, 0.18, spec.radius * 2 + 2), center * CFrame.new(0, 0.72, 0), Color3.fromRGB(102, 244, 141), Enum.Material.Neon, false)
+			rim.Shape = Enum.PartType.Cylinder
+			rim.CFrame = rim.CFrame * CFrame.Angles(0, 0, math.rad(90))
+			rim.Transparency = 0.82
+			for rootIndex = 1, 8 do
+				local angle = (rootIndex / 8) * math.pi * 2
+				local x, z = math.cos(angle) * (spec.radius - 2), math.sin(angle) * (spec.radius - 2)
+				local stone = Build.ball(nest, "RootAndStoneRim", 1, center * CFrame.new(x, 1.2, z), rootIndex % 2 == 0 and Color3.fromRGB(113, 112, 89) or Color3.fromRGB(91, 67, 46), Enum.Material.Wood, Build.decor())
+				stone.Size = Vector3.new(5, 2.6, 4)
+			end
+		end
+		local egg = worldPart(nest, "Egg", Vector3.new(5, 6, 4.5), center * CFrame.new(0, 3.5, 0), id == "starter" and Color3.fromRGB(123, 238, 139) or Color3.fromRGB(116, 220, 245), Enum.Material.Neon, false)
 		egg.Shape = Enum.PartType.Ball
 		egg:SetAttribute("NestId", id)
 		local prompt = addPrompt(egg, "Take Egg", spec.eggName, 0.3)
@@ -1299,7 +1379,15 @@ function CourseBuilder.buildStatic(lane)
 		local body = worldPart(guardian, "Body", Vector3.new(5, 6, 4), center * CFrame.new(0, 3, -9), Color3.fromRGB(145, 92, 62), Enum.Material.Wood, false)
 		body.Shape = Enum.PartType.Ball
 		guardian.PrimaryPart = body
-		worldPart(guardian, "Eyes", Vector3.new(3, 0.7, 0.5), body.CFrame * CFrame.new(0, 0.7, -2.0), Color3.fromRGB(255, 218, 70), Enum.Material.Neon, false)
+		for _, side in ipairs({ -1, 1 }) do
+			local eye = Build.ball(guardian, "AmberEye", 1, body.CFrame * CFrame.new(side * 0.82, 0.8, -1.92), Color3.fromRGB(255, 220, 105), Enum.Material.Neon, Build.decor())
+			eye.Size = Vector3.new(0.78, 0.9, 0.34)
+			local pupil = Build.ball(guardian, "GuardianPupil", 1, body.CFrame * CFrame.new(side * 0.82, 0.78, -2.13), Color3.fromRGB(35, 31, 28), Enum.Material.SmoothPlastic, Build.decor())
+			pupil.Size = Vector3.new(0.23, 0.35, 0.18)
+			worldPart(guardian, "GuardianBrow", Vector3.new(1.05, 0.2, 0.25), body.CFrame * CFrame.new(side * 0.82, 1.35, -2.03) * CFrame.Angles(0, 0, side * math.rad(12)), Color3.fromRGB(77, 49, 38), Enum.Material.Wood, false)
+		end
+		local snout = Build.ball(guardian, "GuardianSnout", 1, body.CFrame * CFrame.new(0, -0.45, -2.05), Color3.fromRGB(198, 139, 87), Enum.Material.Wood, Build.decor())
+		snout.Size = Vector3.new(1.35, 0.9, 0.65)
 		local alertGui = Instance.new("BillboardGui")
 		alertGui.Name = "GuardianAlert"
 		alertGui.Size = UDim2.fromOffset(210, 54)
@@ -1326,19 +1414,58 @@ function CourseBuilder.buildStatic(lane)
 	end
 
 	-- Safe return gate, treadmill, and one personal incubator plot are part of this private lane.
-	local gate = worldPart(root, "SafeReturnGate", Vector3.new(14, 9, 2), at(lane, 0, 4.5, -30), Color3.fromRGB(66, 220, 155), Enum.Material.Neon, false)
+	-- The arch is the unmistakable end of the lantern route; its opening stays clear for a run-through.
+	for _, side in ipairs({ -1, 1 }) do
+		worldPart(root, "GatePost", Vector3.new(1.4, 9, 1.4), at(lane, 17 + side * 6, 4.5, -42), Color3.fromRGB(70, 176, 109), Enum.Material.Wood, false)
+		local cap = worldPart(root, "GateLantern", Vector3.new(2.2, 2.2, 2.2), at(lane, 17 + side * 6, 10, -42), Color3.fromRGB(91, 255, 158), Enum.Material.Neon, false)
+		cap.Shape = Enum.PartType.Ball
+	end
+	worldPart(root, "GateArch", Vector3.new(14, 1.8, 1.4), at(lane, 17, 9, -42), Color3.fromRGB(91, 255, 158), Enum.Material.Wood, false)
+	local gate = worldPart(root, "SafeReturnGate", Vector3.new(12, 8, 1), at(lane, 17, 4, -42), Color3.fromRGB(66, 220, 155), Enum.Material.Neon, false)
+	gate.Transparency = 1
 	gate:SetAttribute("ExpeditionAction", "return")
-	local gateSign = worldPart(root, "SafeReturnSign", Vector3.new(14, 2.4, 0.5), at(lane, 0, 10.2, -30), Color3.fromRGB(17, 67, 54), Enum.Material.SmoothPlastic, false)
-	Build.surfaceText(gateSign, Enum.NormalId.Front, "SAFE RETURN GATE\nFOLLOW GREEN LIGHTS", 28, Color3.fromRGB(225, 255, 235), Enum.Font.GothamBlack)
-	addPrompt(gate, "Bank Eggs", "SAFE RETURN GATE", 0)
-	local treadmill = worldPart(root, "Treadmill", Vector3.new(12, 1, 7), at(lane, 26, 0.5, -4), Color3.fromRGB(46, 62, 80), Enum.Material.Metal)
-	Build.surfaceText(treadmill, Enum.NormalId.Top, "TREADMILL | TRAIN RUN SPEED", 18, Color3.fromRGB(255, 255, 255), Enum.Font.GothamBold)
+	local gateSign = worldPart(root, "SafeReturnSign", Vector3.new(10, 2.2, 0.5), at(lane, 17, 12, -42), Color3.fromRGB(17, 67, 54), Enum.Material.Wood, false)
+	Build.surfaceText(gateSign, Enum.NormalId.Front, "SAFE GATE", 28, Color3.fromRGB(225, 255, 235), Enum.Font.GothamBlack)
+	addPrompt(gate, "Bank Egg", "GREEN SAFE GATE", 0)
+
+	-- Training occupies a side bay to the player's left. The belt, rails and compact sign read as
+	-- a treadmill instead of another generic flat pad.
+	local treadmill = worldPart(root, "Treadmill", Vector3.new(14, 1, 9), at(lane, -34, 0.5, -5), Color3.fromRGB(46, 62, 80), Enum.Material.Metal)
+	Build.surfaceText(treadmill, Enum.NormalId.Top, "TRAIN", 26, Color3.fromRGB(255, 255, 255), Enum.Font.GothamBold)
+	for _, side in ipairs({ -1, 1 }) do
+		worldPart(root, "TreadmillRail", Vector3.new(0.7, 2, 10), at(lane, -34 + side * 7, 1.5, -5), Color3.fromRGB(103, 120, 139), Enum.Material.Metal, false)
+	end
+	local trainSign = worldPart(root, "TrainingSign", Vector3.new(10, 2.2, 0.5), at(lane, -34, 4, -12), Color3.fromRGB(41, 61, 58), Enum.Material.Wood, false)
+	Build.surfaceText(trainSign, Enum.NormalId.Front, "TRAINING", 24, Color3.fromRGB(236, 255, 228), Enum.Font.GothamBold)
+	local treadmillGui = Instance.new("BillboardGui")
+	treadmillGui.Name = "TreadmillStatus"
+	treadmillGui.Size = UDim2.fromOffset(220, 44)
+	treadmillGui.StudsOffset = Vector3.new(0, 5.5, 0)
+	treadmillGui.MaxDistance = 32
+	treadmillGui.Enabled = false
+	treadmillGui.Parent = treadmill
+	local treadmillLabel = Instance.new("TextLabel")
+	treadmillLabel.Name = "Status"
+	treadmillLabel.Size = UDim2.fromScale(1, 1)
+	treadmillLabel.BackgroundColor3 = Color3.fromRGB(33, 57, 52)
+	treadmillLabel.BackgroundTransparency = 0.12
+	treadmillLabel.TextColor3 = Color3.fromRGB(244, 255, 230)
+	treadmillLabel.TextScaled = true
+	treadmillLabel.Font = Enum.Font.GothamBold
+	treadmillLabel.Text = "RUN SPEED | TRAIN +0.5"
+	treadmillLabel.Parent = treadmillGui
+	lane.treadmillGui = treadmillGui
+	lane.treadmillLabel = treadmillLabel
 	treadmill:SetAttribute("ExpeditionAction", "train")
-	addPrompt(treadmill, "Train", "TREADMILL (+0.5 SPEED)", 1)
-	local plot = worldPart(root, "HatcheryPlot", Vector3.new(22, 0.5, 16), at(lane, -30, 0.25, -4), Color3.fromRGB(142, 111, 76), Enum.Material.WoodPlanks)
-	Build.surfaceText(plot, Enum.NormalId.Top, "PERSONAL HATCHERY | BANK EGG -> INCUBATE -> COLLECT", 16, Color3.fromRGB(255, 245, 208), Enum.Font.GothamBold)
+	addPrompt(treadmill, "Train", "TREADMILL", 1)
+
+	-- Just beyond the safe gate, the glass-front incubator and coin collector share one small base.
+	local hatchX, hatchD = 17, -61
+	local plot = worldPart(root, "HatcheryPlot", Vector3.new(28, 0.5, 18), at(lane, hatchX, 0.25, hatchD), Color3.fromRGB(115, 78, 50), Enum.Material.WoodPlanks)
+	local plotSign = worldPart(root, "HatcherySign", Vector3.new(12, 2, 0.5), at(lane, hatchX, 4, hatchD - 8), Color3.fromRGB(41, 70, 55), Enum.Material.Wood, false)
+	Build.surfaceText(plotSign, Enum.NormalId.Front, "HATCHERY", 24, Color3.fromRGB(255, 239, 193), Enum.Font.GothamBold)
 	plot:SetAttribute("ExpeditionAction", "hatchery")
-	local incubator = worldPart(root, "Incubator", Vector3.new(6, 5, 6), at(lane, -30, 2.75, -4), Color3.fromRGB(90, 196, 218), Enum.Material.Glass, false)
+	local incubator = worldPart(root, "Incubator", Vector3.new(7, 5, 6), at(lane, hatchX - 5, 2.75, hatchD), Color3.fromRGB(90, 196, 218), Enum.Material.Glass, false)
 	incubator:SetAttribute("ExpeditionAction", "hatchery")
 	local hatchGui = Instance.new("BillboardGui")
 	hatchGui.Name = "HatcheryDisplay"
@@ -1356,10 +1483,11 @@ function CourseBuilder.buildStatic(lane)
 	hatchText.Font = Enum.Font.GothamBold
 	hatchText.Text = "INCUBATOR EMPTY"
 	hatchText.Parent = hatchGui
-	addPrompt(incubator, "Start / Collect", "PERSONAL INCUBATOR", 0.2)
-	local coinCollector = worldPart(root, "CoinCollector", Vector3.new(5, 3, 5), at(lane, -39, 1.5, -4), Color3.fromRGB(255, 205, 45), Enum.Material.Metal, false)
+	addPrompt(incubator, "Start / Collect", "INCUBATOR", 0.2)
+	local coinCollector = worldPart(root, "CoinCollector", Vector3.new(5, 3, 5), at(lane, hatchX + 7, 1.5, hatchD), Color3.fromRGB(205, 157, 62), Enum.Material.Metal, false)
 	coinCollector:SetAttribute("ExpeditionAction", "collect")
-	addPrompt(coinCollector, "Collect Coins", "HATCHERY INCOME", 0)
+	Build.surfaceText(coinCollector, Enum.NormalId.Front, "COINS", 24, Color3.fromRGB(255, 244, 210), Enum.Font.GothamBold)
+	addPrompt(coinCollector, "Collect", "HATCHERY COINS", 0)
 
 	lane.boards = nil -- old score boards are not built in the redesign.
 end
@@ -1417,12 +1545,21 @@ local function defaultData()
 	return {
 		version = 2,
 		coins = 0,
+		settings = {
+			music = true,
+			soundEffects = true,
+			cameraShake = true,
+			reducedMotion = false,
+			showPets = true,
+			showGuidance = true,
+		},
 		powerLevel = 0,
 		rebirths = 0,
 		petTier = 0,
 		petInventory = {},
 		equippedPetUid = nil,
 		bankedEggs = {},
+		lastTrip = nil,
 		incubating = nil,
 		hatchedCreatures = {},
 		trainSpeed = 0,
@@ -1449,6 +1586,11 @@ local function sanitize(raw)
 		return d
 	end
 	d.coins = math.floor(num(raw.coins, 0, Config.Data.maxCoins, 0))
+	if type(raw.settings) == "table" then
+		for key, default in pairs(d.settings) do
+			if type(raw.settings[key]) == "boolean" then d.settings[key] = raw.settings[key] else d.settings[key] = default end
+		end
+	end
 	d.powerLevel = math.floor(num(raw.powerLevel, 0, Config.Progression.maxPower, 0))
 	d.rebirths = math.floor(num(raw.rebirths, 0, Config.Progression.maxRebirths, 0))
 	d.petTier = math.floor(num(raw.petTier, 0, #Config.Progression.petCosts, 0))
@@ -1490,6 +1632,20 @@ local function sanitize(raw)
 		for _, eggId in ipairs(raw.bankedEggs) do
 			if Config.Nests.items[eggId] and #d.bankedEggs < 24 then table.insert(d.bankedEggs, eggId) end
 		end
+	end
+	local tripOutcomes = { Banked = true, Captured = true, Fell = true }
+	if type(raw.lastTrip) == "table" and type(raw.lastTrip.outcome) == "string" and tripOutcomes[raw.lastTrip.outcome] then
+		local eggs = {}
+		if type(raw.lastTrip.eggs) == "table" then
+			for _, eggId in ipairs(raw.lastTrip.eggs) do
+				if type(eggId) == "string" and Config.Nests.items[eggId] and #eggs < 4 then table.insert(eggs, eggId) end
+			end
+		end
+		d.lastTrip = {
+			outcome = raw.lastTrip.outcome,
+			eggs = eggs,
+			at = math.floor(num(raw.lastTrip.at, 0, 4102444800, 0)),
+		}
 	end
 	if type(raw.discoveredNests) == "table" then
 		for id, found in pairs(raw.discoveredNests) do
@@ -2029,6 +2185,25 @@ local function updateIncubatorDisplay(lane, now)
 	end
 end
 
+local function updateTreadmillDisplay(lane, now)
+	if now - (lane.lastTreadmillDisplay or 0) < 1 then return end
+	lane.lastTreadmillDisplay = now
+	local part = lane.static and lane.static:FindFirstChild("Treadmill", true)
+	local char = lane.player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	local gui = lane.treadmillGui
+	if not part or not gui or not root then
+		if gui then gui.Enabled = false end
+		return
+	end
+	local close = (root.Position - part.Position).Magnitude <= 24
+	gui.Enabled = close
+	if close and lane.treadmillLabel then
+		local snapshot = PlayerState.snapshot(lane.player)
+		lane.treadmillLabel.Text = string.format("RUN SPEED %.1f | TRAIN +0.5", snapshot and snapshot.effectiveRunSpeed or 16)
+	end
+end
+
 local function nearPart(player, lane, partName, maxDistance)
 	local part = lane and lane.static and lane.static:FindFirstChild(partName, true)
 	local char = player.Character
@@ -2092,6 +2267,23 @@ function ExpeditionService.startIncubation(player, eggIndex)
 	return true
 end
 
+local function finalizeIncubation(profile, now)
+	local data = profile and profile.data
+	local incubation = data and data.incubating
+	if not incubation then return false end
+	local completedAt = incubation.startedAt + incubation.duration
+	if now < completedAt then return false end
+	data.hatchedCreatures = data.hatchedCreatures or {}
+	table.insert(data.hatchedCreatures, {
+		eggId = incubation.eggId,
+		hatchedAt = completedAt,
+		lastCollect = completedAt,
+	})
+	data.incubating = nil
+	DataService.markDirty(profile)
+	return true, incubation.eggId
+end
+
 function ExpeditionService.collectHatchery(player)
 	local profile = DataService.get(player)
 	if not profile or not profile.ready then
@@ -2099,25 +2291,17 @@ function ExpeditionService.collectHatchery(player)
 	end
 	local data = profile.data
 	local now = os.time()
-	local changed = false
-	if data.incubating and now >= (data.incubating.startedAt + data.incubating.duration) then
-		data.hatchedCreatures = data.hatchedCreatures or {}
-		table.insert(data.hatchedCreatures, {
-			eggId = data.incubating.eggId,
-			hatchedAt = now,
-			lastCollect = now,
-		})
-		data.incubating = nil
-		changed = true
-	end
+	local changed, hatchedEggId = finalizeIncubation(profile, now)
 	local total = 0
 	for _, c in ipairs(data.hatchedCreatures or {}) do
+		if total >= 1000 then break end
 		local nest = Config.Nests.items[c.eggId]
 		local rate = nest and nest.coinRate or 3
 		local elapsed = math.max(0, now - (c.lastCollect or now))
 		local earned = math.min(500, elapsed * rate)
-		if earned > 0 then
-			total = total + earned
+		local credited = math.min(earned, 1000 - total)
+		if credited > 0 then
+			total = total + credited
 			c.lastCollect = now
 		end
 	end
@@ -2144,6 +2328,7 @@ local function resetNest(lane, nestId)
 	if body then
 		nest.guardian:PivotTo(lane.cf * CFrame.new(nest.spec.x, 3, -nest.spec.d - 16))
 	end
+	nest.alertBase = nil
 end
 
 local function bankCarried(player, lane)
@@ -2155,6 +2340,8 @@ local function bankCarried(player, lane)
 	data.bankedEggs = data.bankedEggs or {}
 	data.discoveredNests = data.discoveredNests or {}
 	local count = #exp.carried
+	local bankedThisTrip = table.clone(exp.carried)
+	data.lastTrip = { outcome = "Banked", eggs = bankedThisTrip, at = os.time() }
 	for _, nestId in ipairs(exp.carried) do
 		table.insert(data.bankedEggs, nestId)
 		data.discoveredNests[nestId] = true
@@ -2165,7 +2352,7 @@ local function bankCarried(player, lane)
 	if player.Character then PlayerState.applyCharacter(player, player.Character) end
 	DataService.markDirty(profile)
 	PlayerState.push(player)
-	Remotes.ExpeditionEvent:FireClient(player, { t = "returned", banked = count })
+	Remotes.ExpeditionEvent:FireClient(player, { t = "returned", banked = count, eggs = bankedThisTrip })
 	return count
 end
 
@@ -2173,6 +2360,11 @@ local function clearChase(player, lane, reason)
 	local exp = lane.expedition
 	if not exp or exp.state ~= "Chased" then return end
 	local carried = table.clone(exp.carried)
+	local profile = DataService.get(player)
+	if profile and profile.data then
+		profile.data.lastTrip = { outcome = reason == "fell" and "Fell" or "Captured", eggs = carried, at = os.time() }
+		DataService.markDirty(profile)
+	end
 	exp.carried = {}
 	exp.state = "Hub"
 	exp.guardianNest = nil
@@ -2235,6 +2427,7 @@ function ExpeditionService.init()
 					end
 					nest.alert.Enabled = true
 				end
+				nest.alertBase = nest.guardian:GetPivot()
 				table.insert(exp.carried, nestId)
 				exp.state = "Chased"
 				exp.chaseAt = os.clock() + nest.spec.alertDelay
@@ -2271,11 +2464,25 @@ function ExpeditionService.init()
 	end)
 	RunService.Heartbeat:Connect(function(dt)
 		for _, lane in pairs(LaneService.all()) do
-			updateIncubatorDisplay(lane, os.clock())
+			local profile = DataService.get(lane.player)
+			local hatched, eggId = finalizeIncubation(profile, os.time())
+			if hatched then
+				PlayerState.push(lane.player)
+				Remotes.ExpeditionEvent:FireClient(lane.player, { t = "hatched", eggId = eggId })
+			end
+			local displayNow = os.clock()
+			updateIncubatorDisplay(lane, displayNow)
+			updateTreadmillDisplay(lane, displayNow)
 			local exp = lane.expedition
 			if exp and exp.state == "Chased" then
 				local alertNest = lane.nests and lane.nests[exp.guardianNest]
-				if alertNest and alertNest.alert and os.clock() >= (exp.chaseAt or 0) then
+				local now = os.clock()
+				if alertNest and alertNest.alert and now < (exp.chaseAt or 0) then
+					if alertNest.alertBase then
+						local pulse = math.sin(now * 12) * 0.16
+						alertNest.guardian:PivotTo(alertNest.alertBase * CFrame.new(0, pulse, 0) * CFrame.Angles(0, math.sin(now * 8) * 0.04, 0))
+					end
+				elseif alertNest and alertNest.alert then
 					alertNest.alert.Enabled = false
 				end
 			end
@@ -2555,6 +2762,7 @@ Lighting.Ambient = Color3.fromRGB(110, 120, 140)
 Lighting.OutdoorAmbient = Color3.fromRGB(130, 140, 160)
 
 local connections = {} -- per-player connections, cleaned on leave
+local settingsRequestAt = {}
 
 local function placeCharacter(player, lane, character)
 	local root = character:WaitForChild("HumanoidRootPart", 10)
@@ -2620,6 +2828,7 @@ local function onPlayerAdded(player)
 end
 
 local function onPlayerRemoving(player)
+	settingsRequestAt[player] = nil
 	local conns = connections[player]
 	if conns then
 		for _, c in ipairs(conns) do
@@ -2638,6 +2847,28 @@ end
 ---------------------------------------------------------------------
 -- Remotes (every handler validates the sender and the arguments)
 ---------------------------------------------------------------------
+local allowedSettings = { music = true, soundEffects = true, cameraShake = true, reducedMotion = true, showPets = true, showGuidance = true }
+Remotes.UpdateSettings.OnServerEvent:Connect(function(player, changes)
+	local profile = DataService.get(player)
+	if not profile or not profile.ready or type(changes) ~= "table" then return end
+	local now = os.clock()
+	if now - (settingsRequestAt[player] or 0) < 0.08 then return end
+	settingsRequestAt[player] = now
+	profile.data.settings = profile.data.settings or {}
+	local changed = false
+	for key in pairs(allowedSettings) do
+		local value = changes[key]
+		if type(value) == "boolean" then
+			profile.data.settings[key] = value
+			changed = true
+		end
+	end
+	if changed then
+		DataService.markDirty(profile)
+		PlayerState.push(player)
+	end
+end)
+
 Remotes.SetAim.OnServerEvent:Connect(function(player, yaw, pitch, power)
 	RunController.setAim(player, yaw, pitch, power)
 end)
@@ -3030,6 +3261,7 @@ function PlayerState.snapshot(player)
 		ready = profile ~= nil and profile.ready,
 		status = profile and profile.status or "loading", -- loading | saved | session
 		coins = data and data.coins or 0,
+		settings = data and data.settings or { music = true, soundEffects = true, cameraShake = true, reducedMotion = false, showPets = true, showGuidance = true },
 		powerLevel = data and data.powerLevel or 0,
 		rebirths = data and data.rebirths or 0,
 		petTier = data and data.petTier or 0,
@@ -3041,6 +3273,7 @@ function PlayerState.snapshot(player)
 		petInventory = data and data.petInventory or {},
 		equippedPetUid = data and data.equippedPetUid or nil,
 		bankedEggs = data and data.bankedEggs or {},
+		lastTrip = data and data.lastTrip or nil,
 		incubating = data and data.incubating or nil,
 		hatchedCreatures = data and data.hatchedCreatures or {},
 		trainSpeed = data and data.trainSpeed or 0,
@@ -3624,10 +3857,10 @@ local function teleportPlayer(player, lane, destination)
 		launcher = function() return lane.spawnCF and lane.spawnCF.Position end,
 		starter = function() return lane.cf:PointToWorldSpace(Vector3.new(Config.Nests.items.starter.x, 3, -(Config.Nests.items.starter.d - 10))) end,
 		farther = function() return lane.cf:PointToWorldSpace(Vector3.new(Config.Nests.items.farther.x, 3, -(Config.Nests.items.farther.d - 10))) end,
-		gate = function() return lane.cf:PointToWorldSpace(Vector3.new(0, 3, 23)) end,
-		treadmill = function() return lane.cf:PointToWorldSpace(Vector3.new(26, 3, 4)) end,
-		hatchery = function() return lane.cf:PointToWorldSpace(Vector3.new(-22, 3, 4)) end,
-		dispenser = function() return lane.cf:PointToWorldSpace(Vector3.new(-6, 3, 34)) end,
+		gate = function() return lane.cf:PointToWorldSpace(Vector3.new(17, 3, 42)) end,
+		treadmill = function() return lane.cf:PointToWorldSpace(Vector3.new(-34, 3, 5)) end,
+		hatchery = function() return lane.cf:PointToWorldSpace(Vector3.new(12, 3, 61)) end,
+		dispenser = function() return lane.cf:PointToWorldSpace(Vector3.new(34, 3, 6)) end,
 	}
 	local getPosition = spots[destination]
 	local position = getPosition and getPosition()
@@ -3947,6 +4180,7 @@ local PetFollower = require(script:WaitForChild("PetFollower"))
 local StudioQA = RunService:IsStudio() and require(script:WaitForChild("StudioQA")) or nil
 
 Effects.init()
+PetFollower.init()
 Announcer.init(Config.Audio and Config.Audio.sounds or {})
 Sfx.init()
 
@@ -3979,6 +4213,7 @@ local function startMusic()
 end
 
 local S = {
+	settings = { music = true, soundEffects = true, cameraShake = true, reducedMotion = false, showPets = true, showGuidance = true },
 	cosmetic = nil, -- session-only outfit id; never saved, never a reward
 	yaw = Config.Aim.defaultYaw,
 	pitch = Config.Aim.defaultPitch,
@@ -4263,6 +4498,7 @@ local function launch()
 		Cinematics.cancelAll()
 		Announcer.cancel()
 		Announcer.say("LCH-01")
+		CameraRig.impulse(0.09) -- short barrel recoil; independently disabled in Settings
 		-- The blast originates at the launcher, not at the camera: it should feel like it is
 		-- happening in the world ahead of you.
 		Sfx.launch(muzzlePosition())
@@ -4340,6 +4576,22 @@ ui = UI.create({
 	onMuteMusic = function(muted)
 		Sfx.setMusicMuted(muted)
 		return Sfx.isMusicMuted()
+	end,
+	onSettingsApplied = function(settings)
+		S.settings = table.clone(settings)
+		CameraRig.reducedMotion = settings.reducedMotion == true
+		CameraRig.shakeEnabled = settings.cameraShake ~= false
+		Effects.reducedMotion = settings.reducedMotion == true
+		Cinematics.setReducedMotion(settings.reducedMotion == true)
+		Sfx.reducedMotion = settings.reducedMotion == true
+		Sfx.masterVolume = settings.soundEffects == false and 0 or 1
+		Sfx.setEffectsMuted(settings.soundEffects == false)
+		Sfx.setMusicMuted(settings.music == false)
+		PetFollower.setReducedMotion(settings.reducedMotion == true)
+		PetFollower.setShowPets(settings.showPets ~= false)
+	end,
+	onSettingsChanged = function(settings)
+		remotes.UpdateSettings:FireServer(settings)
 	end,
 	onCycleCosmetic = function()
 		-- Session-only cycling. The order comes from the server's Config so the client cannot
@@ -4427,25 +4679,33 @@ end)
 
 remotes.ExpeditionEvent.OnClientEvent:Connect(function(event)
 	if type(event) ~= "table" then return end
+	local eggLabel = "egg"
+	if event.eggs and event.eggs[1] and Config.Nests.items[event.eggs[1]] then
+		eggLabel = Config.Nests.items[event.eggs[1]].eggName
+	elseif event.eggId and Config.Nests.items[event.eggId] then
+		eggLabel = Config.Nests.items[event.eggId].eggName
+	end
 	local messages = {
-		captured = "Guardian caught you. Your egg returned to the nest.",
-		fell = "You fell! Your egg returned to its nest.",
-		returned = string.format("Safe! Banked %d egg(s) at your hatchery.", event.banked or 0),
+		captured = "Caught! Your egg returned to its nest. Try another launch.",
+		fell = "You fell! Your egg returned to its nest. Try another launch.",
 		collected = string.format("Collected %d hatchery coins.", event.amount or 0),
 		hatchery = "Incubator updated.",
+		returned = string.format("Safe return! Banked %s. Hatch it just beyond the gate.", eggLabel),
+		hatched = string.format("%s hatched! It is earning coins at your collector.", eggLabel),
 	}
 	if event.t == "hatchery" then
-		messages.hatchery = event.started and "Incubation started! Check the live timer above the incubator." or (event.hatched and "Egg hatched! Your creature is earning coins now." or string.format("Incubator ready in %d seconds.", event.remaining or 0))
+		messages.hatchery = event.started and "Incubation started! It will hatch automatically when the timer ends." or (event.hatched and "Egg hatched! Your creature is earning coins now." or string.format("Incubator ready in %d seconds.", event.remaining or 0))
 	end
-	if event.t == "pickup" then
-		Sfx.ui("uiClick")
-	elseif event.t == "captured" or event.t == "fell" then
+	if event.t == "pickup" or event.t == "captured" or event.t == "fell" or event.t == "returned" or event.t == "hatched" then
 		Sfx.ui("uiClick")
 	end
+	if event.t == "captured" or event.t == "fell" then CameraRig.impulse(0.12) end
 	if event.t == "pickup" then
+		CameraRig.impulse(0.07)
 		local routeCue = event.nestId == "starter" and "FOLLOW GREEN LIGHTS" or "RUN TO THE GATE"
 		ui.toast(string.format("ALERT! %.1fs HEAD START - %s", event.alertDelay or 0, routeCue))
 	elseif messages[event.t] then
+		if event.t == "returned" then Sfx.play("goodShot") elseif event.t == "hatched" then Sfx.play("goodShot") end
 		ui.toast(messages[event.t])
 	end
 	if event.t == "expeditionLanding" then
@@ -4480,6 +4740,7 @@ remotes.RunEvent.OnClientEvent:Connect(function(ev)
 			ui.toast(ev.phrase, Color3.fromRGB(255, 255, 255))
 		end
 	elseif ev.t == "expeditionLanding" then
+		CameraRig.impulse(0.12)
 		leaveLauncher(true)
 		ui.toast(ev.nestId and ("Landed at " .. tostring(ev.nestId) .. " Nest. Grab the egg!") or "Landed! Find the nearest egg nest.")
 	elseif ev.t == "upgraded" then
@@ -4751,7 +5012,10 @@ end
 
 -- Opening the shop or info panel drops any gesture in flight, so a finger that was steering the
 -- aim cannot keep owning it underneath the panel and yank the barrel when the panel closes.
-ui.onModalOpened = clearTouchGestures
+ui.onModalOpened = function()
+	clearTouchGestures()
+	if S.launcherMode then leaveLauncher(true) end
+end
 
 UserInputService.InputChanged:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.MouseMovement then
@@ -5305,12 +5569,15 @@ local originCF = nil
 local camPos, focus = nil, nil
 local readyEye, readyTarget, readyFov = nil, nil, READY_FOV
 local shakeAmp, shakeTime = 0, 0
+local exploreShakeConnection = nil
+local exploreBaseOffset = nil
 local missingTime, followStart = 0, 0
 local boundReady, boundFollow = false, false
 
 CameraRig.shakeMax = 0.15
 CameraRig.shakeDecay = 0.12
 CameraRig.reducedMotion = false
+CameraRig.shakeEnabled = true
 
 -- forward declared so stepReady can refresh the lane lazily
 local refreshLane
@@ -5541,7 +5808,15 @@ local function stepReady(dt)
 		readyTarget = readyTarget:Lerp(target, a)
 		readyFov = readyFov + (READY_FOV - readyFov) * a
 	end
-	cam.CFrame = CFrame.lookAt(readyEye, readyTarget)
+	local shakeOffset = Vector3.zero
+	if shakeTime > 0 and CameraRig.shakeEnabled and not CameraRig.reducedMotion then
+		shakeTime = math.max(0, shakeTime - dt)
+		local amp = shakeAmp * (shakeTime / math.max(CameraRig.shakeDecay, 1e-3)) ^ 2
+		shakeOffset = Vector3.new((math.random() * 2 - 1) * amp, (math.random() * 2 - 1) * amp, 0)
+	else
+		shakeAmp, shakeTime = 0, 0
+	end
+	cam.CFrame = CFrame.lookAt(readyEye, readyTarget) * CFrame.new(shakeOffset)
 	cam.FieldOfView = readyFov
 end
 
@@ -5622,7 +5897,7 @@ local function stepFollow(dt)
 	end
 
 	local shakeOffset = Vector3.zero
-	if shakeTime > 0 and not CameraRig.reducedMotion then
+	if shakeTime > 0 and CameraRig.shakeEnabled and not CameraRig.reducedMotion then
 		shakeTime = math.max(0, shakeTime - dt)
 		local k = shakeTime / math.max(CameraRig.shakeDecay, 1e-3)
 		local amp = shakeAmp * k * k
@@ -5782,13 +6057,39 @@ function CameraRig.restore()
 	end
 end
 
---- Impact impulse: brief, capped, and completely suppressed by reduced motion.
-function CameraRig.impulse(strength)
-	if mode ~= "follow" or CameraRig.reducedMotion then
-		return
+local function stopExploreShake()
+	if exploreShakeConnection then
+		exploreShakeConnection:Disconnect()
+		exploreShakeConnection = nil
 	end
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if humanoid and exploreBaseOffset then humanoid.CameraOffset = exploreBaseOffset end
+	exploreBaseOffset = nil
+end
+
+local function startExploreShake()
+	if exploreShakeConnection then return end
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if not humanoid then return end
+	exploreBaseOffset = humanoid.CameraOffset
+	exploreShakeConnection = RunService.Heartbeat:Connect(function(dt)
+		if mode ~= "explore" or not CameraRig.shakeEnabled or CameraRig.reducedMotion or shakeTime <= 0 then
+			shakeTime, shakeAmp = 0, 0
+			stopExploreShake()
+			return
+		end
+		shakeTime = math.max(0, shakeTime - dt)
+		local amp = shakeAmp * (shakeTime / math.max(CameraRig.shakeDecay, 1e-3)) ^ 2
+		humanoid.CameraOffset = exploreBaseOffset + Vector3.new((math.random() * 2 - 1) * amp, (math.random() * 2 - 1) * amp, 0)
+	end)
+end
+
+--- Impact impulse: brief, capped, and completely suppressed by Settings / reduced motion.
+function CameraRig.impulse(strength)
+	if CameraRig.reducedMotion or not CameraRig.shakeEnabled then return end
 	shakeAmp = math.min(CameraRig.shakeMax, math.max(shakeAmp * 0.5, strength or 0.1))
 	shakeTime = CameraRig.shakeDecay
+	if mode == "explore" then startExploreShake() end
 end
 
 -- Kept for compatibility with the previous client call site.
@@ -6427,6 +6728,68 @@ local function updatePosition(dt)
 end
 
 local remoteFollowers = {}
+local observedConnections = {}
+local observerStarted = false
+local showPets = true
+local ownEquippedPetId = nil
+
+local function setModelShown(model, shown)
+	if not model then return end
+	for _, descendant in ipairs(model:GetDescendants()) do
+		if descendant:IsA("BasePart") then descendant.LocalTransparencyModifier = shown and 0 or 1 end
+	end
+end
+
+local function updateRemotePositions()
+	for player, record in pairs(remoteFollowers) do
+		if not player.Parent or not record.model.Parent then
+			if record.model then record.model:Destroy() end
+			remoteFollowers[player] = nil
+		else
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			if root then
+				local base = root.CFrame * CFrame.new(2.6, 1.15, 2.2)
+				for _, entry in ipairs(record.parts) do
+					entry.part.CFrame = base * entry.offset
+				end
+				if record.shown ~= showPets then setModelShown(record.model, showPets); record.shown = showPets end
+			else
+				if record.shown ~= false then setModelShown(record.model, false); record.shown = false end
+			end
+		end
+	end
+end
+
+local function observePlayer(player)
+	if observedConnections[player] then return end
+	local function syncAttribute()
+		PetFollower.syncForPlayer(player, player:GetAttribute("EquippedPetId"))
+	end
+	local attrConnection = player:GetAttributeChangedSignal("EquippedPetId"):Connect(syncAttribute)
+	local characterConnection = player.CharacterAdded:Connect(function() task.defer(syncAttribute) end)
+	observedConnections[player] = { attrConnection, characterConnection }
+	syncAttribute()
+end
+
+function PetFollower.init()
+	if observerStarted then return end
+	observerStarted = true
+	for _, player in ipairs(Players:GetPlayers()) do observePlayer(player) end
+	Players.PlayerAdded:Connect(observePlayer)
+	Players.PlayerRemoving:Connect(function(player)
+		PetFollower.clearPlayer(player)
+		for _, connection in ipairs(observedConnections[player] or {}) do connection:Disconnect() end
+		observedConnections[player] = nil
+	end)
+	RunService.Heartbeat:Connect(updateRemotePositions)
+end
+
+function PetFollower.setShowPets(on)
+	showPets = on ~= false
+	setModelShown(state.model, showPets)
+	for _, record in pairs(remoteFollowers) do setModelShown(record.model, showPets) end
+end
 
 local function buildVariantModel(name, petId)
 	local model = Instance.new("Model")
@@ -6479,20 +6842,29 @@ function PetFollower.syncForPlayer(player, petId)
 	if not player then
 		return
 	end
+	if player == Players.LocalPlayer then
+		ownEquippedPetId = petId and petId ~= "" and petId or nil
+		if ownEquippedPetId and state.conn then
+			state.conn:Disconnect()
+			state.conn = nil
+			destroyModel()
+		end
+	end
 	local existing = remoteFollowers[player]
+	if existing and existing.petId == petId and existing.model.Parent then return end
 	if existing then
 		existing.model:Destroy()
 		remoteFollowers[player] = nil
 	end
-	if not petId or petId == "" then
-		return
-	end
+	if not petId or petId == "" then return end
 	local model, parts = buildVariantModel("Pet_" .. player.Name, petId)
 	model.Parent = Workspace
-	remoteFollowers[player] = { model = model, parts = parts }
+	remoteFollowers[player] = { model = model, parts = parts, petId = petId, shown = nil }
+	setModelShown(model, showPets)
 end
 
 function PetFollower.clearPlayer(player)
+	if player == Players.LocalPlayer then ownEquippedPetId = nil end
 	local existing = remoteFollowers[player]
 	if existing then
 		existing.model:Destroy()
@@ -6511,7 +6883,7 @@ end
 function PetFollower.sync(petTier)
 	local tier = tonumber(petTier) or 0
 	state.tier = tier
-	if tier < 1 then
+	if tier < 1 or ownEquippedPetId then
 		if state.conn then
 			state.conn:Disconnect()
 			state.conn = nil
@@ -6521,6 +6893,7 @@ function PetFollower.sync(petTier)
 	end
 	if not state.model then
 		buildDuck()
+		setModelShown(state.model, showPets)
 	end
 	if not state.conn then
 		state.conn = RunService.Heartbeat:Connect(updatePosition)
@@ -7185,6 +7558,14 @@ end
 --- The music mute. Independent of the effects mute, as the brief requires.
 function Sfx.setMusicMuted(muted)
 	musicMuted = muted == true
+	if music and music.sound then
+		if musicMuted then
+			music.sound.Volume = 0
+			musicTween = nil
+		else
+			musicTween = { from = 0, to = musicTarget or (M.volume or 0.22), t0 = now(), dur = M.fadeIn or 0.5 }
+		end
+	end
 	return musicMuted
 end
 
@@ -8498,7 +8879,7 @@ function UI.create(cb)
 	cb = cb or {}
 	for _, name in ipairs({
 		"onLaunch", "onReset", "onExitLauncher", "onEnterLauncher", "onNudge", "onBuy",
-		"onClick", "onReducedMotion", "onMuteAudio", "onMuteMusic", "onCycleCosmetic",
+		"onClick", "onReducedMotion", "onMuteAudio", "onMuteMusic", "onCycleCosmetic", "onSettingsChanged", "onSettingsApplied",
 	}) do
 		if cb[name] == nil then
 			cb[name] = function() end
@@ -8634,8 +9015,8 @@ function UI.create(cb)
 		return value, t
 	end
 	local coinsLabel, coinsTitle = cell(1, "COINS")
-	local scoreLabel, scoreTitle = cell(2, "BANKED EGGS")
-	local distLabel, distTitle = cell(3, "FLIGHT")
+	local scoreLabel, scoreTitle = cell(2, "LAST TRIP")
+	local distLabel, distTitle = cell(3, "NEXT TARGET")
 	ui.statsHidden = false
 
 	-------------------------------------------------------------------------------------------------
@@ -8647,7 +9028,7 @@ function UI.create(cb)
 	progressionBtn.Visible = false -- legacy rebirth/payout cards are not part of egg retrieval.
 	local petsBtn = button(menu, "[P] PETS", YELLOW, 15)
 	petsBtn.TextColor3 = Color3.fromRGB(24, 28, 36)
-	local infoBtn = button(menu, "RECORDS & HELP", GREY, 15)
+	local infoBtn = button(menu, "SETTINGS", GREY, 15)
 
 	-- Original UI icon for Upgrades: orange spring coils + chunky wrench badge
 	local upgIcon = new("Frame", {
@@ -8739,6 +9120,7 @@ function UI.create(cb)
 
 
 	local guide = frame("Guide", true)
+	local guidanceEnabled = true
 	guide.Visible = false
 	local guideLabel = label(guide, "", 15, WHITE, TEXT_FONT, Enum.TextXAlignment.Left)
 	guideLabel.Position = UDim2.fromOffset(10, 0)
@@ -9100,73 +9482,101 @@ function UI.create(cb)
 		ScrollBarThickness = 6,
 		Parent = petsModal,
 	})
-	local infoTitle = label(info, "RECORDS & HELP", 24, YELLOW, TITLE_FONT, Enum.TextXAlignment.Left)
+	local infoTitle = label(info, "SETTINGS", 24, YELLOW, TITLE_FONT, Enum.TextXAlignment.Left)
 	local infoClose = button(info, CLOSE_GLYPH, RED, 20)
 	local bestsTitle = label(info, "YOUR EXPEDITION", 14, MUTED, TEXT_FONT, Enum.TextXAlignment.Left)
 	local bestsText = label(info, "", 16, WHITE, TEXT_FONT, Enum.TextXAlignment.Left)
 	local helpTitle = label(info, "EXPEDITION GUIDE", 14, MUTED, TEXT_FONT, Enum.TextXAlignment.Left)
 	local helpLabel = label(info, "", 14, Color3.fromRGB(220, 230, 255), TEXT_FONT, Enum.TextXAlignment.Left)
 	local helpLines = {
-		"Aim the cannon at a nest and launch. Wind shifts the center; Luck narrows the landing band.",
-		"POWER extends reach. The preview warns when the nest is out of range.",
-		"Take one visible egg, then escape the guardian and reach the green Safe Return Gate.",
-		"A caught or fallen carrier loses the expedition egg; a safe return banks it at your base.",
-		"Use the Treadmill to train. Put a banked egg in your Incubator; collect creature income.",
-		"Use UPGRADES to improve Cannon Power, Luck, Carry Capacity, or Hatch Speed.",
-		"Pets from the vending machine have expedition perks. Check PETS to equip one.",
-		"CONTROLS: walk to the cannon and press E (or tap the prompt), aim, then Launch.",
+		"Walk: WASD or the thumbstick. Use a station: E or tap its prompt.",
+		"Aim: drag the aim pad or tap Direction / Angle controls. Keyboard: Q/E, Z/X. Power: [ and ].",
+		"Launch: F/Return or the Launch button. Exit aim: Escape/Backspace or Exit Launcher.",
+		"Expedition: grab the egg with E/tap, follow the green lantern trail, and pass through the gate.",
+		"Menus: Upgrades, Pets, and this Settings panel. Hiding pet visuals never removes pet perks.",
 	}
 	helpLabel.Text = table.concat(helpLines, "\n")
 	-- OUTFIT: cycles the three original cosmetics. Session-only by design, so the button is the
 	-- whole UI - there is no shop entry, no purchase and no save.
-	local outfitBtn = button(info, "OUTFIT: ...", GREY, 15)
-	local outfitLabel = label(info, "", 12, MUTED, TEXT_FONT, Enum.TextXAlignment.Left)
-	local reducedBtn = button(info, "MOTION: ON", GREY, 15)
-	local reduced = false
-	reducedBtn.Activated:Connect(function()
-		reduced = not reduced
-		reducedBtn.Text = reduced and "MOTION: OFF" or "MOTION: ON"
-		reducedBtn.BackgroundColor3 = reduced and GREEN or GREY
-		cb.onReducedMotion(reduced)
-	end)
+	local outfitBtn = button(info, "OUTFIT: STANDARD", GREY, 13)
+	local outfitLabel = label(info, "Session-only look", 12, MUTED, TEXT_FONT, Enum.TextXAlignment.Left)
+	outfitLabel.Visible = false
+	local reducedBtn = button(info, "MOTION: ON", GREY, 13)
+	local audioBtn = button(info, "SFX: ON", GREY, 13)
+	local musicBtn = button(info, "MUSIC: ON", GREY, 13)
+	local shakeBtn = button(info, "SHAKE: ON", GREY, 13)
+	local petsVisualBtn = button(info, "PETS: ON", GREY, 13)
+	local guidanceBtn = button(info, "TIPS: ON", GREY, 13)
+	local resetSettingsBtn = button(info, "RESET PREFERENCES", ORANGE, 13)
+	local settingsStatus = label(info, "", 11, MUTED, TEXT_FONT, Enum.TextXAlignment.Left)
+	local settingsValues = { music = true, soundEffects = true, cameraShake = true, reducedMotion = false, showPets = true, showGuidance = true }
 
-	-- Sound: one honest status line plus TWO INDEPENDENT mutes - effects and music. The status
-	-- line is filled from Sfx.summary(), so this panel can never claim the game has audio it does
-	-- not have, and the music button reports the music layer's own state.
-	local audioLabel = label(info, "", 12, MUTED, TEXT_FONT, Enum.TextXAlignment.Left)
+	-- Sound has independent effects/music controls. The honest summary comes from the actual Sfx path.
+	local audioLabel = label(info, "", 11, MUTED, TEXT_FONT, Enum.TextXAlignment.Left)
 	audioLabel.TextWrapped = false
-	local audioBtn = button(info, "SOUND: ON", GREY, 15)
-	local musicBtn = button(info, "MUSIC: ON", GREY, 15)
-	local muted = false
-	local musicMuted = false
-	audioBtn.Activated:Connect(function()
-		muted = not muted
-		audioBtn.Text = muted and "SOUND: OFF" or "SOUND: ON"
-		audioBtn.BackgroundColor3 = muted and GREY or GREEN
-		if cb.onMuteAudio then
-			cb.onMuteAudio(muted)
-		end
-	end)
-	musicBtn.Activated:Connect(function()
-		musicMuted = not musicMuted
-		musicBtn.Text = musicMuted and "MUSIC: OFF" or "MUSIC: ON"
-		musicBtn.BackgroundColor3 = musicMuted and GREY or GREEN
-		if cb.onMuteMusic then
-			cb.onMuteMusic(musicMuted)
-		end
-	end)
-	outfitBtn.Activated:Connect(function()
-		if cb.onCycleCosmetic then
-			cb.onCycleCosmetic()
-		end
-	end)
 
-	-- Both buttons live in the info panel; layoutInfoModal positions them.
+	local function refreshSettingLabels()
+		reducedBtn.Text = settingsValues.reducedMotion and "MOTION: REDUCED" or "MOTION: FULL"
+		reducedBtn.BackgroundColor3 = settingsValues.reducedMotion and GREEN or GREY
+		audioBtn.Text = settingsValues.soundEffects and "SFX: ON" or "SFX: OFF"
+		audioBtn.BackgroundColor3 = settingsValues.soundEffects and GREEN or GREY
+		musicBtn.Text = settingsValues.music and "MUSIC: ON" or "MUSIC: OFF"
+		musicBtn.BackgroundColor3 = settingsValues.music and GREEN or GREY
+		shakeBtn.Text = settingsValues.cameraShake and "SHAKE: ON" or "SHAKE: OFF"
+		shakeBtn.BackgroundColor3 = settingsValues.cameraShake and GREEN or GREY
+		petsVisualBtn.Text = settingsValues.showPets and "PETS: ON" or "PETS: HIDDEN"
+		petsVisualBtn.BackgroundColor3 = settingsValues.showPets and GREEN or GREY
+		guidanceBtn.Text = settingsValues.showGuidance and "TIPS: ON" or "TIPS: OFF"
+		guidanceBtn.BackgroundColor3 = settingsValues.showGuidance and GREEN or GREY
+	end
+	local function changeSetting(key, value)
+		settingsValues[key] = value == true
+		if key == "showGuidance" then
+			guidanceEnabled = settingsValues.showGuidance
+			if ui.refreshGuide then ui.refreshGuide() end
+		end
+		refreshSettingLabels()
+		if cb.onSettingsApplied then cb.onSettingsApplied(table.clone(settingsValues)) end
+		if cb.onSettingsChanged then cb.onSettingsChanged(table.clone(settingsValues)) end
+	end
+	reducedBtn.Activated:Connect(function() changeSetting("reducedMotion", not settingsValues.reducedMotion) end)
+	audioBtn.Activated:Connect(function() changeSetting("soundEffects", not settingsValues.soundEffects) end)
+	musicBtn.Activated:Connect(function() changeSetting("music", not settingsValues.music) end)
+	shakeBtn.Activated:Connect(function() changeSetting("cameraShake", not settingsValues.cameraShake) end)
+	petsVisualBtn.Activated:Connect(function() changeSetting("showPets", not settingsValues.showPets) end)
+	guidanceBtn.Activated:Connect(function() changeSetting("showGuidance", not settingsValues.showGuidance) end)
+	resetSettingsBtn.Activated:Connect(function()
+		settingsValues = { music = true, soundEffects = true, cameraShake = true, reducedMotion = false, showPets = true, showGuidance = true }
+		guidanceEnabled = true
+		if ui.refreshGuide then ui.refreshGuide() end
+		refreshSettingLabels()
+		if cb.onSettingsApplied then cb.onSettingsApplied(table.clone(settingsValues)) end
+		if cb.onSettingsChanged then cb.onSettingsChanged(table.clone(settingsValues)) end
+		settingsStatus.Text = "Preferences restored. Your progress was not changed."
+	end)
+	outfitBtn.Activated:Connect(function() if cb.onCycleCosmetic then cb.onCycleCosmetic() end end)
+	refreshSettingLabels()
+
 	ui.outfitButton = outfitBtn
 	ui.outfitLabel = outfitLabel
 	ui.musicButton = musicBtn
 	ui.audioButton = audioBtn
 	ui.audioLabel = audioLabel
+	ui.settingsStatus = settingsStatus
+	ui.applySettings = function(settings)
+		if type(settings) ~= "table" then return end
+		local changed = false
+		for key, default in pairs({ music = true, soundEffects = true, cameraShake = true, reducedMotion = false, showPets = true, showGuidance = true }) do
+			local nextValue = default
+			if type(settings[key]) == "boolean" then nextValue = settings[key] end
+			if settingsValues[key] ~= nextValue then changed = true end
+			settingsValues[key] = nextValue
+		end
+		guidanceEnabled = settingsValues.showGuidance
+		refreshSettingLabels()
+		if changed and cb.onSettingsApplied then cb.onSettingsApplied(table.clone(settingsValues)) end
+		if ui.refreshGuide then ui.refreshGuide() end
+	end
 
 	-------------------------------------------------------------------------------------------------
 	-- result card
@@ -9305,61 +9715,63 @@ function UI.create(cb)
 		infoClose.TextSize = rect.font(20)
 
 		local y = px(48)
-		bestsTitle.Position = UDim2.fromOffset(16, y)
-		bestsTitle.Size = UDim2.fromOffset(m.w - 32, px(16))
-		bestsTitle.TextSize = rect.font(13)
-		y = y + px(20)
-		bestsText.Position = UDim2.fromOffset(16, y)
-		bestsText.Size = UDim2.fromOffset(m.w - 32, px(78))
-		bestsText.TextSize = rect.font(15)
-		y = y + px(84)
+		local showTripSnapshot = m.h >= px(390)
+		bestsTitle.Visible = showTripSnapshot
+		bestsText.Visible = showTripSnapshot
+		if showTripSnapshot then
+			bestsTitle.Text = "TRIP SNAPSHOT"
+			bestsTitle.Position = UDim2.fromOffset(16, y)
+			bestsTitle.Size = UDim2.fromOffset(m.w - 32, px(16))
+			bestsTitle.TextSize = rect.font(12)
+			y = y + px(18)
+			bestsText.Position = UDim2.fromOffset(16, y)
+			bestsText.Size = UDim2.fromOffset(m.w - 32, px(40))
+			bestsText.TextSize = rect.font(13)
+			y = y + px(44)
+		end
+		helpTitle.Text = "CONTROLS"
 		helpTitle.Position = UDim2.fromOffset(16, y)
 		helpTitle.Size = UDim2.fromOffset(m.w - 32, px(16))
-		helpTitle.TextSize = rect.font(13)
-		y = y + px(20)
-		local reducedH = px(42)
-		local audioLineH = px(20)
-		local helpH = math.max(px(80), m.h - y - reducedH - audioLineH - px(22))
+		helpTitle.TextSize = rect.font(12)
+		y = y + px(19)
+		local rowH = math.max(px(34), math.min(px(42), math.floor((m.h - px(120)) / 5)))
+		local thirdW = math.floor((m.w - 32 - px(8) * 2) / 3)
+		local row1Y = m.h - rowH - px(8)
+		local row2Y = row1Y - rowH - px(5)
+		local row3Y = row2Y - rowH - px(5)
+		local statusY = row3Y - px(18) - px(3)
+		local helpH = math.max(px(26), statusY - y - px(26))
 		helpLabel.Position = UDim2.fromOffset(16, y)
 		helpLabel.Size = UDim2.fromOffset(m.w - 32, helpH)
-		helpLabel.TextSize = rect.font(13)
-		-- settings stack: status line, then the two toggles side by side
-		local audioY = m.h - reducedH - audioLineH - px(12)
-		audioLabel.Position = UDim2.fromOffset(16, audioY)
-		audioLabel.Size = UDim2.fromOffset(m.w - 32, audioLineH)
-		audioLabel.TextSize = rect.font(12)
-		-- Outfit row, ABOVE the settings row: a full-width button plus its one-line blurb.
-		local outfitH = math.max(px(30), reducedH)
-		local outfitY = m.h - reducedH - outfitH - audioLineH - px(20)
-		outfitBtn.AnchorPoint = Vector2.new(0, 0)
-		outfitBtn.Position = UDim2.fromOffset(16, outfitY)
-		outfitBtn.Size = UDim2.fromOffset(m.w - 32, outfitH)
-		outfitBtn.TextSize = rect.font(13)
-		outfitLabel.Position = UDim2.fromOffset(16, outfitY + outfitH + px(2))
-		outfitLabel.Size = UDim2.fromOffset(m.w - 32, audioLineH)
-		outfitLabel.TextSize = rect.font(12)
+		helpLabel.TextSize = rect.font(12)
+		settingsStatus.Position = UDim2.fromOffset(16, statusY - px(18))
+		settingsStatus.Size = UDim2.fromOffset(m.w - 32, px(16))
+		settingsStatus.TextSize = rect.font(10)
+		audioLabel.Position = UDim2.fromOffset(16, statusY)
+		audioLabel.Size = UDim2.fromOffset(m.w - 32, px(17))
+		audioLabel.TextSize = rect.font(10)
 
-		-- THREE controls on one row: reduced motion, sound, music. Each needs a real tap target,
-		-- so the row is split in thirds rather than halves - and on a narrow modal the text is
-		-- shortened rather than the buttons being shrunk below usability.
-		local thirdW = math.floor((m.w - 32 - px(8) * 2) / 3)
-		local rowY = m.h - reducedH - px(10)
-		reducedBtn.AnchorPoint = Vector2.new(0, 0)
-		reducedBtn.Position = UDim2.fromOffset(16, rowY)
-		reducedBtn.Size = UDim2.fromOffset(thirdW, reducedH)
-		reducedBtn.TextSize = rect.font(13)
-		audioBtn.AnchorPoint = Vector2.new(0, 0)
-		audioBtn.Position = UDim2.fromOffset(16 + thirdW + px(8), rowY)
-		audioBtn.Size = UDim2.fromOffset(thirdW, reducedH)
-		audioBtn.TextSize = rect.font(13)
-		musicBtn.AnchorPoint = Vector2.new(0, 0)
-		musicBtn.Position = UDim2.fromOffset(16 + (thirdW + px(8)) * 2, rowY)
-		musicBtn.Size = UDim2.fromOffset(thirdW, reducedH)
-		musicBtn.TextSize = rect.font(13)
-		-- the labels have to fit a third of the width, so shorten them in place
-		reducedBtn.Text = reduced and "MOTION: OFF" or "MOTION: ON"
-		audioBtn.Text = muted and "SOUND: OFF" or "SOUND: ON"
-		musicBtn.Text = musicMuted and "MUSIC: OFF" or "MUSIC: ON"
+		local buttonX = { 16, 16 + thirdW + px(8), 16 + (thirdW + px(8)) * 2 }
+		local rowOne = { reducedBtn, audioBtn, musicBtn }
+		local rowTwo = { shakeBtn, petsVisualBtn, guidanceBtn }
+		for index, control in ipairs(rowOne) do
+			control.Position = UDim2.fromOffset(buttonX[index], row1Y)
+			control.Size = UDim2.fromOffset(thirdW, rowH)
+			control.TextSize = rect.font(11)
+		end
+		for index, control in ipairs(rowTwo) do
+			control.Position = UDim2.fromOffset(buttonX[index], row2Y)
+			control.Size = UDim2.fromOffset(thirdW, rowH)
+			control.TextSize = rect.font(11)
+		end
+		local halfW = math.floor((m.w - 40) / 2)
+		resetSettingsBtn.Position = UDim2.fromOffset(16, row3Y)
+		resetSettingsBtn.Size = UDim2.fromOffset(halfW, rowH)
+		resetSettingsBtn.TextSize = rect.font(11)
+		outfitBtn.Position = UDim2.fromOffset(24 + halfW, row3Y)
+		outfitBtn.Size = UDim2.fromOffset(halfW, rowH)
+		outfitBtn.TextSize = rect.font(11)
+		outfitLabel.Visible = false
 	end
 
 	local function layoutResult(rect, r)
@@ -9481,7 +9893,7 @@ function UI.create(cb)
 		local valueW = math.min(math.floor(inner - btn * 2 - rowGap * 2 - px(2)), math.max(px(46), math.floor(inner * 0.3)))
 		valueW = math.max(px(38), valueW)
 		local labelH = rect.labelH
-		local twoUp = rect.aimTwoUp == true
+		local twoUp = rect.aimTwoUp == true or rect.aimTouchHidesPower == true
 		-- In the two-up layout each half-row is a self-contained control strip, so the button and
 		-- value widths are derived from the half width rather than the full panel width.
 		local halfW = math.floor((inner - px(6)) / 2)
@@ -9501,6 +9913,10 @@ function UI.create(cb)
 		local ORDER = { "yaw", "pitch", "power" }
 		for i, axis in ipairs(ORDER) do
 			local row = aimRows[axis]
+			if rect.aimTouchHidesPower and axis == "power" then
+				row.row.Visible = false -- a dedicated, larger slider remains visible in the touch surface
+			else
+			row.row.Visible = true
 			-- slot: two-up puts yaw+pitch on slot 1 (left/right halves) and power on slot 2
 			local slot = (twoUp and i < 3) and 1 or (twoUp and 2 or i)
 			local slotY = px(18) + (slot - 1) * rowH
@@ -9545,6 +9961,7 @@ function UI.create(cb)
 			row.plus.Position = UDim2.fromOffset(btnW + rowGap + valW + rowGap, midY)
 			row.plus.Size = UDim2.fromOffset(btnW, btnW)
 			row.plus.TextSize = rect.font(20)
+			end
 		end
 	end
 
@@ -9951,12 +10368,13 @@ function UI.create(cb)
 	end
 
 	function ui.setRun(distance)
+		distTitle.Text = "FLIGHT"
 		distLabel.Text = string.format("%.1f", distance)
-		scoreLabel.Text = tostring(ui.bankedEggCount or 0)
 	end
 
 	function ui.setLiveRun(distance)
 		-- Flight distance is informative; scoring and impact-chasing are retired.
+		distTitle.Text = "FLIGHT"
 		distLabel.Text = string.format("%.1f", distance)
 	end
 
@@ -10040,6 +10458,12 @@ function UI.create(cb)
 		ui.canLaunch = canLaunch
 
 		local flying = (state == "Flying" or state == "Resolved")
+		if flying then
+			distTitle.Text = "FLIGHT"
+		else
+			distTitle.Text = "NEXT STEP"
+			if ui.lastNextStep then distLabel.Text = ui.lastNextStep end
+		end
 		local showAim = ui.aimVisible(state)
 		if compact then
 			aim.Visible = showAim and aimOpen
@@ -10079,11 +10503,11 @@ function UI.create(cb)
 	end
 
 	function ui.setSnapshot(snap)
+		if ui.applySettings then ui.applySettings(snap.settings) end
 		local p = Config.Progression
 		local level, pet, rebirths = snap.powerLevel or 0, snap.petTier or 0, snap.rebirths or 0
 		local coins = snap.coins or 0
 		ui.bankedEggCount = #(snap.bankedEggs or {})
-		scoreLabel.Text = tostring(ui.bankedEggCount)
 		confirmRebirth = false
 
 		-- Cannon Power card: separate current state from next purchase
@@ -10179,12 +10603,7 @@ function UI.create(cb)
 		end
 		petsListFrame.CanvasSize = UDim2.fromOffset(0, #inv * 44)
 		local activePerk = snap.effectivePetPerk and snap.effectivePetPerk.label or "No expedition pet equipped"
-		local incubating = snap.incubating and string.format("Incubating: %s (%ds)", snap.incubating.eggId, math.max(0, snap.incubating.startedAt + snap.incubating.duration - os.time())) or "Incubator: empty"
-		bestsText.Text = string.format(
-			"Banked eggs: %d\nIncubator: %s\nHatched creatures: %d\nActive pet perk: %s\nRun speed: %.1f",
-			#(snap.bankedEggs or {}), incubating, #(snap.hatchedCreatures or {}), activePerk,
-			snap.effectiveRunSpeed or 16
-		)
+		local incubating = snap.incubating and string.format("Incubating %s (%ds)", snap.incubating.eggId, math.max(0, snap.incubating.startedAt + snap.incubating.duration - os.time())) or "Incubator empty"
 		for _, id in ipairs(Config.Upgrades.order) do
 			local item = Config.Upgrades.items[id]
 			local row = rows[id]
@@ -10206,13 +10625,42 @@ function UI.create(cb)
 		end
 
 		local carried = snap.carriedEggs or {}
+		local lastTrip = snap.lastTrip
+		local lastTripLabel = "No trip yet"
+		if lastTrip then
+			local names = {}
+			for _, eggId in ipairs(lastTrip.eggs or {}) do
+				local egg = Config.Nests.items[eggId]
+				table.insert(names, egg and egg.eggName or eggId)
+			end
+			lastTripLabel = lastTrip.outcome == "Banked" and ("Banked " .. (#names > 0 and table.concat(names, ", ") or "egg")) or lastTrip.outcome
+		end
+		scoreLabel.Text = lastTrip and (lastTrip.outcome == "Banked" and "BANKED" or lastTrip.outcome == "Captured" and "CAUGHT" or "FELL") or "NONE"
+		ui.lastNextStep = #carried > 0 and "GATE" or ((#(snap.bankedEggs or {}) > 0 or snap.incubating) and "HATCH" or (#(snap.hatchedCreatures or {}) > 0 and "COINS" or "MOSSY"))
+		if ui.state == "Flying" or ui.state == "Resolved" then
+			distTitle.Text = "FLIGHT"
+		else
+			distTitle.Text = "NEXT STEP"
+			distLabel.Text = ui.lastNextStep
+		end
+		bestsText.Text = string.format("Banked %d | %s\nHatched %d | Last trip: %s", #(snap.bankedEggs or {}), incubating, #(snap.hatchedCreatures or {}), lastTripLabel)
 		if #carried > 0 then
 			local nest = Config.Nests.items[carried[1]]
 			local eggName = nest and nest.eggName or "EGG"
 			goalLabel.Text = string.format("CARRYING %s\nRETURN TO THE GREEN GATE", string.upper(eggName))
+		elseif snap.incubating then
+			local remaining = math.max(0, snap.incubating.startedAt + snap.incubating.duration - os.time())
+			goalLabel.Text = remaining > 0 and string.format("Incubating %s | %ds remaining", snap.incubating.eggId, remaining) or "Egg ready! Visit your incubator to see it hatched."
+		elseif #(snap.bankedEggs or {}) > 0 then
+			goalLabel.Text = string.format("Next: Hatch %s at your base.", Config.Nests.items[snap.bankedEggs[1]].eggName)
+		elseif #(snap.hatchedCreatures or {}) > 0 then
+			goalLabel.Text = "Your hatchery is earning coins. Visit the collector."
+		elseif lastTrip and lastTrip.outcome then
+			goalLabel.Text = string.format("Last trip: %s. Wallet: %s coins. Next: launch for Mossy Nest.", lastTripLabel, commas(coins))
 		else
-			goalLabel.Text = string.format("Next trip: aim for a nest, recover an egg, and return safely. Wallet: %s coins.", commas(coins))
+			goalLabel.Text = "Walk to the cannon. Your first target is Mossy Nest."
 		end
+		bestsText.Text = string.format("Banked %d eggs | %s\nHatched %d | Last trip: %s", #(snap.bankedEggs or {}), incubating, #(snap.hatchedCreatures or {}), lastTripLabel)
 		ui.setShopHint(nil)
 		ui.updateSaveStatus(snap.status)
 	end
@@ -10462,7 +10910,7 @@ function UI.create(cb)
 	-------------------------------------------------------------------------------------------------
 	local guideStep = 0
 	local function renderGuide()
-		if guideStep >= 3 or ui.guideDismissed then
+		if not guidanceEnabled or guideStep >= 3 or ui.guideDismissed then
 			guide.Visible = false
 			return
 		end
@@ -10475,6 +10923,7 @@ function UI.create(cb)
 			guideLabel.Text = "3/3  Bank your egg and start its incubation."
 		end
 	end
+	ui.refreshGuide = renderGuide
 	guideClose.Activated:Connect(function()
 		ui.guideDismissed = true
 		guide.Visible = false
@@ -10621,7 +11070,7 @@ function UI.create(cb)
 		-- (brief §4). Only the optional strips are hidden.
 		stats.Visible = true
 		goal.Visible = (not on) and ui.state == "Ready"
-		guide.Visible = (not on) and (guideStep < 3) and (not ui.guideDismissed)
+		guide.Visible = (not on) and guidanceEnabled and (guideStep < 3) and (not ui.guideDismissed)
 	end
 
 	applyLayoutNow()
