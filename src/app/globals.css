@@ -1,0 +1,64 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "DM Sans Variable", "DM Sans", sans-serif;
+  --color-bg: #fafaf8;
+  --color-ink: #17191d;
+  --color-muted: #737780;
+  --color-accent: #4055e8;
+  --color-accent-hover: #3446c9;
+  --color-soft: #eef0ff;
+  --color-subtle: #f1f2f3;
+  --color-line: #e5e7eb;
+  --color-success: #27845b;
+  --color-warning: #b7791f;
+  --color-danger: #c44d4d;
+}
+
+html,
+body {
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+button:not(:disabled),
+[role="button"] {
+  cursor: pointer;
+}
+
+::selection {
+  background: var(--color-soft);
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.fade-in {
+  animation: fade-in 0.15s ease-out;
+}
+
+.scroll-thin::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.scroll-thin::-webkit-scrollbar-thumb {
+  background: var(--color-line);
+  border-radius: 8px;
+}
