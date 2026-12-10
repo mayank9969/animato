@@ -1339,6 +1339,21 @@ function UI.create(cb)
 	resultHint.TextWrapped = true
 	resultHint.TextTruncate = Enum.TextTruncate.None
 	local tryAgain = button(result, "Try Again", GREEN, 20)
+	local tryPins = button(result, "Try the Pins", BLUE, 18)
+	tryPins.Name = "TryThePins"
+	tryPins.Visible = false
+	tryPins.Activated:Connect(function()
+		if ui.resetting then
+			return
+		end
+		ui.resetting = true
+		tryPins.Text = "LOADING PINS..."
+		if cb.onTryPins then
+			cb.onTryPins()
+		else
+			cb.onRetry()
+		end
+	end)
 	tryAgain.Activated:Connect(function()
 		if ui.resetting then
 			return
@@ -1595,9 +1610,19 @@ function UI.create(cb)
 		resultHint.TextSize = hintFont
 
 		tryAgain.AnchorPoint = Vector2.new(0, 0)
-		tryAgain.Position = UDim2.fromOffset(pad, tryY)
-		tryAgain.Size = UDim2.fromOffset(innerW, tryH)
+		tryPins.AnchorPoint = Vector2.new(0, 0)
+		if tryPins.Visible then
+			local halfW = math.floor((innerW - px(8)) / 2)
+			tryAgain.Position = UDim2.fromOffset(pad, tryY)
+			tryAgain.Size = UDim2.fromOffset(halfW, tryH)
+			tryPins.Position = UDim2.fromOffset(pad + halfW + px(8), tryY)
+			tryPins.Size = UDim2.fromOffset(innerW - halfW - px(8), tryH)
+		else
+			tryAgain.Position = UDim2.fromOffset(pad, tryY)
+			tryAgain.Size = UDim2.fromOffset(innerW, tryH)
+		end
 		tryAgain.TextSize = math.max(16, rect.font(19))
+		tryPins.TextSize = math.max(15, rect.font(17))
 	end
 
 	local function layoutAim(rect)
@@ -2629,7 +2654,16 @@ function UI.create(cb)
 		local newBest = payload.newBest and (payload.newBest.distance or payload.newBest.score)
 		bestBadge.Visible = newBest == true
 		local extras = {}
-		if r.baseCoins and ((r.petTier or 0) > 0 or (r.rebirths or 0) > 0) then
+		if r.contract then
+			if r.contract.completed then
+				table.insert(extras, string.format("%s: COMPLETE (+%s bonus)", r.contract.name, commas(r.contract.bonusCoins)))
+			else
+				table.insert(extras, string.format("%s: Missed (%s)", r.contract.name, r.contract.goalText))
+			end
+		end
+		if (r.contractBonus or 0) > 0 then
+			table.insert(extras, string.format("Run coins: %s | Challenge bonus: +%s | Total coins: %s", commas(r.runCoins or 0), commas(r.contractBonus), commas(r.coins)))
+		elseif r.baseCoins and ((r.petTier or 0) > 0 or (r.rebirths or 0) > 0) then
 			local parts = { string.format("Base %s", commas(r.baseCoins)) }
 			if (r.petTier or 0) > 0 then
 				table.insert(parts, string.format("Pet +%d%%", r.petTier * 25))
@@ -2647,6 +2681,12 @@ function UI.create(cb)
 		end
 		resultExtra.Text = table.concat(extras, "  ")
 		resultExtra.Visible = resultExtra.Text ~= ""
+		-- Show "Try the Pins" after a crate-heavy run with zero pins
+		tryPins.Visible = (r.crates or 0) >= 4 and (r.pins or 0) == 0
+		tryPins.Text = "Try the Pins"
+		if ui.layout then
+			layoutResult(ui.layout)
+		end
 		-- the result stays up until the player presses Try Again (brief §3)
 		if payload.manualResult then
 			resultHint.Text = "Results stay up until Try Again."

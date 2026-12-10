@@ -222,6 +222,31 @@ Config.Progression = {
 	petNames = { "Safety Duck", "Turbo Toaster", "Golden Gizmo" },
 }
 
+-- Crash Contracts (provisional prototype): optional target challenges locked at launch.
+Config.Contracts = {
+	order = { "crateSweep", "pinShot" },
+	items = {
+		crateSweep = {
+			id = "crateSweep",
+			name = "Crate Sweep",
+			shortLabel = "Crate Sweep (4+)",
+			goalText = "Hit 4 crates",
+			targetType = "crates",
+			targetCount = 4,
+			bonusCoins = 5,
+		},
+		pinShot = {
+			id = "pinShot",
+			name = "Pin Shot",
+			shortLabel = "Pin Shot (1+)",
+			goalText = "Hit 1 pin",
+			targetType = "pins",
+			targetCount = 1,
+			bonusCoins = 8,
+		},
+	},
+}
+
 Config.Upgrades = {
 	maxTier = 3,
 	order = { "spring", "rubber", "bearings" },
@@ -2697,8 +2722,8 @@ Remotes.SetAim.OnServerEvent:Connect(function(player, yaw, pitch, power)
 	RunController.setAim(player, yaw, pitch, power)
 end)
 
-Remotes.Launch.OnServerEvent:Connect(function(player, yaw, pitch, power)
-	RunController.launch(player, yaw, pitch, power)
+Remotes.Launch.OnServerEvent:Connect(function(player, yaw, pitch, power, contractId)
+	RunController.launch(player, yaw, pitch, power, contractId)
 end)
 
 Remotes.Reset.OnServerEvent:Connect(function(player)
@@ -3238,7 +3263,26 @@ local function resolve(lane, reason)
 		result.rebirthMultiplier = rebirthMult
 		result.petMultiplier = petMult
 		result.multiplier = multiplier
-		result.coins = math.floor(baseCoins * multiplier)
+		local runCoins = math.floor(baseCoins * multiplier)
+		local contractBonus = 0
+		if run.contractId and Config.Contracts and Config.Contracts.items[run.contractId] then
+			local c = Config.Contracts.items[run.contractId]
+			local hitCount = c.targetType == "pins" and result.pins or result.crates
+			local completed = hitCount >= c.targetCount
+			if completed then
+				contractBonus = c.bonusCoins or 0
+			end
+			result.contract = {
+				id = c.id,
+				name = c.name,
+				goalText = c.goalText,
+				completed = completed,
+				bonusCoins = contractBonus,
+			}
+		end
+		result.runCoins = runCoins
+		result.contractBonus = contractBonus
+		result.coins = runCoins + contractBonus
 		data.coins = math.min(data.coins + result.coins, Config.Data.maxCoins)
 		data.runs = data.runs + 1
 		if result.distance > data.best.distance then
@@ -3445,7 +3489,7 @@ function RunController.setAim(player, yaw, pitch, power)
 	end
 end
 
-function RunController.launch(player, yaw, pitch, power)
+function RunController.launch(player, yaw, pitch, power, contractId)
 	local lane = LaneService.get(player)
 	local profile = DataService.get(player)
 	if not lane or not profile or not profile.ready then
@@ -3487,6 +3531,7 @@ function RunController.launch(player, yaw, pitch, power)
 		torso.AssemblyAngularVelocity = lane.cf:VectorToWorldSpace(Vector3.new(Config.Launch.spin, 0, 0))
 	end
 
+	local validContractId = (type(contractId) == "string" and Config.Contracts and Config.Contracts.items[contractId]) and contractId or nil
 	lane.run = {
 		t0 = os.clock(),
 		torso = torso,
@@ -3496,6 +3541,7 @@ function RunController.launch(player, yaw, pitch, power)
 		cratePoints = 0,
 		crateList = {}, -- one entry per crate actually hit, so Scoring sums real values
 		pins = 0,
+		contractId = validContractId,
 		signBroken = false,
 		resolved = false,
 		speedNow = velocity.Magnitude,
@@ -4073,7 +4119,7 @@ local function launch()
 		-- The blast originates at the launcher, not at the camera: it should feel like it is
 		-- happening in the world ahead of you.
 		Sfx.launch(muzzlePosition())
-		remotes.Launch:FireServer(S.yaw, S.pitch, S.power)
+		remotes.Launch:FireServer(S.yaw, S.pitch, S.power, S.contractId)
 		-- Whistle while he flies. Attached to the torso so it travels with him; Sfx.loop pitches
 		-- it from his speed and silences it once he is slow.
 		local laneNow = findLaneFolder()
@@ -6124,6 +6170,41 @@ function Effects.stars(position)
 	task.delay(1.0, function()
 		activeFx = math.max(0, activeFx - 1)
 	end)
+end
+
+local contractRing = nil
+
+function Effects.highlightContract(lane, contractId)
+	if contractRing then
+		contractRing:Destroy()
+		contractRing = nil
+	end
+	if not lane or not contractId then
+		return
+	end
+	local origin = lane:FindFirstChild("Static")
+	local deck = origin and origin:FindFirstChild("ControlDeck")
+	local zone = deck and deck:FindFirstChild("LauncherZone")
+	local baseCF = (zone and zone.CFrame) or (lane:GetPivot())
+	if not baseCF then
+		return
+	end
+	local dist = contractId == "pinShot" and Config.Course.pins.frontD or 72
+	local pos = baseCF:PointToWorldSpace(Vector3.new(0, 0.4, -dist))
+	local ring = Instance.new("Part")
+	ring.Name = "ContractTargetHighlight"
+	ring.Anchored = true
+	ring.CanCollide = false
+	ring.CanTouch = false
+	ring.CanQuery = false
+	ring.Material = Enum.Material.Neon
+	ring.Shape = Enum.PartType.Cylinder
+	ring.Size = Vector3.new(0.5, 22, 22)
+	ring.Color = contractId == "pinShot" and Color3.fromRGB(110, 220, 255) or Color3.fromRGB(255, 195, 55)
+	ring.Transparency = 0.45
+	ring.CFrame = CFrame.new(pos) * CFrame.Angles(0, 0, math.pi / 2)
+	ring.Parent = Workspace
+	contractRing = ring
 end
 
 return Effects
@@ -8540,6 +8621,21 @@ function UI.create(cb)
 	resultHint.TextWrapped = true
 	resultHint.TextTruncate = Enum.TextTruncate.None
 	local tryAgain = button(result, "Try Again", GREEN, 20)
+	local tryPins = button(result, "Try the Pins", BLUE, 18)
+	tryPins.Name = "TryThePins"
+	tryPins.Visible = false
+	tryPins.Activated:Connect(function()
+		if ui.resetting then
+			return
+		end
+		ui.resetting = true
+		tryPins.Text = "LOADING PINS..."
+		if cb.onTryPins then
+			cb.onTryPins()
+		else
+			cb.onRetry()
+		end
+	end)
 	tryAgain.Activated:Connect(function()
 		if ui.resetting then
 			return
@@ -8796,9 +8892,19 @@ function UI.create(cb)
 		resultHint.TextSize = hintFont
 
 		tryAgain.AnchorPoint = Vector2.new(0, 0)
-		tryAgain.Position = UDim2.fromOffset(pad, tryY)
-		tryAgain.Size = UDim2.fromOffset(innerW, tryH)
+		tryPins.AnchorPoint = Vector2.new(0, 0)
+		if tryPins.Visible then
+			local halfW = math.floor((innerW - px(8)) / 2)
+			tryAgain.Position = UDim2.fromOffset(pad, tryY)
+			tryAgain.Size = UDim2.fromOffset(halfW, tryH)
+			tryPins.Position = UDim2.fromOffset(pad + halfW + px(8), tryY)
+			tryPins.Size = UDim2.fromOffset(innerW - halfW - px(8), tryH)
+		else
+			tryAgain.Position = UDim2.fromOffset(pad, tryY)
+			tryAgain.Size = UDim2.fromOffset(innerW, tryH)
+		end
 		tryAgain.TextSize = math.max(16, rect.font(19))
+		tryPins.TextSize = math.max(15, rect.font(17))
 	end
 
 	local function layoutAim(rect)
@@ -9830,7 +9936,16 @@ function UI.create(cb)
 		local newBest = payload.newBest and (payload.newBest.distance or payload.newBest.score)
 		bestBadge.Visible = newBest == true
 		local extras = {}
-		if r.baseCoins and ((r.petTier or 0) > 0 or (r.rebirths or 0) > 0) then
+		if r.contract then
+			if r.contract.completed then
+				table.insert(extras, string.format("%s: COMPLETE (+%s bonus)", r.contract.name, commas(r.contract.bonusCoins)))
+			else
+				table.insert(extras, string.format("%s: Missed (%s)", r.contract.name, r.contract.goalText))
+			end
+		end
+		if (r.contractBonus or 0) > 0 then
+			table.insert(extras, string.format("Run coins: %s | Challenge bonus: +%s | Total coins: %s", commas(r.runCoins or 0), commas(r.contractBonus), commas(r.coins)))
+		elseif r.baseCoins and ((r.petTier or 0) > 0 or (r.rebirths or 0) > 0) then
 			local parts = { string.format("Base %s", commas(r.baseCoins)) }
 			if (r.petTier or 0) > 0 then
 				table.insert(parts, string.format("Pet +%d%%", r.petTier * 25))
@@ -9848,6 +9963,12 @@ function UI.create(cb)
 		end
 		resultExtra.Text = table.concat(extras, "  ")
 		resultExtra.Visible = resultExtra.Text ~= ""
+		-- Show "Try the Pins" after a crate-heavy run with zero pins
+		tryPins.Visible = (r.crates or 0) >= 4 and (r.pins or 0) == 0
+		tryPins.Text = "Try the Pins"
+		if ui.layout then
+			layoutResult(ui.layout)
+		end
 		-- the result stays up until the player presses Try Again (brief §3)
 		if payload.manualResult then
 			resultHint.Text = "Results stay up until Try Again."

@@ -301,7 +301,26 @@ local function resolve(lane, reason)
 		result.rebirthMultiplier = rebirthMult
 		result.petMultiplier = petMult
 		result.multiplier = multiplier
-		result.coins = math.floor(baseCoins * multiplier)
+		local runCoins = math.floor(baseCoins * multiplier)
+		local contractBonus = 0
+		if run.contractId and Config.Contracts and Config.Contracts.items[run.contractId] then
+			local c = Config.Contracts.items[run.contractId]
+			local hitCount = c.targetType == "pins" and result.pins or result.crates
+			local completed = hitCount >= c.targetCount
+			if completed then
+				contractBonus = c.bonusCoins or 0
+			end
+			result.contract = {
+				id = c.id,
+				name = c.name,
+				goalText = c.goalText,
+				completed = completed,
+				bonusCoins = contractBonus,
+			}
+		end
+		result.runCoins = runCoins
+		result.contractBonus = contractBonus
+		result.coins = runCoins + contractBonus
 		data.coins = math.min(data.coins + result.coins, Config.Data.maxCoins)
 		data.runs = data.runs + 1
 		if result.distance > data.best.distance then
@@ -508,7 +527,7 @@ function RunController.setAim(player, yaw, pitch, power)
 	end
 end
 
-function RunController.launch(player, yaw, pitch, power)
+function RunController.launch(player, yaw, pitch, power, contractId)
 	local lane = LaneService.get(player)
 	local profile = DataService.get(player)
 	if not lane or not profile or not profile.ready then
@@ -550,6 +569,7 @@ function RunController.launch(player, yaw, pitch, power)
 		torso.AssemblyAngularVelocity = lane.cf:VectorToWorldSpace(Vector3.new(Config.Launch.spin, 0, 0))
 	end
 
+	local validContractId = (type(contractId) == "string" and Config.Contracts and Config.Contracts.items[contractId]) and contractId or nil
 	lane.run = {
 		t0 = os.clock(),
 		torso = torso,
@@ -559,6 +579,7 @@ function RunController.launch(player, yaw, pitch, power)
 		cratePoints = 0,
 		crateList = {}, -- one entry per crate actually hit, so Scoring sums real values
 		pins = 0,
+		contractId = validContractId,
 		signBroken = false,
 		resolved = false,
 		speedNow = velocity.Magnitude,

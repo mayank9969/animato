@@ -354,7 +354,7 @@ local function launch()
 		-- The blast originates at the launcher, not at the camera: it should feel like it is
 		-- happening in the world ahead of you.
 		Sfx.launch(muzzlePosition())
-		remotes.Launch:FireServer(S.yaw, S.pitch, S.power)
+		remotes.Launch:FireServer(S.yaw, S.pitch, S.power, S.contractId)
 		-- Whistle while he flies. Attached to the torso so it travels with him; Sfx.loop pitches
 		-- it from his speed and silences it once he is slow.
 		local laneNow = findLaneFolder()

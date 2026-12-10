@@ -222,6 +222,31 @@ Config.Progression = {
 	petNames = { "Safety Duck", "Turbo Toaster", "Golden Gizmo" },
 }
 
+-- Crash Contracts (provisional prototype): optional target challenges locked at launch.
+Config.Contracts = {
+	order = { "crateSweep", "pinShot" },
+	items = {
+		crateSweep = {
+			id = "crateSweep",
+			name = "Crate Sweep",
+			shortLabel = "Crate Sweep (4+)",
+			goalText = "Hit 4 crates",
+			targetType = "crates",
+			targetCount = 4,
+			bonusCoins = 5,
+		},
+		pinShot = {
+			id = "pinShot",
+			name = "Pin Shot",
+			shortLabel = "Pin Shot (1+)",
+			goalText = "Hit 1 pin",
+			targetType = "pins",
+			targetCount = 1,
+			bonusCoins = 8,
+		},
+	},
+}
+
 Config.Upgrades = {
 	maxTier = 3,
 	order = { "spring", "rubber", "bearings" },

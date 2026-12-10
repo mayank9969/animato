@@ -306,4 +306,39 @@ function Effects.stars(position)
 	end)
 end
 
+local contractRing = nil
+
+function Effects.highlightContract(lane, contractId)
+	if contractRing then
+		contractRing:Destroy()
+		contractRing = nil
+	end
+	if not lane or not contractId then
+		return
+	end
+	local origin = lane:FindFirstChild("Static")
+	local deck = origin and origin:FindFirstChild("ControlDeck")
+	local zone = deck and deck:FindFirstChild("LauncherZone")
+	local baseCF = (zone and zone.CFrame) or (lane:GetPivot())
+	if not baseCF then
+		return
+	end
+	local dist = contractId == "pinShot" and Config.Course.pins.frontD or 72
+	local pos = baseCF:PointToWorldSpace(Vector3.new(0, 0.4, -dist))
+	local ring = Instance.new("Part")
+	ring.Name = "ContractTargetHighlight"
+	ring.Anchored = true
+	ring.CanCollide = false
+	ring.CanTouch = false
+	ring.CanQuery = false
+	ring.Material = Enum.Material.Neon
+	ring.Shape = Enum.PartType.Cylinder
+	ring.Size = Vector3.new(0.5, 22, 22)
+	ring.Color = contractId == "pinShot" and Color3.fromRGB(110, 220, 255) or Color3.fromRGB(255, 195, 55)
+	ring.Transparency = 0.45
+	ring.CFrame = CFrame.new(pos) * CFrame.Angles(0, 0, math.pi / 2)
+	ring.Parent = Workspace
+	contractRing = ring
+end
+
 return Effects

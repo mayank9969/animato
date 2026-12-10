@@ -128,8 +128,8 @@ Remotes.SetAim.OnServerEvent:Connect(function(player, yaw, pitch, power)
 	RunController.setAim(player, yaw, pitch, power)
 end)
 
-Remotes.Launch.OnServerEvent:Connect(function(player, yaw, pitch, power)
-	RunController.launch(player, yaw, pitch, power)
+Remotes.Launch.OnServerEvent:Connect(function(player, yaw, pitch, power, contractId)
+	RunController.launch(player, yaw, pitch, power, contractId)
 end)
 
 Remotes.Reset.OnServerEvent:Connect(function(player)
