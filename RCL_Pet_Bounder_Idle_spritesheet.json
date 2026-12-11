@@ -1,0 +1,59 @@
+{
+ "rig": "Pet_Bounder",
+ "clip": "Idle",
+ "cell": [
+  256,
+  256
+ ],
+ "cols": 4,
+ "rows": 2,
+ "frameOrder": "row-major, left to right then top to bottom",
+ "frames": [
+  {
+   "index": 0,
+   "timeSeconds": 0,
+   "file": "RCL_Pet_Bounder_Idle_f00.png"
+  },
+  {
+   "index": 1,
+   "timeSeconds": 0.25,
+   "file": "RCL_Pet_Bounder_Idle_f01.png"
+  },
+  {
+   "index": 2,
+   "timeSeconds": 0.5,
+   "file": "RCL_Pet_Bounder_Idle_f02.png"
+  },
+  {
+   "index": 3,
+   "timeSeconds": 0.75,
+   "file": "RCL_Pet_Bounder_Idle_f03.png"
+  },
+  {
+   "index": 4,
+   "timeSeconds": 1,
+   "file": "RCL_Pet_Bounder_Idle_f04.png"
+  },
+  {
+   "index": 5,
+   "timeSeconds": 1.25,
+   "file": "RCL_Pet_Bounder_Idle_f05.png"
+  },
+  {
+   "index": 6,
+   "timeSeconds": 1.5,
+   "file": "RCL_Pet_Bounder_Idle_f06.png"
+  },
+  {
+   "index": 7,
+   "timeSeconds": 1.75,
+   "file": "RCL_Pet_Bounder_Idle_f07.png"
+  }
+ ],
+ "clipDurationSeconds": 2,
+ "clipFps": 12,
+ "loop": true,
+ "loopPoint": "after frame 7 return to frame 0 (clip repeats every 2s)",
+ "suggestedSpriteFps": 4,
+ "priority": "Idle"
+}

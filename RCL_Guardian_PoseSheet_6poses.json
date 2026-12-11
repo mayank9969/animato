@@ -1,0 +1,17 @@
+{
+ "cell": [
+  512,
+  512
+ ],
+ "cols": 6,
+ "rows": 1,
+ "order": [
+  "Searching",
+  "Detected",
+  "Chasing",
+  "NearCapture",
+  "Captured",
+  "CalmEscaped"
+ ],
+ "note": "Key poses sampled from each clip (see rig clip hero times). Not an animation by itself."
+}
