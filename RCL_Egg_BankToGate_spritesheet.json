@@ -1,0 +1,59 @@
+{
+ "rig": "Egg",
+ "clip": "BankToGate",
+ "cell": [
+  256,
+  256
+ ],
+ "cols": 4,
+ "rows": 2,
+ "frameOrder": "row-major, left to right then top to bottom",
+ "frames": [
+  {
+   "index": 0,
+   "timeSeconds": 0,
+   "file": "RCL_Egg_BankToGate_f00.png"
+  },
+  {
+   "index": 1,
+   "timeSeconds": 0.257,
+   "file": "RCL_Egg_BankToGate_f01.png"
+  },
+  {
+   "index": 2,
+   "timeSeconds": 0.514,
+   "file": "RCL_Egg_BankToGate_f02.png"
+  },
+  {
+   "index": 3,
+   "timeSeconds": 0.771,
+   "file": "RCL_Egg_BankToGate_f03.png"
+  },
+  {
+   "index": 4,
+   "timeSeconds": 1.029,
+   "file": "RCL_Egg_BankToGate_f04.png"
+  },
+  {
+   "index": 5,
+   "timeSeconds": 1.286,
+   "file": "RCL_Egg_BankToGate_f05.png"
+  },
+  {
+   "index": 6,
+   "timeSeconds": 1.543,
+   "file": "RCL_Egg_BankToGate_f06.png"
+  },
+  {
+   "index": 7,
+   "timeSeconds": 1.8,
+   "file": "RCL_Egg_BankToGate_f07.png"
+  }
+ ],
+ "clipDurationSeconds": 1.8,
+ "clipFps": 12,
+ "loop": false,
+ "loopPoint": "none - plays once and holds the last frame",
+ "suggestedSpriteFps": 3.89,
+ "priority": "Action"
+}
