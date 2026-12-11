@@ -1,0 +1,27 @@
+// Sign-face textures (also embedded into the sign GLBs). Each returns SVG markup.
+const { PAL: P, esc } = require('./svg.cjs');
+const { iconInline, egg } = require('./icons.cjs');
+const INK = P.ink;
+const rect = (w, h, bg, border, r = 40, bw = 22) => `<rect x="0" y="0" width="${w}" height="${h}" fill="${border}"/><rect x="${bw}" y="${bw}" width="${w - 2 * bw}" height="${h - 2 * bw}" rx="${r}" fill="${bg}"/>`;
+const stitch = (w, h, inset, c) => `<rect x="${inset}" y="${inset}" width="${w - 2 * inset}" height="${h - 2 * inset}" rx="30" fill="none" stroke="${c}" stroke-width="4" stroke-dasharray="14 10" opacity=".75"/>`;
+const txt = (x, y, s, size, fill, anchor = 'middle', w = 700, fam = 'Fredoka') => `<text x="${x}" y="${y}" font-family="${fam}" font-weight="${w}" font-size="${size}" fill="${fill}" text-anchor="${anchor}" stroke="${INK}" stroke-width="${size > 70 ? 7 : 0}" paint-order="stroke" stroke-linejoin="round">${esc(s)}</text>`;
+const pip = (x, y, s, on) => `<polygon points="${x},${y - s} ${x + s * 0.95},${y + s * 0.7} ${x - s * 0.95},${y + s * 0.7}" fill="${on ? P.amber : 'none'}" stroke="${INK}" stroke-width="7" stroke-linejoin="round" ${on ? '' : 'stroke-dasharray="8 7" opacity=".5"'}/>`;
+const SIGNS = {
+  'sign-hub-hatchery': { w: 1100, h: 500, svg: (w, h) => rect(w, h, P.teal, P.cream) + stitch(w, h, 40, P.creamLight) + iconInline('hatchery', 70, 120, 260) + txt(700, 255, 'HATCHERY', 150, P.creamLight) + txt(700, 345, 'EGGS • PETS • WARMTH', 46, P.mint, 'middle', 600) },
+  'sign-hub-upgrades': { w: 1100, h: 500, svg: (w, h) => rect(w, h, P.tealDark, P.brass) + stitch(w, h, 40, P.brassLight) + iconInline('upgrades', 70, 120, 260) + txt(700, 255, 'UPGRADES', 150, P.creamLight) + txt(700, 345, 'TUNE YOUR RAGDOLL', 46, P.brassLight, 'middle', 600) },
+  'sign-hub-launch': { w: 1100, h: 500, svg: (w, h) => rect(w, h, P.orange, P.cream) + stitch(w, h, 40, P.creamLight) + iconInline('launch', 70, 120, 260) + txt(700, 255, 'LAUNCH', 160, P.creamLight) + txt(700, 345, 'PULL THE LEVER', 48, P.creamLight, 'middle', 600) },
+  'sign-route-inner': { w: 1100, h: 500, svg: (w, h) => rect(w, h, P.orange, P.ink) + `<g opacity=".25">${Array.from({ length: 12 }, (_, i) => `<polygon points="${i * 120 - 40},500 ${i * 120 + 20},500 ${i * 120 + 120},0 ${i * 120 + 60},0" fill="${P.ink}"/>`).join('')}</g>` + iconInline('inner-route', 60, 120, 260) + txt(700, 235, 'INNER ROUTE', 120, P.creamLight) + txt(700, 320, 'SHORT • NARROW • RISKY', 48, P.creamLight, 'middle', 700) + pip(560, 395, 28, true) + pip(630, 395, 28, true) + pip(700, 395, 28, true) + txt(860, 410, 'HIGH RISK', 40, P.creamLight, 'middle', 600) },
+  'sign-route-outer': { w: 1100, h: 500, svg: (w, h) => rect(w, h, P.greenDeep, P.cream) + stitch(w, h, 40, P.mint) + iconInline('outer-route', 60, 120, 260) + txt(700, 235, 'OUTER BOARDWALK', 80, P.creamLight) + txt(700, 320, 'LONG • WIDE • SAFER', 50, P.creamLight, 'middle', 700) + pip(560, 395, 28, true) + pip(630, 395, 28, false) + pip(700, 395, 28, false) + txt(860, 410, 'LOW RISK', 40, P.creamLight, 'middle', 600) },
+  'sign-gate-banner': { w: 1400, h: 300, svg: (w, h) => rect(w, h, P.teal, P.cream, 36, 18) + iconInline('safe-gate', 40, 30, 240) + txt(800, 150, 'SAFE GATE', 120, P.creamLight) + txt(800, 230, 'BANK YOUR EGGS HERE', 52, P.mint, 'middle', 600) + iconInline('banked-egg', 1130, 30, 240) },
+  'sign-guardian-zone': { w: 600, h: 600, svg: (w, h) => rect(w, h, P.amber, P.ink, 70, 24) + stitch(w, h, 48, P.ink) + iconInline('guardian-warning', 150, 70, 300) + txt(300, 440, 'GUARDIAN', 90, P.creamLight) + txt(300, 520, 'AREA • BE QUIET', 48, P.ink, 'middle', 700) },
+};
+const nestSign = (name, dist, eggs, risk, label) => ({ w: 1000, h: 640, svg: (w, h) => rect(w, h, P.cream, P.tealDeep, 44, 26) + stitch(w, h, 44, P.teal) + `<rect x="60" y="60" width="880" height="130" rx="30" fill="${P.tealDeep}"/>` + txt(500, 155, name, 84, P.creamLight) +
+  txt(250, 330, String(dist), 150, P.tealDeep) + txt(250, 392, 'STUDS AWAY', 40, P.teal, 'middle', 600) + `<path d="M470,230 v320" stroke="${P.teal}" stroke-width="5" stroke-dasharray="12 10"/>` +
+  Array.from({ length: eggs }, (_, i) => `<g transform="translate(${580 + i * 100},238)">${egg(40, 52, 74, 96, P.mint)}</g>`).join('') + txt(740, 395, `${eggs} EGG${eggs > 1 ? 'S' : ''} REWARD`, 40, P.tealDeep, 'middle', 700) +
+  [0, 1, 2].map((i) => pip(560 + i * 90, 480, 30, i < risk)).join('') + txt(840, 492, label, 44, risk === 3 ? P.orangeDark : P.tealDeep, 'middle', 700) })
+SIGNS['sign-nest-near'] = nestSign('NEST • NEAR', 80, 1, 1, 'LOW RISK');
+SIGNS['sign-nest-mid'] = nestSign('NEST • MID', 160, 2, 2, 'MEDIUM');
+SIGNS['sign-nest-far'] = nestSign('NEST • FAR', 260, 3, 3, 'HIGH RISK');
+for (const d of [25, 50, 100, 150]) SIGNS['sign-lane-distance-' + d] = { w: 512, h: 384, svg: (w, h) => rect(w, h, P.cream, P.teal, 40, 22) + txt(256, 215, String(d), 170, P.tealDeep) + txt(256, 285, 'STUDS', 56, P.teal, 'middle', 600) + `<path d="M170,330 l20,-18 20,18 M236,330 l20,-18 20,18 M302,330 l20,-18 20,18" fill="none" stroke="${P.orange}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>` + txt(256, 90, 'FROM CANNON', 40, P.teal, 'middle', 600) };
+const signSvg = (id) => { const s = SIGNS[id]; return `<svg xmlns="http://www.w3.org/2000/svg" width="${s.w}" height="${s.h}" viewBox="0 0 ${s.w} ${s.h}">${s.svg(s.w, s.h)}</svg>`; };
+module.exports = { SIGNS, signSvg, txt, rect, stitch, pip };
