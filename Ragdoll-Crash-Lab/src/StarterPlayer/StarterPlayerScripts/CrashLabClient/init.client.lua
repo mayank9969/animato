@@ -79,6 +79,8 @@ local S = {
 	power = Config.Power.default, -- operator power/distance setting, sent with every aim update
 	launcherMode = false,  -- true while aiming at a reserved public cannon
 	nearLauncher = false,  -- standing by a public cannon (drives the "Use Launcher" prompt)
+	tutorialLandingPending = false,
+	tutorialLandingNest = nil,
 	selectedCannon = nil,
 	cannonPending = false,
 }
@@ -519,6 +521,17 @@ end
 remotes.State.OnClientEvent:Connect(function(snap)
 	S.snap = snap
 	ui.setSnapshot(snap)
+	if S.tutorialLandingPending and snap.state == "Ready" then
+		S.tutorialLandingPending = false
+		if not ui.guideDismissed then
+			local nest = S.tutorialLandingNest and Config.Nests.items[S.tutorialLandingNest]
+			local instruction = nest
+				and ("LANDED: go to " .. nest.name .. ", pick up its egg, then follow the warning to the safe gate.")
+				or "SHOT MISSED: re-enter a cannon, center the aim on Mossy Nest, and launch again."
+			ui.setTutorial({ id = nest and "pickup" or "aimRetry", instruction = instruction })
+		end
+		S.tutorialLandingNest = nil
+	end
 	local eqId = nil
 	if snap.equippedPetUid and snap.petInventory then
 		for _, entry in ipairs(snap.petInventory) do
@@ -559,6 +572,10 @@ remotes.ExpeditionEvent.OnClientEvent:Connect(function(event)
 		Sfx.play("goodShot")
 		ui.toast(string.format("Camp goal reached! The whole group earned %d coins!", event.reward or 0), Color3.fromRGB(150, 255, 180))
 		return
+	elseif event.t == "routeChoice" then
+		local cue = event.route == "safe" and "Guardian slowed on the outer path. Keep to the green trail." or "Guardian gains speed on the red shortcut. Keep moving!"
+		ui.toast(string.upper(event.label or "ROUTE") .. " | " .. cue, event.route == "safe" and Color3.fromRGB(165, 255, 190) or Color3.fromRGB(255, 184, 122))
+		return
 	end
 	local eggLabel, creatureLabel = "egg", "creature"
 	if event.eggs and event.eggs[1] and Config.Nests.items[event.eggs[1]] then
@@ -572,9 +589,16 @@ remotes.ExpeditionEvent.OnClientEvent:Connect(function(event)
 	local returnMessage = bankedCount == 1
 		and string.format("SAFE BANK | VALUE %d | PAID +%d COINS | %s", event.bankValue or 0, event.coins or 0, string.upper(eggLabel))
 		or string.format("SAFE BANK | %d EGGS / VALUE %d | PAID +%d COINS", bankedCount, event.bankValue or 0, event.coins or 0)
+	local failedNest = event.nestId and Config.Nests.items[event.nestId]
+	local failureMessage
+	if event.t == "captured" then
+		failureMessage = string.format("CAUGHT BY GUARDIAN at %s. %d egg%s returned; no bank payout.", failedNest and failedNest.name or "the nest", #(event.eggs or {}), #(event.eggs or {}) == 1 and "" or "s")
+	elseif event.t == "fell" then
+		failureMessage = string.format("FELL OUT OF COURSE. %d egg%s returned; no bank payout.", #(event.eggs or {}), #(event.eggs or {}) == 1 and "" or "s")
+	end
 	local messages = {
-		captured = "Caught! Your egg returned to its nest. Try another launch.",
-		fell = "You fell! Your egg returned to its nest. Try another launch.",
+		captured = failureMessage or "CAUGHT BY GUARDIAN. No egg-value payout; retry when ready.",
+		fell = failureMessage or "FELL OUT OF COURSE. No egg-value payout; retry when ready.",
 		collected = string.format("HATCHERY COLLECT +%d COINS", event.amount or 0),
 		hatchery = "Incubator updated.",
 		returned = returnMessage,
@@ -590,10 +614,31 @@ remotes.ExpeditionEvent.OnClientEvent:Connect(function(event)
 	if event.t == "captured" or event.t == "fell" then CameraRig.impulse(0.12) end
 	if event.t == "pickup" then
 		CameraRig.impulse(0.07)
-		local routeCue = event.nestId == "starter" and "FOLLOW GREEN LIGHTS" or "RUN TO THE GATE"
-		ui.toast(string.format("ALERT! %.1fs HEAD START - %s", event.alertDelay or 0, routeCue))
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if root then
+			Effects.popup(root.Position + Vector3.new(0, 2, 0), event.newDiscovery and "NEW NEST! EGG SECURED" or "EGG SECURED!", Color3.fromRGB(171, 255, 152))
+			Effects.stars(root.Position)
+		end
+		local routeCue = event.nestId == "starter" and "FOLLOW GREEN LIGHTS" or "RUN TO SAFE GATE"
+		ui.toast(string.format("GUARDIAN ALERT | %.1fs HEAD START | %s", event.alertDelay or 0, routeCue))
+	elseif event.t == "returned" then
+		Sfx.play("goodShot")
+		if ui.showExpeditionResult then ui.showExpeditionResult(event) end
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if root then
+			Effects.popup(root.Position + Vector3.new(0, 2, 0), string.format("+%d BANK COINS", event.coins or 0), Color3.fromRGB(255, 226, 110))
+			Effects.stars(root.Position)
+		end
 	elseif messages[event.t] then
-		if event.t == "returned" then Sfx.play("goodShot") elseif event.t == "hatched" then Sfx.play("goodShot") end
+		if event.t == "captured" or event.t == "fell" then
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			if root then Effects.popup(root.Position + Vector3.new(0, 2, 0), event.t == "captured" and "CAUGHT! NO BANK" or "FELL! NO BANK", Color3.fromRGB(255, 125, 98)) end
+		elseif event.t == "hatched" then
+			Sfx.play("goodShot")
+		end
 		ui.toast(messages[event.t])
 	end
 end)
@@ -642,10 +687,12 @@ remotes.RunEvent.OnClientEvent:Connect(function(ev)
 	elseif ev.t == "expeditionLanding" then
 		CameraRig.impulse(0.12)
 		leaveLauncher(true)
+		S.tutorialLandingPending = true
+		S.tutorialLandingNest = ev.nestId
 		local rating = ev.rating or "NICE FLIGHT"
 		local distance = math.floor(ev.distance or 0)
 		local nest = ev.nestId and Config.Nests.items[ev.nestId]
-		local landing = nest and ("Landed at " .. nest.name .. "! Grab the egg!") or "Landed! Find the nearest egg nest."
+		local landing = nest and ((ev.newDiscovery and "NEW NEST! " or "") .. "Landed at " .. nest.name .. "! Grab the egg!") or "Landed! Find the nearest egg nest."
 		ui.toast(string.format("%s · %d studs! %s", rating, distance, landing))
 	elseif ev.t == "upgraded" then
 		-- server-confirmed purchase: play the "(installed)" presentation beat

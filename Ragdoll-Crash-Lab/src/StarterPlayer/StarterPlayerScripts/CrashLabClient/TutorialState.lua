@@ -38,7 +38,7 @@ function TutorialState.fromSnapshot(snapshot, now)
 			end
 			return step("bankEgg", "Safely back at the gate. Bank your " .. eggName .. ".")
 		elseif expeditionState == "Chased" then
-			return step("chase", "Egg secured. Stay ahead of the guardian.")
+			return step("chase", "Guardian alerted! Follow the warning and run to the SAFE GATE. Do not stop to fight.")
 		end
 		return step("syncing", "Checking your egg status...")
 	end
@@ -51,8 +51,10 @@ function TutorialState.fromSnapshot(snapshot, now)
 	-- before old inventory/hatchery state so earlier progress cannot mask the latest trip result.
 	local lastTrip = snapshot.lastTrip
 	if type(lastTrip) == "table" and (lastTrip.outcome == "Captured" or lastTrip.outcome == "Fell" or lastTrip.outcome == "Empty") then
-		if count(lastTrip.eggs) > 0 then
-			return step("retryLostEgg", "Caught with the egg — it returned to its nest. Retry Mossy Nest.")
+		if lastTrip.outcome == "Fell" then
+			return step("retryFell", count(lastTrip.eggs) > 0 and "You fell out of the course; your carried egg returned to its nest. No bank bonus. Retry when ready." or "You fell out of the course. No egg was banked. Retry when ready.")
+		elseif count(lastTrip.eggs) > 0 then
+			return step("retryLostEgg", "The guardian caught you; your egg returned to its nest. Retry when ready.")
 		end
 		return step("retry", "No egg was banked. Return to the cannon and retry Mossy Nest.")
 	end
@@ -78,7 +80,7 @@ function TutorialState.fromSnapshot(snapshot, now)
 		return step("collect", "Your creature hatched and is earning coins. Visit the collector.")
 	end
 
-	return step("approach", "Walk to the cannon and launch toward Mossy Nest.")
+	return step("approach", "FIRST TRIP: walk to a cannon, aim for Mossy Nest, then launch. Watch the landing marker.")
 end
 
 return TutorialState

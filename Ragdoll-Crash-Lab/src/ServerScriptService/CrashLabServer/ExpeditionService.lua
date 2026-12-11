@@ -33,6 +33,43 @@ function ExpeditionService.bankPayout(balance, eggIds)
 	return math.min(ExpeditionService.bankValue(eggIds), Config.Data.maxCoins - current)
 end
 
+-- A safe-gate prompt may fire twice for one character or once for each of two clients in the
+-- same frame. The first callback closes this per-player bank window before any UI or save work.
+function ExpeditionService.claimBank(expedition)
+	if type(expedition) ~= "table" or expedition.state ~= "Chased" or type(expedition.carried) ~= "table" or #expedition.carried == 0 then
+		return false
+	end
+	expedition.state = "Returned"
+	return true
+end
+
+function ExpeditionService.classifyReturnRoute(x, d, margin)
+	if type(x) ~= "number" or type(d) ~= "number" then return nil end
+	margin = margin or Config.ReturnRoutes.margin or 0
+	for _, routeId in ipairs({ "safe", "risky" }) do
+		local route = Config.ReturnRoutes[routeId]
+		for _, segment in ipairs(route.segments) do
+			local angle = math.rad(segment.yaw or 0)
+			local dx, dd = x - segment.x, d - segment.d
+			local localX = math.cos(angle) * dx + math.sin(angle) * dd
+			local localD = -math.sin(angle) * dx + math.cos(angle) * dd
+			if math.abs(localX) <= segment.sizeX / 2 + margin and math.abs(localD) <= segment.sizeD / 2 + margin then
+				return routeId
+			end
+		end
+	end
+	return nil
+end
+
+function ExpeditionService.guardianSpeed(nestId, routeId)
+	local nest = Config.Nests.items[nestId]
+	if not nest then return 0 end
+	if nestId == "farther" and (routeId == "safe" or routeId == "risky") then
+		return nest.guardianSpeed * Config.ReturnRoutes[routeId].guardianMultiplier
+	end
+	return nest.guardianSpeed
+end
+
 local function effectiveHatchMult(data)
 	local mult = 1 + (data.tiers.hatch or 0) * 0.15
 	if data.equippedPetUid and Config.PetDispenser then
@@ -101,6 +138,23 @@ local function nearPart(player, lane, partName, maxDistance)
 	local char = player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart")
 	return part and root and (root.Position - part.Position).Magnitude <= (maxDistance or 14)
+end
+
+local function nearInstance(player, part, maxDistance)
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	return part and part:IsA("BasePart") and root and (root.Position - part.Position).Magnitude <= maxDistance
+end
+
+-- Shared nest ownership is a synchronous server claim. The first valid prompt callback flips
+-- availability before any world/UI work, so a second player can never receive the same egg.
+function ExpeditionService.claimNest(nest, carriedCount, capacity)
+	if type(nest) ~= "table" or nest.available ~= true or type(carriedCount) ~= "number" or type(capacity) ~= "number" then
+		return false
+	end
+	if carriedCount < 0 or carriedCount >= capacity then return false end
+	nest.available = false
+	return true
 end
 
 function ExpeditionService.trainSpeed(player)
@@ -218,6 +272,7 @@ local function resetNest(lane, nestId)
 	nest.prompt.Enabled = true
 	if nest.pickupHint then nest.pickupHint.Enabled = true end
 	if nest.alert then nest.alert.Enabled = false end
+	nest.lastWarningAt = nil
 	local body = nest.guardian:FindFirstChild("Body")
 	if body then
 		nest.guardian:PivotTo(lane.cf * CFrame.new(nest.spec.x, 3, -nest.spec.d - 16))
@@ -244,12 +299,13 @@ local function bankCarried(player, lane)
 	local data = profile.data
 	data.bankedEggs = data.bankedEggs or {}
 	data.discoveredNests = data.discoveredNests or {}
-	-- Publish the server-confirmed gate return while the egg is still carried, then commit the
-	-- bank/discovery state and clear the expedition before crediting its one-time payout.
-	exp.state = "Returned"
+	-- Close this player's bank window before any push/event work. The following snapshot still
+	-- includes the carried egg and Returned state, then the commit clears carry and pays once.
+	if not ExpeditionService.claimBank(exp) then return 0 end
 	PlayerState.push(player)
 	local count = #exp.carried
 	local bankedThisTrip = table.clone(exp.carried)
+	local newDiscoveries = table.clone(exp.newDiscoveries or {})
 	local bankValue = ExpeditionService.bankValue(bankedThisTrip)
 	for _, nestId in ipairs(bankedThisTrip) do
 		table.insert(data.bankedEggs, nestId)
@@ -257,6 +313,8 @@ local function bankCarried(player, lane)
 		resetNest(lane, nestId)
 	end
 	exp.carried = {}
+	exp.newDiscoveries = {}
+	exp.routeChoice = nil
 	exp.state = "Hub"
 	if player.Character then PlayerState.applyCharacter(player, player.Character) end
 	local coinsBefore = math.clamp(math.floor(tonumber(data.coins) or 0), 0, Config.Data.maxCoins)
@@ -266,7 +324,7 @@ local function bankCarried(player, lane)
 	DataService.markDirty(profile)
 	PlayerState.push(player)
 	CampService.recordSafeReturn(player, count)
-	Remotes.ExpeditionEvent:FireClient(player, { t = "returned", banked = count, eggs = bankedThisTrip, coins = coinsPaid, bankValue = bankValue })
+	Remotes.ExpeditionEvent:FireClient(player, { t = "returned", banked = count, eggs = bankedThisTrip, coins = coinsPaid, bankValue = bankValue, discoveries = newDiscoveries })
 	return count
 end
 
@@ -274,19 +332,22 @@ local function clearChase(player, lane, reason)
 	local exp = lane.expedition
 	if not exp or exp.state ~= "Chased" then return end
 	local carried = table.clone(exp.carried)
+	local guardianNest = exp.guardianNest
 	local profile = DataService.get(player)
 	if profile and profile.data then
 		profile.data.lastTrip = { outcome = reason == "fell" and "Fell" or "Captured", eggs = carried, at = os.time() }
 		DataService.markDirty(profile)
 	end
 	exp.carried = {}
+	exp.newDiscoveries = {}
+	exp.routeChoice = nil
 	exp.state = "Hub"
 	exp.guardianNest = nil
 	if player.Character then PlayerState.applyCharacter(player, player.Character) end
 	for _, id in ipairs(carried) do resetNest(lane, id) end
 	local char = player.Character
 	if lane.spawnCF and char and char.Parent then char:PivotTo(lane.spawnCF) end
-	Remotes.ExpeditionEvent:FireClient(player, { t = reason or "captured" })
+	Remotes.ExpeditionEvent:FireClient(player, { t = reason or "captured", nestId = guardianNest, eggs = carried, banked = 0, coins = 0 })
 	PlayerState.push(player)
 end
 
@@ -297,6 +358,8 @@ function ExpeditionService.resetForQA(player)
 	if not lane or not lane.expedition then return false end
 	local exp = lane.expedition
 	exp.carried = {}
+	exp.newDiscoveries = {}
+	exp.routeChoice = nil
 	exp.state = "Hub"
 	exp.guardianNest = nil
 	for _, nestId in ipairs(Config.Nests.order) do resetNest(lane, nestId) end
@@ -329,8 +392,9 @@ function ExpeditionService.init()
 			local nest = lane.nests[nestId]
 			local exp = lane.expedition
 			local profile = DataService.get(player)
-			if profile and profile.ready and nest.available and exp and #exp.carried < 1 + (profile.data.tiers.carry or 0) then
-				nest.available = false
+			local promptRange = prompt.MaxActivationDistance + 1
+			local mayClaim = lane.state == "Ready" and profile and profile.ready and exp and nearInstance(player, nest.egg, promptRange)
+			if mayClaim and ExpeditionService.claimNest(nest, #exp.carried, 1 + (profile.data.tiers.carry or 0)) then
 				nest.prompt.Enabled = false
 				if nest.pickupHint then nest.pickupHint.Enabled = false end
 				nest.egg.Transparency = 1
@@ -339,7 +403,7 @@ function ExpeditionService.init()
 					local alertText = nest.alert:FindFirstChild("AlertText")
 					if alertText then
 						local routeCue = nestId == "starter" and "FOLLOW GREEN LIGHTS" or "ESCAPE TO THE GATE"
-						alertText.Text = string.format("ALERT! %.1fs HEAD START\n%s", nest.spec.alertDelay, routeCue)
+						alertText.Text = string.format("GUARDIAN WAKES IN %.1fs\n%s", nest.spec.alertDelay, routeCue)
 					end
 					nest.alert.Enabled = true
 				end
@@ -348,12 +412,18 @@ function ExpeditionService.init()
 				exp.state = "Chased"
 				exp.chaseAt = os.clock() + nest.spec.alertDelay
 				exp.guardianNest = nestId
+				profile.data.discoveredNests = profile.data.discoveredNests or {}
+				local newDiscovery = profile.data.discoveredNests[nestId] ~= true
+				if newDiscovery then
+					exp.newDiscoveries = exp.newDiscoveries or {}
+					table.insert(exp.newDiscoveries, nestId)
+				end
 				profile.data.discoveredNests[nestId] = true
 				DataService.markDirty(profile)
 				PlayerState.applyCharacter(player, player.Character)
 				PlayerState.push(player)
 				CampService.progress(player, "pickup", 1)
-				Remotes.ExpeditionEvent:FireClient(player, { t = "pickup", nestId = nestId, eggName = nest.spec.eggName, alertDelay = nest.spec.alertDelay })
+				Remotes.ExpeditionEvent:FireClient(player, { t = "pickup", nestId = nestId, eggName = nest.spec.eggName, alertDelay = nest.spec.alertDelay, newDiscovery = newDiscovery })
 			end
 			return
 		end
@@ -361,7 +431,7 @@ function ExpeditionService.init()
 		if action == "return" then
 			-- PromptTriggered is only a request; independently confirm the character is still beside
 			-- this server-built gate before accepting a bank (with a small HRP/part-center margin).
-			if nearPart(player, lane, "SafeReturnGate", 14) then
+			if nearPart(player, lane, "SafeReturnGate", Config.ReturnRoutes.gate.range) then
 				bankCarried(player, lane)
 			end
 		elseif action == "train" then
@@ -393,15 +463,46 @@ function ExpeditionService.init()
 			end
 			local exp = lane.expedition
 			if exp and exp.state == "Chased" then
+				local routeCharacter = lane.player.Character
+				local routeRoot = routeCharacter and routeCharacter:FindFirstChild("HumanoidRootPart")
+				if routeRoot and not exp.routeChoice then
+					local localPosition = lane.cf:PointToObjectSpace(routeRoot.Position)
+					local routeD = -localPosition.Z
+					if routeD <= Config.ReturnRoutes.decisionD then
+						local selectedRoute = ExpeditionService.classifyReturnRoute(localPosition.X, routeD)
+						if selectedRoute then
+							exp.routeChoice = selectedRoute
+							local route = Config.ReturnRoutes[selectedRoute]
+							Remotes.ExpeditionEvent:FireClient(lane.player, { t = "routeChoice", route = selectedRoute, label = route.label })
+						end
+					end
+				end
 				local alertNest = lane.nests and lane.nests[exp.guardianNest]
 				local now = os.clock()
-				if alertNest and alertNest.alert and now < (exp.chaseAt or 0) then
-					if alertNest.alertBase then
-						local pulse = math.sin(now * 12) * 0.16
-						alertNest.guardian:PivotTo(alertNest.alertBase * CFrame.new(0, pulse, 0) * CFrame.Angles(0, math.sin(now * 8) * 0.04, 0))
+				if alertNest and alertNest.alert then
+					local remaining = math.max(0, (exp.chaseAt or now) - now)
+					alertNest.alert.Enabled = true
+					if now - (alertNest.lastWarningAt or 0) >= 0.2 then
+						alertNest.lastWarningAt = now
+						local alertText = alertNest.alert:FindFirstChild("AlertText")
+						if remaining > 0 then
+							if alertText then
+								alertText.Text = string.format("GUARDIAN WAKES IN %.1fs\nRUN TO SAFE GATE", remaining)
+								local progress = 1 - remaining / math.max(0.1, alertNest.spec.alertDelay)
+								alertText.BackgroundColor3 = Color3.fromRGB(110, 40, 26):Lerp(Color3.fromRGB(241, 154, 41), progress)
+							end
+							if alertNest.alertBase then
+								local pulse = math.sin(now * 12) * 0.16
+								alertNest.guardian:PivotTo(alertNest.alertBase * CFrame.new(0, pulse, 0) * CFrame.Angles(0, math.sin(now * 8) * 0.04, 0))
+							end
+						else
+							if alertText then
+								alertText.Text = "GUARDIAN CHASING!\nRUN TO SAFE GATE"
+								local flash = 0.5 + 0.5 * math.sin(now * 13)
+								alertText.BackgroundColor3 = Color3.fromRGB(120, 28, 24):Lerp(Color3.fromRGB(255, 75, 44), flash)
+							end
+						end
 					end
-				elseif alertNest and alertNest.alert then
-					alertNest.alert.Enabled = false
 				end
 			end
 			if exp and exp.state == "Chased" and os.clock() >= (exp.chaseAt or 0) then
@@ -423,8 +524,9 @@ function ExpeditionService.init()
 								caught = true
 								break
 							elseif dist > 0.5 then
-								local step = math.min(dist, nest.spec.guardianSpeed * dt)
-								local pos = body.Position + delta.Unit * step
+							local chaseSpeed = ExpeditionService.guardianSpeed(nestId, exp.routeChoice)
+							local step = math.min(dist, chaseSpeed * dt)
+							local pos = body.Position + delta.Unit * step
 								nest.guardian:PivotTo(CFrame.lookAt(pos, root.Position))
 							end
 						end
@@ -452,7 +554,9 @@ function ExpeditionService.init()
 			if humanoid then
 				humanoid.Died:Connect(function()
 					local lane = LaneService.get(player)
-					if lane then clearChase(player, lane, "captured") end
+					local root = character:FindFirstChild("HumanoidRootPart")
+					local reason = root and root.Position.Y < -20 and "fell" or "captured"
+					if lane then clearChase(player, lane, reason) end
 				end)
 			end
 		end)
@@ -464,6 +568,7 @@ function ExpeditionService.init()
 		if lane and lane.expedition and lane.expedition.state == "Chased" then
 			for _, id in ipairs(lane.expedition.carried) do resetNest(lane, id) end
 			lane.expedition.carried = {}
+			lane.expedition.newDiscoveries = {}
 			lane.expedition.state = "Hub"
 		end
 	end)

@@ -281,6 +281,9 @@ local function buildEnvironment(opts)
 	camera.CFrame = cf(0, 10, 20)
 	ws.CurrentCamera = camera
 	ws.Gravity = 196
+	env.setViewportSize = function(width, height)
+		camera.ViewportSize = { X = width, Y = height }
+	end
 
 	-- ---- services, validated against the API index ----------------------------------------------
 	local function guardedService(name, extra)

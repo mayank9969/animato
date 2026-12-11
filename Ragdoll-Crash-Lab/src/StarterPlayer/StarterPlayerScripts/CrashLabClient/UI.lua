@@ -707,6 +707,7 @@ function UI.create(cb)
 	local compact = false
 	local scale = 1
 	local bannerFrame, bannerLabel
+	local bannerExpanded = false
 
 	-- Public pixel scale. NOTE: this used to be the ONLY definition, as ui.px - and the layout
 	-- functions below called a bare px(...), which resolved to nothing and raised "attempt to
@@ -899,10 +900,11 @@ function UI.create(cb)
 	local goalLabel = label(goal, "", 15, WHITE, TEXT_FONT, Enum.TextXAlignment.Left)
 	goalLabel.TextWrapped = true
 	goalLabel.TextTruncate = Enum.TextTruncate.None
-	local goalClose = button(goal, CLOSE_GLYPH, GREY, 14)
-	goalClose.Name = "DismissObjective"
+	local goalClose = button(goal, "SKIP", GREY, 12)
+	goalClose.Name = "SkipTutorial"
 	local guidanceEnabled = true
 	local tutorialDismissed = false
+	local introAimTipShown = false
 
 	-------------------------------------------------------------------------------------------------
 	-- aim panel (bottom left)
@@ -1197,34 +1199,36 @@ function UI.create(cb)
 	dispBalance.Size = UDim2.new(1, -32, 0, 22)
 	local dispOdds = label(dispenserModal, "", 13, Color3.fromRGB(205, 215, 235), TEXT_FONT, Enum.TextXAlignment.Left)
 	dispOdds.Position = UDim2.fromOffset(16, 68)
-	dispOdds.Size = UDim2.new(1, -32, 0, 56)
+	dispOdds.Size = UDim2.new(1, -32, 0, 64)
+	dispOdds.TextSize = 11
+	dispOdds.TextTruncate = Enum.TextTruncate.None
 	dispOdds.TextWrapped = true
 	if Config.PetDispenser and Config.PetDispenser.order then
-		local lines = {}
+		local lines = { string.format("HATCH: 1 = %d | 3 = %d COINS", Config.PetDispenser.hatchCost, Config.PetDispenser.tripleCost) }
 		for _, pid in ipairs(Config.PetDispenser.order) do
 			local p = Config.PetDispenser.pets[pid]
-			table.insert(lines, string.format("%s (%s): %d%% | %s", p.name, p.rarity, p.weight, p.perkLabel or "No expedition perk"))
+			table.insert(lines, string.format("%d%% %s | %s | %s", p.weight, p.name, string.upper(p.roleLabel or "PET"), p.perkLabel or "No expedition perk"))
 		end
 		dispOdds.Text = table.concat(lines, "\n")
 	end
-	local hatch1Btn = button(dispenserModal, "Hatch 1 (150)", BLUE, 16)
-	hatch1Btn.Position = UDim2.new(0, 16, 0, 132)
+	local hatch1Btn = button(dispenserModal, string.format("Hatch 1 (%d)", Config.PetDispenser.hatchCost), BLUE, 16)
+	hatch1Btn.Position = UDim2.new(0, 16, 0, 140)
 	hatch1Btn.Size = UDim2.new(0.47, -12, 0, 44)
-	local hatch3Btn = button(dispenserModal, "Hatch 3 (450)", GREEN, 16)
-	hatch3Btn.Position = UDim2.new(0.51, 0, 0, 132)
+	local hatch3Btn = button(dispenserModal, string.format("Hatch 3 (%d)", Config.PetDispenser.tripleCost), GREEN, 16)
+	hatch3Btn.Position = UDim2.new(0.51, 0, 0, 140)
 	hatch3Btn.Size = UDim2.new(0.47, -12, 0, 44)
 	local autoBatch = 1
 	local autoLimit = 3
 	local autoActive = false
 	local autoRemaining = 0
-	local autoBtn = button(dispenserModal, "Auto Hatch: 1x3 (Max 450)", Color3.fromRGB(58, 66, 86), 14)
-	autoBtn.Position = UDim2.new(0, 16, 0, 184)
+	local autoBtn = button(dispenserModal, string.format("Auto Hatch: 1x3 (Max %d)", Config.PetDispenser.tripleCost), Color3.fromRGB(58, 66, 86), 14)
+	autoBtn.Position = UDim2.new(0, 16, 0, 192)
 	autoBtn.Size = UDim2.new(0.62, -16, 0, 40)
 	local autoStartBtn = button(dispenserModal, "Start Auto", ORANGE, 15)
-	autoStartBtn.Position = UDim2.new(0.64, 0, 0, 184)
+	autoStartBtn.Position = UDim2.new(0.64, 0, 0, 192)
 	autoStartBtn.Size = UDim2.new(0.34, -12, 0, 40)
 	local dispStatus = label(dispenserModal, "Ready to hatch!", 14, YELLOW, TEXT_FONT, Enum.TextXAlignment.Left)
-	dispStatus.Position = UDim2.fromOffset(16, 232)
+	dispStatus.Position = UDim2.fromOffset(16, 240)
 	dispStatus.Size = UDim2.new(1, -32, 0, 56)
 	dispStatus.TextWrapped = true
 	local dispEquipBtn = button(dispenserModal, "Equip Last", GREEN, 15)
@@ -1417,6 +1421,8 @@ function UI.create(cb)
 	bannerFrame.Visible = false
 	bannerLabel = label(bannerFrame, "", 16, Color3.fromRGB(255, 236, 170), TITLE_FONT)
 	bannerLabel.Size = UDim2.fromScale(1, 1)
+	bannerLabel.TextWrapped = true
+	bannerLabel.TextTruncate = Enum.TextTruncate.None
 	local bannerToken = 0
 
 	-------------------------------------------------------------------------------------------------
@@ -1460,26 +1466,29 @@ function UI.create(cb)
 			local y = R.y0 - m.y + (i - 1) * (R.h + R.gap)
 			place(row.row, { x = px(10), y = 0, w = R.w, h = R.h }, 0, y)
 			local rw = R.w
-			row.name.Position = UDim2.fromOffset(12, 4)
-			row.name.Size = UDim2.fromOffset(math.floor(rw * 0.55), px(22))
-			row.name.TextSize = rect.font(18)
-			row.blurb.Position = UDim2.fromOffset(12, px(26))
-			row.blurb.Size = UDim2.fromOffset(math.floor(rw * 0.55), px(16))
-			row.blurb.TextSize = rect.font(13)
-			row.effect.Position = UDim2.fromOffset(12, px(44))
-			row.effect.Size = UDim2.fromOffset(math.floor(rw * 0.55), px(16))
-			row.effect.TextSize = rect.font(13)
+			row.name.Position = UDim2.fromOffset(12, 3)
+			row.name.Size = UDim2.fromOffset(math.max(px(70), math.floor(rw * 0.52) - px(8)), px(21))
+			row.name.TextSize = rect.font(17)
+			row.blurb.Position = UDim2.fromOffset(12, px(24))
+			row.blurb.Size = UDim2.fromOffset(math.max(px(70), math.floor(rw * 0.52) - px(8)), math.max(px(30), R.h - px(26)))
+			row.blurb.TextSize = rect.font(11)
+			row.blurb.TextWrapped = true
+			row.blurb.TextTruncate = Enum.TextTruncate.None
+			row.effect.Visible = false -- benefit + downside are shown together in the two-line trade-off copy.
 			local pipSize = math.min(px(18), math.max(10, math.floor((rw * 0.42 - 16) / Config.Upgrades.maxTier) - 4))
 			for p, pip in ipairs(row.pips) do
 				pip.AnchorPoint = Vector2.new(0, 0)
 				pip.Position = UDim2.fromOffset(math.floor(rw * 0.56) + (p - 1) * (pipSize + 4), px(6))
 				pip.Size = UDim2.fromOffset(pipSize, pipSize)
+				pip.Visible = R.h >= 72 -- short landscape rows use the explicit level in the title instead.
 				corner(math.floor(pipSize / 2)).Parent = pip
 			end
 			local buyW = math.min(px(200), math.max(px(88), math.floor(rw * 0.40)))
+			local buyH = math.min(R.h - px(6), math.max(rect.touchOnly and 42 or px(30), math.floor(R.h * 0.48)))
+			local buyY = R.h >= 72 and math.max(px(28), math.floor((R.h - buyH) / 2)) or math.floor((R.h - buyH) / 2)
 			row.buy.AnchorPoint = Vector2.new(1, 0)
-			row.buy.Position = UDim2.fromOffset(rw - px(8), math.max(px(28), math.floor(R.h * 0.42)))
-			row.buy.Size = UDim2.fromOffset(buyW, math.max(px(30), math.floor(R.h * 0.48)))
+			row.buy.Position = UDim2.fromOffset(rw - px(8), buyY)
+			row.buy.Size = UDim2.fromOffset(buyW, buyH)
 			row.buy.TextSize = rect.font(17)
 		end
 		for index, id in ipairs({ "powerLevel", "petTier", "rebirths" }) do
@@ -1961,7 +1970,7 @@ function UI.create(cb)
 		aimTitle.Position = UDim2.fromOffset(0, 0)
 		aimTitle.Size = UDim2.fromScale(1, 1)
 		aimTitle.TextSize = math.max(12, rect.font(13))
-		local closeSize = math.min(rect.goal.h, math.max(28, rect.touchOnly and 36 or 28))
+		local closeSize = math.min(rect.goal.h, math.max(48, rect.touchOnly and 56 or 48))
 		goalClose.AnchorPoint = Vector2.new(1, 0.5)
 		goalClose.Position = UDim2.new(1, -4, 0.5, 0)
 		goalClose.Size = UDim2.fromOffset(closeSize, closeSize)
@@ -2037,9 +2046,10 @@ function UI.create(cb)
 		toastLabel.TextSize = rect.font(16)
 
 		bannerFrame.AnchorPoint = Vector2.new(0.5, 0)
-		bannerFrame.Size = UDim2.fromOffset(math.min(pxOf(580), rect.usableW), pxOf(40))
-		bannerFrame.Position = UDim2.fromOffset(math.floor(vp.X / 2), -pxOf(48))
-		bannerLabel.TextSize = rect.font(15)
+		local bannerH = pxOf(bannerExpanded and 64 or 40)
+		bannerFrame.Size = UDim2.fromOffset(math.min(pxOf(580), rect.usableW), bannerH)
+		bannerFrame.Position = UDim2.fromOffset(math.floor(vp.X / 2), -bannerH - pxOf(8))
+		bannerLabel.TextSize = rect.font(bannerExpanded and 12 or 15)
 
 		-- State-driven visibility for the aim panel / toggle.
 		--
@@ -2239,6 +2249,10 @@ function UI.create(cb)
 	--- Re-applies visibility using the state we already know, without needing a new snapshot.
 	function ui.setLauncherMode(on)
 		ui.launcherMode = (on == true)
+		if ui.launcherMode and ui.tutorialState == "approach" and guidanceEnabled and not tutorialDismissed and not introAimTipShown then
+			introAimTipShown = true
+			ui.toast("AIM TIP: use the aim pad; choose CENTER HIT: MOSSY, then launch.", YELLOW)
+		end
 		-- Re-run the visibility pass with the readiness the last snapshot reported, so entering or
 		-- leaving aiming never invents a launchable state the server has not confirmed.
 		ui.setState(ui.state, ui.ready == true)
@@ -2311,8 +2325,8 @@ function UI.create(cb)
 		if flying then
 			distTitle.Text = "FLIGHT"
 		else
-			distTitle.Text = "EXPEDITION"
-			if ui.expeditionStatus then distLabel.Text = ui.expeditionStatus end
+			distTitle.Text = "CARRIED"
+			distLabel.Text = tostring(ui.carriedEggCount or 0)
 		end
 		local showAim = ui.aimVisible(state)
 		if compact then
@@ -2354,6 +2368,7 @@ function UI.create(cb)
 
 	function ui.setSnapshot(snap)
 		if type(snap) ~= "table" then return end
+		ui.snapshot = snap
 		ui.setTutorial(TutorialState.fromSnapshot(snap, os.time()))
 		if ui.setCampProgress then ui.setCampProgress(snap) end
 		if ui.applySettings then ui.applySettings(snap.settings) end
@@ -2361,6 +2376,9 @@ function UI.create(cb)
 		local level, pet, rebirths = snap.powerLevel or 0, snap.petTier or 0, snap.rebirths or 0
 		local coins = snap.coins or 0
 		ui.bankedEggCount = #(snap.bankedEggs or {})
+		ui.carriedEggCount = #(snap.carriedEggs or {})
+		scoreTitle.Text = "BANKED"
+		scoreLabel.Text = tostring(ui.bankedEggCount)
 		confirmRebirth = false
 
 		-- Cannon Power card: separate current state from next purchase
@@ -2505,13 +2523,13 @@ function UI.create(cb)
 			local item = Config.Upgrades.items[id]
 			local row = rows[id]
 			local tier = snap.tiers[id] or 0
+			row.name.Text = string.format("%s %d/%d", item.name, tier, Config.Upgrades.maxTier)
 			local nextCost = item.costs[tier + 1]
 			for p, pip in ipairs(row.pips) do
 				pip.BackgroundColor3 = (p <= tier) and YELLOW or GREY
 			end
-			local effectText = item.blurb or "Improves your expedition"
-			effectText = string.format("%s | Level %d/%d", effectText, tier, Config.Upgrades.maxTier)
-			row.effect.Text = effectText
+			row.blurb.Text = string.format("%s\nTRADE-OFF: %s", item.blurb or "Improves your expedition", item.tradeoff or "Coin cost only")
+			row.effect.Text = string.format("LEVEL %d/%d", tier, Config.Upgrades.maxTier)
 			if nextCost then
 				row.buy.Text = "BUY  " .. nextCost
 				row.buy.BackgroundColor3 = (snap.coins >= nextCost) and GREEN or GREY
@@ -2532,13 +2550,13 @@ function UI.create(cb)
 			end
 			lastTripLabel = lastTrip.outcome == "Banked" and ("Banked " .. (#names > 0 and table.concat(names, ", ") or "egg")) or lastTrip.outcome
 		end
-		scoreLabel.Text = lastTrip and (lastTrip.outcome == "Banked" and "BANKED" or lastTrip.outcome == "Captured" and "CAUGHT" or "FELL") or "NONE"
+		scoreLabel.Text = tostring(#(snap.bankedEggs or {}))
 		ui.expeditionStatus = string.upper(tostring(snap.expeditionState or "Hub"))
 		if ui.state == "Flying" or ui.state == "Resolved" then
 			distTitle.Text = "FLIGHT"
 		else
-			distTitle.Text = "EXPEDITION"
-			distLabel.Text = ui.expeditionStatus
+			distTitle.Text = "CARRIED"
+			distLabel.Text = tostring(#carried)
 		end
 		bestsText.Text = string.format("Banked %d | %s\nHatched %d | Last trip: %s", #(snap.bankedEggs or {}), incubating, #(snap.hatchedCreatures or {}), lastTripLabel)
 		bestsText.Text = string.format("Banked %d eggs | %s\nHatched %d | Last trip: %s", #(snap.bankedEggs or {}), incubating, #(snap.hatchedCreatures or {}), lastTripLabel)
@@ -2613,8 +2631,12 @@ function UI.create(cb)
 
 	-- Used by tests / the build to assert the control exists rather than assuming it does.
 	ui.audioControls = { label = audioLabel, button = audioBtn }
+	ui.collectionControls = { bankedTitle = scoreTitle, bankedValue = scoreLabel, carriedTitle = distTitle, carriedValue = distLabel }
+	ui.upgradeControls = rows
+	ui.dispenserControls = { odds = dispOdds, hatchOne = hatch1Btn, hatchThree = hatch3Btn }
 	ui.saveControls = { notice = noticeLabel, badge = saveBadge, noticeFrame = notice }
-	ui.tutorialControls = { objective = goalLabel, dismiss = goalClose }
+	ui.tutorialControls = { objective = goalLabel, dismiss = goalClose, skip = goalClose }
+	ui.bannerControls = { frame = bannerFrame, label = bannerLabel }
 
 	--- Single source of truth for the left-edge status stack.
 	---
@@ -2872,13 +2894,18 @@ function UI.create(cb)
 	-------------------------------------------------------------------------------------------------
 	-- banner
 	-------------------------------------------------------------------------------------------------
-	function ui.banner(text, seconds)
+	function ui.banner(text, seconds, expanded)
 		bannerToken = bannerToken + 1
 		local token = bannerToken
+		bannerExpanded = expanded == true
 		bannerLabel.Text = text
+		bannerLabel.TextSize = ui.layout and ui.layout.font(bannerExpanded and 12 or 15) or (bannerExpanded and 12 or 15)
+		local bannerH = ui.layout and ui.layout.px(bannerExpanded and 64 or 40) or (bannerExpanded and 64 or 40)
+		bannerFrame.Size = UDim2.fromOffset(ui.layout and math.min(ui.layout.px(580), ui.layout.usableW) or 520, bannerH)
 		bannerFrame.Visible = true
 		local restY = ui.layout and ui.layout.usableY0 or ui.px(8)
-		bannerFrame.Position = UDim2.new(0.5, 0, 0, restY - ui.px(56))
+		local hiddenY = restY - bannerH - ui.px(8)
+		bannerFrame.Position = UDim2.new(0.5, 0, 0, hiddenY)
 		TweenService:Create(bannerFrame, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 			Position = UDim2.new(0.5, 0, 0, restY),
 		}):Play()
@@ -2887,15 +2914,41 @@ function UI.create(cb)
 				return
 			end
 			local out = TweenService:Create(bannerFrame, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-				Position = UDim2.new(0.5, 0, 0, restY - ui.px(56)),
+				Position = UDim2.new(0.5, 0, 0, hiddenY),
 			})
 			out:Play()
 			out.Completed:Connect(function()
 				if token == bannerToken then
 					bannerFrame.Visible = false
+					bannerExpanded = false
 				end
 			end)
 		end)
+	end
+
+	function ui.showExpeditionResult(event)
+		if type(event) ~= "table" then return end
+		local eggCount = event.banked or #(event.eggs or {})
+		local firstLine = string.format("BANKED %d %s | VALUE %s | PAID +%s COINS", eggCount, eggCount == 1 and "EGG" or "EGGS", commas(event.bankValue or 0), commas(event.coins or 0))
+		local snap = ui.snapshot or {}
+		local discovered = snap.discoveredNests or {}
+		local knownCount = 0
+		local nextNest = nil
+		for _, nestId in ipairs(Config.Nests.order) do
+			if discovered[nestId] then
+				knownCount += 1
+			elseif not nextNest then
+				nextNest = Config.Nests.items[nestId]
+			end
+		end
+		local newNames = {}
+		for _, nestId in ipairs(event.discoveries or {}) do
+			local nest = Config.Nests.items[nestId]
+			if nest then table.insert(newNames, string.upper(string.gsub(nest.name, " Nest$", ""))) end
+		end
+		local progress = #newNames > 0 and ("NEW: " .. table.concat(newNames, "+")) or string.format("NESTS KNOWN %d/%d", knownCount, #Config.Nests.order)
+		local nextGoal = nextNest and string.format("NEXT GOAL: %s +%d BANK", string.upper(string.gsub(nextNest.name, " Nest$", "")), nextNest.eggValue or 0) or "NEXT: INCUBATE A BANKED EGG"
+		ui.banner(firstLine .. "\n" .. progress .. " | " .. nextGoal, 5, true)
 	end
 
 	function ui.pulseLaunch()

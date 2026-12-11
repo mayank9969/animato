@@ -171,6 +171,7 @@ Config.PetDispenser = {
 		conePup = {
 			id = "conePup",
 			name = "Cone Pup",
+			roleLabel = "Runner",
 			rarity = "Common",
 			weight = 70,
 			perkType = "speed",
@@ -180,6 +181,7 @@ Config.PetDispenser = {
 		springSlime = {
 			id = "springSlime",
 			name = "Spring Slime",
+			roleLabel = "Aim",
 			rarity = "Rare",
 			weight = 25,
 			perkType = "luck",
@@ -189,6 +191,7 @@ Config.PetDispenser = {
 		turboPigeon = {
 			id = "turboPigeon",
 			name = "Turbo Pigeon",
+			roleLabel = "Hatch",
 			rarity = "Epic",
 			weight = 5,
 			perkType = "hatch",
@@ -262,9 +265,34 @@ Config.Nests = {
 			eggValue = 110,
 			hatchSeconds = 25,
 			coinRate = 8,
-			guardianSpeed = 16,
+			guardianSpeed = 12.5,
 			guardianRange = 6.0,
-			alertDelay = 0.6,
+			alertDelay = 1.8,
+		},
+	},
+}
+
+-- Shared, server-readable path footprints for the Skyline return fork. CourseBuilder uses the
+-- same dimensions for walkable geometry; ExpeditionService uses them to lock a single route choice.
+-- Coordinates are lane-local (d studs forward, x studs right); yaw is degrees around Y.
+Config.ReturnRoutes = {
+	gate = { x = 17, d = -42, range = 14 },
+	decisionD = 160,
+	margin = 0.5,
+	risky = {
+		label = "SHORT / RISKY",
+		guardianMultiplier = 1.6,
+		segments = {
+			{ name = "RiskyExitPath", x = 17.5, d = 66.5, sizeX = 5, sizeD = 217, yaw = 0 },
+		},
+	},
+	safe = {
+		label = "LONGER / SAFER",
+		guardianMultiplier = 0.65,
+		segments = {
+			{ name = "SafeExitOuter", x = 29, d = 164, sizeX = 14, sizeD = 20, yaw = 0 },
+			{ name = "SafeExitReturn", x = 36, d = 77.5, sizeX = 8, sizeD = 175, yaw = 0 },
+			{ name = "SafeExitGate", x = 26.5, d = -26, sizeX = 8, sizeD = 42, yaw = -30.7 },
 		},
 	},
 }
@@ -273,10 +301,11 @@ Config.Upgrades = {
 	maxTier = 5,
 	order = { "power", "luck", "carry", "hatch" },
 	items = {
-		power = { name = "Cannon Power", costs = { 30, 75, 160, 320, 600 }, blurb = "+15% launch speed per level" },
-		luck = { name = "Steady Sight", costs = { 35, 80, 175, 350, 650 }, blurb = "-12% landing spread per level" },
-		carry = { name = "Egg Satchel", costs = { 80, 200, 450, 900, 1600 }, blurb = "+1 carry slot; 2+ eggs slow run speed 18%" },
-		hatch = { name = "Warm Incubator", costs = { 40, 100, 220, 440, 800 }, blurb = "+15% hatch speed per level" },
+		power = { name = "Cannon Power", costs = { 30, 75, 160, 320, 600 }, blurb = "+15% launch speed per level", tradeoff = "Longer shots have wider spread" },
+		luck = { name = "Steady Sight", costs = { 35, 80, 175, 350, 650 }, blurb = "-12% landing spread per level", tradeoff = "Does not extend launch range" },
+		carry = { name = "Egg Satchel", costs = { 80, 200, 450, 900, 1600 }, blurb = "+1 carry slot per level", tradeoff = "2+ eggs slow run speed 18%" },
+		hatch = { name = "Warm Incubator", costs = { 40, 100, 220, 440, 800 }, blurb = "+15% hatch speed per level", tradeoff = "Does not increase bank payout" },
+
 	},
 }
 

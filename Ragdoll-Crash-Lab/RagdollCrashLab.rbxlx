@@ -171,6 +171,7 @@ Config.PetDispenser = {
 		conePup = {
 			id = "conePup",
 			name = "Cone Pup",
+			roleLabel = "Runner",
 			rarity = "Common",
 			weight = 70,
 			perkType = "speed",
@@ -180,6 +181,7 @@ Config.PetDispenser = {
 		springSlime = {
 			id = "springSlime",
 			name = "Spring Slime",
+			roleLabel = "Aim",
 			rarity = "Rare",
 			weight = 25,
 			perkType = "luck",
@@ -189,6 +191,7 @@ Config.PetDispenser = {
 		turboPigeon = {
 			id = "turboPigeon",
 			name = "Turbo Pigeon",
+			roleLabel = "Hatch",
 			rarity = "Epic",
 			weight = 5,
 			perkType = "hatch",
@@ -262,9 +265,34 @@ Config.Nests = {
 			eggValue = 110,
 			hatchSeconds = 25,
 			coinRate = 8,
-			guardianSpeed = 16,
+			guardianSpeed = 12.5,
 			guardianRange = 6.0,
-			alertDelay = 0.6,
+			alertDelay = 1.8,
+		},
+	},
+}
+
+-- Shared, server-readable path footprints for the Skyline return fork. CourseBuilder uses the
+-- same dimensions for walkable geometry; ExpeditionService uses them to lock a single route choice.
+-- Coordinates are lane-local (d studs forward, x studs right); yaw is degrees around Y.
+Config.ReturnRoutes = {
+	gate = { x = 17, d = -42, range = 14 },
+	decisionD = 160,
+	margin = 0.5,
+	risky = {
+		label = "SHORT / RISKY",
+		guardianMultiplier = 1.6,
+		segments = {
+			{ name = "RiskyExitPath", x = 17.5, d = 66.5, sizeX = 5, sizeD = 217, yaw = 0 },
+		},
+	},
+	safe = {
+		label = "LONGER / SAFER",
+		guardianMultiplier = 0.65,
+		segments = {
+			{ name = "SafeExitOuter", x = 29, d = 164, sizeX = 14, sizeD = 20, yaw = 0 },
+			{ name = "SafeExitReturn", x = 36, d = 77.5, sizeX = 8, sizeD = 175, yaw = 0 },
+			{ name = "SafeExitGate", x = 26.5, d = -26, sizeX = 8, sizeD = 42, yaw = -30.7 },
 		},
 	},
 }
@@ -273,10 +301,11 @@ Config.Upgrades = {
 	maxTier = 5,
 	order = { "power", "luck", "carry", "hatch" },
 	items = {
-		power = { name = "Cannon Power", costs = { 30, 75, 160, 320, 600 }, blurb = "+15% launch speed per level" },
-		luck = { name = "Steady Sight", costs = { 35, 80, 175, 350, 650 }, blurb = "-12% landing spread per level" },
-		carry = { name = "Egg Satchel", costs = { 80, 200, 450, 900, 1600 }, blurb = "+1 carry slot; 2+ eggs slow run speed 18%" },
-		hatch = { name = "Warm Incubator", costs = { 40, 100, 220, 440, 800 }, blurb = "+15% hatch speed per level" },
+		power = { name = "Cannon Power", costs = { 30, 75, 160, 320, 600 }, blurb = "+15% launch speed per level", tradeoff = "Longer shots have wider spread" },
+		luck = { name = "Steady Sight", costs = { 35, 80, 175, 350, 650 }, blurb = "-12% landing spread per level", tradeoff = "Does not extend launch range" },
+		carry = { name = "Egg Satchel", costs = { 80, 200, 450, 900, 1600 }, blurb = "+1 carry slot per level", tradeoff = "2+ eggs slow run speed 18%" },
+		hatch = { name = "Warm Incubator", costs = { 40, 100, 220, 440, 800 }, blurb = "+15% hatch speed per level", tradeoff = "Does not increase bank payout" },
+
 	},
 }
 
@@ -1671,16 +1700,25 @@ function CourseBuilder.buildStatic(lane)
 		nest.Parent = root
 		local center = at(lane, spec.x, 0, spec.d)
 		if id == "farther" then
-			-- Two readable exits: the direct narrow crossing is quickest and exposes the carrier to
-			-- the guardian; the outer loop takes longer but gives room to dodge and recover.
-			local risky = worldPart(root, "RiskyExitPath", Vector3.new(5, 0.35, 42), at(lane, 9, 0.35, 163) * CFrame.Angles(0, math.rad(31), 0), Color3.fromRGB(221, 111, 68), Enum.Material.WoodPlanks, false)
-			local safeA = worldPart(root, "SafeExitOuter", Vector3.new(8, 0.35, 24), at(lane, 31, 0.35, 165), Color3.fromRGB(94, 190, 146), Enum.Material.WoodPlanks, false)
-			local safeB = worldPart(root, "SafeExitReturn", Vector3.new(8, 0.35, 44), at(lane, 22, 0.35, 140) * CFrame.Angles(0, math.rad(-25), 0), Color3.fromRGB(94, 190, 146), Enum.Material.WoodPlanks, false)
-			for _, item in ipairs({ risky, safeA, safeB }) do item.CanCollide = true end
-			local riskySign = worldPart(root, "RiskyRouteSign", Vector3.new(8, 3, 0.4), at(lane, 2, 2, 168), Color3.fromRGB(117, 52, 35), Enum.Material.SmoothPlastic, false)
-			Build.surfaceText(riskySign, Enum.NormalId.Front, "SHORT ROUTE / RISKY\nPASSES NEAR GUARDIAN", 18, Color3.fromRGB(255, 224, 160), Enum.Font.GothamBold)
-			local safeSign = worldPart(root, "SafeRouteSign", Vector3.new(8, 3, 0.4), at(lane, 40, 2, 168), Color3.fromRGB(35, 110, 76), Enum.Material.SmoothPlastic, false)
-			Build.surfaceText(safeSign, Enum.NormalId.Front, "LONGER ROUTE / SAFER\nWIDE DETOUR", 18, Color3.fromRGB(220, 255, 220), Enum.Font.GothamBold)
+			-- The red lane is a narrow near-direct sprint past the Skyline guardian. The green outer
+			-- fork moves laterally around the guardian, then follows the far-right edge back to camp.
+			-- Both the parts and the server's route classifier are generated from Config.ReturnRoutes.
+			local routeParts = {}
+			for routeId, route in pairs(Config.ReturnRoutes) do
+				if routeId == "risky" or routeId == "safe" then
+					for _, segment in ipairs(route.segments) do
+						local color = routeId == "risky" and Color3.fromRGB(221, 111, 68) or Color3.fromRGB(94, 190, 146)
+						local part = worldPart(root, segment.name, Vector3.new(segment.sizeX, 0.35, segment.sizeD), at(lane, segment.x, 0.35, segment.d) * CFrame.Angles(0, math.rad(segment.yaw or 0), 0), color, Enum.Material.WoodPlanks, true)
+						part:SetAttribute("ReturnRoute", routeId)
+						routeParts[segment.name] = part
+					end
+				end
+			end
+			lane.returnRouteParts = routeParts
+			local riskySign = worldPart(root, "RiskyRouteSign", Vector3.new(10, 3.4, 0.4), at(lane, 8, 2, 168), Color3.fromRGB(117, 52, 35), Enum.Material.SmoothPlastic, false)
+			Build.surfaceText(riskySign, Enum.NormalId.Front, "SHORT / RISKY\nGUARDIAN RUNS FASTER", 18, Color3.fromRGB(255, 224, 160), Enum.Font.GothamBold)
+			local safeSign = worldPart(root, "SafeRouteSign", Vector3.new(10, 3.4, 0.4), at(lane, 37, 2, 168), Color3.fromRGB(35, 110, 76), Enum.Material.SmoothPlastic, false)
+			Build.surfaceText(safeSign, Enum.NormalId.Front, "LONGER / SAFER\nGUARDIAN LOSES TRAIL", 18, Color3.fromRGB(220, 255, 220), Enum.Font.GothamBold)
 		end
 		local ringColor = id == "starter" and Color3.fromRGB(78, 118, 78) or (id == "bramble" and Color3.fromRGB(138, 99, 59) or Color3.fromRGB(76, 155, 160))
 		local platform = worldPart(nest, "NestRing", Vector3.new(spec.radius * 2, 0.5, spec.radius * 2), center * CFrame.new(0, 0.35, 0), ringColor, Enum.Material.Slate)
@@ -1886,16 +1924,17 @@ function CourseBuilder.buildStatic(lane)
 
 	-- Safe return gate, treadmill, and incubator plot are part of the shared camp.
 	-- The arch is the unmistakable end of the lantern route; its opening stays clear for a run-through.
+	local gateRoute = Config.ReturnRoutes.gate
 	for _, side in ipairs({ -1, 1 }) do
-		worldPart(root, "GatePost", Vector3.new(1.4, 9, 1.4), at(lane, 17 + side * 6, 4.5, -42), Color3.fromRGB(70, 176, 109), Enum.Material.Wood, false)
-		local cap = worldPart(root, "GateLantern", Vector3.new(2.2, 2.2, 2.2), at(lane, 17 + side * 6, 10, -42), Color3.fromRGB(91, 255, 158), Enum.Material.Neon, false)
+		worldPart(root, "GatePost", Vector3.new(1.4, 9, 1.4), at(lane, gateRoute.x + side * 6, 4.5, gateRoute.d), Color3.fromRGB(70, 176, 109), Enum.Material.Wood, false)
+		local cap = worldPart(root, "GateLantern", Vector3.new(2.2, 2.2, 2.2), at(lane, gateRoute.x + side * 6, 10, gateRoute.d), Color3.fromRGB(91, 255, 158), Enum.Material.Neon, false)
 		cap.Shape = Enum.PartType.Ball
 	end
-	worldPart(root, "GateArch", Vector3.new(14, 1.8, 1.4), at(lane, 17, 9, -42), Color3.fromRGB(91, 255, 158), Enum.Material.Wood, false)
-	local gate = worldPart(root, "SafeReturnGate", Vector3.new(12, 8, 1), at(lane, 17, 4, -42), Color3.fromRGB(66, 220, 155), Enum.Material.Neon, false)
+	worldPart(root, "GateArch", Vector3.new(14, 1.8, 1.4), at(lane, gateRoute.x, 9, gateRoute.d), Color3.fromRGB(91, 255, 158), Enum.Material.Wood, false)
+	local gate = worldPart(root, "SafeReturnGate", Vector3.new(12, 8, 1), at(lane, gateRoute.x, 4, gateRoute.d), Color3.fromRGB(66, 220, 155), Enum.Material.Neon, false)
 	gate.Transparency = 1
 	gate:SetAttribute("ExpeditionAction", "return")
-	local gateSign = worldPart(root, "SafeReturnSign", Vector3.new(10, 2.2, 0.5), at(lane, 17, 12, -42), Color3.fromRGB(17, 67, 54), Enum.Material.Wood, false)
+	local gateSign = worldPart(root, "SafeReturnSign", Vector3.new(10, 2.2, 0.5), at(lane, gateRoute.x, 12, gateRoute.d), Color3.fromRGB(17, 67, 54), Enum.Material.Wood, false)
 	Build.surfaceText(gateSign, Enum.NormalId.Front, "SAFE GATE", 28, Color3.fromRGB(225, 255, 235), Enum.Font.GothamBlack)
 	addPrompt(gate, "Bank Egg", "GREEN SAFE GATE", 0)
 
@@ -2699,6 +2738,43 @@ function ExpeditionService.bankPayout(balance, eggIds)
 	return math.min(ExpeditionService.bankValue(eggIds), Config.Data.maxCoins - current)
 end
 
+-- A safe-gate prompt may fire twice for one character or once for each of two clients in the
+-- same frame. The first callback closes this per-player bank window before any UI or save work.
+function ExpeditionService.claimBank(expedition)
+	if type(expedition) ~= "table" or expedition.state ~= "Chased" or type(expedition.carried) ~= "table" or #expedition.carried == 0 then
+		return false
+	end
+	expedition.state = "Returned"
+	return true
+end
+
+function ExpeditionService.classifyReturnRoute(x, d, margin)
+	if type(x) ~= "number" or type(d) ~= "number" then return nil end
+	margin = margin or Config.ReturnRoutes.margin or 0
+	for _, routeId in ipairs({ "safe", "risky" }) do
+		local route = Config.ReturnRoutes[routeId]
+		for _, segment in ipairs(route.segments) do
+			local angle = math.rad(segment.yaw or 0)
+			local dx, dd = x - segment.x, d - segment.d
+			local localX = math.cos(angle) * dx + math.sin(angle) * dd
+			local localD = -math.sin(angle) * dx + math.cos(angle) * dd
+			if math.abs(localX) <= segment.sizeX / 2 + margin and math.abs(localD) <= segment.sizeD / 2 + margin then
+				return routeId
+			end
+		end
+	end
+	return nil
+end
+
+function ExpeditionService.guardianSpeed(nestId, routeId)
+	local nest = Config.Nests.items[nestId]
+	if not nest then return 0 end
+	if nestId == "farther" and (routeId == "safe" or routeId == "risky") then
+		return nest.guardianSpeed * Config.ReturnRoutes[routeId].guardianMultiplier
+	end
+	return nest.guardianSpeed
+end
+
 local function effectiveHatchMult(data)
 	local mult = 1 + (data.tiers.hatch or 0) * 0.15
 	if data.equippedPetUid and Config.PetDispenser then
@@ -2767,6 +2843,23 @@ local function nearPart(player, lane, partName, maxDistance)
 	local char = player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart")
 	return part and root and (root.Position - part.Position).Magnitude <= (maxDistance or 14)
+end
+
+local function nearInstance(player, part, maxDistance)
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	return part and part:IsA("BasePart") and root and (root.Position - part.Position).Magnitude <= maxDistance
+end
+
+-- Shared nest ownership is a synchronous server claim. The first valid prompt callback flips
+-- availability before any world/UI work, so a second player can never receive the same egg.
+function ExpeditionService.claimNest(nest, carriedCount, capacity)
+	if type(nest) ~= "table" or nest.available ~= true or type(carriedCount) ~= "number" or type(capacity) ~= "number" then
+		return false
+	end
+	if carriedCount < 0 or carriedCount >= capacity then return false end
+	nest.available = false
+	return true
 end
 
 function ExpeditionService.trainSpeed(player)
@@ -2884,6 +2977,7 @@ local function resetNest(lane, nestId)
 	nest.prompt.Enabled = true
 	if nest.pickupHint then nest.pickupHint.Enabled = true end
 	if nest.alert then nest.alert.Enabled = false end
+	nest.lastWarningAt = nil
 	local body = nest.guardian:FindFirstChild("Body")
 	if body then
 		nest.guardian:PivotTo(lane.cf * CFrame.new(nest.spec.x, 3, -nest.spec.d - 16))
@@ -2910,12 +3004,13 @@ local function bankCarried(player, lane)
 	local data = profile.data
 	data.bankedEggs = data.bankedEggs or {}
 	data.discoveredNests = data.discoveredNests or {}
-	-- Publish the server-confirmed gate return while the egg is still carried, then commit the
-	-- bank/discovery state and clear the expedition before crediting its one-time payout.
-	exp.state = "Returned"
+	-- Close this player's bank window before any push/event work. The following snapshot still
+	-- includes the carried egg and Returned state, then the commit clears carry and pays once.
+	if not ExpeditionService.claimBank(exp) then return 0 end
 	PlayerState.push(player)
 	local count = #exp.carried
 	local bankedThisTrip = table.clone(exp.carried)
+	local newDiscoveries = table.clone(exp.newDiscoveries or {})
 	local bankValue = ExpeditionService.bankValue(bankedThisTrip)
 	for _, nestId in ipairs(bankedThisTrip) do
 		table.insert(data.bankedEggs, nestId)
@@ -2923,6 +3018,8 @@ local function bankCarried(player, lane)
 		resetNest(lane, nestId)
 	end
 	exp.carried = {}
+	exp.newDiscoveries = {}
+	exp.routeChoice = nil
 	exp.state = "Hub"
 	if player.Character then PlayerState.applyCharacter(player, player.Character) end
 	local coinsBefore = math.clamp(math.floor(tonumber(data.coins) or 0), 0, Config.Data.maxCoins)
@@ -2932,7 +3029,7 @@ local function bankCarried(player, lane)
 	DataService.markDirty(profile)
 	PlayerState.push(player)
 	CampService.recordSafeReturn(player, count)
-	Remotes.ExpeditionEvent:FireClient(player, { t = "returned", banked = count, eggs = bankedThisTrip, coins = coinsPaid, bankValue = bankValue })
+	Remotes.ExpeditionEvent:FireClient(player, { t = "returned", banked = count, eggs = bankedThisTrip, coins = coinsPaid, bankValue = bankValue, discoveries = newDiscoveries })
 	return count
 end
 
@@ -2940,19 +3037,22 @@ local function clearChase(player, lane, reason)
 	local exp = lane.expedition
 	if not exp or exp.state ~= "Chased" then return end
 	local carried = table.clone(exp.carried)
+	local guardianNest = exp.guardianNest
 	local profile = DataService.get(player)
 	if profile and profile.data then
 		profile.data.lastTrip = { outcome = reason == "fell" and "Fell" or "Captured", eggs = carried, at = os.time() }
 		DataService.markDirty(profile)
 	end
 	exp.carried = {}
+	exp.newDiscoveries = {}
+	exp.routeChoice = nil
 	exp.state = "Hub"
 	exp.guardianNest = nil
 	if player.Character then PlayerState.applyCharacter(player, player.Character) end
 	for _, id in ipairs(carried) do resetNest(lane, id) end
 	local char = player.Character
 	if lane.spawnCF and char and char.Parent then char:PivotTo(lane.spawnCF) end
-	Remotes.ExpeditionEvent:FireClient(player, { t = reason or "captured" })
+	Remotes.ExpeditionEvent:FireClient(player, { t = reason or "captured", nestId = guardianNest, eggs = carried, banked = 0, coins = 0 })
 	PlayerState.push(player)
 end
 
@@ -2963,6 +3063,8 @@ function ExpeditionService.resetForQA(player)
 	if not lane or not lane.expedition then return false end
 	local exp = lane.expedition
 	exp.carried = {}
+	exp.newDiscoveries = {}
+	exp.routeChoice = nil
 	exp.state = "Hub"
 	exp.guardianNest = nil
 	for _, nestId in ipairs(Config.Nests.order) do resetNest(lane, nestId) end
@@ -2995,8 +3097,9 @@ function ExpeditionService.init()
 			local nest = lane.nests[nestId]
 			local exp = lane.expedition
 			local profile = DataService.get(player)
-			if profile and profile.ready and nest.available and exp and #exp.carried < 1 + (profile.data.tiers.carry or 0) then
-				nest.available = false
+			local promptRange = prompt.MaxActivationDistance + 1
+			local mayClaim = lane.state == "Ready" and profile and profile.ready and exp and nearInstance(player, nest.egg, promptRange)
+			if mayClaim and ExpeditionService.claimNest(nest, #exp.carried, 1 + (profile.data.tiers.carry or 0)) then
 				nest.prompt.Enabled = false
 				if nest.pickupHint then nest.pickupHint.Enabled = false end
 				nest.egg.Transparency = 1
@@ -3005,7 +3108,7 @@ function ExpeditionService.init()
 					local alertText = nest.alert:FindFirstChild("AlertText")
 					if alertText then
 						local routeCue = nestId == "starter" and "FOLLOW GREEN LIGHTS" or "ESCAPE TO THE GATE"
-						alertText.Text = string.format("ALERT! %.1fs HEAD START\n%s", nest.spec.alertDelay, routeCue)
+						alertText.Text = string.format("GUARDIAN WAKES IN %.1fs\n%s", nest.spec.alertDelay, routeCue)
 					end
 					nest.alert.Enabled = true
 				end
@@ -3014,12 +3117,18 @@ function ExpeditionService.init()
 				exp.state = "Chased"
 				exp.chaseAt = os.clock() + nest.spec.alertDelay
 				exp.guardianNest = nestId
+				profile.data.discoveredNests = profile.data.discoveredNests or {}
+				local newDiscovery = profile.data.discoveredNests[nestId] ~= true
+				if newDiscovery then
+					exp.newDiscoveries = exp.newDiscoveries or {}
+					table.insert(exp.newDiscoveries, nestId)
+				end
 				profile.data.discoveredNests[nestId] = true
 				DataService.markDirty(profile)
 				PlayerState.applyCharacter(player, player.Character)
 				PlayerState.push(player)
 				CampService.progress(player, "pickup", 1)
-				Remotes.ExpeditionEvent:FireClient(player, { t = "pickup", nestId = nestId, eggName = nest.spec.eggName, alertDelay = nest.spec.alertDelay })
+				Remotes.ExpeditionEvent:FireClient(player, { t = "pickup", nestId = nestId, eggName = nest.spec.eggName, alertDelay = nest.spec.alertDelay, newDiscovery = newDiscovery })
 			end
 			return
 		end
@@ -3027,7 +3136,7 @@ function ExpeditionService.init()
 		if action == "return" then
 			-- PromptTriggered is only a request; independently confirm the character is still beside
 			-- this server-built gate before accepting a bank (with a small HRP/part-center margin).
-			if nearPart(player, lane, "SafeReturnGate", 14) then
+			if nearPart(player, lane, "SafeReturnGate", Config.ReturnRoutes.gate.range) then
 				bankCarried(player, lane)
 			end
 		elseif action == "train" then
@@ -3059,15 +3168,46 @@ function ExpeditionService.init()
 			end
 			local exp = lane.expedition
 			if exp and exp.state == "Chased" then
+				local routeCharacter = lane.player.Character
+				local routeRoot = routeCharacter and routeCharacter:FindFirstChild("HumanoidRootPart")
+				if routeRoot and not exp.routeChoice then
+					local localPosition = lane.cf:PointToObjectSpace(routeRoot.Position)
+					local routeD = -localPosition.Z
+					if routeD <= Config.ReturnRoutes.decisionD then
+						local selectedRoute = ExpeditionService.classifyReturnRoute(localPosition.X, routeD)
+						if selectedRoute then
+							exp.routeChoice = selectedRoute
+							local route = Config.ReturnRoutes[selectedRoute]
+							Remotes.ExpeditionEvent:FireClient(lane.player, { t = "routeChoice", route = selectedRoute, label = route.label })
+						end
+					end
+				end
 				local alertNest = lane.nests and lane.nests[exp.guardianNest]
 				local now = os.clock()
-				if alertNest and alertNest.alert and now < (exp.chaseAt or 0) then
-					if alertNest.alertBase then
-						local pulse = math.sin(now * 12) * 0.16
-						alertNest.guardian:PivotTo(alertNest.alertBase * CFrame.new(0, pulse, 0) * CFrame.Angles(0, math.sin(now * 8) * 0.04, 0))
+				if alertNest and alertNest.alert then
+					local remaining = math.max(0, (exp.chaseAt or now) - now)
+					alertNest.alert.Enabled = true
+					if now - (alertNest.lastWarningAt or 0) >= 0.2 then
+						alertNest.lastWarningAt = now
+						local alertText = alertNest.alert:FindFirstChild("AlertText")
+						if remaining > 0 then
+							if alertText then
+								alertText.Text = string.format("GUARDIAN WAKES IN %.1fs\nRUN TO SAFE GATE", remaining)
+								local progress = 1 - remaining / math.max(0.1, alertNest.spec.alertDelay)
+								alertText.BackgroundColor3 = Color3.fromRGB(110, 40, 26):Lerp(Color3.fromRGB(241, 154, 41), progress)
+							end
+							if alertNest.alertBase then
+								local pulse = math.sin(now * 12) * 0.16
+								alertNest.guardian:PivotTo(alertNest.alertBase * CFrame.new(0, pulse, 0) * CFrame.Angles(0, math.sin(now * 8) * 0.04, 0))
+							end
+						else
+							if alertText then
+								alertText.Text = "GUARDIAN CHASING!\nRUN TO SAFE GATE"
+								local flash = 0.5 + 0.5 * math.sin(now * 13)
+								alertText.BackgroundColor3 = Color3.fromRGB(120, 28, 24):Lerp(Color3.fromRGB(255, 75, 44), flash)
+							end
+						end
 					end
-				elseif alertNest and alertNest.alert then
-					alertNest.alert.Enabled = false
 				end
 			end
 			if exp and exp.state == "Chased" and os.clock() >= (exp.chaseAt or 0) then
@@ -3089,8 +3229,9 @@ function ExpeditionService.init()
 								caught = true
 								break
 							elseif dist > 0.5 then
-								local step = math.min(dist, nest.spec.guardianSpeed * dt)
-								local pos = body.Position + delta.Unit * step
+							local chaseSpeed = ExpeditionService.guardianSpeed(nestId, exp.routeChoice)
+							local step = math.min(dist, chaseSpeed * dt)
+							local pos = body.Position + delta.Unit * step
 								nest.guardian:PivotTo(CFrame.lookAt(pos, root.Position))
 							end
 						end
@@ -3118,7 +3259,9 @@ function ExpeditionService.init()
 			if humanoid then
 				humanoid.Died:Connect(function()
 					local lane = LaneService.get(player)
-					if lane then clearChase(player, lane, "captured") end
+					local root = character:FindFirstChild("HumanoidRootPart")
+					local reason = root and root.Position.Y < -20 and "fell" or "captured"
+					if lane then clearChase(player, lane, reason) end
 				end)
 			end
 		end)
@@ -3130,6 +3273,7 @@ function ExpeditionService.init()
 		if lane and lane.expedition and lane.expedition.state == "Chased" then
 			for _, id in ipairs(lane.expedition.carried) do resetNest(lane, id) end
 			lane.expedition.carried = {}
+			lane.expedition.newDiscoveries = {}
 			lane.expedition.state = "Hub"
 		end
 	end)
@@ -4167,7 +4311,7 @@ local function resolve(lane, reason)
 	if (reason == "settled" or reason == "timeout") and run.torso and run.torso.Parent and isGrounded(lane, run) then
 		landingPos = run.torso.Position
 	end
-	local discovered = nil
+	local discovered, newDiscovery = nil, false
 	if landingPos then
 		local d, x = LaunchMath.toLane(lane.cf, landingPos)
 		local profile = DataService.get(lane.player)
@@ -4177,7 +4321,13 @@ local function resolve(lane, reason)
 			if dx * dx + dd * dd <= nest.radius * nest.radius then
 				discovered = nestId
 				if profile and profile.ready then
+					profile.data.discoveredNests = profile.data.discoveredNests or {}
+					newDiscovery = profile.data.discoveredNests[nestId] ~= true
 					profile.data.discoveredNests[nestId] = true
+					if newDiscovery and lane.expedition then
+						lane.expedition.newDiscoveries = lane.expedition.newDiscoveries or {}
+						table.insert(lane.expedition.newDiscoveries, nestId)
+					end
 					DataService.markDirty(profile)
 				end
 				break
@@ -4198,6 +4348,7 @@ local function resolve(lane, reason)
 		reason = reason,
 		distance = run.maxDist,
 		nestId = discovered,
+		newDiscovery = newDiscovery,
 		windX = run.windX,
 		spread = run.spreadRadius,
 		rating = discovered and "NEST LANDING" or (run.maxDist >= 150 and "LONG SHOT" or "NICE FLIGHT"),
@@ -5098,6 +5249,8 @@ local S = {
 	power = Config.Power.default, -- operator power/distance setting, sent with every aim update
 	launcherMode = false,  -- true while aiming at a reserved public cannon
 	nearLauncher = false,  -- standing by a public cannon (drives the "Use Launcher" prompt)
+	tutorialLandingPending = false,
+	tutorialLandingNest = nil,
 	selectedCannon = nil,
 	cannonPending = false,
 }
@@ -5538,6 +5691,17 @@ end
 remotes.State.OnClientEvent:Connect(function(snap)
 	S.snap = snap
 	ui.setSnapshot(snap)
+	if S.tutorialLandingPending and snap.state == "Ready" then
+		S.tutorialLandingPending = false
+		if not ui.guideDismissed then
+			local nest = S.tutorialLandingNest and Config.Nests.items[S.tutorialLandingNest]
+			local instruction = nest
+				and ("LANDED: go to " .. nest.name .. ", pick up its egg, then follow the warning to the safe gate.")
+				or "SHOT MISSED: re-enter a cannon, center the aim on Mossy Nest, and launch again."
+			ui.setTutorial({ id = nest and "pickup" or "aimRetry", instruction = instruction })
+		end
+		S.tutorialLandingNest = nil
+	end
 	local eqId = nil
 	if snap.equippedPetUid and snap.petInventory then
 		for _, entry in ipairs(snap.petInventory) do
@@ -5578,6 +5742,10 @@ remotes.ExpeditionEvent.OnClientEvent:Connect(function(event)
 		Sfx.play("goodShot")
 		ui.toast(string.format("Camp goal reached! The whole group earned %d coins!", event.reward or 0), Color3.fromRGB(150, 255, 180))
 		return
+	elseif event.t == "routeChoice" then
+		local cue = event.route == "safe" and "Guardian slowed on the outer path. Keep to the green trail." or "Guardian gains speed on the red shortcut. Keep moving!"
+		ui.toast(string.upper(event.label or "ROUTE") .. " | " .. cue, event.route == "safe" and Color3.fromRGB(165, 255, 190) or Color3.fromRGB(255, 184, 122))
+		return
 	end
 	local eggLabel, creatureLabel = "egg", "creature"
 	if event.eggs and event.eggs[1] and Config.Nests.items[event.eggs[1]] then
@@ -5591,9 +5759,16 @@ remotes.ExpeditionEvent.OnClientEvent:Connect(function(event)
 	local returnMessage = bankedCount == 1
 		and string.format("SAFE BANK | VALUE %d | PAID +%d COINS | %s", event.bankValue or 0, event.coins or 0, string.upper(eggLabel))
 		or string.format("SAFE BANK | %d EGGS / VALUE %d | PAID +%d COINS", bankedCount, event.bankValue or 0, event.coins or 0)
+	local failedNest = event.nestId and Config.Nests.items[event.nestId]
+	local failureMessage
+	if event.t == "captured" then
+		failureMessage = string.format("CAUGHT BY GUARDIAN at %s. %d egg%s returned; no bank payout.", failedNest and failedNest.name or "the nest", #(event.eggs or {}), #(event.eggs or {}) == 1 and "" or "s")
+	elseif event.t == "fell" then
+		failureMessage = string.format("FELL OUT OF COURSE. %d egg%s returned; no bank payout.", #(event.eggs or {}), #(event.eggs or {}) == 1 and "" or "s")
+	end
 	local messages = {
-		captured = "Caught! Your egg returned to its nest. Try another launch.",
-		fell = "You fell! Your egg returned to its nest. Try another launch.",
+		captured = failureMessage or "CAUGHT BY GUARDIAN. No egg-value payout; retry when ready.",
+		fell = failureMessage or "FELL OUT OF COURSE. No egg-value payout; retry when ready.",
 		collected = string.format("HATCHERY COLLECT +%d COINS", event.amount or 0),
 		hatchery = "Incubator updated.",
 		returned = returnMessage,
@@ -5609,10 +5784,31 @@ remotes.ExpeditionEvent.OnClientEvent:Connect(function(event)
 	if event.t == "captured" or event.t == "fell" then CameraRig.impulse(0.12) end
 	if event.t == "pickup" then
 		CameraRig.impulse(0.07)
-		local routeCue = event.nestId == "starter" and "FOLLOW GREEN LIGHTS" or "RUN TO THE GATE"
-		ui.toast(string.format("ALERT! %.1fs HEAD START - %s", event.alertDelay or 0, routeCue))
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if root then
+			Effects.popup(root.Position + Vector3.new(0, 2, 0), event.newDiscovery and "NEW NEST! EGG SECURED" or "EGG SECURED!", Color3.fromRGB(171, 255, 152))
+			Effects.stars(root.Position)
+		end
+		local routeCue = event.nestId == "starter" and "FOLLOW GREEN LIGHTS" or "RUN TO SAFE GATE"
+		ui.toast(string.format("GUARDIAN ALERT | %.1fs HEAD START | %s", event.alertDelay or 0, routeCue))
+	elseif event.t == "returned" then
+		Sfx.play("goodShot")
+		if ui.showExpeditionResult then ui.showExpeditionResult(event) end
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if root then
+			Effects.popup(root.Position + Vector3.new(0, 2, 0), string.format("+%d BANK COINS", event.coins or 0), Color3.fromRGB(255, 226, 110))
+			Effects.stars(root.Position)
+		end
 	elseif messages[event.t] then
-		if event.t == "returned" then Sfx.play("goodShot") elseif event.t == "hatched" then Sfx.play("goodShot") end
+		if event.t == "captured" or event.t == "fell" then
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			if root then Effects.popup(root.Position + Vector3.new(0, 2, 0), event.t == "captured" and "CAUGHT! NO BANK" or "FELL! NO BANK", Color3.fromRGB(255, 125, 98)) end
+		elseif event.t == "hatched" then
+			Sfx.play("goodShot")
+		end
 		ui.toast(messages[event.t])
 	end
 end)
@@ -5661,10 +5857,12 @@ remotes.RunEvent.OnClientEvent:Connect(function(ev)
 	elseif ev.t == "expeditionLanding" then
 		CameraRig.impulse(0.12)
 		leaveLauncher(true)
+		S.tutorialLandingPending = true
+		S.tutorialLandingNest = ev.nestId
 		local rating = ev.rating or "NICE FLIGHT"
 		local distance = math.floor(ev.distance or 0)
 		local nest = ev.nestId and Config.Nests.items[ev.nestId]
-		local landing = nest and ("Landed at " .. nest.name .. "! Grab the egg!") or "Landed! Find the nearest egg nest."
+		local landing = nest and ((ev.newDiscovery and "NEW NEST! " or "") .. "Landed at " .. nest.name .. "! Grab the egg!") or "Landed! Find the nearest egg nest."
 		ui.toast(string.format("%s · %d studs! %s", rating, distance, landing))
 	elseif ev.t == "upgraded" then
 		-- server-confirmed purchase: play the "(installed)" presentation beat
@@ -9208,7 +9406,7 @@ function TutorialState.fromSnapshot(snapshot, now)
 			end
 			return step("bankEgg", "Safely back at the gate. Bank your " .. eggName .. ".")
 		elseif expeditionState == "Chased" then
-			return step("chase", "Egg secured. Stay ahead of the guardian.")
+			return step("chase", "Guardian alerted! Follow the warning and run to the SAFE GATE. Do not stop to fight.")
 		end
 		return step("syncing", "Checking your egg status...")
 	end
@@ -9221,8 +9419,10 @@ function TutorialState.fromSnapshot(snapshot, now)
 	-- before old inventory/hatchery state so earlier progress cannot mask the latest trip result.
 	local lastTrip = snapshot.lastTrip
 	if type(lastTrip) == "table" and (lastTrip.outcome == "Captured" or lastTrip.outcome == "Fell" or lastTrip.outcome == "Empty") then
-		if count(lastTrip.eggs) > 0 then
-			return step("retryLostEgg", "Caught with the egg — it returned to its nest. Retry Mossy Nest.")
+		if lastTrip.outcome == "Fell" then
+			return step("retryFell", count(lastTrip.eggs) > 0 and "You fell out of the course; your carried egg returned to its nest. No bank bonus. Retry when ready." or "You fell out of the course. No egg was banked. Retry when ready.")
+		elseif count(lastTrip.eggs) > 0 then
+			return step("retryLostEgg", "The guardian caught you; your egg returned to its nest. Retry when ready.")
 		end
 		return step("retry", "No egg was banked. Return to the cannon and retry Mossy Nest.")
 	end
@@ -9248,7 +9448,7 @@ function TutorialState.fromSnapshot(snapshot, now)
 		return step("collect", "Your creature hatched and is earning coins. Visit the collector.")
 	end
 
-	return step("approach", "Walk to the cannon and launch toward Mossy Nest.")
+	return step("approach", "FIRST TRIP: walk to a cannon, aim for Mossy Nest, then launch. Watch the landing marker.")
 end
 
 return TutorialState
@@ -9961,6 +10161,7 @@ function UI.create(cb)
 	local compact = false
 	local scale = 1
 	local bannerFrame, bannerLabel
+	local bannerExpanded = false
 
 	-- Public pixel scale. NOTE: this used to be the ONLY definition, as ui.px - and the layout
 	-- functions below called a bare px(...), which resolved to nothing and raised "attempt to
@@ -10153,10 +10354,11 @@ function UI.create(cb)
 	local goalLabel = label(goal, "", 15, WHITE, TEXT_FONT, Enum.TextXAlignment.Left)
 	goalLabel.TextWrapped = true
 	goalLabel.TextTruncate = Enum.TextTruncate.None
-	local goalClose = button(goal, CLOSE_GLYPH, GREY, 14)
-	goalClose.Name = "DismissObjective"
+	local goalClose = button(goal, "SKIP", GREY, 12)
+	goalClose.Name = "SkipTutorial"
 	local guidanceEnabled = true
 	local tutorialDismissed = false
+	local introAimTipShown = false
 
 	-------------------------------------------------------------------------------------------------
 	-- aim panel (bottom left)
@@ -10451,34 +10653,36 @@ function UI.create(cb)
 	dispBalance.Size = UDim2.new(1, -32, 0, 22)
 	local dispOdds = label(dispenserModal, "", 13, Color3.fromRGB(205, 215, 235), TEXT_FONT, Enum.TextXAlignment.Left)
 	dispOdds.Position = UDim2.fromOffset(16, 68)
-	dispOdds.Size = UDim2.new(1, -32, 0, 56)
+	dispOdds.Size = UDim2.new(1, -32, 0, 64)
+	dispOdds.TextSize = 11
+	dispOdds.TextTruncate = Enum.TextTruncate.None
 	dispOdds.TextWrapped = true
 	if Config.PetDispenser and Config.PetDispenser.order then
-		local lines = {}
+		local lines = { string.format("HATCH: 1 = %d | 3 = %d COINS", Config.PetDispenser.hatchCost, Config.PetDispenser.tripleCost) }
 		for _, pid in ipairs(Config.PetDispenser.order) do
 			local p = Config.PetDispenser.pets[pid]
-			table.insert(lines, string.format("%s (%s): %d%% | %s", p.name, p.rarity, p.weight, p.perkLabel or "No expedition perk"))
+			table.insert(lines, string.format("%d%% %s | %s | %s", p.weight, p.name, string.upper(p.roleLabel or "PET"), p.perkLabel or "No expedition perk"))
 		end
 		dispOdds.Text = table.concat(lines, "\n")
 	end
-	local hatch1Btn = button(dispenserModal, "Hatch 1 (150)", BLUE, 16)
-	hatch1Btn.Position = UDim2.new(0, 16, 0, 132)
+	local hatch1Btn = button(dispenserModal, string.format("Hatch 1 (%d)", Config.PetDispenser.hatchCost), BLUE, 16)
+	hatch1Btn.Position = UDim2.new(0, 16, 0, 140)
 	hatch1Btn.Size = UDim2.new(0.47, -12, 0, 44)
-	local hatch3Btn = button(dispenserModal, "Hatch 3 (450)", GREEN, 16)
-	hatch3Btn.Position = UDim2.new(0.51, 0, 0, 132)
+	local hatch3Btn = button(dispenserModal, string.format("Hatch 3 (%d)", Config.PetDispenser.tripleCost), GREEN, 16)
+	hatch3Btn.Position = UDim2.new(0.51, 0, 0, 140)
 	hatch3Btn.Size = UDim2.new(0.47, -12, 0, 44)
 	local autoBatch = 1
 	local autoLimit = 3
 	local autoActive = false
 	local autoRemaining = 0
-	local autoBtn = button(dispenserModal, "Auto Hatch: 1x3 (Max 450)", Color3.fromRGB(58, 66, 86), 14)
-	autoBtn.Position = UDim2.new(0, 16, 0, 184)
+	local autoBtn = button(dispenserModal, string.format("Auto Hatch: 1x3 (Max %d)", Config.PetDispenser.tripleCost), Color3.fromRGB(58, 66, 86), 14)
+	autoBtn.Position = UDim2.new(0, 16, 0, 192)
 	autoBtn.Size = UDim2.new(0.62, -16, 0, 40)
 	local autoStartBtn = button(dispenserModal, "Start Auto", ORANGE, 15)
-	autoStartBtn.Position = UDim2.new(0.64, 0, 0, 184)
+	autoStartBtn.Position = UDim2.new(0.64, 0, 0, 192)
 	autoStartBtn.Size = UDim2.new(0.34, -12, 0, 40)
 	local dispStatus = label(dispenserModal, "Ready to hatch!", 14, YELLOW, TEXT_FONT, Enum.TextXAlignment.Left)
-	dispStatus.Position = UDim2.fromOffset(16, 232)
+	dispStatus.Position = UDim2.fromOffset(16, 240)
 	dispStatus.Size = UDim2.new(1, -32, 0, 56)
 	dispStatus.TextWrapped = true
 	local dispEquipBtn = button(dispenserModal, "Equip Last", GREEN, 15)
@@ -10671,6 +10875,8 @@ function UI.create(cb)
 	bannerFrame.Visible = false
 	bannerLabel = label(bannerFrame, "", 16, Color3.fromRGB(255, 236, 170), TITLE_FONT)
 	bannerLabel.Size = UDim2.fromScale(1, 1)
+	bannerLabel.TextWrapped = true
+	bannerLabel.TextTruncate = Enum.TextTruncate.None
 	local bannerToken = 0
 
 	-------------------------------------------------------------------------------------------------
@@ -10714,26 +10920,29 @@ function UI.create(cb)
 			local y = R.y0 - m.y + (i - 1) * (R.h + R.gap)
 			place(row.row, { x = px(10), y = 0, w = R.w, h = R.h }, 0, y)
 			local rw = R.w
-			row.name.Position = UDim2.fromOffset(12, 4)
-			row.name.Size = UDim2.fromOffset(math.floor(rw * 0.55), px(22))
-			row.name.TextSize = rect.font(18)
-			row.blurb.Position = UDim2.fromOffset(12, px(26))
-			row.blurb.Size = UDim2.fromOffset(math.floor(rw * 0.55), px(16))
-			row.blurb.TextSize = rect.font(13)
-			row.effect.Position = UDim2.fromOffset(12, px(44))
-			row.effect.Size = UDim2.fromOffset(math.floor(rw * 0.55), px(16))
-			row.effect.TextSize = rect.font(13)
+			row.name.Position = UDim2.fromOffset(12, 3)
+			row.name.Size = UDim2.fromOffset(math.max(px(70), math.floor(rw * 0.52) - px(8)), px(21))
+			row.name.TextSize = rect.font(17)
+			row.blurb.Position = UDim2.fromOffset(12, px(24))
+			row.blurb.Size = UDim2.fromOffset(math.max(px(70), math.floor(rw * 0.52) - px(8)), math.max(px(30), R.h - px(26)))
+			row.blurb.TextSize = rect.font(11)
+			row.blurb.TextWrapped = true
+			row.blurb.TextTruncate = Enum.TextTruncate.None
+			row.effect.Visible = false -- benefit + downside are shown together in the two-line trade-off copy.
 			local pipSize = math.min(px(18), math.max(10, math.floor((rw * 0.42 - 16) / Config.Upgrades.maxTier) - 4))
 			for p, pip in ipairs(row.pips) do
 				pip.AnchorPoint = Vector2.new(0, 0)
 				pip.Position = UDim2.fromOffset(math.floor(rw * 0.56) + (p - 1) * (pipSize + 4), px(6))
 				pip.Size = UDim2.fromOffset(pipSize, pipSize)
+				pip.Visible = R.h >= 72 -- short landscape rows use the explicit level in the title instead.
 				corner(math.floor(pipSize / 2)).Parent = pip
 			end
 			local buyW = math.min(px(200), math.max(px(88), math.floor(rw * 0.40)))
+			local buyH = math.min(R.h - px(6), math.max(rect.touchOnly and 42 or px(30), math.floor(R.h * 0.48)))
+			local buyY = R.h >= 72 and math.max(px(28), math.floor((R.h - buyH) / 2)) or math.floor((R.h - buyH) / 2)
 			row.buy.AnchorPoint = Vector2.new(1, 0)
-			row.buy.Position = UDim2.fromOffset(rw - px(8), math.max(px(28), math.floor(R.h * 0.42)))
-			row.buy.Size = UDim2.fromOffset(buyW, math.max(px(30), math.floor(R.h * 0.48)))
+			row.buy.Position = UDim2.fromOffset(rw - px(8), buyY)
+			row.buy.Size = UDim2.fromOffset(buyW, buyH)
 			row.buy.TextSize = rect.font(17)
 		end
 		for index, id in ipairs({ "powerLevel", "petTier", "rebirths" }) do
@@ -11215,7 +11424,7 @@ function UI.create(cb)
 		aimTitle.Position = UDim2.fromOffset(0, 0)
 		aimTitle.Size = UDim2.fromScale(1, 1)
 		aimTitle.TextSize = math.max(12, rect.font(13))
-		local closeSize = math.min(rect.goal.h, math.max(28, rect.touchOnly and 36 or 28))
+		local closeSize = math.min(rect.goal.h, math.max(48, rect.touchOnly and 56 or 48))
 		goalClose.AnchorPoint = Vector2.new(1, 0.5)
 		goalClose.Position = UDim2.new(1, -4, 0.5, 0)
 		goalClose.Size = UDim2.fromOffset(closeSize, closeSize)
@@ -11291,9 +11500,10 @@ function UI.create(cb)
 		toastLabel.TextSize = rect.font(16)
 
 		bannerFrame.AnchorPoint = Vector2.new(0.5, 0)
-		bannerFrame.Size = UDim2.fromOffset(math.min(pxOf(580), rect.usableW), pxOf(40))
-		bannerFrame.Position = UDim2.fromOffset(math.floor(vp.X / 2), -pxOf(48))
-		bannerLabel.TextSize = rect.font(15)
+		local bannerH = pxOf(bannerExpanded and 64 or 40)
+		bannerFrame.Size = UDim2.fromOffset(math.min(pxOf(580), rect.usableW), bannerH)
+		bannerFrame.Position = UDim2.fromOffset(math.floor(vp.X / 2), -bannerH - pxOf(8))
+		bannerLabel.TextSize = rect.font(bannerExpanded and 12 or 15)
 
 		-- State-driven visibility for the aim panel / toggle.
 		--
@@ -11493,6 +11703,10 @@ function UI.create(cb)
 	--- Re-applies visibility using the state we already know, without needing a new snapshot.
 	function ui.setLauncherMode(on)
 		ui.launcherMode = (on == true)
+		if ui.launcherMode and ui.tutorialState == "approach" and guidanceEnabled and not tutorialDismissed and not introAimTipShown then
+			introAimTipShown = true
+			ui.toast("AIM TIP: use the aim pad; choose CENTER HIT: MOSSY, then launch.", YELLOW)
+		end
 		-- Re-run the visibility pass with the readiness the last snapshot reported, so entering or
 		-- leaving aiming never invents a launchable state the server has not confirmed.
 		ui.setState(ui.state, ui.ready == true)
@@ -11565,8 +11779,8 @@ function UI.create(cb)
 		if flying then
 			distTitle.Text = "FLIGHT"
 		else
-			distTitle.Text = "EXPEDITION"
-			if ui.expeditionStatus then distLabel.Text = ui.expeditionStatus end
+			distTitle.Text = "CARRIED"
+			distLabel.Text = tostring(ui.carriedEggCount or 0)
 		end
 		local showAim = ui.aimVisible(state)
 		if compact then
@@ -11608,6 +11822,7 @@ function UI.create(cb)
 
 	function ui.setSnapshot(snap)
 		if type(snap) ~= "table" then return end
+		ui.snapshot = snap
 		ui.setTutorial(TutorialState.fromSnapshot(snap, os.time()))
 		if ui.setCampProgress then ui.setCampProgress(snap) end
 		if ui.applySettings then ui.applySettings(snap.settings) end
@@ -11615,6 +11830,9 @@ function UI.create(cb)
 		local level, pet, rebirths = snap.powerLevel or 0, snap.petTier or 0, snap.rebirths or 0
 		local coins = snap.coins or 0
 		ui.bankedEggCount = #(snap.bankedEggs or {})
+		ui.carriedEggCount = #(snap.carriedEggs or {})
+		scoreTitle.Text = "BANKED"
+		scoreLabel.Text = tostring(ui.bankedEggCount)
 		confirmRebirth = false
 
 		-- Cannon Power card: separate current state from next purchase
@@ -11759,13 +11977,13 @@ function UI.create(cb)
 			local item = Config.Upgrades.items[id]
 			local row = rows[id]
 			local tier = snap.tiers[id] or 0
+			row.name.Text = string.format("%s %d/%d", item.name, tier, Config.Upgrades.maxTier)
 			local nextCost = item.costs[tier + 1]
 			for p, pip in ipairs(row.pips) do
 				pip.BackgroundColor3 = (p <= tier) and YELLOW or GREY
 			end
-			local effectText = item.blurb or "Improves your expedition"
-			effectText = string.format("%s | Level %d/%d", effectText, tier, Config.Upgrades.maxTier)
-			row.effect.Text = effectText
+			row.blurb.Text = string.format("%s\nTRADE-OFF: %s", item.blurb or "Improves your expedition", item.tradeoff or "Coin cost only")
+			row.effect.Text = string.format("LEVEL %d/%d", tier, Config.Upgrades.maxTier)
 			if nextCost then
 				row.buy.Text = "BUY  " .. nextCost
 				row.buy.BackgroundColor3 = (snap.coins >= nextCost) and GREEN or GREY
@@ -11786,13 +12004,13 @@ function UI.create(cb)
 			end
 			lastTripLabel = lastTrip.outcome == "Banked" and ("Banked " .. (#names > 0 and table.concat(names, ", ") or "egg")) or lastTrip.outcome
 		end
-		scoreLabel.Text = lastTrip and (lastTrip.outcome == "Banked" and "BANKED" or lastTrip.outcome == "Captured" and "CAUGHT" or "FELL") or "NONE"
+		scoreLabel.Text = tostring(#(snap.bankedEggs or {}))
 		ui.expeditionStatus = string.upper(tostring(snap.expeditionState or "Hub"))
 		if ui.state == "Flying" or ui.state == "Resolved" then
 			distTitle.Text = "FLIGHT"
 		else
-			distTitle.Text = "EXPEDITION"
-			distLabel.Text = ui.expeditionStatus
+			distTitle.Text = "CARRIED"
+			distLabel.Text = tostring(#carried)
 		end
 		bestsText.Text = string.format("Banked %d | %s\nHatched %d | Last trip: %s", #(snap.bankedEggs or {}), incubating, #(snap.hatchedCreatures or {}), lastTripLabel)
 		bestsText.Text = string.format("Banked %d eggs | %s\nHatched %d | Last trip: %s", #(snap.bankedEggs or {}), incubating, #(snap.hatchedCreatures or {}), lastTripLabel)
@@ -11867,8 +12085,12 @@ function UI.create(cb)
 
 	-- Used by tests / the build to assert the control exists rather than assuming it does.
 	ui.audioControls = { label = audioLabel, button = audioBtn }
+	ui.collectionControls = { bankedTitle = scoreTitle, bankedValue = scoreLabel, carriedTitle = distTitle, carriedValue = distLabel }
+	ui.upgradeControls = rows
+	ui.dispenserControls = { odds = dispOdds, hatchOne = hatch1Btn, hatchThree = hatch3Btn }
 	ui.saveControls = { notice = noticeLabel, badge = saveBadge, noticeFrame = notice }
-	ui.tutorialControls = { objective = goalLabel, dismiss = goalClose }
+	ui.tutorialControls = { objective = goalLabel, dismiss = goalClose, skip = goalClose }
+	ui.bannerControls = { frame = bannerFrame, label = bannerLabel }
 
 	--- Single source of truth for the left-edge status stack.
 	---
@@ -12126,13 +12348,18 @@ function UI.create(cb)
 	-------------------------------------------------------------------------------------------------
 	-- banner
 	-------------------------------------------------------------------------------------------------
-	function ui.banner(text, seconds)
+	function ui.banner(text, seconds, expanded)
 		bannerToken = bannerToken + 1
 		local token = bannerToken
+		bannerExpanded = expanded == true
 		bannerLabel.Text = text
+		bannerLabel.TextSize = ui.layout and ui.layout.font(bannerExpanded and 12 or 15) or (bannerExpanded and 12 or 15)
+		local bannerH = ui.layout and ui.layout.px(bannerExpanded and 64 or 40) or (bannerExpanded and 64 or 40)
+		bannerFrame.Size = UDim2.fromOffset(ui.layout and math.min(ui.layout.px(580), ui.layout.usableW) or 520, bannerH)
 		bannerFrame.Visible = true
 		local restY = ui.layout and ui.layout.usableY0 or ui.px(8)
-		bannerFrame.Position = UDim2.new(0.5, 0, 0, restY - ui.px(56))
+		local hiddenY = restY - bannerH - ui.px(8)
+		bannerFrame.Position = UDim2.new(0.5, 0, 0, hiddenY)
 		TweenService:Create(bannerFrame, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 			Position = UDim2.new(0.5, 0, 0, restY),
 		}):Play()
@@ -12141,15 +12368,41 @@ function UI.create(cb)
 				return
 			end
 			local out = TweenService:Create(bannerFrame, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-				Position = UDim2.new(0.5, 0, 0, restY - ui.px(56)),
+				Position = UDim2.new(0.5, 0, 0, hiddenY),
 			})
 			out:Play()
 			out.Completed:Connect(function()
 				if token == bannerToken then
 					bannerFrame.Visible = false
+					bannerExpanded = false
 				end
 			end)
 		end)
+	end
+
+	function ui.showExpeditionResult(event)
+		if type(event) ~= "table" then return end
+		local eggCount = event.banked or #(event.eggs or {})
+		local firstLine = string.format("BANKED %d %s | VALUE %s | PAID +%s COINS", eggCount, eggCount == 1 and "EGG" or "EGGS", commas(event.bankValue or 0), commas(event.coins or 0))
+		local snap = ui.snapshot or {}
+		local discovered = snap.discoveredNests or {}
+		local knownCount = 0
+		local nextNest = nil
+		for _, nestId in ipairs(Config.Nests.order) do
+			if discovered[nestId] then
+				knownCount += 1
+			elseif not nextNest then
+				nextNest = Config.Nests.items[nestId]
+			end
+		end
+		local newNames = {}
+		for _, nestId in ipairs(event.discoveries or {}) do
+			local nest = Config.Nests.items[nestId]
+			if nest then table.insert(newNames, string.upper(string.gsub(nest.name, " Nest$", ""))) end
+		end
+		local progress = #newNames > 0 and ("NEW: " .. table.concat(newNames, "+")) or string.format("NESTS KNOWN %d/%d", knownCount, #Config.Nests.order)
+		local nextGoal = nextNest and string.format("NEXT GOAL: %s +%d BANK", string.upper(string.gsub(nextNest.name, " Nest$", "")), nextNest.eggValue or 0) or "NEXT: INCUBATE A BANKED EGG"
+		ui.banner(firstLine .. "\n" .. progress .. " | " .. nextGoal, 5, true)
 	end
 
 	function ui.pulseLaunch()

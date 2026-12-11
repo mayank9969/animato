@@ -120,7 +120,7 @@ local function resolve(lane, reason)
 	if (reason == "settled" or reason == "timeout") and run.torso and run.torso.Parent and isGrounded(lane, run) then
 		landingPos = run.torso.Position
 	end
-	local discovered = nil
+	local discovered, newDiscovery = nil, false
 	if landingPos then
 		local d, x = LaunchMath.toLane(lane.cf, landingPos)
 		local profile = DataService.get(lane.player)
@@ -130,7 +130,13 @@ local function resolve(lane, reason)
 			if dx * dx + dd * dd <= nest.radius * nest.radius then
 				discovered = nestId
 				if profile and profile.ready then
+					profile.data.discoveredNests = profile.data.discoveredNests or {}
+					newDiscovery = profile.data.discoveredNests[nestId] ~= true
 					profile.data.discoveredNests[nestId] = true
+					if newDiscovery and lane.expedition then
+						lane.expedition.newDiscoveries = lane.expedition.newDiscoveries or {}
+						table.insert(lane.expedition.newDiscoveries, nestId)
+					end
 					DataService.markDirty(profile)
 				end
 				break
@@ -151,6 +157,7 @@ local function resolve(lane, reason)
 		reason = reason,
 		distance = run.maxDist,
 		nestId = discovered,
+		newDiscovery = newDiscovery,
 		windX = run.windX,
 		spread = run.spreadRadius,
 		rating = discovered and "NEST LANDING" or (run.maxDist >= 150 and "LONG SHOT" or "NICE FLIGHT"),

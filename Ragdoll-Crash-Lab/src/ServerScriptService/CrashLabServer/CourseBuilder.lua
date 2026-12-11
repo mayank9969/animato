@@ -483,16 +483,25 @@ function CourseBuilder.buildStatic(lane)
 		nest.Parent = root
 		local center = at(lane, spec.x, 0, spec.d)
 		if id == "farther" then
-			-- Two readable exits: the direct narrow crossing is quickest and exposes the carrier to
-			-- the guardian; the outer loop takes longer but gives room to dodge and recover.
-			local risky = worldPart(root, "RiskyExitPath", Vector3.new(5, 0.35, 42), at(lane, 9, 0.35, 163) * CFrame.Angles(0, math.rad(31), 0), Color3.fromRGB(221, 111, 68), Enum.Material.WoodPlanks, false)
-			local safeA = worldPart(root, "SafeExitOuter", Vector3.new(8, 0.35, 24), at(lane, 31, 0.35, 165), Color3.fromRGB(94, 190, 146), Enum.Material.WoodPlanks, false)
-			local safeB = worldPart(root, "SafeExitReturn", Vector3.new(8, 0.35, 44), at(lane, 22, 0.35, 140) * CFrame.Angles(0, math.rad(-25), 0), Color3.fromRGB(94, 190, 146), Enum.Material.WoodPlanks, false)
-			for _, item in ipairs({ risky, safeA, safeB }) do item.CanCollide = true end
-			local riskySign = worldPart(root, "RiskyRouteSign", Vector3.new(8, 3, 0.4), at(lane, 2, 2, 168), Color3.fromRGB(117, 52, 35), Enum.Material.SmoothPlastic, false)
-			Build.surfaceText(riskySign, Enum.NormalId.Front, "SHORT ROUTE / RISKY\nPASSES NEAR GUARDIAN", 18, Color3.fromRGB(255, 224, 160), Enum.Font.GothamBold)
-			local safeSign = worldPart(root, "SafeRouteSign", Vector3.new(8, 3, 0.4), at(lane, 40, 2, 168), Color3.fromRGB(35, 110, 76), Enum.Material.SmoothPlastic, false)
-			Build.surfaceText(safeSign, Enum.NormalId.Front, "LONGER ROUTE / SAFER\nWIDE DETOUR", 18, Color3.fromRGB(220, 255, 220), Enum.Font.GothamBold)
+			-- The red lane is a narrow near-direct sprint past the Skyline guardian. The green outer
+			-- fork moves laterally around the guardian, then follows the far-right edge back to camp.
+			-- Both the parts and the server's route classifier are generated from Config.ReturnRoutes.
+			local routeParts = {}
+			for routeId, route in pairs(Config.ReturnRoutes) do
+				if routeId == "risky" or routeId == "safe" then
+					for _, segment in ipairs(route.segments) do
+						local color = routeId == "risky" and Color3.fromRGB(221, 111, 68) or Color3.fromRGB(94, 190, 146)
+						local part = worldPart(root, segment.name, Vector3.new(segment.sizeX, 0.35, segment.sizeD), at(lane, segment.x, 0.35, segment.d) * CFrame.Angles(0, math.rad(segment.yaw or 0), 0), color, Enum.Material.WoodPlanks, true)
+						part:SetAttribute("ReturnRoute", routeId)
+						routeParts[segment.name] = part
+					end
+				end
+			end
+			lane.returnRouteParts = routeParts
+			local riskySign = worldPart(root, "RiskyRouteSign", Vector3.new(10, 3.4, 0.4), at(lane, 8, 2, 168), Color3.fromRGB(117, 52, 35), Enum.Material.SmoothPlastic, false)
+			Build.surfaceText(riskySign, Enum.NormalId.Front, "SHORT / RISKY\nGUARDIAN RUNS FASTER", 18, Color3.fromRGB(255, 224, 160), Enum.Font.GothamBold)
+			local safeSign = worldPart(root, "SafeRouteSign", Vector3.new(10, 3.4, 0.4), at(lane, 37, 2, 168), Color3.fromRGB(35, 110, 76), Enum.Material.SmoothPlastic, false)
+			Build.surfaceText(safeSign, Enum.NormalId.Front, "LONGER / SAFER\nGUARDIAN LOSES TRAIL", 18, Color3.fromRGB(220, 255, 220), Enum.Font.GothamBold)
 		end
 		local ringColor = id == "starter" and Color3.fromRGB(78, 118, 78) or (id == "bramble" and Color3.fromRGB(138, 99, 59) or Color3.fromRGB(76, 155, 160))
 		local platform = worldPart(nest, "NestRing", Vector3.new(spec.radius * 2, 0.5, spec.radius * 2), center * CFrame.new(0, 0.35, 0), ringColor, Enum.Material.Slate)
@@ -698,16 +707,17 @@ function CourseBuilder.buildStatic(lane)
 
 	-- Safe return gate, treadmill, and incubator plot are part of the shared camp.
 	-- The arch is the unmistakable end of the lantern route; its opening stays clear for a run-through.
+	local gateRoute = Config.ReturnRoutes.gate
 	for _, side in ipairs({ -1, 1 }) do
-		worldPart(root, "GatePost", Vector3.new(1.4, 9, 1.4), at(lane, 17 + side * 6, 4.5, -42), Color3.fromRGB(70, 176, 109), Enum.Material.Wood, false)
-		local cap = worldPart(root, "GateLantern", Vector3.new(2.2, 2.2, 2.2), at(lane, 17 + side * 6, 10, -42), Color3.fromRGB(91, 255, 158), Enum.Material.Neon, false)
+		worldPart(root, "GatePost", Vector3.new(1.4, 9, 1.4), at(lane, gateRoute.x + side * 6, 4.5, gateRoute.d), Color3.fromRGB(70, 176, 109), Enum.Material.Wood, false)
+		local cap = worldPart(root, "GateLantern", Vector3.new(2.2, 2.2, 2.2), at(lane, gateRoute.x + side * 6, 10, gateRoute.d), Color3.fromRGB(91, 255, 158), Enum.Material.Neon, false)
 		cap.Shape = Enum.PartType.Ball
 	end
-	worldPart(root, "GateArch", Vector3.new(14, 1.8, 1.4), at(lane, 17, 9, -42), Color3.fromRGB(91, 255, 158), Enum.Material.Wood, false)
-	local gate = worldPart(root, "SafeReturnGate", Vector3.new(12, 8, 1), at(lane, 17, 4, -42), Color3.fromRGB(66, 220, 155), Enum.Material.Neon, false)
+	worldPart(root, "GateArch", Vector3.new(14, 1.8, 1.4), at(lane, gateRoute.x, 9, gateRoute.d), Color3.fromRGB(91, 255, 158), Enum.Material.Wood, false)
+	local gate = worldPart(root, "SafeReturnGate", Vector3.new(12, 8, 1), at(lane, gateRoute.x, 4, gateRoute.d), Color3.fromRGB(66, 220, 155), Enum.Material.Neon, false)
 	gate.Transparency = 1
 	gate:SetAttribute("ExpeditionAction", "return")
-	local gateSign = worldPart(root, "SafeReturnSign", Vector3.new(10, 2.2, 0.5), at(lane, 17, 12, -42), Color3.fromRGB(17, 67, 54), Enum.Material.Wood, false)
+	local gateSign = worldPart(root, "SafeReturnSign", Vector3.new(10, 2.2, 0.5), at(lane, gateRoute.x, 12, gateRoute.d), Color3.fromRGB(17, 67, 54), Enum.Material.Wood, false)
 	Build.surfaceText(gateSign, Enum.NormalId.Front, "SAFE GATE", 28, Color3.fromRGB(225, 255, 235), Enum.Font.GothamBlack)
 	addPrompt(gate, "Bank Egg", "GREEN SAFE GATE", 0)
 

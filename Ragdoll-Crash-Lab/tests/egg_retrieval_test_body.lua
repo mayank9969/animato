@@ -24,8 +24,25 @@ local stationaryCaptureTime = starter.alertDelay + math.max(0, initialGuardianGa
 check("starter grace covers a 1.5s pickup-and-turn reaction", starter.alertDelay > pickupReaction)
 check("fresh base-speed carrier clears capture range on marked route", gateGap > starter.guardianRange)
 check("waiting carrier remains capturable in under 3 seconds", stationaryCaptureTime < 3)
-check("farther guardian retains its separate chase tuning", Config.Nests.items.farther.alertDelay == 0.6 and Config.Nests.items.farther.guardianSpeed == 16)
+check("Skyline guardian gives a readable warning and stays slower on the unmarked route", Config.Nests.items.farther.alertDelay == 1.8 and Config.Nests.items.farther.guardianSpeed == 12.5)
 check("new expedition upgrades are configured", table.find(Config.Upgrades.order, "power") ~= nil and table.find(Config.Upgrades.order, "luck") ~= nil)
+local petConfig = Config.PetDispenser
+local commonPet = petConfig.pets.conePup
+local totalPetWeight = 0
+local distinctPetRoles = {}
+for _, petId in ipairs(petConfig.order) do
+	local pet = petConfig.pets[petId]
+	totalPetWeight += pet.weight
+	distinctPetRoles[pet.perkType] = pet.roleLabel
+end
+check("common runner is attainable after at most four starter banks", petConfig.hatchCost <= Config.Nests.items.starter.eggValue * 4 and commonPet.weight >= 50)
+check("existing pets cover distinct runner, aim, and hatchery support roles", totalPetWeight == 100 and distinctPetRoles.speed == "Runner" and distinctPetRoles.luck == "Aim" and distinctPetRoles.hatch == "Hatch")
+local upgradesHaveTradeoffs = true
+for _, id in ipairs(Config.Upgrades.order) do
+	local upgrade = Config.Upgrades.items[id]
+	upgradesHaveTradeoffs = upgradesHaveTradeoffs and #upgrade.costs == Config.Upgrades.maxTier and type(upgrade.tradeoff) == "string" and #upgrade.tradeoff > 0
+end
+check("every existing upgrade tier has a configured price and disclosed trade-off", upgradesHaveTradeoffs)
 check("power settings change launch reach", LaunchMath.powerMultiplier(Config.Power.max) > LaunchMath.powerMultiplier(Config.Power.min))
 
 local spreadLow = LaunchMath.spreadRadius(175, 0, 0)
