@@ -13,6 +13,8 @@ local DataService = require(script.Parent.DataService)
 local LaneService = require(script.Parent.LaneService)
 local PlayerState = require(script.Parent.PlayerState)
 local CampService = require(script.Parent.CampService)
+local AssetVisuals = require(script.Parent.AssetVisuals)
+local GuardianTactics = require(CrashLab:WaitForChild("GuardianTactics"))
 
 local ExpeditionService = {}
 
@@ -267,8 +269,9 @@ local function resetNest(lane, nestId)
 	local nest = lane.nests and lane.nests[nestId]
 	if not nest then return end
 	nest.available = true
-	nest.egg.Transparency = 0
-	for _, detail in ipairs(nest.eggDetails or {}) do detail.Transparency = 0 end
+	nest.egg.Transparency = nest.eggVisual and 1 or 0
+	for _, detail in ipairs(nest.eggDetails or {}) do detail.Transparency = nest.eggVisual and 1 or 0 end
+	AssetVisuals.setVisible(nest.eggVisual, true)
 	nest.prompt.Enabled = true
 	if nest.pickupHint then nest.pickupHint.Enabled = true end
 	if nest.alert then nest.alert.Enabled = false end
@@ -315,6 +318,8 @@ local function bankCarried(player, lane)
 	exp.carried = {}
 	exp.newDiscoveries = {}
 	exp.routeChoice = nil
+	exp.guardianTactic = nil
+	exp.guardianNest = nil
 	exp.state = "Hub"
 	if player.Character then PlayerState.applyCharacter(player, player.Character) end
 	local coinsBefore = math.clamp(math.floor(tonumber(data.coins) or 0), 0, Config.Data.maxCoins)
@@ -341,6 +346,7 @@ local function clearChase(player, lane, reason)
 	exp.carried = {}
 	exp.newDiscoveries = {}
 	exp.routeChoice = nil
+	exp.guardianTactic = nil
 	exp.state = "Hub"
 	exp.guardianNest = nil
 	if player.Character then PlayerState.applyCharacter(player, player.Character) end
@@ -360,6 +366,7 @@ function ExpeditionService.resetForQA(player)
 	exp.carried = {}
 	exp.newDiscoveries = {}
 	exp.routeChoice = nil
+	exp.guardianTactic = nil
 	exp.state = "Hub"
 	exp.guardianNest = nil
 	for _, nestId in ipairs(Config.Nests.order) do resetNest(lane, nestId) end
@@ -399,6 +406,7 @@ function ExpeditionService.init()
 				if nest.pickupHint then nest.pickupHint.Enabled = false end
 				nest.egg.Transparency = 1
 				for _, detail in ipairs(nest.eggDetails or {}) do detail.Transparency = 1 end
+				AssetVisuals.setVisible(nest.eggVisual, false)
 				if nest.alert then
 					local alertText = nest.alert:FindFirstChild("AlertText")
 					if alertText then
@@ -412,6 +420,7 @@ function ExpeditionService.init()
 				exp.state = "Chased"
 				exp.chaseAt = os.clock() + nest.spec.alertDelay
 				exp.guardianNest = nestId
+				exp.guardianTactic = { phase = "idle", nextAt = exp.chaseAt + 1.4 }
 				profile.data.discoveredNests = profile.data.discoveredNests or {}
 				local newDiscovery = profile.data.discoveredNests[nestId] ~= true
 				if newDiscovery then
@@ -497,7 +506,15 @@ function ExpeditionService.init()
 							end
 						else
 							if alertText then
-								alertText.Text = "GUARDIAN CHASING!\nRUN TO SAFE GATE"
+								local tactic = exp.guardianTactic
+								if alertNest.spec.guardianAbility and tactic and tactic.phase == "windup" then
+									local pounceLeft = math.max(0, (tactic.windupUntil or now) - now)
+									alertText.Text = string.format("FOX POUNCE IN %.1fs\nDODGE SIDEWAYS", pounceLeft)
+								elseif alertNest.spec.guardianAbility and tactic and tactic.phase == "burst" then
+									alertText.Text = "FOX LEAP! KEEP MOVING"
+								else
+									alertText.Text = "GUARDIAN CHASING!\nRUN TO SAFE GATE"
+								end
 								local flash = 0.5 + 0.5 * math.sin(now * 13)
 								alertText.BackgroundColor3 = Color3.fromRGB(120, 28, 24):Lerp(Color3.fromRGB(255, 75, 44), flash)
 							end
@@ -525,9 +542,23 @@ function ExpeditionService.init()
 								break
 							elseif dist > 0.5 then
 							local chaseSpeed = ExpeditionService.guardianSpeed(nestId, exp.routeChoice)
-							local step = math.min(dist, chaseSpeed * dt)
-							local pos = body.Position + delta.Unit * step
+							local phase, tactic = GuardianTactics.step(nest.spec.guardianAbility, exp.guardianTactic, os.clock(), dist)
+							if nest.spec.guardianAbility then exp.guardianTactic = tactic end
+							local direction = delta.Unit
+							if phase == "windup" then
+								if not tactic.direction then tactic.direction = direction end
+								nest.guardian:PivotTo(CFrame.lookAt(body.Position, root.Position))
+							elseif phase == "burst" then
+								if not tactic.direction then tactic.direction = direction end
+								local leapDirection = tactic.direction
+								local step = chaseSpeed * (nest.spec.guardianAbility.burstMultiplier or 1) * dt
+								local pos = body.Position + leapDirection * step
+								nest.guardian:PivotTo(CFrame.lookAt(pos, pos + leapDirection))
+							else
+								local step = math.min(dist, chaseSpeed * dt)
+								local pos = body.Position + direction * step
 								nest.guardian:PivotTo(CFrame.lookAt(pos, root.Position))
+							end
 							end
 						end
 					end

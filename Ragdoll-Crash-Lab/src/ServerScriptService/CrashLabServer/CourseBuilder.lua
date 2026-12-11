@@ -13,6 +13,7 @@ local Config = require(CrashLab:WaitForChild("Config"))
 local LaunchMath = require(CrashLab:WaitForChild("LaunchMath"))
 local Build = require(script.Parent.Build)
 local ModelImport = require(script.Parent.ModelImport)
+local AssetVisuals = require(script.Parent.AssetVisuals)
 
 local C = Build.Colors
 local CourseBuilder = {}
@@ -274,6 +275,26 @@ function CourseBuilder.buildStatic(lane)
 		})
 	end
 
+	local function placePackVisual(parent, assetName, x, y, d, yaw)
+		local origin = at(lane, x, y, d) * CFrame.Angles(0, math.rad(yaw or 0), 0)
+		return AssetVisuals.place(parent, assetName, origin)
+	end
+
+	-- Optional models from the supplied asset pack add non-colliding scenery around
+	-- the existing course. The world builder's route, hitboxes and physics stay authoritative.
+	local assetScenery = Instance.new("Folder")
+	assetScenery.Name = "ImportedAssetScenery"
+	assetScenery.Parent = root
+	for _, prop in ipairs({
+		{ "RCL_Bush_Cover", -45, 0, 78, 0 },
+		{ "RCL_Bush_Cover", 45, 0, 89, 180 },
+		{ "RCL_Fern_Plant", -47, 0, 152, 0 },
+		{ "RCL_Fern_Plant", 47, 0, 174, 180 },
+		{ "RCL_Decor_GlowMushrooms", -43, 0, 184, 0 },
+	}) do
+		placePackVisual(assetScenery, prop[1], prop[2], prop[3], prop[4], prop[5])
+	end
+
 	-- A real, low-detail stone-and-timber courtyard frames the camp without closing the route to
 	-- either nest. The front wall has a broad central passage; the rear wall has a spawn-side entry.
 	-- Side walls sit outside the useful landing corridors, so they define the world rather than
@@ -372,21 +393,29 @@ function CourseBuilder.buildStatic(lane)
 
 	-- Restrained forest dressing frames the playable line rather than covering it: low rocks near
 	-- the path, tall trunks and layered crowns well outside each landing/escape corridor.
-	for _, tree in ipairs({
+	for treeIndex, tree in ipairs({
 		{ -58, 38, 18 }, { 58, 34, 20 }, { -62, 76, 24 }, { 62, 78, 20 },
 		{ -58, 112, 22 }, { 59, 119, 25 }, { -61, 152, 26 }, { 70, 160, 24 },
 		{ -45, 198, 21 }, { 60, 203, 26 }, { -70, 55, 17 }, { 74, 95, 18 },
 	}) do
 		local x, d, h = tree[1], tree[2], tree[3]
-		Build.upright(root, "PineTrunk", h, 2.4, at(lane, x, h / 2, d), Color3.fromRGB(92, 64, 43), Enum.Material.Wood, Build.decor())
-		for tier = 1, 3 do
-			local crown = Build.ball(root, "PineCrown", 1, at(lane, x, h * (0.52 + tier * 0.19), d), tier == 2 and Color3.fromRGB(50, 107, 68) or Color3.fromRGB(63, 129, 76), Enum.Material.Grass, Build.decor())
-			crown.Size = Vector3.new(7.5 - tier * 0.8, 7.5 - tier * 0.8, 7.5 - tier * 0.8)
+		local treeAsset = treeIndex % 3 == 0 and "RCL_Tree_Round" or "RCL_Tree_Pine"
+		local importedTree = AssetVisuals.place(assetScenery, treeAsset, at(lane, x, 0, d))
+		if not importedTree then
+			Build.upright(root, "PineTrunk", h, 2.4, at(lane, x, h / 2, d), Color3.fromRGB(92, 64, 43), Enum.Material.Wood, Build.decor())
+			for tier = 1, 3 do
+				local crown = Build.ball(root, "PineCrown", 1, at(lane, x, h * (0.52 + tier * 0.19), d), tier == 2 and Color3.fromRGB(50, 107, 68) or Color3.fromRGB(63, 129, 76), Enum.Material.Grass, Build.decor())
+				crown.Size = Vector3.new(7.5 - tier * 0.8, 7.5 - tier * 0.8, 7.5 - tier * 0.8)
+			end
 		end
 	end
-	for _, rock in ipairs({ { -36, 62 }, { 38, 64 }, { -42, 137 }, { 52, 132 }, { -43, 177 }, { 56, 184 } }) do
-		local boulder = Build.ball(root, "RidgeBoulder", 1, at(lane, rock[1], 2.2, rock[2]), Color3.fromRGB(103, 97, 83), Enum.Material.Slate, Build.decor())
-		boulder.Size = Vector3.new(8, 4.5, 6)
+	for rockIndex, rock in ipairs({ { -36, 62 }, { 38, 64 }, { -42, 137 }, { 52, 132 }, { -43, 177 }, { 56, 184 } }) do
+		local rockAsset = rockIndex % 3 == 1 and "RCL_Rock_Large" or "RCL_Rock_Medium"
+		local importedRock = AssetVisuals.place(assetScenery, rockAsset, at(lane, rock[1], 0, rock[2]))
+		if not importedRock then
+			local boulder = Build.ball(root, "RidgeBoulder", 1, at(lane, rock[1], 2.2, rock[2]), Color3.fromRGB(103, 97, 83), Enum.Material.Slate, Build.decor())
+			boulder.Size = Vector3.new(8, 4.5, 6)
+		end
 	end
 	-- Skyline's stone arch is off the playable landing oval and is visible from the cannon.
 	for _, side in ipairs({ -1, 1 }) do
@@ -504,11 +533,24 @@ function CourseBuilder.buildStatic(lane)
 			Build.surfaceText(riskySign, Enum.NormalId.Front, "SHORT / RISKY\nGUARDIAN RUNS FASTER", 18, Color3.fromRGB(255, 224, 160), Enum.Font.GothamBold)
 			local safeSign = worldPart(root, "SafeRouteSign", Vector3.new(10, 3.4, 0.4), at(lane, 37, 2, 168), Color3.fromRGB(35, 110, 76), Enum.Material.SmoothPlastic, false)
 			Build.surfaceText(safeSign, Enum.NormalId.Front, "LONGER / SAFER\nGUARDIAN LOSES TRAIL", 18, Color3.fromRGB(220, 255, 220), Enum.Font.GothamBold)
+			-- Optional green trail lamps mark the existing safe return fork; they are visual-only.
+			placePackVisual(assetScenery, "RCL_Route_Outer_LanternMarker", 31, 0, 151, 0)
+			placePackVisual(assetScenery, "RCL_Route_Outer_LanternMarker", 37, 0, 82, 0)
 		end
 		local ringColor = id == "starter" and Color3.fromRGB(78, 118, 78) or (id == "bramble" and Color3.fromRGB(138, 99, 59) or Color3.fromRGB(76, 155, 160))
 		local platform = worldPart(nest, "NestRing", Vector3.new(spec.radius * 2, 0.5, spec.radius * 2), center * CFrame.new(0, 0.35, 0), ringColor, Enum.Material.Slate)
 		platform.Shape = Enum.PartType.Cylinder
 		platform.CFrame = platform.CFrame * CFrame.Angles(0, 0, math.rad(90))
+		local nestRingAsset = ({
+			starter = "RCL_Nest_Twig_Ring",
+			bramble = "RCL_Nest_Stone_Ring",
+			farther = "RCL_Nest_Moss_Bowl",
+		})[id]
+		local importedNestRing = AssetVisuals.place(nest, nestRingAsset, center * CFrame.new(0, 0.6, 0))
+		if importedNestRing then
+			-- Keep the original collidable disk as the nest landing surface, but let the authored ring show.
+			platform.Transparency = 1
+		end
 		if id == "starter" then
 			local rim = worldPart(nest, "MossyEggRimGlow", Vector3.new(spec.radius * 2 + 2, 0.18, spec.radius * 2 + 2), center * CFrame.new(0, 0.72, 0), Color3.fromRGB(102, 244, 141), Enum.Material.Neon, false)
 			rim.Shape = Enum.PartType.Cylinder
@@ -551,6 +593,17 @@ function CourseBuilder.buildStatic(lane)
 		local egg = worldPart(nest, "Egg", Vector3.new(5, 6, 4.5), center * CFrame.new(0, 3.5, 0), eggColor, Enum.Material.SmoothPlastic, false)
 		egg.Shape = Enum.PartType.Ball
 		egg:SetAttribute("NestId", id)
+		local eggAssetName = ({
+			starter = "RCL_Egg_MossyPatch",
+			bramble = "RCL_Egg_BrassStitched",
+			farther = "RCL_Egg_GlowRibbed",
+		})[id]
+		local importedEgg = AssetVisuals.place(nest, eggAssetName, center * CFrame.new(0, 0.6, 0))
+		if importedEgg then
+			-- The invisible anchor retains the existing pickup prompt and server-owned egg state.
+			egg.Transparency = 1
+			egg.CastShadow = false
+		end
 		local eggFleckColor = id == "starter" and Color3.fromRGB(255, 226, 135) or (id == "bramble" and Color3.fromRGB(255, 237, 191) or Color3.fromRGB(220, 245, 255))
 		local eggDetails = {}
 		for detailIndex, detail in ipairs({
@@ -562,6 +615,7 @@ function CourseBuilder.buildStatic(lane)
 			local fleck = Build.ball(nest, "EggShellFleck", 1, egg.CFrame * CFrame.new(detail[1], detail[2], detail[3]), eggFleckColor, Enum.Material.SmoothPlastic, Build.decor())
 			fleck.Name = "EggShellFleck_" .. detailIndex
 			fleck.Size = Vector3.new(detail[4], detail[4] * 0.72, 0.16)
+			if importedEgg then fleck.Transparency = 1 end
 			table.insert(eggDetails, fleck)
 		end
 		local prompt = addPrompt(egg, "Pick Up", spec.eggName, 0.25)
@@ -704,7 +758,7 @@ function CourseBuilder.buildStatic(lane)
 		alertText.Parent = alertGui
 		local sign = worldPart(nest, "NestSign", Vector3.new(12, 3, 0.5), center * CFrame.new(0, 5, spec.radius - 2), Color3.fromRGB(25, 46, 69), Enum.Material.SmoothPlastic, false)
 		Build.surfaceText(sign, Enum.NormalId.Front, string.format("%s | %s\nDIST %d ST | SAFE BANK +%d\nHATCHERY %d COINS/MIN\n%s RISK | %.1fs HEAD START", string.upper(spec.name), string.upper(spec.eggName), spec.d, spec.eggValue, spec.coinRate * 60, spec.danger, spec.alertDelay), 22, Color3.new(1,1,1), Enum.Font.GothamBold)
-		lane.nests[id] = { model = nest, egg = egg, eggDetails = eggDetails, prompt = prompt, pickupHint = pickupHint, guardian = guardian, alert = alertGui, spec = spec, available = true }
+		lane.nests[id] = { model = nest, egg = egg, eggVisual = importedEgg, nestRingVisual = importedNestRing, eggDetails = eggDetails, prompt = prompt, pickupHint = pickupHint, guardian = guardian, alert = alertGui, spec = spec, available = true }
 	end
 
 	-- Safe return gate, treadmill, and incubator plot are part of the shared camp.

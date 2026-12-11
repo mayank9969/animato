@@ -256,6 +256,15 @@ Config.Nests = {
 			guardianSpeed = 14,
 			guardianRange = 5.8,
 			alertDelay = 1.2,
+			guardianAbility = {
+				id = "pounce",
+				triggerDistance = 30,
+				cancelDistance = 44,
+				windupSeconds = 0.65,
+				burstSeconds = 0.55,
+				cooldownSeconds = 4.5,
+				burstMultiplier = 1.65,
+			},
 		},
 		farther = {
 			id = "farther",
