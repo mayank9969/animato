@@ -1,0 +1,4218 @@
+{
+ "units": "studs",
+ "origin": "hub centre; walking surface y=0; front -Z; launch lane runs toward -Z",
+ "instances": [
+  {
+   "id": 1,
+   "module": "RCL_Hub_FloorTile_16x16",
+   "area": "hub",
+   "position": [
+    -32,
+    0,
+    -32
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 2,
+   "module": "RCL_Hub_FloorTile_16x16",
+   "area": "hub",
+   "position": [
+    -32,
+    0,
+    -16
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 3,
+   "module": "RCL_Hub_FloorTile_16x16",
+   "area": "hub",
+   "position": [
+    -32,
+    0,
+    0
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 4,
+   "module": "RCL_Hub_FloorTile_16x16",
+   "area": "hub",
+   "position": [
+    -32,
+    0,
+    16
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 5,
+   "module": "RCL_Hub_FloorTile_16x16",
+   "area": "hub",
+   "position": [
+    -32,
+    0,
+    32
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 6,
+   "module": "RCL_Hub_FloorTile_16x16",
+   "area": "hub",
+   "position": [
+    -16,
+    0,
+    -32
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 7,
+   "module": "RCL_Hub_FloorTile_16x16",
+   "area": "hub",
+   "position": [
+    -16,
+    0,
+    -16
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 8,
+   "module": "RCL_Hub_FloorTile_16x16",
+   "area": "hub",
+   "position": [
+    -16,
+    0,
+    0
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 9,
+   "module": "RCL_Hub_FloorTile_16x16",
+   "area": "hub",
+   "position": [
+    -16,
+    0,
+    16
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 10,
+   "module": "RCL_Hub_FloorTile_16x16",
+   "area": "hub",
+   "position": [
+    -16,
+    0,
+    32
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 11,
+   "module": "RCL_Hub_FloorTile_16x16",
+   "area": "hub",
+   "position": [
+    0,
+    0,
+    -32
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 12,
+   "module": "RCL_Hub_FloorTile_16x16",
+   "area": "hub",
+   "position": [
+    0,
+    0,
+    -16
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 13,
+   "module": "RCL_Hub_FloorTile_16x16",
+   "area": "hub",
+   "position": [
+    0,
+    0,
+    0
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 14,
+   "module": "RCL_Hub_FloorTile_16x16",
+   "area": "hub",
+   "position": [
+    0,
+    0,
+    16
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 15,
+   "module": "RCL_Hub_FloorTile_16x16",
+   "area": "hub",
+   "position": [
+    0,
+    0,
+    32
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 16,
+   "module": "RCL_Hub_FloorTile_16x16",
+   "area": "hub",
+   "position": [
+    16,
+    0,
+    -32
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 17,
+   "module": "RCL_Hub_FloorTile_16x16",
+   "area": "hub",
+   "position": [
+    16,
+    0,
+    -16
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 18,
+   "module": "RCL_Hub_FloorTile_16x16",
+   "area": "hub",
+   "position": [
+    16,
+    0,
+    0
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 19,
+   "module": "RCL_Hub_FloorTile_16x16",
+   "area": "hub",
+   "position": [
+    16,
+    0,
+    16
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 20,
+   "module": "RCL_Hub_FloorTile_16x16",
+   "area": "hub",
+   "position": [
+    16,
+    0,
+    32
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 21,
+   "module": "RCL_Hub_FloorTile_16x16",
+   "area": "hub",
+   "position": [
+    32,
+    0,
+    -32
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 22,
+   "module": "RCL_Hub_FloorTile_16x16",
+   "area": "hub",
+   "position": [
+    32,
+    0,
+    -16
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 23,
+   "module": "RCL_Hub_FloorTile_16x16",
+   "area": "hub",
+   "position": [
+    32,
+    0,
+    0
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 24,
+   "module": "RCL_Hub_FloorTile_16x16",
+   "area": "hub",
+   "position": [
+    32,
+    0,
+    16
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 25,
+   "module": "RCL_Hub_FloorTile_16x16",
+   "area": "hub",
+   "position": [
+    32,
+    0,
+    32
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 26,
+   "module": "RCL_Hub_PaddedWall_16x10",
+   "area": "hub",
+   "position": [
+    -32,
+    0,
+    40
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 27,
+   "module": "RCL_Hub_PaddedWall_16x10",
+   "area": "hub",
+   "position": [
+    -16,
+    0,
+    40
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 28,
+   "module": "RCL_Hub_PaddedWall_16x10",
+   "area": "hub",
+   "position": [
+    0,
+    0,
+    40
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 29,
+   "module": "RCL_Hub_PaddedWall_16x10",
+   "area": "hub",
+   "position": [
+    16,
+    0,
+    40
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 30,
+   "module": "RCL_Hub_PaddedWall_16x10",
+   "area": "hub",
+   "position": [
+    32,
+    0,
+    40
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 31,
+   "module": "RCL_Hub_PaddedWall_16x10",
+   "area": "hub",
+   "position": [
+    40,
+    0,
+    -32
+   ],
+   "rotationY": 90
+  },
+  {
+   "id": 32,
+   "module": "RCL_Hub_PaddedWall_16x10",
+   "area": "hub",
+   "position": [
+    -40,
+    0,
+    -32
+   ],
+   "rotationY": -90
+  },
+  {
+   "id": 33,
+   "module": "RCL_Hub_PaddedWall_16x10",
+   "area": "hub",
+   "position": [
+    40,
+    0,
+    -16
+   ],
+   "rotationY": 90
+  },
+  {
+   "id": 34,
+   "module": "RCL_Hub_PaddedWall_16x10",
+   "area": "hub",
+   "position": [
+    -40,
+    0,
+    -16
+   ],
+   "rotationY": -90
+  },
+  {
+   "id": 35,
+   "module": "RCL_Hub_PaddedWall_16x10",
+   "area": "hub",
+   "position": [
+    40,
+    0,
+    16
+   ],
+   "rotationY": 90
+  },
+  {
+   "id": 36,
+   "module": "RCL_Hub_PaddedWall_16x10",
+   "area": "hub",
+   "position": [
+    -40,
+    0,
+    16
+   ],
+   "rotationY": -90
+  },
+  {
+   "id": 37,
+   "module": "RCL_Hub_PaddedWall_16x10",
+   "area": "hub",
+   "position": [
+    40,
+    0,
+    32
+   ],
+   "rotationY": 90
+  },
+  {
+   "id": 38,
+   "module": "RCL_Hub_PaddedWall_16x10",
+   "area": "hub",
+   "position": [
+    -40,
+    0,
+    32
+   ],
+   "rotationY": -90
+  },
+  {
+   "id": 39,
+   "module": "RCL_Hub_PaddedWall_16x10",
+   "area": "hub",
+   "position": [
+    -32,
+    0,
+    -40
+   ],
+   "rotationY": 180
+  },
+  {
+   "id": 40,
+   "module": "RCL_Hub_PaddedWall_16x10",
+   "area": "hub",
+   "position": [
+    -16,
+    0,
+    -40
+   ],
+   "rotationY": 180
+  },
+  {
+   "id": 41,
+   "module": "RCL_Hub_PaddedWall_16x10",
+   "area": "hub",
+   "position": [
+    16,
+    0,
+    -40
+   ],
+   "rotationY": 180
+  },
+  {
+   "id": 42,
+   "module": "RCL_Hub_Door_Workshop_12x12",
+   "area": "hub",
+   "position": [
+    -40,
+    0,
+    0
+   ],
+   "rotationY": -90
+  },
+  {
+   "id": 43,
+   "module": "RCL_Hub_PaddedWall_Post_2x10",
+   "area": "hub",
+   "position": [
+    -40,
+    0,
+    -40
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 44,
+   "module": "RCL_Hub_PaddedWall_Post_2x10",
+   "area": "hub",
+   "position": [
+    40,
+    0,
+    -40
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 45,
+   "module": "RCL_Hub_PaddedWall_Post_2x10",
+   "area": "hub",
+   "position": [
+    -40,
+    0,
+    40
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 46,
+   "module": "RCL_Hub_PaddedWall_Post_2x10",
+   "area": "hub",
+   "position": [
+    40,
+    0,
+    40
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 47,
+   "module": "RCL_Hub_PaddedWall_Post_2x10",
+   "area": "hub",
+   "position": [
+    -8,
+    0,
+    -40
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 48,
+   "module": "RCL_Hub_PaddedWall_Post_2x10",
+   "area": "hub",
+   "position": [
+    24,
+    0,
+    -40
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 49,
+   "module": "RCL_Hub_PaddedWall_Post_2x10",
+   "area": "hub",
+   "position": [
+    40,
+    0,
+    8
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 50,
+   "module": "RCL_Hub_Pillar_Steel_12",
+   "area": "hub",
+   "position": [
+    -24,
+    0,
+    -24
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 51,
+   "module": "RCL_Hub_Pillar_Steel_12",
+   "area": "hub",
+   "position": [
+    24,
+    0,
+    -24
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 52,
+   "module": "RCL_Hub_Pillar_Steel_12",
+   "area": "hub",
+   "position": [
+    -24,
+    0,
+    24
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 53,
+   "module": "RCL_Hub_Pillar_Steel_12",
+   "area": "hub",
+   "position": [
+    24,
+    0,
+    24
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 54,
+   "module": "RCL_Hub_Beam_16",
+   "area": "hub",
+   "position": [
+    -16,
+    9,
+    -24
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 55,
+   "module": "RCL_Hub_Beam_16",
+   "area": "hub",
+   "position": [
+    -16,
+    9,
+    24
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 56,
+   "module": "RCL_Hub_Beam_16",
+   "area": "hub",
+   "position": [
+    0,
+    9,
+    -24
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 57,
+   "module": "RCL_Hub_Beam_16",
+   "area": "hub",
+   "position": [
+    0,
+    9,
+    24
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 58,
+   "module": "RCL_Hub_Beam_16",
+   "area": "hub",
+   "position": [
+    16,
+    9,
+    -24
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 59,
+   "module": "RCL_Hub_Beam_16",
+   "area": "hub",
+   "position": [
+    16,
+    9,
+    24
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 60,
+   "module": "RCL_Hub_Platform_12x12",
+   "area": "hub",
+   "position": [
+    24,
+    0,
+    26
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 61,
+   "module": "RCL_Sign_Hub_Hatchery",
+   "area": "hub",
+   "position": [
+    -22,
+    0,
+    34
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 62,
+   "module": "RCL_Sign_Hub_Upgrades",
+   "area": "hub",
+   "position": [
+    0,
+    0,
+    34
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 63,
+   "module": "RCL_Sign_Hub_Launch",
+   "area": "hub",
+   "position": [
+    -14,
+    0,
+    -33
+   ],
+   "rotationY": 180
+  },
+  {
+   "id": 64,
+   "module": "RCL_Hub_Decor_CrateStack",
+   "area": "hub",
+   "position": [
+    -34,
+    0,
+    34
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 65,
+   "module": "RCL_Hub_Decor_CrateStack",
+   "area": "hub",
+   "position": [
+    -28,
+    0,
+    35
+   ],
+   "rotationY": 15
+  },
+  {
+   "id": 66,
+   "module": "RCL_Hub_Decor_ToolBench",
+   "area": "hub",
+   "position": [
+    34,
+    0,
+    37
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 67,
+   "module": "RCL_Hub_Decor_PaddedBumper",
+   "area": "hub",
+   "position": [
+    18,
+    0,
+    -36
+   ],
+   "rotationY": 180
+  },
+  {
+   "id": 68,
+   "module": "RCL_Hub_Decor_PaddedBumper",
+   "area": "hub",
+   "position": [
+    -20,
+    0,
+    -36
+   ],
+   "rotationY": 180
+  },
+  {
+   "id": 69,
+   "module": "RCL_Hub_Decor_HangLamp",
+   "area": "hub",
+   "position": [
+    -14,
+    5,
+    6
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 70,
+   "module": "RCL_Hub_Decor_HangLamp",
+   "area": "hub",
+   "position": [
+    14,
+    5,
+    6
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 71,
+   "module": "RCL_Hub_Decor_GearPlaque",
+   "area": "hub",
+   "position": [
+    -10,
+    3.5,
+    39.1
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 72,
+   "module": "RCL_Hub_Decor_CableReel",
+   "area": "hub",
+   "position": [
+    36,
+    0,
+    -30
+   ],
+   "rotationY": 20
+  },
+  {
+   "id": 73,
+   "module": "RCL_Cannon_Station",
+   "area": "cannon",
+   "position": [
+    0,
+    0,
+    -26
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 74,
+   "module": "RCL_Hub_FloorTile_16x16",
+   "area": "hatchery",
+   "position": [
+    -80,
+    0,
+    -8
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 75,
+   "module": "RCL_Hub_FloorTile_16x16",
+   "area": "hatchery",
+   "position": [
+    -80,
+    0,
+    8
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 76,
+   "module": "RCL_Hub_FloorTile_16x16",
+   "area": "hatchery",
+   "position": [
+    -64,
+    0,
+    -8
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 77,
+   "module": "RCL_Hub_FloorTile_16x16",
+   "area": "hatchery",
+   "position": [
+    -64,
+    0,
+    8
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 78,
+   "module": "RCL_Hub_FloorTile_16x16",
+   "area": "hatchery",
+   "position": [
+    -48,
+    0,
+    -8
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 79,
+   "module": "RCL_Hub_FloorTile_16x16",
+   "area": "hatchery",
+   "position": [
+    -48,
+    0,
+    8
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 80,
+   "module": "RCL_Hub_PaddedWall_16x10",
+   "area": "hatchery",
+   "position": [
+    -80,
+    0,
+    16
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 81,
+   "module": "RCL_Hub_PaddedWall_16x10",
+   "area": "hatchery",
+   "position": [
+    -80,
+    0,
+    -16
+   ],
+   "rotationY": 180
+  },
+  {
+   "id": 82,
+   "module": "RCL_Hub_PaddedWall_16x10",
+   "area": "hatchery",
+   "position": [
+    -64,
+    0,
+    16
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 83,
+   "module": "RCL_Hub_PaddedWall_16x10",
+   "area": "hatchery",
+   "position": [
+    -64,
+    0,
+    -16
+   ],
+   "rotationY": 180
+  },
+  {
+   "id": 84,
+   "module": "RCL_Hub_PaddedWall_16x10",
+   "area": "hatchery",
+   "position": [
+    -48,
+    0,
+    16
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 85,
+   "module": "RCL_Hub_PaddedWall_16x10",
+   "area": "hatchery",
+   "position": [
+    -48,
+    0,
+    -16
+   ],
+   "rotationY": 180
+  },
+  {
+   "id": 86,
+   "module": "RCL_Hub_PaddedWall_16x10",
+   "area": "hatchery",
+   "position": [
+    -88,
+    0,
+    -8
+   ],
+   "rotationY": -90
+  },
+  {
+   "id": 87,
+   "module": "RCL_Hub_PaddedWall_16x10",
+   "area": "hatchery",
+   "position": [
+    -88,
+    0,
+    8
+   ],
+   "rotationY": -90
+  },
+  {
+   "id": 88,
+   "module": "RCL_Hub_PaddedWall_Post_2x10",
+   "area": "hatchery",
+   "position": [
+    -88,
+    0,
+    -16
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 89,
+   "module": "RCL_Hub_PaddedWall_Post_2x10",
+   "area": "hatchery",
+   "position": [
+    -88,
+    0,
+    16
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 90,
+   "module": "RCL_Hatchery_Incubator",
+   "area": "hatchery",
+   "position": [
+    -70,
+    0,
+    0
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 91,
+   "module": "RCL_Hatchery_EggDisplayStand",
+   "area": "hatchery",
+   "position": [
+    -56,
+    0,
+    -9
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 92,
+   "module": "RCL_Hatchery_EggDisplayStand",
+   "area": "hatchery",
+   "position": [
+    -56,
+    0,
+    9
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 93,
+   "module": "RCL_Hatchery_EggDisplayStand",
+   "area": "hatchery",
+   "position": [
+    -84,
+    0,
+    0
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 94,
+   "module": "RCL_Hatchery_Shelf_8x7",
+   "area": "hatchery",
+   "position": [
+    -80,
+    0,
+    13.6
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 95,
+   "module": "RCL_Hatchery_Shelf_8x7",
+   "area": "hatchery",
+   "position": [
+    -66,
+    0,
+    13.6
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 96,
+   "module": "RCL_Hatchery_Workbench_8x3",
+   "area": "hatchery",
+   "position": [
+    -66,
+    0,
+    -13.8
+   ],
+   "rotationY": 180
+  },
+  {
+   "id": 97,
+   "module": "RCL_Hatchery_HeatLampRack",
+   "area": "hatchery",
+   "position": [
+    -84,
+    0,
+    -10
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 98,
+   "module": "RCL_Hatchery_NestBox_Warmer",
+   "area": "hatchery",
+   "position": [
+    -50,
+    0,
+    12
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 99,
+   "module": "RCL_Lane_FloorSection_16x16",
+   "area": "lane",
+   "position": [
+    0,
+    0,
+    -48
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 100,
+   "module": "RCL_Lane_SideRail_16",
+   "area": "lane",
+   "position": [
+    -9.4,
+    0,
+    -48
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 101,
+   "module": "RCL_Lane_SideRail_16",
+   "area": "lane",
+   "position": [
+    9.4,
+    0,
+    -48
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 102,
+   "module": "RCL_Lane_Chevron_Floor",
+   "area": "lane",
+   "position": [
+    0,
+    0,
+    -43
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 103,
+   "module": "RCL_Lane_FloorSection_16x16",
+   "area": "lane",
+   "position": [
+    0,
+    0,
+    -64
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 104,
+   "module": "RCL_Lane_SideRail_16",
+   "area": "lane",
+   "position": [
+    -9.4,
+    0,
+    -64
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 105,
+   "module": "RCL_Lane_SideRail_16",
+   "area": "lane",
+   "position": [
+    9.4,
+    0,
+    -64
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 106,
+   "module": "RCL_Lane_FloorSection_16x16",
+   "area": "lane",
+   "position": [
+    0,
+    0,
+    -80
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 107,
+   "module": "RCL_Lane_SideRail_16",
+   "area": "lane",
+   "position": [
+    -9.4,
+    0,
+    -80
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 108,
+   "module": "RCL_Lane_SideRail_16",
+   "area": "lane",
+   "position": [
+    9.4,
+    0,
+    -80
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 109,
+   "module": "RCL_Lane_Chevron_Floor",
+   "area": "lane",
+   "position": [
+    0,
+    0,
+    -75
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 110,
+   "module": "RCL_Lane_FloorSection_16x16",
+   "area": "lane",
+   "position": [
+    0,
+    0,
+    -96
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 111,
+   "module": "RCL_Lane_SideRail_16",
+   "area": "lane",
+   "position": [
+    -9.4,
+    0,
+    -96
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 112,
+   "module": "RCL_Lane_SideRail_16",
+   "area": "lane",
+   "position": [
+    9.4,
+    0,
+    -96
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 113,
+   "module": "RCL_Lane_FloorSection_16x16",
+   "area": "lane",
+   "position": [
+    0,
+    0,
+    -112
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 114,
+   "module": "RCL_Lane_SideRail_16",
+   "area": "lane",
+   "position": [
+    -9.4,
+    0,
+    -112
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 115,
+   "module": "RCL_Lane_SideRail_16",
+   "area": "lane",
+   "position": [
+    9.4,
+    0,
+    -112
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 116,
+   "module": "RCL_Lane_Chevron_Floor",
+   "area": "lane",
+   "position": [
+    0,
+    0,
+    -107
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 117,
+   "module": "RCL_Lane_FloorSection_16x16",
+   "area": "lane",
+   "position": [
+    0,
+    0,
+    -128
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 118,
+   "module": "RCL_Lane_SideRail_16",
+   "area": "lane",
+   "position": [
+    -9.4,
+    0,
+    -128
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 119,
+   "module": "RCL_Lane_SideRail_16",
+   "area": "lane",
+   "position": [
+    9.4,
+    0,
+    -128
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 120,
+   "module": "RCL_Lane_FloorSection_16x16",
+   "area": "lane",
+   "position": [
+    0,
+    0,
+    -144
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 121,
+   "module": "RCL_Lane_SideRail_16",
+   "area": "lane",
+   "position": [
+    -9.4,
+    0,
+    -144
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 122,
+   "module": "RCL_Lane_SideRail_16",
+   "area": "lane",
+   "position": [
+    9.4,
+    0,
+    -144
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 123,
+   "module": "RCL_Lane_Chevron_Floor",
+   "area": "lane",
+   "position": [
+    0,
+    0,
+    -139
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 124,
+   "module": "RCL_Lane_FloorSection_16x16",
+   "area": "lane",
+   "position": [
+    0,
+    0,
+    -160
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 125,
+   "module": "RCL_Lane_SideRail_16",
+   "area": "lane",
+   "position": [
+    -9.4,
+    0,
+    -160
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 126,
+   "module": "RCL_Lane_SideRail_16",
+   "area": "lane",
+   "position": [
+    9.4,
+    0,
+    -160
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 127,
+   "module": "RCL_Lane_FloorSection_16x16",
+   "area": "lane",
+   "position": [
+    0,
+    0,
+    -176
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 128,
+   "module": "RCL_Lane_SideRail_16",
+   "area": "lane",
+   "position": [
+    -9.4,
+    0,
+    -176
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 129,
+   "module": "RCL_Lane_SideRail_16",
+   "area": "lane",
+   "position": [
+    9.4,
+    0,
+    -176
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 130,
+   "module": "RCL_Lane_Chevron_Floor",
+   "area": "lane",
+   "position": [
+    0,
+    0,
+    -171
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 131,
+   "module": "RCL_Lane_FloorSection_16x16",
+   "area": "lane",
+   "position": [
+    0,
+    0,
+    -192
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 132,
+   "module": "RCL_Lane_SideRail_16",
+   "area": "lane",
+   "position": [
+    -9.4,
+    0,
+    -192
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 133,
+   "module": "RCL_Lane_SideRail_16",
+   "area": "lane",
+   "position": [
+    9.4,
+    0,
+    -192
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 134,
+   "module": "RCL_Lane_FloorSection_16x16",
+   "area": "lane",
+   "position": [
+    0,
+    0,
+    -208
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 135,
+   "module": "RCL_Lane_SideRail_16",
+   "area": "lane",
+   "position": [
+    -9.4,
+    0,
+    -208
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 136,
+   "module": "RCL_Lane_SideRail_16",
+   "area": "lane",
+   "position": [
+    9.4,
+    0,
+    -208
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 137,
+   "module": "RCL_Lane_Chevron_Floor",
+   "area": "lane",
+   "position": [
+    0,
+    0,
+    -203
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 138,
+   "module": "RCL_Lane_DistanceMarker_25",
+   "area": "lane",
+   "position": [
+    -12.4,
+    0,
+    -51
+   ],
+   "rotationY": 180
+  },
+  {
+   "id": 139,
+   "module": "RCL_Lane_DistanceMarker_25",
+   "area": "lane",
+   "position": [
+    12.4,
+    0,
+    -51
+   ],
+   "rotationY": 180
+  },
+  {
+   "id": 140,
+   "module": "RCL_Lane_DistanceMarker_50",
+   "area": "lane",
+   "position": [
+    -12.4,
+    0,
+    -76
+   ],
+   "rotationY": 180
+  },
+  {
+   "id": 141,
+   "module": "RCL_Lane_DistanceMarker_50",
+   "area": "lane",
+   "position": [
+    12.4,
+    0,
+    -76
+   ],
+   "rotationY": 180
+  },
+  {
+   "id": 142,
+   "module": "RCL_Lane_DistanceMarker_100",
+   "area": "lane",
+   "position": [
+    -12.4,
+    0,
+    -126
+   ],
+   "rotationY": 180
+  },
+  {
+   "id": 143,
+   "module": "RCL_Lane_DistanceMarker_100",
+   "area": "lane",
+   "position": [
+    12.4,
+    0,
+    -126
+   ],
+   "rotationY": 180
+  },
+  {
+   "id": 144,
+   "module": "RCL_Lane_DistanceMarker_150",
+   "area": "lane",
+   "position": [
+    -12.4,
+    0,
+    -176
+   ],
+   "rotationY": 180
+  },
+  {
+   "id": 145,
+   "module": "RCL_Lane_DistanceMarker_150",
+   "area": "lane",
+   "position": [
+    12.4,
+    0,
+    -176
+   ],
+   "rotationY": 180
+  },
+  {
+   "id": 146,
+   "module": "RCL_Lane_LandingZone_Pad_32x32",
+   "area": "lane",
+   "position": [
+    0,
+    0,
+    -232
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 147,
+   "module": "RCL_Terrain_NestPlateau_80",
+   "area": "nest",
+   "position": [
+    20,
+    0,
+    -290
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 148,
+   "module": "RCL_Nest_Twig_Ring",
+   "area": "nest",
+   "position": [
+    0,
+    0,
+    -300
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 149,
+   "module": "RCL_Nest_Moss_Bowl",
+   "area": "nest",
+   "position": [
+    30,
+    0,
+    -274
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 150,
+   "module": "RCL_Nest_Stone_Ring",
+   "area": "nest",
+   "position": [
+    44,
+    0,
+    -300
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 151,
+   "module": "RCL_Nest_Log_Hollow",
+   "area": "nest",
+   "position": [
+    12,
+    0,
+    -322
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 152,
+   "module": "RCL_Nest_Twig_Ring",
+   "area": "nest",
+   "position": [
+    28,
+    0,
+    -314
+   ],
+   "rotationY": 40
+  },
+  {
+   "id": 153,
+   "module": "RCL_Sign_Nest_Near",
+   "area": "nest",
+   "position": [
+    36,
+    0,
+    -266
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 154,
+   "module": "RCL_Sign_Nest_Mid",
+   "area": "nest",
+   "position": [
+    4,
+    0,
+    -290
+   ],
+   "rotationY": 90
+  },
+  {
+   "id": 155,
+   "module": "RCL_Sign_Nest_Far",
+   "area": "nest",
+   "position": [
+    18,
+    0,
+    -330
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 156,
+   "module": "RCL_Cover_LogBarrier_8",
+   "area": "nest",
+   "position": [
+    16,
+    0,
+    -284
+   ],
+   "rotationY": 20
+  },
+  {
+   "id": 157,
+   "module": "RCL_Cover_LogBarrier_8",
+   "area": "nest",
+   "position": [
+    38,
+    0,
+    -288
+   ],
+   "rotationY": 100
+  },
+  {
+   "id": 158,
+   "module": "RCL_Cover_StoneWall_8",
+   "area": "nest",
+   "position": [
+    24,
+    0,
+    -300
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 159,
+   "module": "RCL_Cover_StoneWall_8",
+   "area": "nest",
+   "position": [
+    -6,
+    0,
+    -314
+   ],
+   "rotationY": 60
+  },
+  {
+   "id": 160,
+   "module": "RCL_Bush_Cover",
+   "area": "nest",
+   "position": [
+    -6,
+    0,
+    -278
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 161,
+   "module": "RCL_Bush_Cover",
+   "area": "nest",
+   "position": [
+    42,
+    0,
+    -318
+   ],
+   "rotationY": 70
+  },
+  {
+   "id": 162,
+   "module": "RCL_Bush_Cover",
+   "area": "nest",
+   "position": [
+    52,
+    0,
+    -276
+   ],
+   "rotationY": 140
+  },
+  {
+   "id": 163,
+   "module": "RCL_Bush_Cover",
+   "area": "nest",
+   "position": [
+    -2,
+    0,
+    -332
+   ],
+   "rotationY": 210
+  },
+  {
+   "id": 164,
+   "module": "RCL_Tree_Round",
+   "area": "nest",
+   "position": [
+    -18,
+    0,
+    -300
+   ],
+   "rotationY": -126
+  },
+  {
+   "id": 165,
+   "module": "RCL_Tree_Pine",
+   "area": "nest",
+   "position": [
+    -10,
+    0,
+    -322
+   ],
+   "rotationY": -70
+  },
+  {
+   "id": 166,
+   "module": "RCL_Tree_Pine",
+   "area": "nest",
+   "position": [
+    56,
+    0,
+    -322
+   ],
+   "rotationY": 392
+  },
+  {
+   "id": 167,
+   "module": "RCL_Tree_Round",
+   "area": "nest",
+   "position": [
+    58,
+    0,
+    -284
+   ],
+   "rotationY": 406
+  },
+  {
+   "id": 168,
+   "module": "RCL_Tree_Pine",
+   "area": "nest",
+   "position": [
+    30,
+    0,
+    -332
+   ],
+   "rotationY": 210
+  },
+  {
+   "id": 169,
+   "module": "RCL_Tree_Round",
+   "area": "nest",
+   "position": [
+    -14,
+    0,
+    -270
+   ],
+   "rotationY": -98
+  },
+  {
+   "id": 170,
+   "module": "RCL_Tree_Round",
+   "area": "nest",
+   "position": [
+    4,
+    0,
+    -336
+   ],
+   "rotationY": 28
+  },
+  {
+   "id": 171,
+   "module": "RCL_Rock_Small",
+   "area": "nest",
+   "position": [
+    12,
+    0,
+    -300
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 172,
+   "module": "RCL_Rock_Medium",
+   "area": "nest",
+   "position": [
+    -4,
+    0,
+    -292
+   ],
+   "rotationY": 47
+  },
+  {
+   "id": 173,
+   "module": "RCL_Rock_Large",
+   "area": "nest",
+   "position": [
+    48,
+    0,
+    -282
+   ],
+   "rotationY": 94
+  },
+  {
+   "id": 174,
+   "module": "RCL_Rock_Small",
+   "area": "nest",
+   "position": [
+    22,
+    0,
+    -274
+   ],
+   "rotationY": 141
+  },
+  {
+   "id": 175,
+   "module": "RCL_Rock_Medium",
+   "area": "nest",
+   "position": [
+    36,
+    0,
+    -326
+   ],
+   "rotationY": 188
+  },
+  {
+   "id": 176,
+   "module": "RCL_Rock_Small",
+   "area": "nest",
+   "position": [
+    58,
+    0,
+    -300
+   ],
+   "rotationY": 235
+  },
+  {
+   "id": 177,
+   "module": "RCL_Rock_Slab",
+   "area": "nest",
+   "position": [
+    -2,
+    0,
+    -276
+   ],
+   "rotationY": 282
+  },
+  {
+   "id": 178,
+   "module": "RCL_Rock_Slab",
+   "area": "nest",
+   "position": [
+    20,
+    0,
+    -306
+   ],
+   "rotationY": 329
+  },
+  {
+   "id": 179,
+   "module": "RCL_Decor_GlowMushrooms",
+   "area": "nest",
+   "position": [
+    8,
+    0,
+    -310
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 180,
+   "module": "RCL_Decor_GlowMushrooms",
+   "area": "nest",
+   "position": [
+    34,
+    0,
+    -292
+   ],
+   "rotationY": 60
+  },
+  {
+   "id": 181,
+   "module": "RCL_Decor_GlowMushrooms",
+   "area": "nest",
+   "position": [
+    -8,
+    0,
+    -300
+   ],
+   "rotationY": 120
+  },
+  {
+   "id": 182,
+   "module": "RCL_Decor_GlowMushrooms",
+   "area": "nest",
+   "position": [
+    50,
+    0,
+    -312
+   ],
+   "rotationY": 180
+  },
+  {
+   "id": 183,
+   "module": "RCL_Grass_Patch_8x8",
+   "area": "nest",
+   "position": [
+    41.07457418958802,
+    0,
+    -316.0909599163424
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 184,
+   "module": "RCL_Grass_Patch_8x8",
+   "area": "nest",
+   "position": [
+    24.117161499583744,
+    0,
+    -258.1915304754839
+   ],
+   "rotationY": 33
+  },
+  {
+   "id": 185,
+   "module": "RCL_Grass_Patch_8x8",
+   "area": "nest",
+   "position": [
+    36.47862631134194,
+    0,
+    -280.13092344793404
+   ],
+   "rotationY": 66
+  },
+  {
+   "id": 186,
+   "module": "RCL_Grass_Patch_8x8",
+   "area": "nest",
+   "position": [
+    41.80318341772727,
+    0,
+    -311.56121068718494
+   ],
+   "rotationY": 99
+  },
+  {
+   "id": 187,
+   "module": "RCL_Grass_Patch_8x8",
+   "area": "nest",
+   "position": [
+    35.05947666161228,
+    0,
+    -315.94846213900746
+   ],
+   "rotationY": 132
+  },
+  {
+   "id": 188,
+   "module": "RCL_Grass_Patch_8x8",
+   "area": "nest",
+   "position": [
+    22.16256636325852,
+    0,
+    -284.4856335475379
+   ],
+   "rotationY": 165
+  },
+  {
+   "id": 189,
+   "module": "RCL_Grass_Patch_8x8",
+   "area": "nest",
+   "position": [
+    6.196596349527681,
+    0,
+    -281.18416081256873
+   ],
+   "rotationY": 198
+  },
+  {
+   "id": 190,
+   "module": "RCL_Grass_Patch_8x8",
+   "area": "nest",
+   "position": [
+    -10.470279308290628,
+    0,
+    -257.7654908646946
+   ],
+   "rotationY": 231
+  },
+  {
+   "id": 191,
+   "module": "RCL_Grass_Patch_8x8",
+   "area": "nest",
+   "position": [
+    -4.448799767502351,
+    0,
+    -285.8049464406886
+   ],
+   "rotationY": 264
+  },
+  {
+   "id": 192,
+   "module": "RCL_Grass_Patch_8x8",
+   "area": "nest",
+   "position": [
+    35.12245360162342,
+    0,
+    -280.82556200503313
+   ],
+   "rotationY": 297
+  },
+  {
+   "id": 193,
+   "module": "RCL_Grass_Patch_8x8",
+   "area": "nest",
+   "position": [
+    -9.168663215452398,
+    0,
+    -292.33868092535704
+   ],
+   "rotationY": 330
+  },
+  {
+   "id": 194,
+   "module": "RCL_Grass_Patch_8x8",
+   "area": "nest",
+   "position": [
+    0.024736405757721514,
+    0,
+    -318.36061890778365
+   ],
+   "rotationY": 363
+  },
+  {
+   "id": 195,
+   "module": "RCL_Grass_Patch_8x8",
+   "area": "nest",
+   "position": [
+    21.939312297850847,
+    0,
+    -275.39347607444506
+   ],
+   "rotationY": 396
+  },
+  {
+   "id": 196,
+   "module": "RCL_Grass_Patch_8x8",
+   "area": "nest",
+   "position": [
+    33.34911736691356,
+    0,
+    -263.1802880308678
+   ],
+   "rotationY": 429
+  },
+  {
+   "id": 197,
+   "module": "RCL_Grass_Patch_8x8",
+   "area": "nest",
+   "position": [
+    46.23740479240951,
+    0,
+    -274.74446317182446
+   ],
+   "rotationY": 462
+  },
+  {
+   "id": 198,
+   "module": "RCL_Grass_Patch_8x8",
+   "area": "nest",
+   "position": [
+    33.58878817385994,
+    0,
+    -305.4518499248934
+   ],
+   "rotationY": 495
+  },
+  {
+   "id": 199,
+   "module": "RCL_Grass_Patch_8x8",
+   "area": "nest",
+   "position": [
+    8.495539772236953,
+    0,
+    -262.29022934448585
+   ],
+   "rotationY": 528
+  },
+  {
+   "id": 200,
+   "module": "RCL_Grass_Patch_8x8",
+   "area": "nest",
+   "position": [
+    -9.999210416437563,
+    0,
+    -273.35374747621245
+   ],
+   "rotationY": 561
+  },
+  {
+   "id": 201,
+   "module": "RCL_Grass_Patch_8x8",
+   "area": "nest",
+   "position": [
+    -6,
+    0,
+    -254
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 202,
+   "module": "RCL_Grass_Patch_8x8",
+   "area": "nest",
+   "position": [
+    8,
+    0,
+    -252
+   ],
+   "rotationY": 20
+  },
+  {
+   "id": 203,
+   "module": "RCL_Grass_Patch_8x8",
+   "area": "nest",
+   "position": [
+    22,
+    0,
+    -250
+   ],
+   "rotationY": 40
+  },
+  {
+   "id": 204,
+   "module": "RCL_Fern_Plant",
+   "area": "nest",
+   "position": [
+    2,
+    0,
+    -296
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 205,
+   "module": "RCL_Fern_Plant",
+   "area": "nest",
+   "position": [
+    14,
+    0,
+    -270
+   ],
+   "rotationY": 80
+  },
+  {
+   "id": 206,
+   "module": "RCL_Fern_Plant",
+   "area": "nest",
+   "position": [
+    46,
+    0,
+    -310
+   ],
+   "rotationY": 160
+  },
+  {
+   "id": 207,
+   "module": "RCL_Fern_Plant",
+   "area": "nest",
+   "position": [
+    24,
+    0,
+    -326
+   ],
+   "rotationY": 240
+  },
+  {
+   "id": 208,
+   "module": "RCL_Terrain_Mound_12",
+   "area": "nest",
+   "position": [
+    -24,
+    0,
+    -286
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 209,
+   "module": "RCL_Terrain_Mound_12",
+   "area": "nest",
+   "position": [
+    62,
+    0,
+    -302
+   ],
+   "rotationY": 90
+  },
+  {
+   "id": 210,
+   "module": "RCL_Terrain_CliffEdge_16",
+   "area": "nest",
+   "position": [
+    20,
+    0,
+    -340
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 211,
+   "module": "RCL_Guardian_ZoneMarker_Ring",
+   "area": "nest",
+   "position": [
+    40,
+    0,
+    -322
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 212,
+   "module": "RCL_Guardian_LanternPost",
+   "area": "nest",
+   "position": [
+    30,
+    0,
+    -322
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 213,
+   "module": "RCL_Guardian_LanternPost",
+   "area": "nest",
+   "position": [
+    50,
+    0,
+    -322
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 214,
+   "module": "RCL_Sign_Guardian_Zone",
+   "area": "nest",
+   "position": [
+    40,
+    0,
+    -310
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 215,
+   "module": "RCL_Guardian_PerchRock",
+   "area": "nest",
+   "position": [
+    50,
+    0,
+    -334
+   ],
+   "rotationY": 20
+  },
+  {
+   "id": 216,
+   "module": "RCL_Egg_MintSpeckle",
+   "area": "nest",
+   "position": [
+    0,
+    0.6,
+    -300
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 217,
+   "module": "RCL_Egg_TealBanded",
+   "area": "nest",
+   "position": [
+    30,
+    0.6,
+    -274
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 218,
+   "module": "RCL_Egg_AmberTeardrop",
+   "area": "nest",
+   "position": [
+    44,
+    0.6,
+    -300
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 219,
+   "module": "RCL_Egg_MossyPatch",
+   "area": "nest",
+   "position": [
+    15.6,
+    0.6,
+    -322
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 220,
+   "module": "RCL_Egg_BrassStitched",
+   "area": "nest",
+   "position": [
+    28,
+    0.6,
+    -314
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 221,
+   "module": "RCL_SafeGate_Arch",
+   "area": "gate",
+   "position": [
+    32,
+    0,
+    -52
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 222,
+   "module": "RCL_SafeGate_BankPad_12x8",
+   "area": "gate",
+   "position": [
+    32,
+    0,
+    -52
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 223,
+   "module": "RCL_Route_GatePlaza_Tile_20x20",
+   "area": "gate",
+   "position": [
+    32,
+    0,
+    -66
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 224,
+   "module": "RCL_Route_GatePlaza_Tile_20x20",
+   "area": "gate",
+   "position": [
+    52,
+    0,
+    -66
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 225,
+   "module": "RCL_Guardian_LanternPost",
+   "area": "gate",
+   "position": [
+    20,
+    0,
+    -60
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 226,
+   "module": "RCL_Route_Inner_Path_6x16",
+   "area": "inner",
+   "position": [
+    32,
+    0,
+    -244
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 227,
+   "module": "RCL_Route_Inner_Path_6x16",
+   "area": "inner",
+   "position": [
+    32,
+    0,
+    -228
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 228,
+   "module": "RCL_Route_Inner_Path_6x16",
+   "area": "inner",
+   "position": [
+    32,
+    0,
+    -212
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 229,
+   "module": "RCL_Route_Inner_SteppingStones_6x8",
+   "area": "inner",
+   "position": [
+    32,
+    0,
+    -200
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 230,
+   "module": "RCL_Route_Inner_SteppingStones_6x8",
+   "area": "inner",
+   "position": [
+    32,
+    0,
+    -192
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 231,
+   "module": "RCL_Route_Inner_Path_6x16",
+   "area": "inner",
+   "position": [
+    32,
+    0,
+    -180
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 232,
+   "module": "RCL_Route_Inner_Path_6x16",
+   "area": "inner",
+   "position": [
+    32,
+    0,
+    -164
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 233,
+   "module": "RCL_Route_Inner_Path_6x16",
+   "area": "inner",
+   "position": [
+    32,
+    0,
+    -148
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 234,
+   "module": "RCL_Route_Inner_Path_6x16",
+   "area": "inner",
+   "position": [
+    32,
+    0,
+    -132
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 235,
+   "module": "RCL_Route_Inner_Path_6x16",
+   "area": "inner",
+   "position": [
+    32,
+    0,
+    -116
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 236,
+   "module": "RCL_Route_Inner_Path_6x16",
+   "area": "inner",
+   "position": [
+    32,
+    0,
+    -100
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 237,
+   "module": "RCL_Route_Inner_Path_6x16",
+   "area": "inner",
+   "position": [
+    32,
+    0,
+    -84
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 238,
+   "module": "RCL_Route_Inner_RockPiece_A",
+   "area": "inner",
+   "position": [
+    32,
+    0,
+    -164
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 239,
+   "module": "RCL_Route_Inner_RockPiece_B",
+   "area": "inner",
+   "position": [
+    32,
+    0,
+    -132
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 240,
+   "module": "RCL_Route_Inner_RockPiece_A",
+   "area": "inner",
+   "position": [
+    32,
+    0,
+    -228
+   ],
+   "rotationY": 180
+  },
+  {
+   "id": 241,
+   "module": "RCL_Route_Inner_HazardBarrier_6",
+   "area": "inner",
+   "position": [
+    32,
+    0,
+    -100
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 242,
+   "module": "RCL_Route_Inner_HazardMarker_Triangle",
+   "area": "inner",
+   "position": [
+    27.4,
+    0,
+    -244
+   ],
+   "rotationY": 20
+  },
+  {
+   "id": 243,
+   "module": "RCL_Route_Inner_HazardMarker_Triangle",
+   "area": "inner",
+   "position": [
+    36.6,
+    0,
+    -236
+   ],
+   "rotationY": -20
+  },
+  {
+   "id": 244,
+   "module": "RCL_Route_Inner_HazardMarker_Cone",
+   "area": "inner",
+   "position": [
+    36.4,
+    0,
+    -244
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 245,
+   "module": "RCL_Route_Inner_HazardMarker_Cone",
+   "area": "inner",
+   "position": [
+    27.6,
+    0,
+    -236
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 246,
+   "module": "RCL_Route_Inner_HazardMarker_Triangle",
+   "area": "inner",
+   "position": [
+    27.4,
+    0,
+    -212
+   ],
+   "rotationY": 20
+  },
+  {
+   "id": 247,
+   "module": "RCL_Route_Inner_HazardMarker_Triangle",
+   "area": "inner",
+   "position": [
+    36.6,
+    0,
+    -204
+   ],
+   "rotationY": -20
+  },
+  {
+   "id": 248,
+   "module": "RCL_Route_Inner_HazardMarker_Cone",
+   "area": "inner",
+   "position": [
+    36.4,
+    0,
+    -212
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 249,
+   "module": "RCL_Route_Inner_HazardMarker_Cone",
+   "area": "inner",
+   "position": [
+    27.6,
+    0,
+    -204
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 250,
+   "module": "RCL_Route_Inner_HazardMarker_Triangle",
+   "area": "inner",
+   "position": [
+    27.4,
+    0,
+    -180
+   ],
+   "rotationY": 20
+  },
+  {
+   "id": 251,
+   "module": "RCL_Route_Inner_HazardMarker_Triangle",
+   "area": "inner",
+   "position": [
+    36.6,
+    0,
+    -172
+   ],
+   "rotationY": -20
+  },
+  {
+   "id": 252,
+   "module": "RCL_Route_Inner_HazardMarker_Cone",
+   "area": "inner",
+   "position": [
+    36.4,
+    0,
+    -180
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 253,
+   "module": "RCL_Route_Inner_HazardMarker_Cone",
+   "area": "inner",
+   "position": [
+    27.6,
+    0,
+    -172
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 254,
+   "module": "RCL_Route_Inner_HazardMarker_Triangle",
+   "area": "inner",
+   "position": [
+    27.4,
+    0,
+    -148
+   ],
+   "rotationY": 20
+  },
+  {
+   "id": 255,
+   "module": "RCL_Route_Inner_HazardMarker_Triangle",
+   "area": "inner",
+   "position": [
+    36.6,
+    0,
+    -140
+   ],
+   "rotationY": -20
+  },
+  {
+   "id": 256,
+   "module": "RCL_Route_Inner_HazardMarker_Cone",
+   "area": "inner",
+   "position": [
+    36.4,
+    0,
+    -148
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 257,
+   "module": "RCL_Route_Inner_HazardMarker_Cone",
+   "area": "inner",
+   "position": [
+    27.6,
+    0,
+    -140
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 258,
+   "module": "RCL_Route_Inner_HazardMarker_Triangle",
+   "area": "inner",
+   "position": [
+    27.4,
+    0,
+    -116
+   ],
+   "rotationY": 20
+  },
+  {
+   "id": 259,
+   "module": "RCL_Route_Inner_HazardMarker_Triangle",
+   "area": "inner",
+   "position": [
+    36.6,
+    0,
+    -108
+   ],
+   "rotationY": -20
+  },
+  {
+   "id": 260,
+   "module": "RCL_Route_Inner_HazardMarker_Cone",
+   "area": "inner",
+   "position": [
+    36.4,
+    0,
+    -116
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 261,
+   "module": "RCL_Route_Inner_HazardMarker_Cone",
+   "area": "inner",
+   "position": [
+    27.6,
+    0,
+    -108
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 262,
+   "module": "RCL_Route_Inner_HazardMarker_Triangle",
+   "area": "inner",
+   "position": [
+    27.4,
+    0,
+    -84
+   ],
+   "rotationY": 20
+  },
+  {
+   "id": 263,
+   "module": "RCL_Route_Inner_HazardMarker_Triangle",
+   "area": "inner",
+   "position": [
+    36.6,
+    0,
+    -76
+   ],
+   "rotationY": -20
+  },
+  {
+   "id": 264,
+   "module": "RCL_Route_Inner_HazardMarker_Cone",
+   "area": "inner",
+   "position": [
+    36.4,
+    0,
+    -84
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 265,
+   "module": "RCL_Route_Inner_HazardMarker_Cone",
+   "area": "inner",
+   "position": [
+    27.6,
+    0,
+    -76
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 266,
+   "module": "RCL_Sign_Route_Inner",
+   "area": "inner",
+   "position": [
+    23,
+    0,
+    -90
+   ],
+   "rotationY": 180
+  },
+  {
+   "id": 267,
+   "module": "RCL_Sign_Route_Outer",
+   "area": "outer",
+   "position": [
+    70,
+    0,
+    -86
+   ],
+   "rotationY": 180
+  },
+  {
+   "id": 268,
+   "module": "RCL_Sign_Route_Inner",
+   "area": "inner",
+   "position": [
+    23,
+    0,
+    -246
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 269,
+   "module": "RCL_Sign_Route_Outer",
+   "area": "outer",
+   "position": [
+    60,
+    0,
+    -246
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 270,
+   "module": "RCL_Route_Outer_Boardwalk_12x24_Rails",
+   "area": "outer",
+   "position": [
+    74,
+    0,
+    -66
+   ],
+   "rotationY": 90
+  },
+  {
+   "id": 271,
+   "module": "RCL_Route_Outer_Boardwalk_Corner_12x12",
+   "area": "outer",
+   "position": [
+    92,
+    0,
+    -66
+   ],
+   "rotationY": 180
+  },
+  {
+   "id": 272,
+   "module": "RCL_Route_Outer_Boardwalk_12x24_Rails",
+   "area": "outer",
+   "position": [
+    92,
+    0,
+    -84
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 273,
+   "module": "RCL_Route_Outer_Boardwalk_12x24_Rails",
+   "area": "outer",
+   "position": [
+    92,
+    0,
+    -108
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 274,
+   "module": "RCL_Route_Outer_Boardwalk_12x24_Rails",
+   "area": "outer",
+   "position": [
+    92,
+    0,
+    -132
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 275,
+   "module": "RCL_Route_Outer_Boardwalk_12x24_Rails",
+   "area": "outer",
+   "position": [
+    92,
+    0,
+    -156
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 276,
+   "module": "RCL_Route_Outer_Boardwalk_12x24_Rails",
+   "area": "outer",
+   "position": [
+    92,
+    0,
+    -180
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 277,
+   "module": "RCL_Route_Outer_Boardwalk_12x24_Rails",
+   "area": "outer",
+   "position": [
+    92,
+    0,
+    -204
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 278,
+   "module": "RCL_Route_Outer_Boardwalk_12x24_Rails",
+   "area": "outer",
+   "position": [
+    92,
+    0,
+    -228
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 279,
+   "module": "RCL_Route_Outer_Boardwalk_12x24_Rails",
+   "area": "outer",
+   "position": [
+    92,
+    0,
+    -252
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 280,
+   "module": "RCL_Route_Outer_Boardwalk_Corner_12x12",
+   "area": "outer",
+   "position": [
+    92,
+    0,
+    -270
+   ],
+   "rotationY": -90
+  },
+  {
+   "id": 281,
+   "module": "RCL_Route_Outer_Boardwalk_12x24_Rails",
+   "area": "outer",
+   "position": [
+    74,
+    0,
+    -270
+   ],
+   "rotationY": 90
+  },
+  {
+   "id": 282,
+   "module": "RCL_Route_Outer_Boardwalk_12x24_Open",
+   "area": "outer",
+   "position": [
+    50,
+    0,
+    -270
+   ],
+   "rotationY": 90
+  },
+  {
+   "id": 283,
+   "module": "RCL_Route_Outer_CoverPost",
+   "area": "outer",
+   "position": [
+    95.4,
+    0,
+    -90
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 284,
+   "module": "RCL_Route_Outer_CoverPlanter",
+   "area": "outer",
+   "position": [
+    88.7,
+    0,
+    -102
+   ],
+   "rotationY": 90
+  },
+  {
+   "id": 285,
+   "module": "RCL_Route_Outer_CoverPost",
+   "area": "outer",
+   "position": [
+    95.4,
+    0,
+    -138
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 286,
+   "module": "RCL_Route_Outer_CoverPlanter",
+   "area": "outer",
+   "position": [
+    88.7,
+    0,
+    -150
+   ],
+   "rotationY": 90
+  },
+  {
+   "id": 287,
+   "module": "RCL_Route_Outer_CoverPost",
+   "area": "outer",
+   "position": [
+    95.4,
+    0,
+    -186
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 288,
+   "module": "RCL_Route_Outer_CoverPlanter",
+   "area": "outer",
+   "position": [
+    88.7,
+    0,
+    -198
+   ],
+   "rotationY": 90
+  },
+  {
+   "id": 289,
+   "module": "RCL_Route_Outer_CoverPost",
+   "area": "outer",
+   "position": [
+    95.4,
+    0,
+    -234
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 290,
+   "module": "RCL_Route_Outer_CoverPlanter",
+   "area": "outer",
+   "position": [
+    88.7,
+    0,
+    -246
+   ],
+   "rotationY": 90
+  },
+  {
+   "id": 291,
+   "module": "RCL_Route_Outer_LanternMarker",
+   "area": "outer",
+   "position": [
+    85.1,
+    0,
+    -84
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 292,
+   "module": "RCL_Route_Outer_LanternMarker",
+   "area": "outer",
+   "position": [
+    98.9,
+    0,
+    -96
+   ],
+   "rotationY": 180
+  },
+  {
+   "id": 293,
+   "module": "RCL_Route_Outer_LanternMarker",
+   "area": "outer",
+   "position": [
+    85.1,
+    0,
+    -108
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 294,
+   "module": "RCL_Route_Outer_LanternMarker",
+   "area": "outer",
+   "position": [
+    98.9,
+    0,
+    -120
+   ],
+   "rotationY": 180
+  },
+  {
+   "id": 295,
+   "module": "RCL_Route_Outer_LanternMarker",
+   "area": "outer",
+   "position": [
+    85.1,
+    0,
+    -132
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 296,
+   "module": "RCL_Route_Outer_LanternMarker",
+   "area": "outer",
+   "position": [
+    98.9,
+    0,
+    -144
+   ],
+   "rotationY": 180
+  },
+  {
+   "id": 297,
+   "module": "RCL_Route_Outer_LanternMarker",
+   "area": "outer",
+   "position": [
+    85.1,
+    0,
+    -156
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 298,
+   "module": "RCL_Route_Outer_LanternMarker",
+   "area": "outer",
+   "position": [
+    98.9,
+    0,
+    -168
+   ],
+   "rotationY": 180
+  },
+  {
+   "id": 299,
+   "module": "RCL_Route_Outer_LanternMarker",
+   "area": "outer",
+   "position": [
+    85.1,
+    0,
+    -180
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 300,
+   "module": "RCL_Route_Outer_LanternMarker",
+   "area": "outer",
+   "position": [
+    98.9,
+    0,
+    -192
+   ],
+   "rotationY": 180
+  },
+  {
+   "id": 301,
+   "module": "RCL_Route_Outer_LanternMarker",
+   "area": "outer",
+   "position": [
+    85.1,
+    0,
+    -204
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 302,
+   "module": "RCL_Route_Outer_LanternMarker",
+   "area": "outer",
+   "position": [
+    98.9,
+    0,
+    -216
+   ],
+   "rotationY": 180
+  },
+  {
+   "id": 303,
+   "module": "RCL_Route_Outer_LanternMarker",
+   "area": "outer",
+   "position": [
+    85.1,
+    0,
+    -228
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 304,
+   "module": "RCL_Route_Outer_LanternMarker",
+   "area": "outer",
+   "position": [
+    98.9,
+    0,
+    -240
+   ],
+   "rotationY": 180
+  },
+  {
+   "id": 305,
+   "module": "RCL_Route_Outer_LanternMarker",
+   "area": "outer",
+   "position": [
+    85.1,
+    0,
+    -252
+   ],
+   "rotationY": 0
+  },
+  {
+   "id": 306,
+   "module": "RCL_Route_Outer_LanternMarker",
+   "area": "outer",
+   "position": [
+    98.9,
+    0,
+    -264
+   ],
+   "rotationY": 180
+  },
+  {
+   "id": 307,
+   "module": "RCL_Route_Outer_LanternMarker",
+   "area": "outer",
+   "position": [
+    74,
+    0,
+    -59
+   ],
+   "rotationY": 270
+  },
+  {
+   "id": 308,
+   "module": "RCL_Route_Outer_LanternMarker",
+   "area": "outer",
+   "position": [
+    74,
+    0,
+    -277
+   ],
+   "rotationY": 90
+  }
+ ],
+ "moduleBoundsCenter": {
+  "RCL_Hub_FloorTile_16x16": [
+   0,
+   -0.46,
+   0
+  ],
+  "RCL_Hub_PaddedWall_16x10": [
+   0,
+   5,
+   -0.385
+  ],
+  "RCL_Hub_Door_Workshop_12x12": [
+   0,
+   6,
+   0
+  ],
+  "RCL_Hub_PaddedWall_Post_2x10": [
+   0,
+   5,
+   0
+  ],
+  "RCL_Hub_Pillar_Steel_12": [
+   0,
+   6,
+   0
+  ],
+  "RCL_Hub_Beam_16": [
+   0,
+   1.74,
+   0
+  ],
+  "RCL_Hub_Platform_12x12": [
+   0,
+   2.825,
+   -2
+  ],
+  "RCL_Sign_Hub_Hatchery": [
+   0,
+   6.15,
+   -0.1
+  ],
+  "RCL_Sign_Hub_Upgrades": [
+   0,
+   6.236,
+   -0.055
+  ],
+  "RCL_Sign_Hub_Launch": [
+   0,
+   6.2,
+   -0.055
+  ],
+  "RCL_Hub_Decor_CrateStack": [
+   0.1,
+   3,
+   0.178
+  ],
+  "RCL_Hub_Decor_ToolBench": [
+   0,
+   4.05,
+   0.15
+  ],
+  "RCL_Hub_Decor_PaddedBumper": [
+   0,
+   1.6,
+   0
+  ],
+  "RCL_Hub_Decor_HangLamp": [
+   0,
+   3.325,
+   0
+  ],
+  "RCL_Hub_Decor_GearPlaque": [
+   0,
+   2.5,
+   -0.275
+  ],
+  "RCL_Hub_Decor_CableReel": [
+   0,
+   2,
+   0
+  ],
+  "RCL_Cannon_Station": [
+   0,
+   4.64,
+   -0.143
+  ],
+  "RCL_Hatchery_Incubator": [
+   -0.017,
+   3.35,
+   -0.374
+  ],
+  "RCL_Hatchery_EggDisplayStand": [
+   0,
+   2.55,
+   0
+  ],
+  "RCL_Hatchery_Shelf_8x7": [
+   0,
+   3.55,
+   0
+  ],
+  "RCL_Hatchery_Workbench_8x3": [
+   0,
+   3.15,
+   0
+  ],
+  "RCL_Hatchery_HeatLampRack": [
+   0,
+   3.375,
+   0
+  ],
+  "RCL_Hatchery_NestBox_Warmer": [
+   0,
+   1.475,
+   0
+  ],
+  "RCL_Lane_FloorSection_16x16": [
+   0,
+   -0.075,
+   0
+  ],
+  "RCL_Lane_SideRail_16": [
+   0,
+   1.525,
+   0
+  ],
+  "RCL_Lane_Chevron_Floor": [
+   0,
+   0.09,
+   0.14
+  ],
+  "RCL_Lane_DistanceMarker_25": [
+   0,
+   4.46,
+   0
+  ],
+  "RCL_Lane_DistanceMarker_50": [
+   0,
+   4.46,
+   0
+  ],
+  "RCL_Lane_DistanceMarker_100": [
+   0,
+   4.46,
+   0
+  ],
+  "RCL_Lane_DistanceMarker_150": [
+   0,
+   4.46,
+   0
+  ],
+  "RCL_Lane_LandingZone_Pad_32x32": [
+   0,
+   0.15,
+   0
+  ],
+  "RCL_Terrain_NestPlateau_80": [
+   0.054,
+   -0.475,
+   0.468
+  ],
+  "RCL_Nest_Twig_Ring": [
+   0,
+   0.639,
+   0
+  ],
+  "RCL_Nest_Moss_Bowl": [
+   0.026,
+   1,
+   0
+  ],
+  "RCL_Nest_Stone_Ring": [
+   0.144,
+   0.681,
+   -0.016
+  ],
+  "RCL_Nest_Log_Hollow": [
+   1.15,
+   2.1,
+   0
+  ],
+  "RCL_Sign_Nest_Near": [
+   0,
+   4,
+   0
+  ],
+  "RCL_Sign_Nest_Mid": [
+   0,
+   4,
+   0
+  ],
+  "RCL_Sign_Nest_Far": [
+   0,
+   4,
+   0
+  ],
+  "RCL_Cover_LogBarrier_8": [
+   0,
+   1.043,
+   0.273
+  ],
+  "RCL_Cover_StoneWall_8": [
+   -0.5,
+   1.7,
+   0
+  ],
+  "RCL_Bush_Cover": [
+   0.099,
+   1.82,
+   -0.433
+  ],
+  "RCL_Tree_Round": [
+   0.099,
+   6.22,
+   0
+  ],
+  "RCL_Tree_Pine": [
+   0.109,
+   6.45,
+   0
+  ],
+  "RCL_Rock_Small": [
+   0.035,
+   0.858,
+   -0.03
+  ],
+  "RCL_Rock_Medium": [
+   -0.028,
+   1.807,
+   -0.231
+  ],
+  "RCL_Rock_Large": [
+   0.126,
+   3.377,
+   0.59
+  ],
+  "RCL_Rock_Slab": [
+   0.327,
+   0.678,
+   -0.064
+  ],
+  "RCL_Decor_GlowMushrooms": [
+   0.052,
+   1.1,
+   0.105
+  ],
+  "RCL_Grass_Patch_8x8": [
+   0,
+   1.007,
+   0
+  ],
+  "RCL_Fern_Plant": [
+   0.078,
+   1.156,
+   0
+  ],
+  "RCL_Terrain_Mound_12": [
+   0,
+   0,
+   -0.357
+  ],
+  "RCL_Terrain_CliffEdge_16": [
+   -0.124,
+   2.872,
+   -0.142
+  ],
+  "RCL_Guardian_ZoneMarker_Ring": [
+   0,
+   0.86,
+   0
+  ],
+  "RCL_Guardian_LanternPost": [
+   0.063,
+   3.489,
+   0.023
+  ],
+  "RCL_Sign_Guardian_Zone": [
+   0,
+   5,
+   0
+  ],
+  "RCL_Guardian_PerchRock": [
+   -0.063,
+   2.266,
+   -0.424
+  ],
+  "RCL_Egg_MintSpeckle": [
+   0,
+   1.5,
+   0
+  ],
+  "RCL_Egg_TealBanded": [
+   0,
+   1.85,
+   0
+  ],
+  "RCL_Egg_AmberTeardrop": [
+   0.009,
+   1.75,
+   0
+  ],
+  "RCL_Egg_MossyPatch": [
+   0,
+   1.525,
+   0
+  ],
+  "RCL_Egg_BrassStitched": [
+   0,
+   1.51,
+   0
+  ],
+  "RCL_SafeGate_Arch": [
+   0,
+   8.85,
+   -0.9
+  ],
+  "RCL_SafeGate_BankPad_12x8": [
+   0,
+   -0.23,
+   0
+  ],
+  "RCL_Route_GatePlaza_Tile_20x20": [
+   0,
+   -0.42,
+   0
+  ],
+  "RCL_Route_Inner_Path_6x16": [
+   0.003,
+   0.27,
+   0.051
+  ],
+  "RCL_Route_Inner_SteppingStones_6x8": [
+   -0.09,
+   0.216,
+   0.024
+  ],
+  "RCL_Route_Inner_RockPiece_A": [
+   -0.42,
+   1.483,
+   -0.013
+  ],
+  "RCL_Route_Inner_RockPiece_B": [
+   0.188,
+   0.723,
+   0.104
+  ],
+  "RCL_Route_Inner_HazardBarrier_6": [
+   0,
+   1.5,
+   0
+  ],
+  "RCL_Route_Inner_HazardMarker_Triangle": [
+   0,
+   3.258,
+   0
+  ],
+  "RCL_Route_Inner_HazardMarker_Cone": [
+   0,
+   1.45,
+   0
+  ],
+  "RCL_Sign_Route_Inner": [
+   0,
+   5.9,
+   -0.007
+  ],
+  "RCL_Sign_Route_Outer": [
+   0,
+   5.8,
+   -0.007
+  ],
+  "RCL_Route_Outer_Boardwalk_12x24_Rails": [
+   0,
+   -0.325,
+   0
+  ],
+  "RCL_Route_Outer_Boardwalk_Corner_12x12": [
+   0,
+   -0.325,
+   0
+  ],
+  "RCL_Route_Outer_Boardwalk_12x24_Open": [
+   0,
+   -1.8,
+   0
+  ],
+  "RCL_Route_Outer_CoverPost": [
+   0,
+   3.75,
+   -0.07
+  ],
+  "RCL_Route_Outer_CoverPlanter": [
+   0,
+   1.45,
+   0
+  ],
+  "RCL_Route_Outer_LanternMarker": [
+   0.895,
+   3.2,
+   0
+  ]
+ },
+ "moduleSizes": {
+  "RCL_Hub_FloorTile_16x16": [
+   16,
+   1.08,
+   16
+  ],
+  "RCL_Hub_PaddedWall_16x10": [
+   16,
+   10,
+   2.17
+  ],
+  "RCL_Hub_PaddedWall_Post_2x10": [
+   2.78,
+   10,
+   2.78
+  ],
+  "RCL_Hub_Beam_16": [
+   16,
+   3.48,
+   2.5
+  ],
+  "RCL_Hub_Pillar_Steel_12": [
+   3,
+   12,
+   3
+  ],
+  "RCL_Hub_Platform_12x12": [
+   12.4,
+   5.65,
+   16.4
+  ],
+  "RCL_Hub_Door_Workshop_12x12": [
+   12,
+   12,
+   1.92
+  ],
+  "RCL_Sign_Hub_Hatchery": [
+   10,
+   12.3,
+   1.61
+  ],
+  "RCL_Sign_Hub_Upgrades": [
+   10,
+   12.47,
+   1.21
+  ],
+  "RCL_Sign_Hub_Launch": [
+   10,
+   12.4,
+   1.21
+  ],
+  "RCL_Hub_Decor_CrateStack": [
+   6.5,
+   6,
+   3.75
+  ],
+  "RCL_Hub_Decor_ToolBench": [
+   7,
+   8.1,
+   2.9
+  ],
+  "RCL_Hub_Decor_PaddedBumper": [
+   7.1,
+   3.2,
+   2.5
+  ],
+  "RCL_Hub_Decor_HangLamp": [
+   3.64,
+   5.75,
+   3.55
+  ],
+  "RCL_Hub_Decor_GearPlaque": [
+   5,
+   5,
+   1.15
+  ],
+  "RCL_Hub_Decor_CableReel": [
+   4,
+   4,
+   2.6
+  ],
+  "RCL_Cannon_Station": [
+   11.48,
+   9.28,
+   11.77
+  ],
+  "RCL_Lane_FloorSection_16x16": [
+   16,
+   1.85,
+   16
+  ],
+  "RCL_Lane_Arrow_Floor": [
+   5.4,
+   0.19,
+   5.4
+  ],
+  "RCL_Lane_Chevron_Floor": [
+   6.72,
+   0.18,
+   4.76
+  ],
+  "RCL_Lane_DistanceMarker_25": [
+   4.4,
+   8.92,
+   2.2
+  ],
+  "RCL_Lane_DistanceMarker_50": [
+   4.4,
+   8.92,
+   2.2
+  ],
+  "RCL_Lane_DistanceMarker_100": [
+   4.4,
+   8.92,
+   2.2
+  ],
+  "RCL_Lane_DistanceMarker_150": [
+   4.4,
+   8.92,
+   2.2
+  ],
+  "RCL_Lane_LandingZone_Pad_32x32": [
+   32,
+   2.3,
+   32
+  ],
+  "RCL_Lane_LandingZone_Edge_16": [
+   16,
+   1.32,
+   4
+  ],
+  "RCL_Lane_SideRail_16": [
+   0.95,
+   3.05,
+   16
+  ],
+  "RCL_Nest_Twig_Ring": [
+   7.2,
+   1.28,
+   7.13
+  ],
+  "RCL_Nest_Moss_Bowl": [
+   6.19,
+   2,
+   5.97
+  ],
+  "RCL_Nest_Stone_Ring": [
+   7.85,
+   2.01,
+   7.93
+  ],
+  "RCL_Nest_Log_Hollow": [
+   7.5,
+   4.2,
+   3.7
+  ],
+  "RCL_Rock_Small": [
+   2.9,
+   2.02,
+   2.86
+  ],
+  "RCL_Rock_Medium": [
+   5.64,
+   4.9,
+   5.08
+  ],
+  "RCL_Rock_Large": [
+   10.17,
+   8.89,
+   9.37
+  ],
+  "RCL_Rock_Slab": [
+   6.65,
+   1.49,
+   5.36
+  ],
+  "RCL_Tree_Round": [
+   9.47,
+   12.44,
+   6.68
+  ],
+  "RCL_Tree_Pine": [
+   6.98,
+   12.9,
+   7.09
+  ],
+  "RCL_Decor_GlowMushrooms": [
+   4.23,
+   2.2,
+   2.66
+  ],
+  "RCL_Grass_Tuft": [
+   1.12,
+   2.56,
+   1.11
+  ],
+  "RCL_Grass_Patch_8x8": [
+   8.4,
+   2.61,
+   8.19
+  ],
+  "RCL_Fern_Plant": [
+   5.04,
+   2.51,
+   4.38
+  ],
+  "RCL_Bush_Cover": [
+   7.71,
+   4.28,
+   5.32
+  ],
+  "RCL_Cover_LogBarrier_8": [
+   8.1,
+   2.61,
+   2.75
+  ],
+  "RCL_Cover_StoneWall_8": [
+   7.9,
+   3.4,
+   1.8
+  ],
+  "RCL_Terrain_Mound_12": [
+   12,
+   7,
+   10.71
+  ],
+  "RCL_Terrain_CliffEdge_16": [
+   18.62,
+   10.26,
+   5.5
+  ],
+  "RCL_Terrain_NestPlateau_80": [
+   90.99,
+   7.05,
+   87.65
+  ],
+  "RCL_Route_Inner_Path_6x16": [
+   7.63,
+   1.54,
+   16.72
+  ],
+  "RCL_Route_Inner_SteppingStones_6x8": [
+   7.76,
+   2.03,
+   8.28
+  ],
+  "RCL_Route_Inner_RockPiece_A": [
+   6.82,
+   4.3,
+   5.14
+  ],
+  "RCL_Route_Inner_RockPiece_B": [
+   8.04,
+   2.44,
+   5.06
+  ],
+  "RCL_Route_Inner_HazardMarker_Triangle": [
+   2.9,
+   6.52,
+   2.2
+  ],
+  "RCL_Route_Inner_HazardMarker_Cone": [
+   2.4,
+   2.9,
+   2.4
+  ],
+  "RCL_Route_Inner_HazardBarrier_6": [
+   6.5,
+   3,
+   0.5
+  ],
+  "RCL_Route_Outer_Boardwalk_12x24_Rails": [
+   12.3,
+   6.55,
+   24
+  ],
+  "RCL_Route_Outer_Boardwalk_12x24_Open": [
+   12,
+   3.6,
+   24
+  ],
+  "RCL_Route_Outer_Boardwalk_Corner_12x12": [
+   12.3,
+   6.55,
+   12.3
+  ],
+  "RCL_Route_Outer_CoverPost": [
+   2.6,
+   7.5,
+   2.74
+  ],
+  "RCL_Route_Outer_CoverPlanter": [
+   5.1,
+   2.9,
+   2.5
+  ],
+  "RCL_Route_Outer_LanternMarker": [
+   3.39,
+   6.4,
+   1.74
+  ],
+  "RCL_Sign_Route_Inner": [
+   10.4,
+   11.8,
+   1.21
+  ],
+  "RCL_Sign_Route_Outer": [
+   10.4,
+   11.6,
+   1.21
+  ],
+  "RCL_Sign_Nest_Near": [
+   7.4,
+   8,
+   1.3
+  ],
+  "RCL_Sign_Nest_Mid": [
+   7.4,
+   8,
+   1.3
+  ],
+  "RCL_Sign_Nest_Far": [
+   7.4,
+   8,
+   1.3
+  ],
+  "RCL_SafeGate_Arch": [
+   17.6,
+   17.7,
+   5
+  ],
+  "RCL_SafeGate_BankPad_12x8": [
+   12,
+   0.74,
+   8
+  ],
+  "RCL_Route_GatePlaza_Tile_20x20": [
+   20,
+   1.16,
+   20
+  ],
+  "RCL_Hatchery_Incubator": [
+   8.01,
+   6.7,
+   8.05
+  ],
+  "RCL_Hatchery_EggDisplayStand": [
+   4,
+   5.1,
+   3.9
+  ],
+  "RCL_Hatchery_Shelf_8x7": [
+   8.2,
+   7.1,
+   2
+  ],
+  "RCL_Hatchery_Workbench_8x3": [
+   8,
+   6.3,
+   3.2
+  ],
+  "RCL_Hatchery_HeatLampRack": [
+   4.8,
+   6.75,
+   3
+  ],
+  "RCL_Hatchery_NestBox_Warmer": [
+   4.1,
+   2.95,
+   3.3
+  ],
+  "RCL_Guardian_ZoneMarker_Ring": [
+   14,
+   1.88,
+   14
+  ],
+  "RCL_Guardian_LanternPost": [
+   2.72,
+   7.5,
+   2.41
+  ],
+  "RCL_Sign_Guardian_Zone": [
+   7.2,
+   10,
+   1.6
+  ],
+  "RCL_Guardian_PerchRock": [
+   10.37,
+   6.25,
+   9.39
+  ],
+  "RCL_Egg_MintSpeckle": [
+   2.49,
+   3,
+   2.49
+  ],
+  "RCL_Egg_TealBanded": [
+   2.31,
+   3.7,
+   2.31
+  ],
+  "RCL_Egg_AmberTeardrop": [
+   2.43,
+   3.5,
+   2.41
+  ],
+  "RCL_Egg_MossyPatch": [
+   3.2,
+   3.05,
+   3.2
+  ],
+  "RCL_Egg_BrassStitched": [
+   3.04,
+   3.02,
+   3.04
+  ],
+  "RCL_Egg_GlowRibbed": [
+   2.51,
+   3.2,
+   2.51
+  ]
+ }
+}

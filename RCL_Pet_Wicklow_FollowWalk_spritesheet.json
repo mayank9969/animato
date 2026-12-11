@@ -1,0 +1,59 @@
+{
+ "rig": "Pet_Wicklow",
+ "clip": "FollowWalk",
+ "cell": [
+  256,
+  256
+ ],
+ "cols": 4,
+ "rows": 2,
+ "frameOrder": "row-major, left to right then top to bottom",
+ "frames": [
+  {
+   "index": 0,
+   "timeSeconds": 0,
+   "file": "RCL_Pet_Wicklow_FollowWalk_f00.png"
+  },
+  {
+   "index": 1,
+   "timeSeconds": 0.1,
+   "file": "RCL_Pet_Wicklow_FollowWalk_f01.png"
+  },
+  {
+   "index": 2,
+   "timeSeconds": 0.2,
+   "file": "RCL_Pet_Wicklow_FollowWalk_f02.png"
+  },
+  {
+   "index": 3,
+   "timeSeconds": 0.3,
+   "file": "RCL_Pet_Wicklow_FollowWalk_f03.png"
+  },
+  {
+   "index": 4,
+   "timeSeconds": 0.4,
+   "file": "RCL_Pet_Wicklow_FollowWalk_f04.png"
+  },
+  {
+   "index": 5,
+   "timeSeconds": 0.5,
+   "file": "RCL_Pet_Wicklow_FollowWalk_f05.png"
+  },
+  {
+   "index": 6,
+   "timeSeconds": 0.6,
+   "file": "RCL_Pet_Wicklow_FollowWalk_f06.png"
+  },
+  {
+   "index": 7,
+   "timeSeconds": 0.7,
+   "file": "RCL_Pet_Wicklow_FollowWalk_f07.png"
+  }
+ ],
+ "clipDurationSeconds": 0.8,
+ "clipFps": 12,
+ "loop": true,
+ "loopPoint": "after frame 7 return to frame 0 (clip repeats every 0.8s)",
+ "suggestedSpriteFps": 10,
+ "priority": "Movement"
+}
