@@ -1,0 +1,1 @@
+rigs-and-animations/Pet_Peg_Rig_RestPose.glb
