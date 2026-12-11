@@ -167,10 +167,13 @@ Config.PetDispenser = {
 	autoLimitMax = 20,
 	rangeStuds = 22,
 	order = { "conePup", "springSlime", "turboPigeon" },
+	-- Keep saved pet IDs, hatch odds, and perk values stable. These are presentation-only rig swaps.
+	defaultVisualRig = "Pet_Tuckle", -- replaces the legacy tier-unlocked Safety Duck follower
 	pets = {
 		conePup = {
 			id = "conePup",
-			name = "Cone Pup",
+			name = "Wicklow",
+			visualRig = "Pet_Wicklow",
 			roleLabel = "Runner",
 			rarity = "Common",
 			weight = 70,
@@ -180,7 +183,8 @@ Config.PetDispenser = {
 		},
 		springSlime = {
 			id = "springSlime",
-			name = "Spring Slime",
+			name = "Bounder",
+			visualRig = "Pet_Bounder",
 			roleLabel = "Aim",
 			rarity = "Rare",
 			weight = 25,
@@ -190,7 +194,8 @@ Config.PetDispenser = {
 		},
 		turboPigeon = {
 			id = "turboPigeon",
-			name = "Turbo Pigeon",
+			name = "Peg",
+			visualRig = "Pet_Peg",
 			roleLabel = "Hatch",
 			rarity = "Epic",
 			weight = 5,

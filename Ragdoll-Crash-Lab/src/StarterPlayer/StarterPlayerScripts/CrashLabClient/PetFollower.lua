@@ -1,14 +1,20 @@
--- Client-side Safety Duck follower (Stage 6: first visible pet).
+-- Client-side supplied-rig pet companions with a procedural fallback.
 --
--- Lightweight, zero-physics-cost follower:
---   * Anchored, CanCollide = false, CanTouch = false, CanQuery = false, Massless = true
---   * Positioned smoothly behind/beside the player's character (or launcher deck in aim mode)
---   * Never touches gameplay lanes, Buster, or camera controls
---   * Celebrates briefly after a strong crash (respects reducedMotion)
+-- Lightweight visual followers:
+--   * Local-only; collisions, touch, and query are disabled
+--   * Follow beside the character or launcher deck without changing gameplay physics
+--   * Motor6D clips are pose-driven locally; gameplay perks remain server-authoritative
+--   * Safe banks and completed hatches can play short reactions (respects reducedMotion)
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local CrashLab = ReplicatedStorage:WaitForChild("CrashLab")
+local Config = require(CrashLab:WaitForChild("Config"))
+local PetRigAnimator = require(CrashLab:WaitForChild("PetRigAnimator"))
+local PetRigAnimationData = require(CrashLab:WaitForChild("PetRigAnimationData"))
 
 local PetFollower = {}
 
@@ -16,8 +22,12 @@ local state = {
 	tier = 0,
 	model = nil,
 	parts = nil,
+	rigRoot = nil,
+	animator = nil,
+	animatorClip = nil,
 	conn = nil,
 	celebrateUntil = 0,
+	celebrateClip = "PerkReaction",
 	reducedMotion = false,
 	phase = 0,
 	anchorCF = nil,
@@ -43,10 +53,16 @@ local function makePart(parent, name, size, color, shape)
 end
 
 local function destroyModel()
+	if state.animator then
+		state.animator:Destroy()
+		state.animator = nil
+	end
 	if state.model then
 		state.model:Destroy()
 		state.model = nil
 		state.parts = nil
+		state.rigRoot = nil
+		state.animatorClip = nil
 	end
 end
 
@@ -54,12 +70,17 @@ local buildVariantModel
 
 local function buildDuck()
 	destroyModel()
-	local model, parts = buildVariantModel("SafetyDuckFollower", "safetyDuck")
+	local model, parts, runtime = buildVariantModel("Pet_Tuckle_Follower", "safetyDuck", true)
 	model.Parent = Workspace
 	state.model = model
 	state.parts = parts
+	state.rigRoot = runtime and runtime.root or nil
+	state.animator = runtime and runtime.animator or nil
+	state.animatorClip = state.animator and "Idle" or nil
 	return model
 end
+
+local playClip
 
 local function updatePosition(dt)
 	if not state.model or not state.parts then
@@ -67,8 +88,10 @@ local function updatePosition(dt)
 	end
 	local targetCF = state.anchorCF
 	local player = Players.LocalPlayer
-	if not targetCF and player and player.Character then
-		local root = player.Character:FindFirstChild("HumanoidRootPart")
+	local character = player and player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not targetCF and character then
+		local root = character:FindFirstChild("HumanoidRootPart")
 		if root then
 			targetCF = root.CFrame * CFrame.new(2.6, 1.2, 2.2)
 		end
@@ -89,13 +112,34 @@ local function updatePosition(dt)
 	end
 
 	local baseCF = targetCF * CFrame.new(0, bob, 0) * CFrame.Angles(0, spin, 0)
-	for _, entry in ipairs(state.parts) do
-		entry.part.CFrame = baseCF * entry.offset
+	if state.rigRoot then
+		state.rigRoot.CFrame = baseCF
+		local desiredClip = state.reducedMotion and "Idle"
+			or (now < state.celebrateUntil and (state.celebrateClip or "PerkReaction")
+			or (humanoid and humanoid.MoveDirection.Magnitude > 0.05 and "FollowWalk" or "Idle"))
+		playClip(state, desiredClip)
+	else
+		for _, entry in ipairs(state.parts) do
+			entry.part.CFrame = baseCF * entry.offset
+		end
 	end
 end
 
 local remoteFollowers = {}
 local observedConnections = {}
+
+local function destroyFollower(record)
+	if not record then return end
+	if record.animator then record.animator:Destroy() end
+	if record.model then record.model:Destroy() end
+end
+
+playClip = function(record, clip)
+	if record and record.animator and record.animatorClip ~= clip and record.animator:Play(clip) then
+		record.animatorClip = clip
+	end
+end
+
 local observerStarted = false
 local showPets = true
 local ownEquippedPetId = nil
@@ -110,15 +154,24 @@ end
 local function updateRemotePositions()
 	for player, record in pairs(remoteFollowers) do
 		if not player.Parent or not record.model.Parent then
-			if record.model then record.model:Destroy() end
+			destroyFollower(record)
 			remoteFollowers[player] = nil
 		else
 			local character = player.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart")
 			if root then
 				local base = root.CFrame * CFrame.new(2.6, 1.15, 2.2)
-				for _, entry in ipairs(record.parts) do
-					entry.part.CFrame = base * entry.offset
+				if record.rigRoot then
+					record.rigRoot.CFrame = base
+					local humanoid = character:FindFirstChildOfClass("Humanoid")
+					local desiredClip = state.reducedMotion and "Idle"
+						or (os.clock() < (record.celebrateUntil or 0) and (record.celebrateClip or "PerkReaction")
+						or (humanoid and humanoid.MoveDirection.Magnitude > 0.05 and "FollowWalk" or "Idle"))
+					playClip(record, desiredClip)
+				else
+					for _, entry in ipairs(record.parts) do
+						entry.part.CFrame = base * entry.offset
+					end
 				end
 				if record.shown ~= showPets then setModelShown(record.model, showPets); record.shown = showPets end
 			else
@@ -158,7 +211,50 @@ function PetFollower.setShowPets(on)
 	for _, record in pairs(remoteFollowers) do setModelShown(record.model, showPets) end
 end
 
-buildVariantModel = function(name, petId)
+local function buildAssetRig(name, petId, animate)
+	local petSpec = Config.PetDispenser and Config.PetDispenser.pets[petId]
+	local rigName = petSpec and petSpec.visualRig or (petId == "safetyDuck" and Config.PetDispenser and Config.PetDispenser.defaultVisualRig)
+	if not rigName then return nil end
+	local rigFolder = CrashLab:FindFirstChild("PetRigs")
+	local template = rigFolder and rigFolder:FindFirstChild("RCL_" .. rigName .. "_Rig")
+	if not template or not template:IsA("Model") then return nil end
+
+	local model = template:Clone()
+	model.Name = name or (rigName .. "Follower")
+	local root = model:FindFirstChild("HumanoidRootPart", true)
+	if not root or not root:IsA("BasePart") then
+		model:Destroy()
+		return nil
+	end
+	model.PrimaryPart = root
+	for _, descendant in ipairs(model:GetDescendants()) do
+		if descendant:IsA("SpecialMesh") then
+			-- The supplied RBXMX rigs intentionally have no uploaded MeshIds. Remove empty mesh
+			-- placeholders so their colored blockout Parts remain visible until final GLBs are supplied.
+			local meshId = ""
+			pcall(function() meshId = descendant.MeshId end)
+			if meshId == "" or meshId == "rbxassetid://0" then descendant:Destroy() end
+		elseif descendant:IsA("BasePart") then
+			descendant.CanCollide = false
+			descendant.CanTouch = false
+			descendant.CanQuery = false
+			descendant.Massless = true
+			descendant.CastShadow = false
+			descendant.Anchored = not animate or descendant == root
+		end
+	end
+
+	local runtime = { root = root }
+	if animate then
+		runtime.animator = PetRigAnimator.new(model, PetRigAnimationData[rigName])
+		runtime.animator:Play("Idle")
+	end
+	return model, {}, runtime
+end
+
+buildVariantModel = function(name, petId, animate)
+	local rigModel, rigParts, rigRuntime = buildAssetRig(name, petId, animate)
+	if rigModel then return rigModel, rigParts, rigRuntime end
 	local model = Instance.new("Model")
 	model.Name = name or "PetFollower"
 	local parts = {}
@@ -253,15 +349,30 @@ buildVariantModel = function(name, petId)
 		end
 	end
 	model.PrimaryPart = body
-	return model, parts
+	return model, parts, nil
 end
 
--- Build the same hand-made companion model inside a UI WorldModel. Keeping inventory art
--- procedural means previews always match the in-world follower and need no uploaded assets.
+-- Clone the supplied pet rig for the inventory thumbnail too, falling back to the previous
+-- procedural model if a rig is absent from a development place.
 function PetFollower.createPreviewModel(petId, parent)
-	local model, parts = buildVariantModel("PetInventoryPreview", petId)
-	for _, entry in ipairs(parts) do
-		entry.part.CFrame = entry.offset
+	local model, parts = buildVariantModel("PetInventoryPreview", petId, false)
+	if #parts > 0 then
+		for _, entry in ipairs(parts) do
+			entry.part.CFrame = entry.offset
+		end
+	else
+		for _, descendant in ipairs(model:GetDescendants()) do
+			if descendant:IsA("BasePart") then
+				descendant.Anchored = true
+				descendant.CanCollide = false
+				descendant.CanTouch = false
+				descendant.CanQuery = false
+			end
+		end
+		local bounds = model:GetBoundingBox()
+		local pivot = model:GetPivot()
+		local centerLocal = pivot:PointToObjectSpace(bounds.Position)
+		model:PivotTo(pivot * CFrame.new(-centerLocal + Vector3.new(0, 0.5, 0)))
 	end
 	model.Parent = parent
 	return model
@@ -282,13 +393,21 @@ function PetFollower.syncForPlayer(player, petId)
 	local existing = remoteFollowers[player]
 	if existing and existing.petId == petId and existing.model.Parent then return end
 	if existing then
-		existing.model:Destroy()
+		destroyFollower(existing)
 		remoteFollowers[player] = nil
 	end
 	if not petId or petId == "" then return end
-	local model, parts = buildVariantModel("Pet_" .. player.Name, petId)
+	local model, parts, runtime = buildVariantModel("Pet_" .. player.Name, petId, true)
 	model.Parent = Workspace
-	remoteFollowers[player] = { model = model, parts = parts, petId = petId, shown = nil }
+	remoteFollowers[player] = {
+		model = model,
+		parts = parts,
+		rigRoot = runtime and runtime.root or nil,
+		animator = runtime and runtime.animator or nil,
+		animatorClip = runtime and runtime.animator and "Idle" or nil,
+		petId = petId,
+		shown = nil,
+	}
 	setModelShown(model, showPets)
 end
 
@@ -296,7 +415,7 @@ function PetFollower.clearPlayer(player)
 	if player == Players.LocalPlayer then ownEquippedPetId = nil end
 	local existing = remoteFollowers[player]
 	if existing then
-		existing.model:Destroy()
+		destroyFollower(existing)
 		remoteFollowers[player] = nil
 	end
 end
@@ -329,11 +448,21 @@ function PetFollower.sync(petTier)
 	end
 end
 
-function PetFollower.celebrate(seconds)
-	if state.tier < 1 or state.reducedMotion then
+function PetFollower.celebrate(seconds, clipName)
+	if state.reducedMotion then return end
+	local duration = seconds or 1.6
+	local clip = clipName or "PerkReaction"
+	local localRecord = remoteFollowers[Players.LocalPlayer]
+	if localRecord and localRecord.animator then
+		localRecord.celebrateUntil = os.clock() + duration
+		localRecord.celebrateClip = clip
+		playClip(localRecord, clip)
 		return
 	end
-	state.celebrateUntil = os.clock() + (seconds or 1.6)
+	if state.tier < 1 then return end
+	state.celebrateUntil = os.clock() + duration
+	state.celebrateClip = clip
+	playClip(state, clip)
 end
 
 function PetFollower.isActive()

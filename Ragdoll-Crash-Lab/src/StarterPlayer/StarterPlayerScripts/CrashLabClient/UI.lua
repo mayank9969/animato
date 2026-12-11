@@ -1130,34 +1130,34 @@ function UI.create(cb)
 		end)
 		progressionRows[id] = action
 	end
-	-- Small Safety Duck UI thumbnail on the Pet card
-	local duckThumb = new("Frame", {
-		Name = "SafetyDuckThumb",
+	-- Small Tuckle-inspired thumbnail for the legacy tier-unlocked companion
+	local tuckleThumb = new("Frame", {
+		Name = "TuckleThumb",
 		BackgroundTransparency = 1,
 		Position = UDim2.new(0, 8, 0.5, -18),
 		Size = UDim2.fromOffset(36, 36),
 		Parent = progressionRows.petTier,
 	})
 	new("Frame", {
-		BackgroundColor3 = YELLOW,
+		BackgroundColor3 = Color3.fromRGB(27, 123, 133),
 		BorderSizePixel = 0,
 		Position = UDim2.fromOffset(6, 12),
-		Size = UDim2.fromOffset(22, 18),
-		Parent = duckThumb,
+		Size = UDim2.fromOffset(24, 21),
+		Parent = tuckleThumb,
 	}, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
 	new("Frame", {
-		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BackgroundColor3 = Color3.fromRGB(240, 226, 188),
 		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(9, 6),
-		Size = UDim2.fromOffset(16, 8),
-		Parent = duckThumb,
+		Position = UDim2.fromOffset(12, 15),
+		Size = UDim2.fromOffset(16, 12),
+		Parent = tuckleThumb,
 	}, { new("UICorner", { CornerRadius = UDim.new(1, 0) }) })
 	new("Frame", {
-		BackgroundColor3 = ORANGE,
+		BackgroundColor3 = Color3.fromRGB(255, 195, 70),
 		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(25, 16),
-		Size = UDim2.fromOffset(9, 5),
-		Parent = duckThumb,
+		Position = UDim2.fromOffset(12, 5),
+		Size = UDim2.fromOffset(13, 4),
+		Parent = tuckleThumb,
 	}, { new("UICorner", { CornerRadius = UDim.new(0, 2) }) })
 
 	local function setShopTab(showProg)
@@ -2489,10 +2489,13 @@ function UI.create(cb)
 					Parent = rowBtn,
 			}, { corner(10), border(rarityColor, 1.5) })
 				local world = new("WorldModel", { Parent = preview })
-				PetFollower.createPreviewModel(entry.id, world)
+				local previewModel = PetFollower.createPreviewModel(entry.id, world)
 				local camera = new("Camera", { FieldOfView = 38, Parent = preview })
-				-- Companion faces are modeled toward local -Z; put the thumbnail camera in front.
-				camera.CFrame = CFrame.lookAt(Vector3.new(0, 0.43, -4.15), Vector3.new(0, 0.43, 0))
+				-- Center the supplied rig and frame its full silhouette from the authored -Z front.
+				local bounds, modelSize = previewModel:GetBoundingBox()
+				local focus = bounds.Position
+				local distance = math.max(4.15, modelSize.Y * 1.75)
+				camera.CFrame = CFrame.lookAt(focus + Vector3.new(0, 0, -distance), focus)
 				preview.CurrentCamera = camera
 
 				local infoX = 106

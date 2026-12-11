@@ -623,6 +623,7 @@ remotes.ExpeditionEvent.OnClientEvent:Connect(function(event)
 		local routeCue = event.nestId == "starter" and "FOLLOW GREEN LIGHTS" or "RUN TO SAFE GATE"
 		ui.toast(string.format("GUARDIAN ALERT | %.1fs HEAD START | %s", event.alertDelay or 0, routeCue))
 	elseif event.t == "returned" then
+		PetFollower.celebrate(1.4, "PerkReaction")
 		Sfx.play("goodShot")
 		if ui.showExpeditionResult then ui.showExpeditionResult(event) end
 		local character = player.Character
@@ -637,6 +638,7 @@ remotes.ExpeditionEvent.OnClientEvent:Connect(function(event)
 			local root = character and character:FindFirstChild("HumanoidRootPart")
 			if root then Effects.popup(root.Position + Vector3.new(0, 2, 0), event.t == "captured" and "CAUGHT! NO BANK" or "FELL! NO BANK", Color3.fromRGB(255, 125, 98)) end
 		elseif event.t == "hatched" then
+			PetFollower.celebrate(1.2, "Happy")
 			Sfx.play("goodShot")
 		end
 		ui.toast(messages[event.t])

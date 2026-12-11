@@ -33,6 +33,25 @@ function folderItem(cls, name, children, extraProps = "") {
   return `<Item class="${cls}" referent="${ref()}"><Properties><string name="Name">${esc(name)}</string>${extraProps}</Properties>${children}</Item>`;
 }
 
+function suppliedPetRigItems() {
+  const assetRoot = path.resolve(root, "..");
+  const pets = ["Wicklow", "Peg", "Tuckle", "Bounder"];
+  return pets.map((pet) => {
+    const assetPath = path.join(assetRoot, `RCL_Pet_${pet}_Rig.rbxmx`);
+    if (!fs.existsSync(assetPath)) throw new Error(`Missing supplied pet rig: ${assetPath}`);
+    const source = fs.readFileSync(assetPath, "utf8");
+    const start = source.indexOf('<Item class="Model"');
+    const end = source.lastIndexOf("</Item>") + "</Item>".length;
+    if (start < 0 || end < "</Item>".length) throw new Error(`No root Model in supplied pet rig: ${assetPath}`);
+    const sourceItem = source.slice(start, end);
+    const references = new Map();
+    return sourceItem.replace(/\bRBX(\d+)\b/g, (_match, id) => {
+      if (!references.has(id)) references.set(id, ref());
+      return references.get(id);
+    });
+  }).join("");
+}
+
 function walkDir(dir, name) {
   const entries = fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
   let initClass = null;
@@ -50,6 +69,9 @@ function walkDir(dir, name) {
       const [cls, base] = scriptClassFor(e.name);
       children += scriptItem(cls, base, fs.readFileSync(full, "utf8"), "");
     }
+  }
+  if (dir === path.join(srcRoot, "ReplicatedStorage", "CrashLab")) {
+    children += folderItem("Folder", "PetRigs", suppliedPetRigItems());
   }
   if (initClass) return scriptItem(initClass, name, initSource, children);
   return folderItem("Folder", name, children);

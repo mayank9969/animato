@@ -17,6 +17,7 @@ function luau(v) {
 }
 const modules = {
   Config: shared + "Config.lua", Remotes: shared + "Remotes.lua", LaunchMath: shared + "LaunchMath.lua",
+  PetRigAnimator: shared + "PetRigAnimator.lua", PetRigAnimationData: shared + "PetRigAnimationData.lua",
   TouchInput: client + "TouchInput.lua", PowerSlider: client + "PowerSlider.lua", PetFollower: client + "PetFollower.lua", TutorialState: client + "TutorialState.lua",
   Announcer: client + "Announcer.lua", Cinematics: client + "Cinematics.lua", Effects: client + "Effects.lua",
   Sfx: client + "Sfx.lua", CameraRig: client + "CameraRig.lua", UI: client + "UI.lua",
