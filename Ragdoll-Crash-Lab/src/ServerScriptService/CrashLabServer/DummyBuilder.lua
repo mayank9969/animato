@@ -153,13 +153,13 @@ function DummyBuilder.build(parent, cf, tiers, hasHat, cosmeticId)
 		DummyBuilder.addHat(model, parts.Head, cf * CFrame.new(0, 2.6, 0), 2.4, true)
 	end
 
-	-- Stage 5 cosmetic: pure presentation, welded and massless. Applied AFTER the rig is built so
-	-- it can follow the real parts, and BEFORE the name tag so the tag stays on top.
-	if cosmeticId then
+	-- Prefer a complete imported GLB only when it exactly matches the selected appearance. If the
+	-- Studio import is absent, incomplete, or would omit a purchased upgrade/hat, retain the full
+	-- procedural outfit instead of showing a mismatched mesh.
+	local importedTemplate, importedMatchesState = ModelImport.templateFor(cosmeticId, tiers, hasHat)
+	if not importedMatchesState and cosmeticId then
 		local ok, Cosmetics = pcall(require, script.Parent.Cosmetics)
-		if ok and Cosmetics then
-			Cosmetics.apply(model, parts, cosmeticId)
-		end
+		if ok and Cosmetics then Cosmetics.apply(model, parts, cosmeticId) end
 	end
 
 	-- name tag
@@ -181,10 +181,9 @@ function DummyBuilder.build(parent, cf, tiers, hasHat, cosmeticId)
 	text.TextScaled = true
 	text.Parent = tag
 
-	-- Optional visual layer: the Sculta .glb meshes riding on the six rig parts.
-	-- A no-op unless Config.Visual has imported meshes registered (off by default), so the
-	-- physics, the part count and every test stay exactly as they are.
-	ModelImport.attachRig(model)
+	-- Optional complete GLB visual. Every imported node is welded to the corresponding real rig
+	-- part as a massless non-collider; no imported model participates in physics or scoring.
+	ModelImport.attachRig(model, importedTemplate)
 
 	model.Parent = parent
 	return model

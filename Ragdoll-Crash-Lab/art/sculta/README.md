@@ -11,6 +11,9 @@ into Roblox Studio with **Insert → Import 3D**.
 | `buster-cringe.glb` | 15 | Impact: eyes shut, grimace. |
 | `buster-golden.glb` | 15 | Base dummy wearing the Golden Hardhat. |
 | `buster-fully-upgraded.glb` | 30 | Every tier-3 cosmetic + the hat (renders only). |
+| `buster-toaster.glb` | 25 | TOAST-1 toaster-head costume. |
+| `buster-banana.glb` | 32 | Inspector Banana full-body suit + clipboard. |
+| `buster-cardboard.glb` | 33 | Premium Technology cardboard exo-suit. |
 | `launcher.glb` | 21 | The pneumatic cannon, from `CourseBuilder.buildLauncher`. |
 
 Full size + part list: [`out/manifest.json`](out/manifest.json).
@@ -22,7 +25,7 @@ engine with a CLI. It is a **build-time tool only**: nothing from it is redistri
 the `.sculta` scripts are original to this project.
 
 ```bash
-node tools/build-models.mjs            # all seven models
+node tools/build-models.mjs            # all ten models
 node tools/build-models.mjs buster     # one target
 ```
 
@@ -75,32 +78,42 @@ on y 1.4…3.8, matching the code to ~0.01 studs.
 ## How the models are used in game
 
 **They do not replace the ragdoll rig, on purpose.** The ragdoll *is* the constraint rig — six
-Parts joined by BallSocketConstraints with no Humanoid — and the scoring/physics is pinned by
-`Config`. One imported mesh cannot be split across six joints.
+Parts joined by BallSocketConstraints with no Humanoid. Imported meshes are massless, non-colliding
+visuals welded to that existing rig; the original parts still own all physics and scoring.
 
-So the models are a **visual layer**:
+### Import into the Roblox place
 
-1. In Studio: **Insert → Import 3D** → pick `art/sculta/out/buster.glb`.
-2. Studio creates MeshParts named after the `.glb` nodes: `torso`, `head`, `arm_l`, `arm_r`,
-   `leg_l`, `leg_r`, plus the bands/eyes/mouth.
-3. Register them (from a server script) and the mesh rides each rig part as a massless,
-   non-colliding `WeldConstraint`:
-   ```lua
-   local ModelImport = require(game.ServerScriptService.CrashLabServer.ModelImport)
-   ModelImport.setMesh("Torso", importedTorso)
-   ModelImport.setMesh("Head",  importedHead)
-   -- ...arms and legs; then DummyBuilder calls attachRig automatically
-   ```
+The `.glb` files are build-time source assets; Roblox cannot read repository files at runtime. In
+Roblox Studio, open the built `RagdollCrashLab.rbxlx`, then:
 
-`Config.Visual.enabled` is **false by default**, so `ModelImport.attachRig()` returns 0 and the
-game draws the Part-built Buster exactly as before. Physics, part counts and all 55 unit-test
-assertions are unaffected.
+1. Create `ServerStorage/CrashLabVisuals/Buster`.
+2. For each GLB you want, use **Insert → Import 3D** and keep Studio's imported MeshParts inside
+the generated Model. Move that Model under `ServerStorage/CrashLabVisuals/Buster` and name it after
+the file, without `.glb` (for example, `buster`, `buster-banana`). Do not rename the node MeshParts.
+3. Import `launcher.glb` the same way, name its Model `launcher`, and place it directly under
+`ServerStorage/CrashLabVisuals` (not in the `Buster` folder).
+4. Press **Play**. `ModelImport.init()` validates required node names at server startup. Complete
+imports are used only when they match the current state; incomplete/missing assets leave the
+procedural presentation intact. Save the Studio place after importing to retain the MeshParts.
+
+The live visual bridge currently supports `buster`, the three matching `buster-toaster`,
+`buster-banana`, and `buster-cardboard` cosmetics, `buster-golden` when only the Golden Hardhat is
+active, `buster-fully-upgraded` when the hat and both tier-3 visual upgrades are active, and the
+launcher. Expressions (`buster-shocked`, `buster-happy`, `buster-cringe`) remain catalogued for
+future pose-specific use; current gameplay does not select those poses. Unsupported combinations
+continue to use the procedural model so no purchased upgrades disappear.
+
+The standard `node tools/build-rbxlx.mjs` build packages Luau sources but does not embed local GLBs.
+Import into Studio after building, then save the place; the game uses its procedural fallback until
+the imported Models are present. The old `ModelImport.setMesh()` API remains available for custom
+Studio setups.
 
 ## Honest status
 
 * Geometry is generated and numerically verified against the game code — see the build asserts.
-* The `.glb` files have **not** been imported into Roblox Studio: no Studio is available in the
-  authoring environment, so the Import 3D round-trip, the material names, and how the meshes look
-  in-engine are **untested**. Treat the first import as a check, not a formality.
+* The `.glb` files have **not** been imported into Roblox Studio in this workspace. The importer
+  wiring and headless checks do not verify Studio's Import 3D round-trip, materials, alignment,
+  launcher articulation, or in-engine appearance. Treat the first Studio import/playtest as a
+  required check, not a formality.
 * `MuzzleHole` and the eye spheres are separate solid pieces sitting inside other solids rather
   than true booleans, matching how `DummyBuilder.lua` builds them from overlapping Parts.

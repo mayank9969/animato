@@ -382,13 +382,12 @@ Config.Limits = {
 ---------------------------------------------------------------------
 -- Visuals: the 3D character models (art/sculta/out/*.glb)
 ---------------------------------------------------------------------
--- Buster's rig is built from Parts because the ragdoll IS the constraint rig. The Sculta
--- meshes are a visual layer welded onto those parts (see ModelImport.lua), so physics is
--- untouched. Off by default: until a MeshPart is registered, the game draws the Part-built
--- Buster exactly as before and nothing can break.
+-- Buster and launcher remain procedural unless their Studio-imported Models are placed under
+-- ServerStorage.CrashLabVisuals (see art/sculta/README.md). ModelImport validates each complete
+-- set before enabling it; every clone is visual-only and the original physics stays authoritative.
 Config.Visual = {
 	enabled = false,
-	meshes = {}, -- [rigPartName] = MeshPart, e.g. meshes.Torso = importedMesh
+	meshes = {}, -- legacy per-part registration; normal flow discovers complete imported Models
 	scale = 1, -- models are authored 1:1 with the rig, so 1 needs no correction
 }
 

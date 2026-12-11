@@ -8,6 +8,21 @@ import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (p) => fs.readFileSync(path.join(root, p), "utf8");
+const glbNodeNames = (p) => {
+  const bytes = fs.readFileSync(path.join(root, p));
+  const declaredLength = bytes.readUInt32LE(8);
+  let offset = 12;
+  while (offset < declaredLength) {
+    const chunkLength = bytes.readUInt32LE(offset);
+    const chunkType = bytes.toString("ascii", offset + 4, offset + 8);
+    if (chunkType === "JSON") {
+      const json = JSON.parse(bytes.toString("utf8", offset + 8, offset + 8 + chunkLength).trim());
+      return json.nodes.filter((node) => node.mesh !== undefined).map((node) => node.name);
+    }
+    offset += 8 + chunkLength + ((4 - (chunkLength % 4)) % 4);
+  }
+  throw new Error(`GLB has no JSON chunk: ${p}`);
+};
 const srcRoot = path.join(root, "src");
 const luaFiles = [];
 function walk(dir) {
@@ -111,8 +126,22 @@ if (result.stdout) process.stdout.write(result.stdout);
 if (result.stderr) process.stderr.write(result.stderr);
 if (result.status !== 0) process.exit(result.status ?? 1);
 
+const modelImporter = read("src/ServerScriptService/CrashLabServer/ModelImport.lua");
+const nodeKeys = (tableName) => {
+  const block = modelImporter.match(new RegExp(`local ${tableName} = \\{([\\s\\S]*?)\\n\\}`));
+  return new Set((block?.[1].match(/[a-z0-9_]+\s*=/g) ?? []).map((entry) => entry.replace(/\s*=.*/, "")));
+};
+const rigNodeKeys = nodeKeys("NODE_OWNER");
+const launcherNodeKeys = new Set([...nodeKeys("BASE_LAUNCHER_NODES"), ...nodeKeys("BARREL_LAUNCHER_NODES")]);
+const availableGlbs = fs.readdirSync(path.join(root, "art/sculta/out")).filter((name) => name.endsWith(".glb"));
+const allBusterNodesMapped = availableGlbs.filter((name) => name !== "launcher.glb").every((name) => glbNodeNames(`art/sculta/out/${name}`).every((node) => rigNodeKeys.has(node)));
+const allLauncherNodesMapped = glbNodeNames("art/sculta/out/launcher.glb").every((node) => launcherNodeKeys.has(node));
+
 const checks = [
-  ["shared world offers three distinct nest-and-egg varieties", read("src/ReplicatedStorage/CrashLab/Config.lua").includes('order = { "starter", "bramble", "farther" }') && read("src/ReplicatedStorage/CrashLab/Config.lua").includes('eggId = "bramble"') && read("src/ServerScriptService/CrashLabServer/CourseBuilder.lua").includes('"BrambleEggHalo"')],
+  ["every authored Buster GLB node is mapped to a real six-part rig anchor", allBusterNodesMapped && modelImporter.includes('if not validRigTemplate(template) then return 0 end') && modelImporter.includes("local owner = NODE_OWNER[lower(sourcePart.Name)]")],
+  ["every launcher GLB node is mapped and imported base/barrel visuals preserve procedural fallback", allLauncherNodesMapped && read("src/ServerScriptService/CrashLabServer/CourseBuilder.lua").includes("ModelImport.attachLauncher(launcher, barrel)") && modelImporter.includes('if not template then return false end')],
+  ["Studio import loader stays optional and only swaps a complete matching visual state", modelImporter.includes('local TEMPLATE_FOLDER = "CrashLabVisuals"') && modelImporter.includes("function ModelImport.init()") && modelImporter.includes("function ModelImport.templateFor(cosmeticId, tiers, hasHat)") && read("src/ServerScriptService/CrashLabServer/Main.server.lua").includes("ModelImport.init()")],
+  ["shared world offers three distinct nest-and-egg varieties",  read("src/ReplicatedStorage/CrashLab/Config.lua").includes('order = { "starter", "bramble", "farther" }') && read("src/ReplicatedStorage/CrashLab/Config.lua").includes('eggId = "bramble"') && read("src/ServerScriptService/CrashLabServer/CourseBuilder.lua").includes('"BrambleEggHalo"')],
   ["world builder includes all three nest models and guardian prompts", read("src/ServerScriptService/CrashLabServer/CourseBuilder.lua").includes('"Nest_" .. id') && read("src/ServerScriptService/CrashLabServer/CourseBuilder.lua").includes('"Guardian_" .. id')],
   ["nest eggs have shell materials and decorative flecks that hide and return with the egg", read("src/ServerScriptService/CrashLabServer/CourseBuilder.lua").includes('Enum.Material.SmoothPlastic, false)') && read("src/ServerScriptService/CrashLabServer/CourseBuilder.lua").includes('"EggShellFleck_"') && read("src/ServerScriptService/CrashLabServer/CourseBuilder.lua").includes("eggDetails = eggDetails") && read("src/ServerScriptService/CrashLabServer/ExpeditionService.lua").includes("detail.Transparency = 1") && read("src/ServerScriptService/CrashLabServer/ExpeditionService.lua").includes("detail.Transparency = 0")],
   ["hatchery and coin station have modeled focal details without instructional placeholder text", read("src/ServerScriptService/CrashLabServer/CourseBuilder.lua").includes("IncubatorEggDisplay") && read("src/ServerScriptService/CrashLabServer/CourseBuilder.lua").includes("CoinCollectorBadge") && read("src/ServerScriptService/CrashLabServer/CourseBuilder.lua").includes('hatchText.Text = "INCUBATOR EMPTY"') && !read("src/ServerScriptService/CrashLabServer/CourseBuilder.lua").includes("YOUR EGG STATUS IS ON THE HUD")],

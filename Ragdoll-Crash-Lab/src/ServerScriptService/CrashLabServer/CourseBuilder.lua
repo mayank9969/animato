@@ -12,6 +12,7 @@ local CrashLab = ReplicatedStorage:WaitForChild("CrashLab")
 local Config = require(CrashLab:WaitForChild("Config"))
 local LaunchMath = require(CrashLab:WaitForChild("LaunchMath"))
 local Build = require(script.Parent.Build)
+local ModelImport = require(script.Parent.ModelImport)
 
 local C = Build.Colors
 local CourseBuilder = {}
@@ -169,6 +170,7 @@ local function buildLauncher(root, worldLane, stationId, stationX)
 	Build.alongZ(barrel, "MuzzleHole", 0.2, L.barrelDiameter - 1.4, pivotCF * CFrame.new(0, 0, -L.barrelLength - 0.1), C.Black, Enum.Material.SmoothPlastic, solid)
 	barrel.PrimaryPart = pivot
 	lane.barrel = barrel
+	ModelImport.attachLauncher(launcher, barrel)
 	return {
 		id = stationId,
 		x = stationX,

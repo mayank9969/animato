@@ -15,6 +15,7 @@ local Build = require(script.Parent.Build)
 local DataService = require(script.Parent.DataService)
 local LaneService = require(script.Parent.LaneService)
 local DummyBuilder = require(script.Parent.DummyBuilder)
+local ModelImport = require(script.Parent.ModelImport)
 local RunController = require(script.Parent.RunController)
 local UpgradeService = require(script.Parent.UpgradeService)
 local PetService = require(script.Parent.PetService)
@@ -35,6 +36,10 @@ local StudioQAService = require(script.Parent.StudioQAService)
 StudioQAService.init()
 
 Build.registerGroups()
+local importedVisuals = ModelImport.init()
+if importedVisuals.buster or importedVisuals.launcher then
+	print(string.format("[CrashLab] Optional Studio art loaded (Buster: %s, launcher: %s)", tostring(importedVisuals.buster), tostring(importedVisuals.launcher)))
+end
 
 -- A server with more players than private player sessions would leave arrivals without state, so
 -- warn plainly at startup rather than leaving it to be discovered in a live session.
