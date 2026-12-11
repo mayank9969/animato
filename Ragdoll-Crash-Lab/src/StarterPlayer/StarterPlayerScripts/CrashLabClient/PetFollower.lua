@@ -256,6 +256,17 @@ buildVariantModel = function(name, petId)
 	return model, parts
 end
 
+-- Build the same hand-made companion model inside a UI WorldModel. Keeping inventory art
+-- procedural means previews always match the in-world follower and need no uploaded assets.
+function PetFollower.createPreviewModel(petId, parent)
+	local model, parts = buildVariantModel("PetInventoryPreview", petId)
+	for _, entry in ipairs(parts) do
+		entry.part.CFrame = entry.offset
+	end
+	model.Parent = parent
+	return model
+end
+
 function PetFollower.syncForPlayer(player, petId)
 	if not player then
 		return

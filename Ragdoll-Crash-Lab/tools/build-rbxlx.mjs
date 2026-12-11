@@ -78,8 +78,8 @@ const sps = folderItem(
   walkContents(path.join(srcRoot, "StarterPlayer", "StarterPlayerScripts"))
 );
 const sp = folderItem("StarterPlayer", "StarterPlayer", sps);
-// Keep instance streaming explicitly disabled until the private expedition route has been verified
-// in Studio: each lane owns its egg/guardian state and the current builder has no atomic section models.
+// Keep instance streaming explicitly disabled until the shared course and long chase route have been
+// verified in Studio. Run/expedition state is private per player, but nests and guardians are shared.
 const workspaceItem = folderItem("Workspace", "Workspace", "", '<float name="Gravity">196.2</float><bool name="StreamingEnabled">false</bool>');
 const players = folderItem("Players", "Players", "", '<int name="MaxPlayersInternal">14</int>');
 

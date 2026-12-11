@@ -218,6 +218,7 @@ Config.Nests = {
 		starter = {
 			id = "starter",
 			name = "Mossy Nest",
+			danger = "LOW",
 			d = 95,
 			x = 0,
 			radius = 22,
@@ -234,6 +235,7 @@ Config.Nests = {
 		bramble = {
 			id = "bramble",
 			name = "Bramble Nest",
+			danger = "MEDIUM",
 			d = 137,
 			x = -19,
 			radius = 15,
@@ -250,6 +252,7 @@ Config.Nests = {
 		farther = {
 			id = "farther",
 			name = "Skyline Nest",
+			danger = "HIGH",
 			d = 175,
 			x = 18,
 			radius = 14,
@@ -272,7 +275,7 @@ Config.Upgrades = {
 	items = {
 		power = { name = "Cannon Power", costs = { 30, 75, 160, 320, 600 }, blurb = "+15% launch speed per level" },
 		luck = { name = "Steady Sight", costs = { 35, 80, 175, 350, 650 }, blurb = "-12% landing spread per level" },
-		carry = { name = "Egg Satchel", costs = { 80, 200, 450, 900, 1600 }, blurb = "+1 egg carry capacity" },
+		carry = { name = "Egg Satchel", costs = { 80, 200, 450, 900, 1600 }, blurb = "+1 carry slot; 2+ eggs slow run speed 18%" },
 		hatch = { name = "Warm Incubator", costs = { 40, 100, 220, 440, 800 }, blurb = "+15% hatch speed per level" },
 	},
 }

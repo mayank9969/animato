@@ -36,6 +36,7 @@ local LaunchMath = require(CrashLab:WaitForChild("LaunchMath"))
 -- game sends can never disagree.
 local PowerSlider = require(script.Parent.PowerSlider)
 local TutorialState = require(script.Parent.TutorialState)
+local PetFollower = require(script.Parent.PetFollower)
 
 local UI = {}
 
@@ -2124,17 +2125,22 @@ function UI.create(cb)
 		return "MID"
 	end
 
-	function ui.setWindStatus(windX, spreadRadius, _predictedDistance, reachableNests)
+	function ui.setWindStatus(windX, spreadRadius, predictedDistance, reachableNests)
 		local strength = math.floor(math.abs(windX or 0) + 0.5)
 		local direction = (windX or 0) > 0.5 and "WIND RIGHT" or ((windX or 0) < -0.5 and "WIND LEFT" or "CALM WIND")
 		local spread = LaunchMath.spreadLabel(spreadRadius or 0)
-		local names = {}
-		for _, nestId in ipairs(reachableNests or {}) do
+		local options = {}
+		for _, target in ipairs(reachableNests or {}) do
+			local nestId = type(target) == "table" and target.id or target
 			local nest = Config.Nests.items[nestId]
-			if nest then table.insert(names, string.upper(string.gsub(nest.name, " Nest$", ""))) end
+			if nest then
+				local prefix = type(target) == "table" and (target.centerHit and "CENTER HIT: " or "SPREAD EDGE: ") or ""
+				local name = string.upper(string.gsub(nest.name, " Nest$", ""))
+				table.insert(options, string.format("%s%s (%d ST) BANK +%d %s RISK", prefix, name, nest.d, nest.eggValue or 0, nest.danger or "UNKNOWN"))
+			end
 		end
-		local nestStatus = #names > 0 and ("NESTS IN RANGE: " .. table.concat(names, ", ")) or "NO NEST CENTER IN RANGE"
-		aimTitle.Text = string.format("%s %d | SPREAD %s %.1f ST\n%s", direction, strength, string.upper(spread), spreadRadius or 0, nestStatus)
+		local targetStatus = #options > 0 and ("OPTIONS: " .. table.concat(options, " | ")) or "NO NEST REACHABLE"
+		aimTitle.Text = string.format("%s %d | SHOT %.0f ST | SPREAD %s %.1f ST\n%s", direction, strength, predictedDistance or 0, string.upper(spread), spreadRadius or 0, targetStatus)
 		aimTitle.TextColor3 = spread == "Risky" and ORANGE or YELLOW
 	end
 
@@ -2429,18 +2435,62 @@ function UI.create(cb)
 		for _, child in ipairs(petsListFrame:GetChildren()) do
 			child:Destroy()
 		end
+		local petRowHeight = 104
+		local petRowGap = 8
 		for idx, entry in ipairs(inv) do
 			local pInfo = Config.PetDispenser and Config.PetDispenser.pets[entry.id]
 			if pInfo then
 				local isEq = (snap.equippedPetUid == entry.uid)
 				local rowBtn = button(
 					petsListFrame,
-					string.format("%s (%s) | %s | %s", pInfo.name, pInfo.rarity, pInfo.perkLabel or "No expedition perk", isEq and "EQUIPPED (Tap to Unequip)" or "Tap to Equip"),
-					isEq and GREEN or Color3.fromRGB(48, 56, 74),
+					"",
+					isEq and Color3.fromRGB(47, 87, 73) or Color3.fromRGB(43, 48, 67),
 					14
 				)
-				rowBtn.Position = UDim2.fromOffset(0, (idx - 1) * 44)
-				rowBtn.Size = UDim2.new(1, -8, 0, 38)
+				rowBtn.Name = "PetInventory_" .. tostring(entry.id)
+				rowBtn.Position = UDim2.fromOffset(0, (idx - 1) * (petRowHeight + petRowGap))
+				rowBtn.Size = UDim2.new(1, -8, 0, petRowHeight)
+				local rarityColors = {
+					Common = Color3.fromRGB(190, 205, 221),
+					Rare = Color3.fromRGB(105, 196, 255),
+					Epic = Color3.fromRGB(208, 142, 255),
+					Legendary = Color3.fromRGB(255, 205, 83),
+				}
+				local rarityColor = rarityColors[pInfo.rarity] or MUTED
+
+				local preview = new("ViewportFrame", {
+					Name = "PetPreview",
+					BackgroundColor3 = Color3.fromRGB(27, 31, 46):Lerp(rarityColor, 0.22),
+					BackgroundTransparency = 0,
+					BorderSizePixel = 0,
+					Position = UDim2.fromOffset(8, 8),
+					Size = UDim2.fromOffset(88, 88),
+					LightColor = Color3.fromRGB(255, 244, 221):Lerp(rarityColor, 0.28),
+					LightDirection = Vector3.new(-1, -1, -1),
+					Ambient = Color3.fromRGB(155, 164, 190),
+					Parent = rowBtn,
+			}, { corner(10), border(rarityColor, 1.5) })
+				local world = new("WorldModel", { Parent = preview })
+				PetFollower.createPreviewModel(entry.id, world)
+				local camera = new("Camera", { FieldOfView = 38, Parent = preview })
+				-- Companion faces are modeled toward local -Z; put the thumbnail camera in front.
+				camera.CFrame = CFrame.lookAt(Vector3.new(0, 0.43, -4.15), Vector3.new(0, 0.43, 0))
+				preview.CurrentCamera = camera
+
+				local infoX = 106
+				local petName = label(rowBtn, pInfo.name, 17, WHITE, TITLE_FONT, Enum.TextXAlignment.Left)
+				petName.Position = UDim2.fromOffset(infoX, 8)
+				petName.Size = UDim2.new(1, -(infoX + 12), 0, 24)
+				local rarity = label(rowBtn, string.upper(pInfo.rarity or "PET"), 12, rarityColor, TEXT_FONT, Enum.TextXAlignment.Left)
+				rarity.Position = UDim2.fromOffset(infoX, 32)
+				rarity.Size = UDim2.new(1, -(infoX + 12), 0, 18)
+				local perk = label(rowBtn, pInfo.perkLabel or "No expedition perk", 12, Color3.fromRGB(225, 229, 239), TEXT_FONT, Enum.TextXAlignment.Left)
+				perk.Position = UDim2.fromOffset(infoX, 52)
+				perk.Size = UDim2.new(1, -(infoX + 12), 0, 20)
+				local equipHint = label(rowBtn, isEq and "EQUIPPED  |  Tap to unequip" or "TAP TO EQUIP", 11, isEq and Color3.fromRGB(147, 255, 189) or Color3.fromRGB(255, 210, 129), TEXT_FONT, Enum.TextXAlignment.Left)
+				equipHint.Position = UDim2.fromOffset(infoX, 76)
+				equipHint.Size = UDim2.new(1, -(infoX + 12), 0, 18)
+
 				rowBtn.Activated:Connect(function()
 					if cb.onEquipPet then
 						cb.onEquipPet(entry.uid)
@@ -2448,7 +2498,7 @@ function UI.create(cb)
 				end)
 			end
 		end
-		petsListFrame.CanvasSize = UDim2.fromOffset(0, #inv * 44)
+		petsListFrame.CanvasSize = UDim2.fromOffset(0, #inv * (petRowHeight + petRowGap))
 		local activePerk = snap.effectivePetPerk and snap.effectivePetPerk.label or "No expedition pet equipped"
 		local incubating = snap.incubating and string.format("Incubating %s (%ds)", snap.incubating.eggId, math.max(0, snap.incubating.startedAt + snap.incubating.duration - os.time())) or "Incubator empty"
 		for _, id in ipairs(Config.Upgrades.order) do

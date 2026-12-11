@@ -2,7 +2,7 @@
 
 This project is the native Roblox Studio implementation for an egg-retrieval expedition loop. Players aim the cannon using the shared wind and bounded spread preview, launch toward individual nests, retrieve eggs while avoiding guardians, and return safely to bank them. Training, Cannon Power, Luck, carry capacity, incubation, hatcheries and pet perks support progression.
 
-The server builds a personal hub/lane for each player. It includes the launcher, starter and farther nests with guardians, return gate, treadmill and personal hatchery/incubator. Expeditions and carried eggs are server-authoritative and independent per player.
+The server builds one shared hub and course for the server. Players have private run and expedition state and personal saved progression, while the three nest eggs and guardians are shared world objects that can be contested. Cannon stations and their queues are also shared and managed server-side. The starter, bramble, and skyline nests lead back to the safe gate; a confirmed return banks each egg and pays its configured one-time value. The farther nest has a short red return path that passes close to its guardian and a longer green outer detour. Incubation and passive hatchling income are additional progression, not a replacement for the return bonus.
 
 ## Open and play
 

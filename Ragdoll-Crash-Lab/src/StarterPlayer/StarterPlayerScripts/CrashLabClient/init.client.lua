@@ -155,16 +155,23 @@ local function refreshPreview()
 	local courseD, courseX = LaunchMath.toLane(courseOrigin, predictedWorld)
 	local petLuck = S.snap.effectivePetPerk and S.snap.effectivePetPerk.type == "luck" and S.snap.effectivePetPerk.value or 0
 	local radius = LaunchMath.spreadRadius(predictedD, (S.snap.tiers and S.snap.tiers.luck) or 0, petLuck)
-	local function centerCanLandIn(nest)
+	local function targetStatus(nest)
 		local dx, dd = courseX - nest.x, courseD - nest.d
-		return dx * dx + dd * dd <= nest.radius * nest.radius
+		local centerHit = dx * dx + dd * dd <= nest.radius * nest.radius
+		-- Spread is lateral only (LaunchMath.withSpread adds lane-right velocity), so edge reach
+		-- must intersect the nest circle at this predicted downrange distance.
+		if math.abs(dd) > nest.radius then return centerHit, false end
+		local nestHalfWidthAtD = math.sqrt(math.max(0, nest.radius * nest.radius - dd * dd))
+		local possibleHit = math.abs(dx) <= nestHalfWidthAtD + radius
+		return centerHit, possibleHit
 	end
 	-- Reachability describes this exact aim/power setting, not the cannon's theoretical maximum.
-	-- Include every configured nest so Bramble is never omitted from the player's shot readout.
+	-- Mark center hits separately from options only touched by the spread band.
 	local reachableNests = {}
 	for _, nestId in ipairs(Config.Nests.order) do
-		if centerCanLandIn(Config.Nests.items[nestId]) then
-			table.insert(reachableNests, nestId)
+		local centerHit, possibleHit = targetStatus(Config.Nests.items[nestId])
+		if possibleHit then
+			table.insert(reachableNests, { id = nestId, centerHit = centerHit })
 		end
 	end
 	if ui and ui.setWindStatus then ui.setWindStatus(windX, radius, predictedD, reachableNests) end
@@ -561,12 +568,16 @@ remotes.ExpeditionEvent.OnClientEvent:Connect(function(event)
 		local nest = Config.Nests.items[event.eggId]
 		eggLabel, creatureLabel = nest.eggName, nest.hatchlingName or "creature"
 	end
+	local bankedCount = event.banked or #(event.eggs or {})
+	local returnMessage = bankedCount == 1
+		and string.format("SAFE BANK | VALUE %d | PAID +%d COINS | %s", event.bankValue or 0, event.coins or 0, string.upper(eggLabel))
+		or string.format("SAFE BANK | %d EGGS / VALUE %d | PAID +%d COINS", bankedCount, event.bankValue or 0, event.coins or 0)
 	local messages = {
 		captured = "Caught! Your egg returned to its nest. Try another launch.",
 		fell = "You fell! Your egg returned to its nest. Try another launch.",
-		collected = string.format("Collected %d hatchery coins.", event.amount or 0),
+		collected = string.format("HATCHERY COLLECT +%d COINS", event.amount or 0),
 		hatchery = "Incubator updated.",
-		returned = string.format("Safe return! Banked %s. Hatch it just beyond the gate.", eggLabel),
+		returned = returnMessage,
 		returnedEmpty = "No egg to bank. Return to the cannon and retry Mossy Nest.",
 		hatched = string.format("Your %s hatched from the %s! It is earning coins at your collector.", creatureLabel, eggLabel),
 	}

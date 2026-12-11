@@ -15,6 +15,24 @@ local PlayerState = require(script.Parent.PlayerState)
 local CampService = require(script.Parent.CampService)
 
 local ExpeditionService = {}
+
+-- Configured one-time egg value is paid only after the authoritative safe-gate return, never on
+-- pickup or an unsafe reset. Keep this pure helper available to the headless progression tests.
+function ExpeditionService.bankValue(eggIds)
+	if type(eggIds) ~= "table" then return 0 end
+	local total = 0
+	for _, eggId in ipairs(eggIds) do
+		local nest = Config.Nests.items[eggId]
+		if nest then total += math.max(0, math.floor(nest.eggValue or 0)) end
+	end
+	return total
+end
+
+function ExpeditionService.bankPayout(balance, eggIds)
+	local current = math.clamp(math.floor(tonumber(balance) or 0), 0, Config.Data.maxCoins)
+	return math.min(ExpeditionService.bankValue(eggIds), Config.Data.maxCoins - current)
+end
+
 local function effectiveHatchMult(data)
 	local mult = 1 + (data.tiers.hatch or 0) * 0.15
 	if data.equippedPetUid and Config.PetDispenser then
@@ -196,6 +214,7 @@ local function resetNest(lane, nestId)
 	if not nest then return end
 	nest.available = true
 	nest.egg.Transparency = 0
+	for _, detail in ipairs(nest.eggDetails or {}) do detail.Transparency = 0 end
 	nest.prompt.Enabled = true
 	if nest.pickupHint then nest.pickupHint.Enabled = true end
 	if nest.alert then nest.alert.Enabled = false end
@@ -219,19 +238,20 @@ local function bankCarried(player, lane)
 		end
 		return 0
 	end
+	if exp.state ~= "Chased" then return 0 end
 	local profile = DataService.get(player)
 	if not profile or not profile.ready then return 0 end
 	local data = profile.data
 	data.bankedEggs = data.bankedEggs or {}
 	data.discoveredNests = data.discoveredNests or {}
-	-- The return prompt is server-side proof that the player reached the safe gate. Publish that
-	-- authoritative intermediate state while the egg is still carried; only then bank it below.
+	-- Publish the server-confirmed gate return while the egg is still carried, then commit the
+	-- bank/discovery state and clear the expedition before crediting its one-time payout.
 	exp.state = "Returned"
 	PlayerState.push(player)
 	local count = #exp.carried
 	local bankedThisTrip = table.clone(exp.carried)
-	data.lastTrip = { outcome = "Banked", eggs = bankedThisTrip, at = os.time() }
-	for _, nestId in ipairs(exp.carried) do
+	local bankValue = ExpeditionService.bankValue(bankedThisTrip)
+	for _, nestId in ipairs(bankedThisTrip) do
 		table.insert(data.bankedEggs, nestId)
 		data.discoveredNests[nestId] = true
 		resetNest(lane, nestId)
@@ -239,10 +259,14 @@ local function bankCarried(player, lane)
 	exp.carried = {}
 	exp.state = "Hub"
 	if player.Character then PlayerState.applyCharacter(player, player.Character) end
+	local coinsBefore = math.clamp(math.floor(tonumber(data.coins) or 0), 0, Config.Data.maxCoins)
+	local coinsPaid = ExpeditionService.bankPayout(coinsBefore, bankedThisTrip)
+	data.coins = coinsBefore + coinsPaid
+	data.lastTrip = { outcome = "Banked", eggs = bankedThisTrip, at = os.time() }
 	DataService.markDirty(profile)
 	PlayerState.push(player)
 	CampService.recordSafeReturn(player, count)
-	Remotes.ExpeditionEvent:FireClient(player, { t = "returned", banked = count, eggs = bankedThisTrip })
+	Remotes.ExpeditionEvent:FireClient(player, { t = "returned", banked = count, eggs = bankedThisTrip, coins = coinsPaid, bankValue = bankValue })
 	return count
 end
 
@@ -310,6 +334,7 @@ function ExpeditionService.init()
 				nest.prompt.Enabled = false
 				if nest.pickupHint then nest.pickupHint.Enabled = false end
 				nest.egg.Transparency = 1
+				for _, detail in ipairs(nest.eggDetails or {}) do detail.Transparency = 1 end
 				if nest.alert then
 					local alertText = nest.alert:FindFirstChild("AlertText")
 					if alertText then
@@ -334,7 +359,11 @@ function ExpeditionService.init()
 		end
 		local action = host and host:GetAttribute("ExpeditionAction")
 		if action == "return" then
-			bankCarried(player, lane)
+			-- PromptTriggered is only a request; independently confirm the character is still beside
+			-- this server-built gate before accepting a bank (with a small HRP/part-center margin).
+			if nearPart(player, lane, "SafeReturnGate", 14) then
+				bankCarried(player, lane)
+			end
 		elseif action == "train" then
 			ExpeditionService.trainSpeed(player)
 		elseif action == "collect" then

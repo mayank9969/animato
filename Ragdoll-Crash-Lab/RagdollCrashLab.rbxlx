@@ -218,6 +218,7 @@ Config.Nests = {
 		starter = {
 			id = "starter",
 			name = "Mossy Nest",
+			danger = "LOW",
 			d = 95,
 			x = 0,
 			radius = 22,
@@ -234,6 +235,7 @@ Config.Nests = {
 		bramble = {
 			id = "bramble",
 			name = "Bramble Nest",
+			danger = "MEDIUM",
 			d = 137,
 			x = -19,
 			radius = 15,
@@ -250,6 +252,7 @@ Config.Nests = {
 		farther = {
 			id = "farther",
 			name = "Skyline Nest",
+			danger = "HIGH",
 			d = 175,
 			x = 18,
 			radius = 14,
@@ -272,7 +275,7 @@ Config.Upgrades = {
 	items = {
 		power = { name = "Cannon Power", costs = { 30, 75, 160, 320, 600 }, blurb = "+15% launch speed per level" },
 		luck = { name = "Steady Sight", costs = { 35, 80, 175, 350, 650 }, blurb = "-12% landing spread per level" },
-		carry = { name = "Egg Satchel", costs = { 80, 200, 450, 900, 1600 }, blurb = "+1 egg carry capacity" },
+		carry = { name = "Egg Satchel", costs = { 80, 200, 450, 900, 1600 }, blurb = "+1 carry slot; 2+ eggs slow run speed 18%" },
 		hatch = { name = "Warm Incubator", costs = { 40, 100, 220, 440, 800 }, blurb = "+15% hatch speed per level" },
 	},
 }
@@ -1191,6 +1194,7 @@ return Cosmetics
 -- Distances are studs forward of the cannon; lane-local forward is -Z.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 
 local CrashLab = ReplicatedStorage:WaitForChild("CrashLab")
 local Config = require(CrashLab:WaitForChild("Config"))
@@ -1591,6 +1595,47 @@ function CourseBuilder.buildStatic(lane)
 		local lamp = Build.ball(root, "WarmCampLantern", 1.2, at(lane, point[1], 5.8, point[2]), Color3.fromRGB(255, 202, 115), Enum.Material.Neon, Build.decor())
 		lamp.Size = Vector3.new(1.2, 1.5, 1.2)
 	end
+
+	-- A little lived-in camp corner, set off the cannon approach. The fire and stump seats add a
+	-- warm focal point so the hub reads as a place to return to, not only a row of service prompts.
+	local fireX, fireD = -43, 39
+	local fireBase = Build.ball(root, "CampfireAshBed", 1, at(lane, fireX, 0.18, fireD), Color3.fromRGB(60, 54, 46), Enum.Material.Slate, Build.decor())
+	fireBase.Size = Vector3.new(7.4, 0.38, 7.4)
+	for stoneIndex = 1, 9 do
+		local angle = stoneIndex / 9 * math.pi * 2
+		local stone = Build.ball(root, "CampfireRingStone", 1, at(lane, fireX + math.cos(angle) * 2.8, 0.58, fireD + math.sin(angle) * 2.8), Color3.fromRGB(117, 111, 94), Enum.Material.Slate, Build.decor())
+		stone.Size = Vector3.new(1.45, 0.9, 1.25)
+	end
+	worldPart(root, "CampfireLog", Vector3.new(3.2, 0.48, 0.58), at(lane, fireX, 0.63, fireD) * CFrame.Angles(0, math.rad(36), 0), Color3.fromRGB(111, 70, 43), Enum.Material.Wood, false)
+	worldPart(root, "CampfireLog", Vector3.new(3.2, 0.48, 0.58), at(lane, fireX, 0.72, fireD) * CFrame.Angles(0, math.rad(-36), 0), Color3.fromRGB(135, 82, 47), Enum.Material.Wood, false)
+	local flame = Build.ball(root, "CampfireGlow", 1, at(lane, fireX, 1.55, fireD), Color3.fromRGB(255, 125, 42), Enum.Material.Neon, Build.decor())
+	flame.Size = Vector3.new(1.5, 2.1, 1.5)
+	local flameCore = Build.ball(root, "CampfireCore", 1, at(lane, fireX, 1.25, fireD), Color3.fromRGB(255, 226, 114), Enum.Material.Neon, Build.decor())
+	flameCore.Size = Vector3.new(0.9, 1.45, 0.9)
+	local fireLight = Instance.new("PointLight")
+	fireLight.Name = "CampfireLight"
+	fireLight.Color = Color3.fromRGB(255, 165, 88)
+	fireLight.Brightness = 1.2
+	fireLight.Range = 18
+	fireLight.Shadows = false
+	fireLight.Parent = flameCore
+	TweenService:Create(flame, TweenInfo.new(0.62, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {
+		Size = Vector3.new(1.35, 2.45, 1.35),
+		CFrame = flame.CFrame * CFrame.new(0, 0.12, 0),
+	}):Play()
+	TweenService:Create(flameCore, TweenInfo.new(0.48, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {
+		Size = Vector3.new(1.05, 1.2, 1.05),
+		CFrame = flameCore.CFrame * CFrame.new(0, 0.08, 0),
+	}):Play()
+	TweenService:Create(fireLight, TweenInfo.new(0.7, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {
+		Brightness = 1.55,
+	}):Play()
+	for _, seat in ipairs({ { -49, 39 }, { -37, 31 }, { -36, 47 } }) do
+		Build.upright(root, "CampStumpSeat", 1.4, 1.55, at(lane, seat[1], 0.7, seat[2]), Color3.fromRGB(123, 83, 50), Enum.Material.Wood, Build.decor())
+		local seatTop = Build.upright(root, "CampStumpTop", 0.2, 1.65, at(lane, seat[1], 1.43, seat[2]), Color3.fromRGB(174, 124, 74), Enum.Material.Wood, Build.decor())
+		seatTop.CastShadow = false
+	end
+
 	lane.stations = {}
 	for _, stationSpec in ipairs(Config.Cannons.stations) do
 		lane.stations[stationSpec.id] = buildLauncher(root, lane, stationSpec.id, stationSpec.x)
@@ -1628,14 +1673,14 @@ function CourseBuilder.buildStatic(lane)
 		if id == "farther" then
 			-- Two readable exits: the direct narrow crossing is quickest and exposes the carrier to
 			-- the guardian; the outer loop takes longer but gives room to dodge and recover.
-			local risky = worldPart(root, "RiskyExitPath", Vector3.new(5, 0.35, 42), at(lane, 9, 0.35, 155) * CFrame.Angles(0, math.rad(31), 0), Color3.fromRGB(221, 111, 68), Enum.Material.WoodPlanks, false)
-			local safeA = worldPart(root, "SafeExitOuter", Vector3.new(8, 0.35, 24), at(lane, 25, 0.35, 165), Color3.fromRGB(94, 190, 146), Enum.Material.WoodPlanks, false)
-			local safeB = worldPart(root, "SafeExitReturn", Vector3.new(8, 0.35, 44), at(lane, 15, 0.35, 140) * CFrame.Angles(0, math.rad(-25), 0), Color3.fromRGB(94, 190, 146), Enum.Material.WoodPlanks, false)
+			local risky = worldPart(root, "RiskyExitPath", Vector3.new(5, 0.35, 42), at(lane, 9, 0.35, 163) * CFrame.Angles(0, math.rad(31), 0), Color3.fromRGB(221, 111, 68), Enum.Material.WoodPlanks, false)
+			local safeA = worldPart(root, "SafeExitOuter", Vector3.new(8, 0.35, 24), at(lane, 31, 0.35, 165), Color3.fromRGB(94, 190, 146), Enum.Material.WoodPlanks, false)
+			local safeB = worldPart(root, "SafeExitReturn", Vector3.new(8, 0.35, 44), at(lane, 22, 0.35, 140) * CFrame.Angles(0, math.rad(-25), 0), Color3.fromRGB(94, 190, 146), Enum.Material.WoodPlanks, false)
 			for _, item in ipairs({ risky, safeA, safeB }) do item.CanCollide = true end
-			local riskySign = worldPart(root, "RiskyRouteSign", Vector3.new(8, 3, 0.4), at(lane, 3, 2, 134), Color3.fromRGB(117, 52, 35), Enum.Material.SmoothPlastic, false)
-			Build.surfaceText(riskySign, Enum.NormalId.Front, "SHORT / RISKY", 18, Color3.fromRGB(255, 224, 160), Enum.Font.GothamBold)
-			local safeSign = worldPart(root, "SafeRouteSign", Vector3.new(8, 3, 0.4), at(lane, 25, 2, 140), Color3.fromRGB(35, 110, 76), Enum.Material.SmoothPlastic, false)
-			Build.surfaceText(safeSign, Enum.NormalId.Front, "LONG / SAFER", 18, Color3.fromRGB(220, 255, 220), Enum.Font.GothamBold)
+			local riskySign = worldPart(root, "RiskyRouteSign", Vector3.new(8, 3, 0.4), at(lane, 2, 2, 168), Color3.fromRGB(117, 52, 35), Enum.Material.SmoothPlastic, false)
+			Build.surfaceText(riskySign, Enum.NormalId.Front, "SHORT ROUTE / RISKY\nPASSES NEAR GUARDIAN", 18, Color3.fromRGB(255, 224, 160), Enum.Font.GothamBold)
+			local safeSign = worldPart(root, "SafeRouteSign", Vector3.new(8, 3, 0.4), at(lane, 40, 2, 168), Color3.fromRGB(35, 110, 76), Enum.Material.SmoothPlastic, false)
+			Build.surfaceText(safeSign, Enum.NormalId.Front, "LONGER ROUTE / SAFER\nWIDE DETOUR", 18, Color3.fromRGB(220, 255, 220), Enum.Font.GothamBold)
 		end
 		local ringColor = id == "starter" and Color3.fromRGB(78, 118, 78) or (id == "bramble" and Color3.fromRGB(138, 99, 59) or Color3.fromRGB(76, 155, 160))
 		local platform = worldPart(nest, "NestRing", Vector3.new(spec.radius * 2, 0.5, spec.radius * 2), center * CFrame.new(0, 0.35, 0), ringColor, Enum.Material.Slate)
@@ -1677,10 +1722,25 @@ function CourseBuilder.buildStatic(lane)
 				crystal:SetAttribute("LandmarkIndex", shardIndex)
 			end
 		end
-		local eggColor = id == "starter" and Color3.fromRGB(123, 238, 139) or (id == "bramble" and Color3.fromRGB(255, 183, 91) or Color3.fromRGB(116, 220, 245))
-		local egg = worldPart(nest, "Egg", Vector3.new(5, 6, 4.5), center * CFrame.new(0, 3.5, 0), eggColor, Enum.Material.Neon, false)
+		local eggColor = id == "starter" and Color3.fromRGB(143, 220, 131) or (id == "bramble" and Color3.fromRGB(246, 179, 92) or Color3.fromRGB(123, 207, 233))
+		-- Eggs should read as crafted shells, not bare neon spheres. The halo keeps them easy to
+		-- spot at range; the matte shell and small raised flecks give the close-up a real model read.
+		local egg = worldPart(nest, "Egg", Vector3.new(5, 6, 4.5), center * CFrame.new(0, 3.5, 0), eggColor, Enum.Material.SmoothPlastic, false)
 		egg.Shape = Enum.PartType.Ball
 		egg:SetAttribute("NestId", id)
+		local eggFleckColor = id == "starter" and Color3.fromRGB(255, 226, 135) or (id == "bramble" and Color3.fromRGB(255, 237, 191) or Color3.fromRGB(220, 245, 255))
+		local eggDetails = {}
+		for detailIndex, detail in ipairs({
+			{ -0.82, 0.82, -2.13, 0.62 },
+			{ 0.72, 0.46, -2.22, 0.48 },
+			{ -0.25, -0.58, -2.29, 0.54 },
+			{ 0.91, -0.60, -2.12, 0.36 },
+		}) do
+			local fleck = Build.ball(nest, "EggShellFleck", 1, egg.CFrame * CFrame.new(detail[1], detail[2], detail[3]), eggFleckColor, Enum.Material.SmoothPlastic, Build.decor())
+			fleck.Name = "EggShellFleck_" .. detailIndex
+			fleck.Size = Vector3.new(detail[4], detail[4] * 0.72, 0.16)
+			table.insert(eggDetails, fleck)
+		end
 		local prompt = addPrompt(egg, "Pick Up", spec.eggName, 0.25)
 		prompt.GamepadKeyCode = Enum.KeyCode.ButtonX
 		prompt.MaxActivationDistance = 14
@@ -1820,8 +1880,8 @@ function CourseBuilder.buildStatic(lane)
 		alertText.Font = Enum.Font.GothamBlack
 		alertText.Parent = alertGui
 		local sign = worldPart(nest, "NestSign", Vector3.new(12, 3, 0.5), center * CFrame.new(0, 5, spec.radius - 2), Color3.fromRGB(25, 46, 69), Enum.Material.SmoothPlastic, false)
-		Build.surfaceText(sign, Enum.NormalId.Front, string.format("%s\n%s  |  %d coins/min", spec.name, spec.eggName, spec.coinRate * 60), 22, Color3.new(1,1,1), Enum.Font.GothamBold)
-		lane.nests[id] = { model = nest, egg = egg, prompt = prompt, pickupHint = pickupHint, guardian = guardian, alert = alertGui, spec = spec, available = true }
+		Build.surfaceText(sign, Enum.NormalId.Front, string.format("%s | %s\nDIST %d ST | SAFE BANK +%d\nHATCHERY %d COINS/MIN\n%s RISK | %.1fs HEAD START", string.upper(spec.name), string.upper(spec.eggName), spec.d, spec.eggValue, spec.coinRate * 60, spec.danger, spec.alertDelay), 22, Color3.new(1,1,1), Enum.Font.GothamBold)
+		lane.nests[id] = { model = nest, egg = egg, eggDetails = eggDetails, prompt = prompt, pickupHint = pickupHint, guardian = guardian, alert = alertGui, spec = spec, available = true }
 	end
 
 	-- Safe return gate, treadmill, and incubator plot are part of the shared camp.
@@ -1876,8 +1936,26 @@ function CourseBuilder.buildStatic(lane)
 	local plotSign = worldPart(root, "HatcherySign", Vector3.new(12, 2, 0.5), at(lane, hatchX, 4, hatchD - 8), Color3.fromRGB(41, 70, 55), Enum.Material.Wood, false)
 	Build.surfaceText(plotSign, Enum.NormalId.Front, "HATCHERY", 24, Color3.fromRGB(255, 239, 193), Enum.Font.GothamBold)
 	plot:SetAttribute("ExpeditionAction", "hatchery")
-	local incubator = worldPart(root, "Incubator", Vector3.new(7, 5, 6), at(lane, hatchX - 5, 2.75, hatchD), Color3.fromRGB(90, 196, 218), Enum.Material.Glass, false)
+	local incubatorCF = at(lane, hatchX - 5, 3.05, hatchD)
+	local incubator = worldPart(root, "Incubator", Vector3.new(7, 5, 6), incubatorCF, Color3.fromRGB(90, 196, 218), Enum.Material.Glass, false)
+	incubator.Transparency = 0.58
 	incubator:SetAttribute("ExpeditionAction", "hatchery")
+	-- Give the glass pod a crafted silhouette: metal feet, slim corner rails, a bright crown and
+	-- an egg-shaped sample suspended inside. All parts are non-colliding around the same prompt.
+	worldPart(root, "IncubatorFoot", Vector3.new(9, 0.45, 8), at(lane, hatchX - 5, 0.72, hatchD), Color3.fromRGB(43, 77, 87), Enum.Material.Metal, false)
+	worldPart(root, "IncubatorCrown", Vector3.new(8.1, 0.38, 7.1), incubatorCF * CFrame.new(0, 2.68, 0), Color3.fromRGB(72, 205, 218), Enum.Material.Metal, false)
+	for _, side in ipairs({ -1, 1 }) do
+		for _, front in ipairs({ -1, 1 }) do
+			worldPart(root, "IncubatorFrame", Vector3.new(0.28, 4.8, 0.28), incubatorCF * CFrame.new(side * 3.35, 0, front * 2.85), Color3.fromRGB(41, 113, 128), Enum.Material.Metal, false)
+		end
+	end
+	local sampleEgg = Build.ball(root, "IncubatorEggDisplay", 1, incubatorCF * CFrame.new(0, 0.1, -0.25), Color3.fromRGB(169, 235, 201), Enum.Material.SmoothPlastic, Build.decor())
+	sampleEgg.Size = Vector3.new(2.15, 2.9, 1.75)
+	local sampleHalo = Build.upright(root, "IncubatorEggHalo", 0.16, 3.5, incubatorCF * CFrame.new(0, -1.45, -0.15), Color3.fromRGB(98, 255, 214), Enum.Material.Neon, Build.decor())
+	sampleHalo.Transparency = 0.18
+	TweenService:Create(sampleEgg, TweenInfo.new(1.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {
+		CFrame = sampleEgg.CFrame * CFrame.new(0, 0.18, 0) * CFrame.Angles(0, math.rad(7), 0),
+	}):Play()
 	local hatchGui = Instance.new("BillboardGui")
 	hatchGui.Name = "HatcheryDisplay"
 	hatchGui.Size = UDim2.fromOffset(220, 54)
@@ -1892,12 +1970,18 @@ function CourseBuilder.buildStatic(lane)
 	hatchText.TextColor3 = Color3.fromRGB(230, 250, 255)
 	hatchText.TextScaled = true
 	hatchText.Font = Enum.Font.GothamBold
-	hatchText.Text = "YOUR EGG STATUS IS ON THE HUD"
+	hatchText.Text = "INCUBATOR EMPTY"
 	hatchText.Parent = hatchGui
 	addPrompt(incubator, "Start / Collect", "INCUBATOR", 0.2)
-	local coinCollector = worldPart(root, "CoinCollector", Vector3.new(5, 3, 5), at(lane, hatchX + 7, 1.5, hatchD), Color3.fromRGB(205, 157, 62), Enum.Material.Metal, false)
+	local collectorCF = at(lane, hatchX + 7, 1.5, hatchD)
+	local coinCollector = worldPart(root, "CoinCollector", Vector3.new(5, 3, 5), collectorCF, Color3.fromRGB(205, 157, 62), Enum.Material.Metal, false)
 	coinCollector:SetAttribute("ExpeditionAction", "collect")
 	Build.surfaceText(coinCollector, Enum.NormalId.Front, "COINS", 24, Color3.fromRGB(255, 244, 210), Enum.Font.GothamBold)
+	local coinBadge = Build.alongZ(root, "CoinCollectorBadge", 0.32, 2.1, collectorCF * CFrame.new(0, 0, -2.65), Color3.fromRGB(255, 219, 97), Enum.Material.Metal, Build.decor())
+	Build.surfaceText(coinBadge, Enum.NormalId.Front, "C", 30, Color3.fromRGB(100, 70, 29), Enum.Font.GothamBlack)
+	for index = 1, 3 do
+		Build.alongZ(root, "CollectorCoinStack", 0.32, 0.9, collectorCF * CFrame.new(-1.5 + (index - 1) * 1.5, 1.66, -1.45), Color3.fromRGB(255, 220, 92), Enum.Material.Metal, Build.decor())
+	end
 	addPrompt(coinCollector, "Collect", "HATCHERY COINS", 0)
 
 	lane.boards = nil -- old score boards are not built in the redesign.
@@ -2597,6 +2681,24 @@ local PlayerState = require(script.Parent.PlayerState)
 local CampService = require(script.Parent.CampService)
 
 local ExpeditionService = {}
+
+-- Configured one-time egg value is paid only after the authoritative safe-gate return, never on
+-- pickup or an unsafe reset. Keep this pure helper available to the headless progression tests.
+function ExpeditionService.bankValue(eggIds)
+	if type(eggIds) ~= "table" then return 0 end
+	local total = 0
+	for _, eggId in ipairs(eggIds) do
+		local nest = Config.Nests.items[eggId]
+		if nest then total += math.max(0, math.floor(nest.eggValue or 0)) end
+	end
+	return total
+end
+
+function ExpeditionService.bankPayout(balance, eggIds)
+	local current = math.clamp(math.floor(tonumber(balance) or 0), 0, Config.Data.maxCoins)
+	return math.min(ExpeditionService.bankValue(eggIds), Config.Data.maxCoins - current)
+end
+
 local function effectiveHatchMult(data)
 	local mult = 1 + (data.tiers.hatch or 0) * 0.15
 	if data.equippedPetUid and Config.PetDispenser then
@@ -2778,6 +2880,7 @@ local function resetNest(lane, nestId)
 	if not nest then return end
 	nest.available = true
 	nest.egg.Transparency = 0
+	for _, detail in ipairs(nest.eggDetails or {}) do detail.Transparency = 0 end
 	nest.prompt.Enabled = true
 	if nest.pickupHint then nest.pickupHint.Enabled = true end
 	if nest.alert then nest.alert.Enabled = false end
@@ -2801,19 +2904,20 @@ local function bankCarried(player, lane)
 		end
 		return 0
 	end
+	if exp.state ~= "Chased" then return 0 end
 	local profile = DataService.get(player)
 	if not profile or not profile.ready then return 0 end
 	local data = profile.data
 	data.bankedEggs = data.bankedEggs or {}
 	data.discoveredNests = data.discoveredNests or {}
-	-- The return prompt is server-side proof that the player reached the safe gate. Publish that
-	-- authoritative intermediate state while the egg is still carried; only then bank it below.
+	-- Publish the server-confirmed gate return while the egg is still carried, then commit the
+	-- bank/discovery state and clear the expedition before crediting its one-time payout.
 	exp.state = "Returned"
 	PlayerState.push(player)
 	local count = #exp.carried
 	local bankedThisTrip = table.clone(exp.carried)
-	data.lastTrip = { outcome = "Banked", eggs = bankedThisTrip, at = os.time() }
-	for _, nestId in ipairs(exp.carried) do
+	local bankValue = ExpeditionService.bankValue(bankedThisTrip)
+	for _, nestId in ipairs(bankedThisTrip) do
 		table.insert(data.bankedEggs, nestId)
 		data.discoveredNests[nestId] = true
 		resetNest(lane, nestId)
@@ -2821,10 +2925,14 @@ local function bankCarried(player, lane)
 	exp.carried = {}
 	exp.state = "Hub"
 	if player.Character then PlayerState.applyCharacter(player, player.Character) end
+	local coinsBefore = math.clamp(math.floor(tonumber(data.coins) or 0), 0, Config.Data.maxCoins)
+	local coinsPaid = ExpeditionService.bankPayout(coinsBefore, bankedThisTrip)
+	data.coins = coinsBefore + coinsPaid
+	data.lastTrip = { outcome = "Banked", eggs = bankedThisTrip, at = os.time() }
 	DataService.markDirty(profile)
 	PlayerState.push(player)
 	CampService.recordSafeReturn(player, count)
-	Remotes.ExpeditionEvent:FireClient(player, { t = "returned", banked = count, eggs = bankedThisTrip })
+	Remotes.ExpeditionEvent:FireClient(player, { t = "returned", banked = count, eggs = bankedThisTrip, coins = coinsPaid, bankValue = bankValue })
 	return count
 end
 
@@ -2892,6 +3000,7 @@ function ExpeditionService.init()
 				nest.prompt.Enabled = false
 				if nest.pickupHint then nest.pickupHint.Enabled = false end
 				nest.egg.Transparency = 1
+				for _, detail in ipairs(nest.eggDetails or {}) do detail.Transparency = 1 end
 				if nest.alert then
 					local alertText = nest.alert:FindFirstChild("AlertText")
 					if alertText then
@@ -2916,7 +3025,11 @@ function ExpeditionService.init()
 		end
 		local action = host and host:GetAttribute("ExpeditionAction")
 		if action == "return" then
-			bankCarried(player, lane)
+			-- PromptTriggered is only a request; independently confirm the character is still beside
+			-- this server-built gate before accepting a bank (with a small HRP/part-center margin).
+			if nearPart(player, lane, "SafeReturnGate", 14) then
+				bankCarried(player, lane)
+			end
 		elseif action == "train" then
 			ExpeditionService.trainSpeed(player)
 		elseif action == "collect" then
@@ -5061,16 +5174,23 @@ local function refreshPreview()
 	local courseD, courseX = LaunchMath.toLane(courseOrigin, predictedWorld)
 	local petLuck = S.snap.effectivePetPerk and S.snap.effectivePetPerk.type == "luck" and S.snap.effectivePetPerk.value or 0
 	local radius = LaunchMath.spreadRadius(predictedD, (S.snap.tiers and S.snap.tiers.luck) or 0, petLuck)
-	local function centerCanLandIn(nest)
+	local function targetStatus(nest)
 		local dx, dd = courseX - nest.x, courseD - nest.d
-		return dx * dx + dd * dd <= nest.radius * nest.radius
+		local centerHit = dx * dx + dd * dd <= nest.radius * nest.radius
+		-- Spread is lateral only (LaunchMath.withSpread adds lane-right velocity), so edge reach
+		-- must intersect the nest circle at this predicted downrange distance.
+		if math.abs(dd) > nest.radius then return centerHit, false end
+		local nestHalfWidthAtD = math.sqrt(math.max(0, nest.radius * nest.radius - dd * dd))
+		local possibleHit = math.abs(dx) <= nestHalfWidthAtD + radius
+		return centerHit, possibleHit
 	end
 	-- Reachability describes this exact aim/power setting, not the cannon's theoretical maximum.
-	-- Include every configured nest so Bramble is never omitted from the player's shot readout.
+	-- Mark center hits separately from options only touched by the spread band.
 	local reachableNests = {}
 	for _, nestId in ipairs(Config.Nests.order) do
-		if centerCanLandIn(Config.Nests.items[nestId]) then
-			table.insert(reachableNests, nestId)
+		local centerHit, possibleHit = targetStatus(Config.Nests.items[nestId])
+		if possibleHit then
+			table.insert(reachableNests, { id = nestId, centerHit = centerHit })
 		end
 	end
 	if ui and ui.setWindStatus then ui.setWindStatus(windX, radius, predictedD, reachableNests) end
@@ -5467,12 +5587,16 @@ remotes.ExpeditionEvent.OnClientEvent:Connect(function(event)
 		local nest = Config.Nests.items[event.eggId]
 		eggLabel, creatureLabel = nest.eggName, nest.hatchlingName or "creature"
 	end
+	local bankedCount = event.banked or #(event.eggs or {})
+	local returnMessage = bankedCount == 1
+		and string.format("SAFE BANK | VALUE %d | PAID +%d COINS | %s", event.bankValue or 0, event.coins or 0, string.upper(eggLabel))
+		or string.format("SAFE BANK | %d EGGS / VALUE %d | PAID +%d COINS", bankedCount, event.bankValue or 0, event.coins or 0)
 	local messages = {
 		captured = "Caught! Your egg returned to its nest. Try another launch.",
 		fell = "You fell! Your egg returned to its nest. Try another launch.",
-		collected = string.format("Collected %d hatchery coins.", event.amount or 0),
+		collected = string.format("HATCHERY COLLECT +%d COINS", event.amount or 0),
 		hatchery = "Incubator updated.",
-		returned = string.format("Safe return! Banked %s. Hatch it just beyond the gate.", eggLabel),
+		returned = returnMessage,
 		returnedEmpty = "No egg to bank. Return to the cannon and retry Mossy Nest.",
 		hatched = string.format("Your %s hatched from the %s! It is earning coins at your collector.", creatureLabel, eggLabel),
 	}
@@ -7677,6 +7801,17 @@ buildVariantModel = function(name, petId)
 	return model, parts
 end
 
+-- Build the same hand-made companion model inside a UI WorldModel. Keeping inventory art
+-- procedural means previews always match the in-world follower and need no uploaded assets.
+function PetFollower.createPreviewModel(petId, parent)
+	local model, parts = buildVariantModel("PetInventoryPreview", petId)
+	for _, entry in ipairs(parts) do
+		entry.part.CFrame = entry.offset
+	end
+	model.Parent = parent
+	return model
+end
+
 function PetFollower.syncForPlayer(player, petId)
 	if not player then
 		return
@@ -9155,6 +9290,7 @@ local LaunchMath = require(CrashLab:WaitForChild("LaunchMath"))
 -- game sends can never disagree.
 local PowerSlider = require(script.Parent.PowerSlider)
 local TutorialState = require(script.Parent.TutorialState)
+local PetFollower = require(script.Parent.PetFollower)
 
 local UI = {}
 
@@ -11243,17 +11379,22 @@ function UI.create(cb)
 		return "MID"
 	end
 
-	function ui.setWindStatus(windX, spreadRadius, _predictedDistance, reachableNests)
+	function ui.setWindStatus(windX, spreadRadius, predictedDistance, reachableNests)
 		local strength = math.floor(math.abs(windX or 0) + 0.5)
 		local direction = (windX or 0) > 0.5 and "WIND RIGHT" or ((windX or 0) < -0.5 and "WIND LEFT" or "CALM WIND")
 		local spread = LaunchMath.spreadLabel(spreadRadius or 0)
-		local names = {}
-		for _, nestId in ipairs(reachableNests or {}) do
+		local options = {}
+		for _, target in ipairs(reachableNests or {}) do
+			local nestId = type(target) == "table" and target.id or target
 			local nest = Config.Nests.items[nestId]
-			if nest then table.insert(names, string.upper(string.gsub(nest.name, " Nest$", ""))) end
+			if nest then
+				local prefix = type(target) == "table" and (target.centerHit and "CENTER HIT: " or "SPREAD EDGE: ") or ""
+				local name = string.upper(string.gsub(nest.name, " Nest$", ""))
+				table.insert(options, string.format("%s%s (%d ST) BANK +%d %s RISK", prefix, name, nest.d, nest.eggValue or 0, nest.danger or "UNKNOWN"))
+			end
 		end
-		local nestStatus = #names > 0 and ("NESTS IN RANGE: " .. table.concat(names, ", ")) or "NO NEST CENTER IN RANGE"
-		aimTitle.Text = string.format("%s %d | SPREAD %s %.1f ST\n%s", direction, strength, string.upper(spread), spreadRadius or 0, nestStatus)
+		local targetStatus = #options > 0 and ("OPTIONS: " .. table.concat(options, " | ")) or "NO NEST REACHABLE"
+		aimTitle.Text = string.format("%s %d | SHOT %.0f ST | SPREAD %s %.1f ST\n%s", direction, strength, predictedDistance or 0, string.upper(spread), spreadRadius or 0, targetStatus)
 		aimTitle.TextColor3 = spread == "Risky" and ORANGE or YELLOW
 	end
 
@@ -11548,18 +11689,62 @@ function UI.create(cb)
 		for _, child in ipairs(petsListFrame:GetChildren()) do
 			child:Destroy()
 		end
+		local petRowHeight = 104
+		local petRowGap = 8
 		for idx, entry in ipairs(inv) do
 			local pInfo = Config.PetDispenser and Config.PetDispenser.pets[entry.id]
 			if pInfo then
 				local isEq = (snap.equippedPetUid == entry.uid)
 				local rowBtn = button(
 					petsListFrame,
-					string.format("%s (%s) | %s | %s", pInfo.name, pInfo.rarity, pInfo.perkLabel or "No expedition perk", isEq and "EQUIPPED (Tap to Unequip)" or "Tap to Equip"),
-					isEq and GREEN or Color3.fromRGB(48, 56, 74),
+					"",
+					isEq and Color3.fromRGB(47, 87, 73) or Color3.fromRGB(43, 48, 67),
 					14
 				)
-				rowBtn.Position = UDim2.fromOffset(0, (idx - 1) * 44)
-				rowBtn.Size = UDim2.new(1, -8, 0, 38)
+				rowBtn.Name = "PetInventory_" .. tostring(entry.id)
+				rowBtn.Position = UDim2.fromOffset(0, (idx - 1) * (petRowHeight + petRowGap))
+				rowBtn.Size = UDim2.new(1, -8, 0, petRowHeight)
+				local rarityColors = {
+					Common = Color3.fromRGB(190, 205, 221),
+					Rare = Color3.fromRGB(105, 196, 255),
+					Epic = Color3.fromRGB(208, 142, 255),
+					Legendary = Color3.fromRGB(255, 205, 83),
+				}
+				local rarityColor = rarityColors[pInfo.rarity] or MUTED
+
+				local preview = new("ViewportFrame", {
+					Name = "PetPreview",
+					BackgroundColor3 = Color3.fromRGB(27, 31, 46):Lerp(rarityColor, 0.22),
+					BackgroundTransparency = 0,
+					BorderSizePixel = 0,
+					Position = UDim2.fromOffset(8, 8),
+					Size = UDim2.fromOffset(88, 88),
+					LightColor = Color3.fromRGB(255, 244, 221):Lerp(rarityColor, 0.28),
+					LightDirection = Vector3.new(-1, -1, -1),
+					Ambient = Color3.fromRGB(155, 164, 190),
+					Parent = rowBtn,
+			}, { corner(10), border(rarityColor, 1.5) })
+				local world = new("WorldModel", { Parent = preview })
+				PetFollower.createPreviewModel(entry.id, world)
+				local camera = new("Camera", { FieldOfView = 38, Parent = preview })
+				-- Companion faces are modeled toward local -Z; put the thumbnail camera in front.
+				camera.CFrame = CFrame.lookAt(Vector3.new(0, 0.43, -4.15), Vector3.new(0, 0.43, 0))
+				preview.CurrentCamera = camera
+
+				local infoX = 106
+				local petName = label(rowBtn, pInfo.name, 17, WHITE, TITLE_FONT, Enum.TextXAlignment.Left)
+				petName.Position = UDim2.fromOffset(infoX, 8)
+				petName.Size = UDim2.new(1, -(infoX + 12), 0, 24)
+				local rarity = label(rowBtn, string.upper(pInfo.rarity or "PET"), 12, rarityColor, TEXT_FONT, Enum.TextXAlignment.Left)
+				rarity.Position = UDim2.fromOffset(infoX, 32)
+				rarity.Size = UDim2.new(1, -(infoX + 12), 0, 18)
+				local perk = label(rowBtn, pInfo.perkLabel or "No expedition perk", 12, Color3.fromRGB(225, 229, 239), TEXT_FONT, Enum.TextXAlignment.Left)
+				perk.Position = UDim2.fromOffset(infoX, 52)
+				perk.Size = UDim2.new(1, -(infoX + 12), 0, 20)
+				local equipHint = label(rowBtn, isEq and "EQUIPPED  |  Tap to unequip" or "TAP TO EQUIP", 11, isEq and Color3.fromRGB(147, 255, 189) or Color3.fromRGB(255, 210, 129), TEXT_FONT, Enum.TextXAlignment.Left)
+				equipHint.Position = UDim2.fromOffset(infoX, 76)
+				equipHint.Size = UDim2.new(1, -(infoX + 12), 0, 18)
+
 				rowBtn.Activated:Connect(function()
 					if cb.onEquipPet then
 						cb.onEquipPet(entry.uid)
@@ -11567,7 +11752,7 @@ function UI.create(cb)
 				end)
 			end
 		end
-		petsListFrame.CanvasSize = UDim2.fromOffset(0, #inv * 44)
+		petsListFrame.CanvasSize = UDim2.fromOffset(0, #inv * (petRowHeight + petRowGap))
 		local activePerk = snap.effectivePetPerk and snap.effectivePetPerk.label or "No expedition pet equipped"
 		local incubating = snap.incubating and string.format("Incubating %s (%ds)", snap.incubating.eggId, math.max(0, snap.incubating.startedAt + snap.incubating.duration - os.time())) or "Incubator empty"
 		for _, id in ipairs(Config.Upgrades.order) do
