@@ -5598,6 +5598,44 @@ local BBOX_CENTERS = {
 	RCL_Grass_Tuft = Vector3.new(0, 1.28, 0),
 	RCL_Decor_GlowMushrooms = Vector3.new(0.052, 1.1, 0.105),
 	RCL_Route_Outer_LanternMarker = Vector3.new(0.895, 3.2, 0),
+	RCL_Hub_PaddedWall_16x10 = Vector3.new(0, 5, -0.385),
+	RCL_Hub_Decor_CrateStack = Vector3.new(0.1, 3, 0.178),
+	RCL_Hub_Decor_ToolBench = Vector3.new(0, 4.05, 0.15),
+	RCL_Hub_Decor_HangLamp = Vector3.new(0, 3.325, 0),
+	RCL_Hub_Decor_PaddedBumper = Vector3.new(0, 1.6, 0),
+	RCL_Sign_Hub_Launch = Vector3.new(0, 6.2, -0.055),
+	RCL_Sign_Hub_Upgrades = Vector3.new(0, 6.236, -0.055),
+	RCL_Sign_Hub_Hatchery = Vector3.new(0, 6.15, -0.1),
+	RCL_Hatchery_Incubator = Vector3.new(-0.017, 3.35, -0.374),
+	RCL_Hatchery_EggDisplayStand = Vector3.new(0, 2.55, 0),
+	RCL_Hatchery_HeatLampRack = Vector3.new(0, 3.375, 0),
+	RCL_Hatchery_Workbench_8x3 = Vector3.new(0, 3.15, 0.15),
+	RCL_Hatchery_NestBox_Warmer = Vector3.new(0, 1.475, 0),
+	RCL_Route_Inner_Path_6x16 = Vector3.new(0.003, 0.27, 0.051),
+	RCL_Route_Inner_HazardMarker_Cone = Vector3.new(0, 1.45, 0),
+	RCL_Route_Inner_HazardMarker_Triangle = Vector3.new(0, 3.258, 0),
+	RCL_Route_Outer_Boardwalk_12x24_Rails = Vector3.new(0, -0.325, 0),
+	RCL_Route_Outer_Boardwalk_Corner_12x12 = Vector3.new(0, -0.325, 0),
+	RCL_Route_Outer_CoverPost = Vector3.new(0, 3.75, -0.07),
+	RCL_Route_Outer_CoverPlanter = Vector3.new(0, 1.45, 0),
+	RCL_Guardian_ZoneMarker_Ring = Vector3.new(0, 0.86, 0),
+	RCL_Guardian_LanternPost = Vector3.new(0.063, 3.489, 0.023),
+	RCL_Guardian_PerchRock = Vector3.new(-0.063, 2.266, -0.424),
+	RCL_Nest_Log_Hollow = Vector3.new(1.15, 2.1, 0),
+	RCL_Sign_Nest_Near = Vector3.new(0, 4, 0),
+	RCL_Sign_Nest_Mid = Vector3.new(0, 4, 0),
+	RCL_Sign_Nest_Far = Vector3.new(0, 4, 0),
+	RCL_SafeGate_Arch = Vector3.new(0, 8.85, -0.9),
+	RCL_SafeGate_BankPad_12x8 = Vector3.new(0, -0.23, 0),
+	RCL_Route_GatePlaza_Tile_20x20 = Vector3.new(0, -0.42, 0),
+	RCL_Lane_FloorSection_16x16 = Vector3.new(0, -0.075, 0),
+	RCL_Lane_SideRail_16 = Vector3.new(0, 1.525, 0),
+	RCL_Lane_Chevron_Floor = Vector3.new(0, 0.09, 0.14),
+	RCL_Lane_DistanceMarker_25 = Vector3.new(0, 4.46, 0),
+	RCL_Lane_DistanceMarker_50 = Vector3.new(0, 4.46, 0),
+	RCL_Lane_DistanceMarker_100 = Vector3.new(0, 4.46, 0),
+	RCL_Lane_DistanceMarker_150 = Vector3.new(0, 4.46, 0),
+	RCL_Lane_LandingZone_Pad_32x32 = Vector3.new(0, 0.15, 0),
 }
 
 local function templateFolder()
@@ -6585,21 +6623,67 @@ function CourseBuilder.buildStatic(lane)
 	local campSign = worldPart(courtyard, "SafeCampSign", Vector3.new(20, 2.2, 0.45), at(lane, 0, 10.4, -69), Color3.fromRGB(32, 63, 55), Enum.Material.Wood, false)
 	Build.surfaceText(campSign, Enum.NormalId.Front, "SAFE CAMP", 25, Color3.fromRGB(240, 255, 223), Enum.Font.GothamBlack)
 
-	-- A compact forest camp with a direct spawn-to-cannon sightline. The route remains private
-	-- per lane because eggs/guardians are lane-owned; streaming stays disabled until the route has
-	-- been validated under real Studio streaming and physics.
-	local hub = worldPart(root, "HubGround", Vector3.new(132, 2, 142), at(lane, 0, -1, -2), Color3.fromRGB(105, 169, 88), Enum.Material.Grass)
-	hub:SetAttribute("Region", "Hub")
-	hub:SetAttribute("WorldBounds", "x=-66..66,d=-73..69")
-	local starterGround = worldPart(root, "StarterClearing", Vector3.new(100, 1, 76), at(lane, 0, -0.5, 98), Color3.fromRGB(132, 183, 91), Enum.Material.Grass)
-	starterGround:SetAttribute("Region", "Mossy Nest")
-	starterGround:SetAttribute("PlayableLandingBounds", "x=-50..50,d=60..136")
-	local ridge = worldPart(root, "OuterRidgeGround", Vector3.new(132, 1.5, 116), at(lane, 10, -0.75, 145), Color3.fromRGB(124, 111, 89), Enum.Material.Ground)
-	ridge:SetAttribute("Region", "Outer Ridge")
-	ridge:SetAttribute("PlayableLandingBounds", "x=-56..76,d=88..202")
-	local farGround = worldPart(root, "FarClearing", Vector3.new(74, 1, 62), at(lane, 18, -0.5, 176), Color3.fromRGB(94, 163, 151), Enum.Material.Grass)
-	farGround:SetAttribute("Region", "Skyline Nest")
-	farGround:SetAttribute("PlayableLandingBounds", "x=-19..55,d=145..207")
+	-- One continuous floor avoids equal-height overlapping pads (which z-fight and look like
+	-- disconnected floating rectangles). Region identity comes from landmarks and route dressing.
+	-- The floor spans spawn, both nest clearings, the route detour and the far landing margin.
+	local groundMinD, groundMaxD = -86, Config.Course.endD + Config.Run.boundsMargin + 2
+	local worldGround = worldPart(root, "WorldGround", Vector3.new(180, 2, groundMaxD - groundMinD), at(lane, 0, -1, (groundMinD + groundMaxD) / 2), Color3.fromRGB(105, 169, 88), Enum.Material.Grass)
+	worldGround:SetAttribute("Region", "Shared Expedition Course")
+	worldGround:SetAttribute("WorldBounds", string.format("x=-90..90,d=%d..%d", groundMinD, groundMaxD))
+	worldGround:SetAttribute("PlayableLandingBounds", string.format("x=-80..80,d=20..%d", Config.Course.endD + 2))
+
+	-- A continuous, collision-solid outer wall gives the playable course a clear footprint and
+	-- stops players from walking off the edges. The wall sits outside all authored landing bounds,
+	-- tree crowns, and the safe-route turn; the inner courtyard remains the camp's second boundary.
+	local boundary = Instance.new("Folder")
+	boundary.Name = "CourseBoundaryWalls"
+	boundary.Parent = root
+	local boundaryX, boundaryMinD, boundaryMaxD = 88, groundMinD + 1, groundMaxD - 1
+	local boundaryCenterD = (boundaryMinD + boundaryMaxD) / 2
+	local boundaryLength = boundaryMaxD - boundaryMinD
+	local boundaryY, boundaryHeight, boundaryThickness = 9, 18, 3
+	local hasPackWalls = AssetVisuals.available("RCL_Hub_PaddedWall_16x10")
+	for _, side in ipairs({ -1, 1 }) do
+		local x = side * boundaryX
+		local wall = worldPart(boundary, side < 0 and "WestBoundaryWall" or "EastBoundaryWall", Vector3.new(boundaryThickness, boundaryHeight, boundaryLength), at(lane, x, boundaryY, boundaryCenterD), Color3.fromRGB(86, 101, 94), Enum.Material.Slate)
+		wall:SetAttribute("Boundary", true)
+		if hasPackWalls then
+			wall.Transparency = 1 -- imported padded panels provide the wall skin; this part stays as the invisible collision shell.
+			local d = boundaryMinD + 8
+			while d < boundaryMaxD - 8 do
+				for _, rowY in ipairs({ 0, 9.5 }) do
+					placePackVisual(boundary, "RCL_Hub_PaddedWall_16x10", x, rowY, d, 90)
+				end
+				d += 16
+			end
+			for _, rowY in ipairs({ 0, 9.5 }) do
+				placePackVisual(boundary, "RCL_Hub_PaddedWall_16x10", x, rowY, boundaryMaxD - 8, 90)
+			end
+		end
+		worldPart(boundary, "BoundaryTimberCap", Vector3.new(boundaryThickness + 0.8, 0.8, boundaryLength + 1), at(lane, x, boundaryY + boundaryHeight / 2 + 0.4, boundaryCenterD), Color3.fromRGB(137, 97, 60), Enum.Material.WoodPlanks, false)
+	end
+	for _, d in ipairs({ boundaryMinD, boundaryMaxD }) do
+		local wall = worldPart(boundary, d < 0 and "SpawnEndBoundaryWall" or "NestEndBoundaryWall", Vector3.new(boundaryX * 2, boundaryHeight, boundaryThickness), at(lane, 0, boundaryY, d), Color3.fromRGB(86, 101, 94), Enum.Material.Slate)
+		wall:SetAttribute("Boundary", true)
+		if hasPackWalls then
+			wall.Transparency = 1
+			for x = -boundaryX + 8, boundaryX - 8, 16 do
+				for _, rowY in ipairs({ 0, 9.5 }) do
+					placePackVisual(boundary, "RCL_Hub_PaddedWall_16x10", x, rowY, d, 0)
+				end
+			end
+		end
+		worldPart(boundary, "BoundaryTimberCap", Vector3.new(boundaryX * 2 + 1, 0.8, boundaryThickness + 0.8), at(lane, 0, boundaryY + boundaryHeight / 2 + 0.4, d), Color3.fromRGB(137, 97, 60), Enum.Material.WoodPlanks, false)
+	end
+	for _, x in ipairs({ -boundaryX, boundaryX }) do
+		for _, d in ipairs({ boundaryMinD, -25, 35, 95, 155, boundaryMaxD }) do
+			local pier = worldPart(boundary, "BoundaryPier", Vector3.new(4.5, boundaryHeight + 1.5, 4.5), at(lane, x, boundaryY, d), Color3.fromRGB(97, 111, 103), Enum.Material.Slate)
+			pier:SetAttribute("Boundary", true)
+			local lantern = Build.ball(boundary, "BoundaryLantern", 0.95, at(lane, x, boundaryY + boundaryHeight / 2 + 1.7, d), Color3.fromRGB(113, 226, 172), Enum.Material.Neon, Build.decor())
+			lantern.Size = Vector3.new(1.1, 1.25, 1.1)
+			lantern.CastShadow = false
+		end
+	end
 
 	-- Plank approach ends at the cannon deck; the green route is offset to the right and returns
 	-- from Mossy Nest to the distinct gate, never cutting across the launcher sightline.
@@ -6616,6 +6700,25 @@ function CourseBuilder.buildStatic(lane)
 	end
 	-- A short timber spur joins the landing clearing to the marked route.
 	worldPart(root, "NestTrailJoin", Vector3.new(9, 0.4, 18), at(lane, 8, 0.2, 96), Color3.fromRGB(135, 94, 59), Enum.Material.WoodPlanks, false)
+
+	-- Use the supplied launch-lane modules along the same cannon-to-nest axis. They are render-only
+	-- and sit over the continuous ground; the existing course remains the collision authority.
+	if AssetVisuals.available("RCL_Lane_FloorSection_16x16") then
+		for d = 24, 184, 16 do
+			placePackVisual(assetScenery, "RCL_Lane_FloorSection_16x16", 0, 0, d, 0)
+			for _, side in ipairs({ -1, 1 }) do
+				placePackVisual(assetScenery, "RCL_Lane_SideRail_16", side * 9.4, 0, d, 0)
+			end
+		end
+		for _, d in ipairs({ 40, 88, 136, 184 }) do
+			placePackVisual(assetScenery, "RCL_Lane_Chevron_Floor", 0, 0.05, d, 0)
+		end
+		for _, marker in ipairs({ { "RCL_Lane_DistanceMarker_25", 25 }, { "RCL_Lane_DistanceMarker_50", 50 }, { "RCL_Lane_DistanceMarker_100", 100 }, { "RCL_Lane_DistanceMarker_150", 150 } }) do
+			for _, side in ipairs({ -1, 1 }) do
+				placePackVisual(assetScenery, marker[1], side * 12.4, 0, marker[2], 0)
+			end
+		end
+	end
 
 	-- Directional green lanterns repeat the safe gate's arch silhouette. Simple emissive parts keep
 	-- decorative light count low while remaining readable from the nest during a chase.
@@ -6762,11 +6865,37 @@ function CourseBuilder.buildStatic(lane)
 						local color = routeId == "risky" and Color3.fromRGB(221, 111, 68) or Color3.fromRGB(94, 190, 146)
 						local part = worldPart(root, segment.name, Vector3.new(segment.sizeX, 0.35, segment.sizeD), at(lane, segment.x, 0.35, segment.d) * CFrame.Angles(0, math.rad(segment.yaw or 0), 0), color, Enum.Material.WoodPlanks, true)
 						part:SetAttribute("ReturnRoute", routeId)
+						if (routeId == "risky" and AssetVisuals.available("RCL_Route_Inner_Path_6x16")) or (routeId == "safe" and AssetVisuals.available("RCL_Route_Outer_Boardwalk_12x24_Rails")) then
+							part.Transparency = 1 -- keep the authored walk/collision footprint; show the imported route skin.
+						end
 						routeParts[segment.name] = part
 					end
 				end
 			end
 			lane.returnRouteParts = routeParts
+			-- Match the pack's route language to the existing server-classified footprints: narrow
+			-- stone stepping path + hazard markers for the risky shortcut, railed boardwalk + corner
+			-- pieces for the safer detour. Imported pieces are non-colliding; route physics stay here.
+			if AssetVisuals.available("RCL_Route_Inner_Path_6x16") then
+				for d = 166, -26, -16 do
+					placePackVisual(assetScenery, "RCL_Route_Inner_Path_6x16", 17.5, 0, d, 0)
+				end
+				for _, d in ipairs({ 142, 102, 62, 22 }) do
+					placePackVisual(assetScenery, "RCL_Route_Inner_HazardMarker_Cone", 12, 0, d, 0)
+					placePackVisual(assetScenery, "RCL_Route_Inner_HazardMarker_Triangle", 23, 0, d, 0)
+				end
+			end
+			if AssetVisuals.available("RCL_Route_Outer_Boardwalk_12x24_Rails") then
+				for d = 154, -6, -24 do
+					placePackVisual(assetScenery, "RCL_Route_Outer_Boardwalk_12x24_Rails", 36, 0, d, 0)
+				end
+				placePackVisual(assetScenery, "RCL_Route_Outer_Boardwalk_Corner_12x12", 31, 0, 154, 0)
+				placePackVisual(assetScenery, "RCL_Route_Outer_Boardwalk_Corner_12x12", 31, 0, -10, -30.7)
+				for _, d in ipairs({ 136, 64, 4 }) do
+					placePackVisual(assetScenery, "RCL_Route_Outer_CoverPost", 29.5, 0, d, 0)
+					placePackVisual(assetScenery, "RCL_Route_Outer_CoverPost", 42.5, 0, d, 0)
+				end
+			end
 			local riskySign = worldPart(root, "RiskyRouteSign", Vector3.new(10, 3.4, 0.4), at(lane, 8, 2, 168), Color3.fromRGB(117, 52, 35), Enum.Material.SmoothPlastic, false)
 			Build.surfaceText(riskySign, Enum.NormalId.Front, "SHORT / RISKY\nGUARDIAN RUNS FASTER", 18, Color3.fromRGB(255, 224, 160), Enum.Font.GothamBold)
 			local safeSign = worldPart(root, "SafeRouteSign", Vector3.new(10, 3.4, 0.4), at(lane, 37, 2, 168), Color3.fromRGB(35, 110, 76), Enum.Material.SmoothPlastic, false)
@@ -6790,6 +6919,7 @@ function CourseBuilder.buildStatic(lane)
 			platform.Transparency = 1
 		end
 		if id == "starter" then
+			placePackVisual(nest, "RCL_Nest_Log_Hollow", spec.x - 15, 0, spec.d + 5, 90)
 			local rim = worldPart(nest, "MossyEggRimGlow", Vector3.new(spec.radius * 2 + 2, 0.18, spec.radius * 2 + 2), center * CFrame.new(0, 0.72, 0), Color3.fromRGB(102, 244, 141), Enum.Material.Neon, false)
 			rim.Shape = Enum.PartType.Cylinder
 			rim.CFrame = rim.CFrame * CFrame.Angles(0, 0, math.rad(90))
@@ -6863,15 +6993,17 @@ function CourseBuilder.buildStatic(lane)
 		pickupHint.Name = "EggPickupHint"
 		pickupHint.Size = UDim2.fromOffset(190, 48)
 		pickupHint.StudsOffset = Vector3.new(0, 5.1, 0)
-		pickupHint.AlwaysOnTop = true
-		pickupHint.MaxDistance = 110
+		-- Keep the hint local to the actual approach; distant nests otherwise stack duplicate
+		-- labels with the ballistic landing tag in the aiming camera.
+		pickupHint.AlwaysOnTop = false
+		pickupHint.MaxDistance = 32
 		pickupHint.Parent = egg
 		local pickupLabel = Instance.new("TextLabel")
 		pickupLabel.Name = "Hint"
 		pickupLabel.Size = UDim2.fromScale(1, 1)
 		pickupLabel.BackgroundColor3 = Color3.fromRGB(25, 48, 39)
 		pickupLabel.BackgroundTransparency = 0.08
-		pickupLabel.Text = "PICK UP THE EGG!"
+		pickupLabel.Text = string.upper(spec.eggName) .. " | PICK UP"
 		pickupLabel.TextColor3 = Color3.fromRGB(246, 255, 220)
 		pickupLabel.TextStrokeTransparency = 0.65
 		pickupLabel.TextScaled = true
@@ -6884,6 +7016,12 @@ function CourseBuilder.buildStatic(lane)
 		guardian.Name = "Guardian_" .. id
 		guardian:SetAttribute("NestId", id)
 		guardian.Parent = root
+		local guardianD = spec.d + 16
+		placePackVisual(assetScenery, "RCL_Guardian_ZoneMarker_Ring", spec.x, 0, guardianD, 0)
+		placePackVisual(assetScenery, "RCL_Guardian_PerchRock", spec.x + 11, 0, guardianD + 2, -10)
+		for _, side in ipairs({ -1, 1 }) do
+			placePackVisual(assetScenery, "RCL_Guardian_LanternPost", spec.x + side * 8, 0, guardianD + 5, 0)
+		end
 		-- Each nest has its own chunky, toy-like guardian silhouette. These decorative
 		-- face/limb details move with the guardian model; the original chase timing and hitbox stay put.
 		local guardianNames = { starter = "MOSS BEAR", bramble = "BRAMBLE FOX", farther = "SKY OWL" }
@@ -6996,6 +7134,14 @@ function CourseBuilder.buildStatic(lane)
 		alertText.Parent = alertGui
 		local sign = worldPart(nest, "NestSign", Vector3.new(12, 3, 0.5), center * CFrame.new(0, 5, spec.radius - 2), Color3.fromRGB(25, 46, 69), Enum.Material.SmoothPlastic, false)
 		Build.surfaceText(sign, Enum.NormalId.Front, string.format("%s | %s\nDIST %d ST | SAFE BANK +%d\nHATCHERY %d COINS/MIN\n%s RISK | %.1fs HEAD START", string.upper(spec.name), string.upper(spec.eggName), spec.d, spec.eggValue, spec.coinRate * 60, spec.danger, spec.alertDelay), 22, Color3.new(1,1,1), Enum.Font.GothamBold)
+		local nestSignAsset = ({ starter = "RCL_Sign_Nest_Near", bramble = "RCL_Sign_Nest_Mid", farther = "RCL_Sign_Nest_Far" })[id]
+		local importedNestSign = AssetVisuals.place(nest, nestSignAsset, at(lane, spec.x + spec.radius + 5, 0, spec.d + 1) * CFrame.Angles(0, math.rad(90), 0))
+		if importedNestSign then
+			sign.Transparency = 1
+			for _, child in ipairs(sign:GetChildren()) do
+				if child:IsA("SurfaceGui") then child.Enabled = false end
+			end
+		end
 		lane.nests[id] = { model = nest, egg = egg, eggVisual = importedEgg, nestRingVisual = importedNestRing, eggDetails = eggDetails, prompt = prompt, pickupHint = pickupHint, guardian = guardian, alert = alertGui, spec = spec, available = true }
 	end
 
@@ -7007,7 +7153,18 @@ function CourseBuilder.buildStatic(lane)
 		local cap = worldPart(root, "GateLantern", Vector3.new(2.2, 2.2, 2.2), at(lane, gateRoute.x + side * 6, 10, gateRoute.d), Color3.fromRGB(91, 255, 158), Enum.Material.Neon, false)
 		cap.Shape = Enum.PartType.Ball
 	end
-	worldPart(root, "GateArch", Vector3.new(14, 1.8, 1.4), at(lane, gateRoute.x, 9, gateRoute.d), Color3.fromRGB(91, 255, 158), Enum.Material.Wood, false)
+	local gateArch = worldPart(root, "GateArch", Vector3.new(14, 1.8, 1.4), at(lane, gateRoute.x, 9, gateRoute.d), Color3.fromRGB(91, 255, 158), Enum.Material.Wood, false)
+	local importedGateArch = AssetVisuals.place(assetScenery, "RCL_SafeGate_Arch", at(lane, gateRoute.x, 0, gateRoute.d))
+	if importedGateArch then
+		gateArch.Transparency = 1
+		for _, child in ipairs(root:GetChildren()) do
+			if child.Name == "GatePost" or child.Name == "GateLantern" then
+				if child:IsA("BasePart") then child.Transparency = 1 end
+			end
+		end
+		placePackVisual(assetScenery, "RCL_SafeGate_BankPad_12x8", gateRoute.x, 0, gateRoute.d, 0)
+		placePackVisual(assetScenery, "RCL_Route_GatePlaza_Tile_20x20", gateRoute.x, 0, gateRoute.d, 0)
+	end
 	local gate = worldPart(root, "SafeReturnGate", Vector3.new(12, 8, 1), at(lane, gateRoute.x, 4, gateRoute.d), Color3.fromRGB(66, 220, 155), Enum.Material.Neon, false)
 	gate.Transparency = 1
 	gate:SetAttribute("ExpeditionAction", "return")
@@ -7052,6 +7209,13 @@ function CourseBuilder.buildStatic(lane)
 	local plotSign = worldPart(root, "HatcherySign", Vector3.new(12, 2, 0.5), at(lane, hatchX, 4, hatchD - 8), Color3.fromRGB(41, 70, 55), Enum.Material.Wood, false)
 	Build.surfaceText(plotSign, Enum.NormalId.Front, "HATCHERY", 24, Color3.fromRGB(255, 239, 193), Enum.Font.GothamBold)
 	plot:SetAttribute("ExpeditionAction", "hatchery")
+	-- Supplied hatchery props extend the existing interactive incubator rather than replacing its
+	-- prompt/display or hatch state. Imported meshes are render-only and arranged around the plot.
+	placePackVisual(assetScenery, "RCL_Hatchery_Incubator", hatchX + 6.5, 0, hatchD, 0)
+	placePackVisual(assetScenery, "RCL_Hatchery_EggDisplayStand", hatchX - 12, 0, hatchD, 0)
+	placePackVisual(assetScenery, "RCL_Hatchery_HeatLampRack", hatchX + 6.5, 0, hatchD - 7, 0)
+	placePackVisual(assetScenery, "RCL_Hatchery_Workbench_8x3", hatchX + 10, 0, hatchD + 7, 180)
+	placePackVisual(assetScenery, "RCL_Hatchery_NestBox_Warmer", hatchX - 10, 0, hatchD + 7, 0)
 	local incubatorCF = at(lane, hatchX - 5, 3.05, hatchD)
 	local incubator = worldPart(root, "Incubator", Vector3.new(7, 5, 6), incubatorCF, Color3.fromRGB(90, 196, 218), Enum.Material.Glass, false)
 	incubator.Transparency = 0.58
@@ -15766,10 +15930,13 @@ function UI.create(cb)
 		titleLabel.TextWrapped = false
 		table.insert(navControls, { button = btn, icon = icon, title = titleLabel })
 	end
-	decorateNavButton(shopBtn, "UPGRADES", "UP", BLUE)
-	decorateNavButton(petsBtn, "BAG", "B", ORANGE)
-	decorateNavButton(progressionBtn, "CHEER!", "!", PINK)
-	decorateNavButton(infoBtn, "SETTINGS", "SET", PURPLE)
+	-- Compact fallbacks echo the supplied upgrades/pets/celebration/settings icon language.
+	-- Image PNGs are retained in the asset pack; Roblox requires uploaded image IDs before it
+	-- can render those local files, so these built-in glyphs keep every button visually legible.
+	decorateNavButton(shopBtn, "UPGRADES", "+", BLUE)
+	decorateNavButton(petsBtn, "BAG", "P", ORANGE)
+	decorateNavButton(progressionBtn, "CHEER!", "★", PINK)
+	decorateNavButton(infoBtn, "SETTINGS", "⚙", PURPLE)
 
 
 	-------------------------------------------------------------------------------------------------

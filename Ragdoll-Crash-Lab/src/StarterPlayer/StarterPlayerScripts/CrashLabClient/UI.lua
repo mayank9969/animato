@@ -871,10 +871,13 @@ function UI.create(cb)
 		titleLabel.TextWrapped = false
 		table.insert(navControls, { button = btn, icon = icon, title = titleLabel })
 	end
-	decorateNavButton(shopBtn, "UPGRADES", "UP", BLUE)
-	decorateNavButton(petsBtn, "BAG", "B", ORANGE)
-	decorateNavButton(progressionBtn, "CHEER!", "!", PINK)
-	decorateNavButton(infoBtn, "SETTINGS", "SET", PURPLE)
+	-- Compact fallbacks echo the supplied upgrades/pets/celebration/settings icon language.
+	-- Image PNGs are retained in the asset pack; Roblox requires uploaded image IDs before it
+	-- can render those local files, so these built-in glyphs keep every button visually legible.
+	decorateNavButton(shopBtn, "UPGRADES", "+", BLUE)
+	decorateNavButton(petsBtn, "BAG", "P", ORANGE)
+	decorateNavButton(progressionBtn, "CHEER!", "★", PINK)
+	decorateNavButton(infoBtn, "SETTINGS", "⚙", PURPLE)
 
 
 	-------------------------------------------------------------------------------------------------
